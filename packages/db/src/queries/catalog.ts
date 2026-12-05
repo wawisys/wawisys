@@ -1,0 +1,334 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import type { Tx } from "../client.js";
+import { assertCanAddProduct } from "./limits.js";
+import type { OptionValues, ProductOption } from "../catalog-rules.js";
+import { categories, productImages, products, variants } from "../schema/index.js";
+import { slugify } from "../slug.js";
+import { enqueueEvent } from "./webhooks.js";
+
+/*
+ * Artikel, Varianten, Kategorien. Alle Funktionen erwarten eine Transaktion aus withTenant –
+ * RLS beschränkt sie auf den aktiven Tenant, tenant_id wird beim Einfügen gesetzt.
+ */
+
+export type Category = typeof categories.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type Variant = typeof variants.$inferSelect;
+
+/** Freien Slug finden: „shirt“, „shirt-2“, „shirt-3“, … */
+async function uniqueSlug(
+  base: string,
+  taken: (slug: string) => Promise<boolean>,
+  fallback: string,
+): Promise<string> {
+  const root = slugify(base) || fallback;
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? root : `${root.slice(0, 36)}-${n}`;
+    if (!(await taken(slug))) return slug;
+  }
+}
+
+// ---------------------------------------------------------------- Kategorien
+
+export async function listCategories(tx: Tx): Promise<Category[]> {
+  return tx.select().from(categories).orderBy(asc(categories.position), asc(categories.name));
+}
+
+export async function createCategory(tx: Tx, tenantId: string, name: string): Promise<Category> {
+  const slug = await uniqueSlug(
+    name,
+    async (s) => (await tx.select().from(categories).where(eq(categories.slug, s))).length > 0,
+    "kategorie",
+  );
+  const [row] = await tx.insert(categories).values({ tenantId, name, slug }).returning();
+  return row!;
+}
+
+export async function renameCategory(tx: Tx, id: string, name: string): Promise<void> {
+  await tx.update(categories).set({ name }).where(eq(categories.id, id));
+}
+
+/** Artikel der Kategorie bleiben erhalten und sind danach ohne Kategorie. */
+/** Kategorie „nur für Mitglieder“ (S8): gilt für alle Artikel darin */
+export async function setCategoryMembersOnly(
+  tx: Tx,
+  id: string,
+  membersOnly: boolean,
+): Promise<void> {
+  await tx
+    .update(categories)
+    .set({ membersOnly, updatedAt: new Date() })
+    .where(eq(categories.id, id));
+}
+
+export async function deleteCategory(tx: Tx, id: string): Promise<void> {
+  await tx.delete(categories).where(eq(categories.id, id));
+}
+
+// ---------------------------------------------------------------- Artikel
+
+export interface ProductFilter {
+  q?: string | undefined;
+  status?: "active" | "inactive" | undefined;
+  /** Kategorie-ID oder "none" für Artikel ohne Kategorie */
+  categoryId?: string | undefined;
+}
+
+export interface ProductListItem {
+  id: string;
+  title: string;
+  active: boolean;
+  /** Nur im Abo erhältlich (Sprint S1) */
+  subscriptionOnly: boolean;
+  categoryName: string | null;
+  variantCount: number;
+  minPrice: number | null;
+  maxPrice: number | null;
+  /** SKU der ersten Variante (bei mehreren: Vorschau in der Liste) */
+  firstSku: string | null;
+  /** Titelbild (erstes Bild) für die Vorschau, sonst null */
+  coverImage: { basePath: string; widths: number[] } | null;
+  updatedAt: Date;
+}
+
+/** Artikelliste mit Suche in Titel, SKU und EAN. */
+export async function listProducts(
+  tx: Tx,
+  filter: ProductFilter = {},
+  page: { limit?: number; offset?: number } = {},
+): Promise<ProductListItem[]> {
+  const conditions: SQL[] = [];
+  const q = filter.q?.trim();
+  if (q) {
+    const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    conditions.push(
+      or(
+        ilike(products.title, pattern),
+        sql`exists (select 1 from ${variants} v where v.product_id = ${products.id}
+          and (v.sku ilike ${pattern} or v.ean ilike ${pattern}))`,
+      )!,
+    );
+  }
+  if (filter.status === "active") conditions.push(eq(products.active, true));
+  if (filter.status === "inactive") conditions.push(eq(products.active, false));
+  if (filter.categoryId === "none") conditions.push(isNull(products.categoryId));
+  else if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
+
+  const rows = await tx
+    .select({
+      id: products.id,
+      title: products.title,
+      active: products.active,
+      subscriptionOnly: products.subscriptionOnly,
+      categoryName: categories.name,
+      updatedAt: products.updatedAt,
+      variantCount: sql<number>`count(${variants.id})::int`,
+      minPrice: sql<number | null>`min(${variants.priceGross})`,
+      maxPrice: sql<number | null>`max(${variants.priceGross})`,
+      firstSku: sql<string | null>`(array_agg(${variants.sku} order by ${variants.position}))[1]`,
+      coverImage: sql<{ basePath: string; widths: number[] } | null>`(
+        select json_build_object('basePath', i.base_path, 'widths', i.widths)
+        from ${productImages} i where i.product_id = ${products.id}
+        order by i.position, i.created_at limit 1)`,
+    })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .leftJoin(variants, eq(variants.productId, products.id))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .groupBy(products.id, categories.name)
+    .orderBy(desc(products.updatedAt))
+    .limit(page.limit ?? 1000)
+    .offset(page.offset ?? 0);
+  return rows;
+}
+
+export interface ProductWithVariants extends Product {
+  variants: Variant[];
+}
+
+export async function getProduct(tx: Tx, id: string): Promise<ProductWithVariants | null> {
+  const [product] = await tx.select().from(products).where(eq(products.id, id));
+  if (!product) return null;
+  const rows = await tx
+    .select()
+    .from(variants)
+    .where(eq(variants.productId, id))
+    .orderBy(asc(variants.position));
+  return { ...product, variants: rows };
+}
+
+export interface VariantInput {
+  /** Bestehende Variante behalten (Bestand und Bestellungen hängen später an der ID) */
+  id?: string | undefined;
+  optionValues: OptionValues;
+  sku: string;
+  ean: string | null;
+  priceGross: number;
+  taxRate: number;
+  /** Versandgewicht in Gramm; undefined = unverändert lassen (z. B. Importe ohne Gewicht) */
+  weight?: number | null | undefined;
+}
+
+export interface ProductInput {
+  id?: string | undefined;
+  /** Nur beim Anlegen: gewünschter Slug (z. B. Shopify-Handle für die Weiterleitungen) */
+  slug?: string | null | undefined;
+  title: string;
+  description: string;
+  categoryId: string | null;
+  active: boolean;
+  options: ProductOption[];
+  variants: VariantInput[];
+}
+
+/**
+ * Artikel samt Varianten speichern. Varianten mit ID werden aktualisiert, ohne ID neu angelegt,
+ * fehlende gelöscht. Der Slug entsteht beim Anlegen aus dem Titel und bleibt danach stabil
+ * (Shop-URLs ändern sich nicht, wenn der Titel geändert wird).
+ */
+export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput): Promise<string> {
+  let productId = input.id;
+  const fields = {
+    title: input.title,
+    description: input.description,
+    categoryId: input.categoryId,
+    active: input.active,
+    options: input.options,
+  };
+  if (productId) {
+    const updated = await tx
+      .update(products)
+      .set(fields)
+      .where(eq(products.id, productId))
+      .returning({ id: products.id });
+    if (updated.length === 0) throw new Error("Artikel nicht gefunden");
+  } else {
+    // Grenze des Tarifs (T2) – gilt für Admin, API, Claude und Importe
+    await assertCanAddProduct(tx);
+    const slug = await uniqueSlug(
+      input.slug || input.title,
+      async (s) => (await tx.select().from(products).where(eq(products.slug, s))).length > 0,
+      "artikel",
+    );
+    const [row] = await tx
+      .insert(products)
+      .values({ tenantId, slug, ...fields })
+      .returning({ id: products.id });
+    productId = row!.id;
+  }
+
+  const keepIds = input.variants.flatMap((v) => (v.id ? [v.id] : []));
+  await tx
+    .delete(variants)
+    .where(
+      keepIds.length
+        ? and(eq(variants.productId, productId), notInArray(variants.id, keepIds))
+        : eq(variants.productId, productId),
+    );
+
+  // Erst alle SKUs der behaltenen Varianten freimachen, damit Tauschen (A↔B) nicht am
+  // eindeutigen Index scheitert.
+  if (keepIds.length) {
+    await tx
+      .update(variants)
+      .set({ sku: sql`'~' || ${variants.id}::text` })
+      .where(and(eq(variants.productId, productId), inArray(variants.id, keepIds)));
+  }
+
+  for (const [position, v] of input.variants.entries()) {
+    const values = {
+      optionValues: v.optionValues,
+      sku: v.sku,
+      ean: v.ean,
+      priceGross: v.priceGross,
+      taxRate: v.taxRate,
+      position,
+      ...(v.weight !== undefined ? { weight: v.weight } : {}),
+    };
+    if (v.id) {
+      const updated = await tx
+        .update(variants)
+        .set(values)
+        .where(and(eq(variants.id, v.id), eq(variants.productId, productId)))
+        .returning({ id: variants.id });
+      if (updated.length === 0) throw new Error("Variante gehört nicht zu diesem Artikel");
+    } else {
+      await tx.insert(variants).values({ tenantId, productId, ...values });
+    }
+  }
+  await enqueueEvent(tx, tenantId, "product.updated", {
+    product_id: productId,
+    created: !input.id,
+    skus: input.variants.map((v) => v.sku),
+  });
+  return productId;
+}
+
+export async function setProductActive(tx: Tx, id: string, active: boolean): Promise<void> {
+  await tx.update(products).set({ active }).where(eq(products.id, id));
+}
+
+export async function deleteProduct(tx: Tx, id: string): Promise<void> {
+  const [deleted] = await tx
+    .delete(products)
+    .where(eq(products.id, id))
+    .returning({ tenantId: products.tenantId });
+  if (deleted) await enqueueEvent(tx, deleted.tenantId, "product.deleted", { product_id: id });
+}
+
+/** SKUs, die schon bei anderen Artikeln vergeben sind (für eine verständliche Fehlermeldung). */
+export async function findTakenSkus(
+  tx: Tx,
+  skus: string[],
+  exceptProductId?: string,
+): Promise<string[]> {
+  if (skus.length === 0) return [];
+  const rows = await tx
+    .select({ sku: variants.sku })
+    .from(variants)
+    .where(
+      exceptProductId
+        ? and(inArray(variants.sku, skus), sql`${variants.productId} <> ${exceptProductId}`)
+        : inArray(variants.sku, skus),
+    );
+  return rows.map((r) => r.sku);
+}
+
+/** Varianten zu SKUs (für Importe: aktualisieren statt doppelt anlegen). */
+export async function findVariantsBySkus(
+  tx: Tx,
+  skus: string[],
+): Promise<{ id: string; sku: string; productId: string }[]> {
+  if (skus.length === 0) return [];
+  return tx
+    .select({ id: variants.id, sku: variants.sku, productId: variants.productId })
+    .from(variants)
+    .where(inArray(variants.sku, skus));
+}
+
+/** Kategorie per Name finden (ohne Groß-/Kleinschreibung) oder anlegen. */
+export async function findOrCreateCategory(
+  tx: Tx,
+  tenantId: string,
+  name: string,
+): Promise<string> {
+  const [existing] = await tx
+    .select({ id: categories.id })
+    .from(categories)
+    .where(sql`lower(${categories.name}) = lower(${name})`)
+    .limit(1);
+  if (existing) return existing.id;
+  return (await createCategory(tx, tenantId, name)).id;
+}

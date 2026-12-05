@@ -1,0 +1,42 @@
+# CLAUDE.md – wawisys
+
+Kontextdatei für Claude Code. Liegt im Repo-Root und wird in jeder Session gelesen.
+
+## Was ist das?
+
+Schlanke Warenwirtschaft + Multi-Tenant-Shop („wawisys“). Konzept und Roadmap: `docs/KONZEPT.md` ·
+Datenbank/RLS: `docs/DATENBANK.md` · Entscheidungen: `docs/ENTSCHEIDUNGEN.md` ·
+Wie gearbeitet wird (Ergänzung zu den harten Regeln unten): `docs/ENTWICKLERREGELN.md` ·
+Abos für Händler (Phase S): `docs/ABOS.md` · Bewertungen (Phase R): `docs/BEWERTUNGEN.md` ·
+Selbst hosten: `docs/SELBST-HOSTEN.md`
+
+## Domains
+
+- `app.wawisys.com` Verwaltung · `<slug>.wawisys.com` und Händler-Domains → Storefront ·
+  `demo.wawisys.com` Demo-Shop zum Vorstellen ·
+  `app.wawisys.com/mcp` (Claude-MCP, Phase E). wawisys Cloud läuft bei mittwald (`docs/DEPLOYMENT.md`).
+
+## Stack
+
+pnpm + Turborepo · Next.js 16 App Router · TypeScript strict · Tailwind 4 · PostgreSQL 18 + Drizzle ·
+Better Auth (Passwort + Magic Link) · Zod · Vitest · Docker Desktop für Postgres und Mailpit
+
+## Befehle
+
+- `docker compose up -d` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm dev`
+- Nach jeder Aufgabe: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`
+
+## Harte Regeln
+
+1. **Mandantentrennung per RLS:** Fachliche Daten nur innerhalb von `withTenant(db, tenantId, …)`
+   lesen und schreiben. Die Apps verbinden als `wawisys_app` – nie als Besitzer-Rolle.
+   Neue Tabelle mit `tenant_id` → RLS-Policy in einer Migration (Test prüft das).
+2. **Über Tenant-Grenzen** nur mit einer schmalen `SECURITY DEFINER`-Funktion (docs/DATENBANK.md).
+3. **Rechte serverseitig:** `requirePermission("…")` (Rollen in `packages/db/src/roles.ts`) bzw.
+   `requireTenant()` in jeder Seite und Server-Action; Menüs blenden nur zusätzlich aus.
+4. **Validierung mit Zod** im Server; Fehlermeldungen deutsch.
+5. **Keine Hex-Werte in Komponenten** – Design-Tokens aus `packages/ui/src/styles.css`.
+6. **Mobile first:** Touch-Ziele ≥ 44 px, Bottom-Navigation auf dem Handy.
+7. **Secrets** nur per Env, nie im Code. `.env.example` aktuell halten.
+8. `drizzle-orm` nur über `@wawisys/db` importieren (eine Instanz, sonst passen die Typen nicht).
+9. Vor Abweichungen vom Stack in `docs/KONZEPT.md` nachfragen und in `docs/ENTSCHEIDUNGEN.md` festhalten.

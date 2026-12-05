@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import { getStorefrontCategory, withTenant } from "@wawisys/db";
+import { breadcrumbs, JsonLd } from "@/components/json-ld";
+import { Listing, type ListingParams } from "@/components/listing";
+import { MembersOnly } from "@/components/members-only";
+import { db } from "@/lib/db";
+import { redirectOrNotFound } from "@/lib/redirects";
+import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
+import { memberSession } from "@/lib/portal";
+
+type Props = {
+  params: Promise<{ key: string; slug: string }>;
+  searchParams: Promise<ListingParams>;
+};
+
+// Einmal pro Anfrage: generateMetadata und die Seite teilen sich das Ergebnis
+const loadBySlug = cache(async (key: string, slug: string) => {
+  const front = await getFront(key);
+  if (!front) return null;
+  const category = await withTenant(db, front.shop.tenantId, (tx) =>
+    getStorefrontCategory(tx, decodeURIComponent(slug)),
+  );
+  return category ? { front, category } : null;
+});
+
+async function load(params: Props["params"]) {
+  const { key, slug } = await params;
+  return loadBySlug(key, slug);
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const data = await load(params);
+  return data
+    ? {
+        title: data.category.name,
+        alternates: await alternates(`/kategorie/${data.category.slug}`),
+        // Nur für Mitglieder (S8): nicht in Suchmaschinen
+        ...(data.category.membersOnly ? { robots: { index: false, follow: false } } : {}),
+      }
+    : {};
+}
+
+export default async function CategoryPage({ params, searchParams }: Props) {
+  const data = await load(params);
+  if (!data) {
+    const { key, slug } = await params;
+    return redirectOrNotFound(key, `/kategorie/${decodeURIComponent(slug)}`);
+  }
+  const origin = await shopOrigin();
+  const base = await shopBase();
+  if (data.category.membersOnly) {
+    const session = await memberSession(data.front);
+    if (!session?.membership)
+      return (
+        <MembersOnly
+          base={base}
+          path={`/kategorie/${data.category.slug}`}
+          title={data.category.name}
+          signedIn={Boolean(session)}
+        />
+      );
+  }
+  return (
+    <>
+      <Listing
+        front={data.front}
+        base={base}
+        title={data.category.name}
+        categoryId={data.category.id}
+        params={await searchParams}
+      />
+      <JsonLd
+        data={breadcrumbs([
+          { name: data.front.shop.name, url: `${origin}/` },
+          { name: data.category.name, url: `${origin}/kategorie/${data.category.slug}` },
+        ])}
+      />
+    </>
+  );
+}

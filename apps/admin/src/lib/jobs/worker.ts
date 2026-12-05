@@ -1,0 +1,171 @@
+import {
+  BILLING_MAIL_JOB,
+  CHATGPT_ADS_JOB,
+  claimJob,
+  deleteStaleCarts,
+  deleteUnverifiedDomains,
+  purgeConsentLog,
+  DOMAIN_JOB,
+  finishJob,
+  INVOICE_JOB,
+  MAIL_JOB,
+  MANDATE_REFUND_JOB,
+  SUBSCRIPTION_BULK_JOB,
+  SUBSCRIPTION_CHARGE_JOB,
+  WEBHOOK_JOB,
+  withTenant,
+  type ClaimedJob,
+} from "@wawisys/db";
+import { runBillingChecks } from "../billing";
+import { db } from "../db";
+import { runDhlTracking } from "../dhl-tracking";
+import {
+  runMandateRefund,
+  runSubscriptionBulk,
+  runSubscriptionCharge,
+  runSubscriptionPlanner,
+} from "../subscriptions";
+import { sendBillingMail } from "./billing-mail";
+import { sendChatgptAdsConversion } from "./chatgpt-ads";
+import { runDomainCheck } from "./domain-check";
+import { runInvoiceJob } from "./invoice";
+import { runShopImport, SHOP_IMPORT_JOB } from "./shop-import";
+import { CONTENT_IMPORT_JOB, runContentImport } from "./content-import";
+import { sendOrderMail } from "./order-mail";
+import { PRODUCT_IMPORT, runProductImport } from "./product-import";
+import { REVIEW_IMPORT, runReviewImport } from "./review-import";
+import { deliverWebhook } from "./webhook";
+
+/*
+ * Worker für Hintergrund-Jobs (ENTSCHEIDUNGEN.md, Punkt 9). Läuft im Admin-Prozess, eine Aufgabe
+ * nach der anderen. Mehrere Admin-Container wären kein Problem: claim_job() vergibt jeden Job
+ * nur einmal (SKIP LOCKED). Neue Job-Typen hier eintragen.
+ */
+const HANDLERS: Record<string, (job: ClaimedJob) => Promise<void>> = {
+  [PRODUCT_IMPORT]: runProductImport,
+  [REVIEW_IMPORT]: runReviewImport,
+  [WEBHOOK_JOB]: deliverWebhook,
+  [MAIL_JOB]: sendOrderMail,
+  [INVOICE_JOB]: runInvoiceJob,
+  [DOMAIN_JOB]: runDomainCheck,
+  [SHOP_IMPORT_JOB]: runShopImport,
+  [CONTENT_IMPORT_JOB]: runContentImport,
+  [BILLING_MAIL_JOB]: sendBillingMail,
+  [SUBSCRIPTION_CHARGE_JOB]: runSubscriptionCharge,
+  [MANDATE_REFUND_JOB]: runMandateRefund,
+  [SUBSCRIPTION_BULK_JOB]: runSubscriptionBulk,
+  [CHATGPT_ADS_JOB]: sendChatgptAdsConversion,
+};
+
+const IDLE_MS = 2_000;
+const CLEANUP_MS = 60 * 60 * 1000;
+let lastCleanup = 0;
+
+/**
+ * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
+ * Domains ohne Nachweis nach 24 Stunden – sonst blockierte ein Eintrag die Domain für andere –
+ * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma. Dazu der Lauf der
+ * Abrechnung (T2): offene Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –
+ * und der Planer der Kundenabos (S3): Erinnerungen, Verlängerungen, Abbuchungen. Die DHL-
+ * Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen den Abfragen wartet.
+ */
+async function cleanup(): Promise<void> {
+  if (Date.now() - lastCleanup < CLEANUP_MS) return;
+  lastCleanup = Date.now();
+  trackDhl();
+  try {
+    const n = await deleteStaleCarts(db, 30);
+    if (n > 0) console.log(`[jobs] ${n} alte Warenkörbe gelöscht`);
+    const d = await deleteUnverifiedDomains(db);
+    if (d > 0) console.log(`[jobs] ${d} unbestätigte Domains entfernt`);
+    const c = await purgeConsentLog(db);
+    if (c > 0) console.log(`[jobs] ${c} alte Cookie-Einwilligungen gelöscht`);
+    await runBillingChecks();
+  } catch (error) {
+    console.error(
+      "[jobs] Aufräumen fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  // Eigener Versuch: Ein Fehler der Abrechnung hält die Abos nicht auf (und umgekehrt)
+  try {
+    const abos = await runSubscriptionPlanner();
+    if (
+      abos.charges + abos.invoices + abos.reminders + abos.skipped + abos.retries + abos.synced >
+      0
+    ) {
+      console.log(
+        `[jobs] Abos: ${abos.reminders} Erinnerungen, ${abos.charges} Abbuchungen, ${abos.invoices} Rechnungen, ${abos.skipped} ausgefallen, ${abos.retries} neue Versuche, ${abos.paymentReminders} Zahlungserinnerungen, ${abos.synced} Status abgefragt`,
+      );
+    }
+  } catch (error) {
+    console.error(
+      "[jobs] Abo-Planer fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
+let trackingDhl = false;
+
+/** Nebenher, damit die Pausen zwischen den DHL-Abfragen keine Jobs aufhalten */
+function trackDhl(): void {
+  if (trackingDhl) return;
+  trackingDhl = true;
+  runDhlTracking()
+    .then((r) => {
+      if (r.checked + r.failed > 0)
+        console.log(
+          `[jobs] DHL-Sendungsverfolgung: ${r.checked} abgefragt, ${r.delivered} zugestellt, ${r.failed} fehlgeschlagen`,
+        );
+    })
+    .catch((error) =>
+      console.error(
+        "[jobs] DHL-Sendungsverfolgung fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      ),
+    )
+    .finally(() => {
+      trackingDhl = false;
+    });
+}
+
+async function handle(job: ClaimedJob): Promise<void> {
+  try {
+    await HANDLERS[job.type]!(job);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[jobs] ${job.type} ${job.id} fehlgeschlagen:`, message);
+    await withTenant(db, job.tenantId, (tx) =>
+      finishJob(tx, job.id, { status: "failed", error: message }),
+    ).catch(() => {});
+  }
+}
+
+async function loop(): Promise<never> {
+  for (;;) {
+    let job: ClaimedJob | null = null;
+    try {
+      job = await claimJob(db, Object.keys(HANDLERS));
+    } catch (error) {
+      console.error(
+        "[jobs] Abholen fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+    if (job) await handle(job);
+    else {
+      await cleanup();
+      await new Promise((resolve) => setTimeout(resolve, IDLE_MS));
+    }
+  }
+}
+
+const state = globalThis as unknown as { wawisysWorker?: boolean };
+
+/** Einmal pro Prozess starten (auch bei Hot-Reload im Dev-Server). */
+export function startWorker(): void {
+  if (state.wawisysWorker) return;
+  state.wawisysWorker = true;
+  void loop();
+}

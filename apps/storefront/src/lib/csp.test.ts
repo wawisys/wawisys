@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { parseConsentConfig, serviceHosts } from "@wawisys/consent";
+import { buildCsp } from "./csp";
+
+describe("CSP je Shop (K1)", () => {
+  it("ohne Dienste: kein fremder Host", () => {
+    const csp = buildCsp();
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("connect-src 'self';");
+    // Skripte, Verbindungen, Bilder ohne fremde Hosts; Frames nur für Zwei-Klick-Einbettungen
+    for (const directive of ["script-src", "connect-src", "img-src"]) {
+      const value = csp.split("; ").find((d) => d.startsWith(directive))!;
+      expect(value).not.toMatch(/https:\/\//);
+    }
+    expect(csp).toContain(
+      "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com;",
+    );
+  });
+
+  it("öffnet genau die Hosts der eingetragenen Dienste", () => {
+    const csp = buildCsp(
+      serviceHosts(
+        parseConsentConfig({
+          integrations: { matomoUrl: "https://stats.mein-shop.de", matomoSiteId: "1" },
+        }),
+      ),
+    );
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' https://stats.mein-shop.de;");
+    expect(csp).toContain("connect-src 'self' https://stats.mein-shop.de;");
+    expect(csp).not.toContain("googletagmanager");
+    expect(csp).not.toContain("facebook");
+  });
+});

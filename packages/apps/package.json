@@ -1,0 +1,31 @@
+{
+  "name": "@wawisys/apps",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.tsx",
+    "./detail": "./src/detail.tsx",
+    "./chatgpt-ads": "./src/chatgpt-ads.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wawisys/db": "workspace:*",
+    "@wawisys/ui": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "next": "16.4.6",
+    "react": "19.3.1"
+  },
+  "peerDependencies": {
+    "next": "^16",
+    "react": "^19"
+  }
+}

@@ -1,0 +1,1747 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>wawisys Startseite</title>
+    <meta
+      name="description"
+      content="Designentwurf für wawisys.com – Warenwirtschaft und Shop für kleine Händler."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Tokens 1:1 aus packages/ui/src/styles.css */
+      :root {
+        --bg: oklch(98.5% 0.003 250);
+        --surface: oklch(100% 0 0);
+        --surface-2: oklch(96.5% 0.005 250);
+        --border: oklch(91% 0.006 250);
+        --text: oklch(22% 0.02 260);
+        --muted: oklch(50% 0.015 260);
+        --brand: oklch(52% 0.17 160);
+        --brand-contrast: oklch(100% 0 0);
+        --brand-soft: oklch(95% 0.04 160);
+        --danger: oklch(55% 0.2 25);
+        --warning: oklch(75% 0.15 75);
+        --info: oklch(55% 0.15 250);
+        --ink: oklch(17% 0.01 260);
+        --ink-text: oklch(95% 0.005 260);
+        --ink-muted: oklch(70% 0.01 260);
+        --ink-line: oklch(30% 0.012 260);
+        --r-control: 0.625rem;
+        --r-card: 1rem;
+        --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: oklch(17% 0.01 260);
+          --surface: oklch(21% 0.012 260);
+          --surface-2: oklch(25% 0.012 260);
+          --border: oklch(30% 0.012 260);
+          --text: oklch(95% 0.005 260);
+          --muted: oklch(70% 0.01 260);
+          --brand: oklch(68% 0.15 160);
+          --brand-contrast: oklch(18% 0.02 160);
+          --brand-soft: oklch(30% 0.06 160);
+          --warning: oklch(80% 0.14 75);
+          --info: oklch(70% 0.13 250);
+          --ink: oklch(13% 0.01 260);
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: oklch(17% 0.01 260);
+        --surface: oklch(21% 0.012 260);
+        --surface-2: oklch(25% 0.012 260);
+        --border: oklch(30% 0.012 260);
+        --text: oklch(95% 0.005 260);
+        --muted: oklch(70% 0.01 260);
+        --brand: oklch(68% 0.15 160);
+        --brand-contrast: oklch(18% 0.02 160);
+        --brand-soft: oklch(30% 0.06 160);
+        --warning: oklch(80% 0.14 75);
+        --info: oklch(70% 0.13 250);
+        --ink: oklch(13% 0.01 260);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        color-scheme: light dark;
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font);
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+      }
+      a {
+        color: inherit;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .wrap {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 0 16px;
+      }
+      section {
+        padding: 64px 0;
+      }
+      @media (min-width: 640px) {
+        section {
+          padding: 80px 0;
+        }
+      }
+      .alt {
+        background: var(--surface-2);
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: clamp(1.75rem, 3vw, 2.25rem);
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+      .lead {
+        color: var(--muted);
+        max-width: 40rem;
+        margin: 0 0 40px;
+      }
+      h3 {
+        font-size: 1.0625rem;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+      }
+      .muted {
+        color: var(--muted);
+      }
+
+      /* Buttons & Chips */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: var(--r-control);
+        font-weight: 500;
+        font-size: 0.9375rem;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn-primary {
+        background: var(--brand);
+        color: var(--brand-contrast);
+        border-color: var(--brand);
+      }
+      .btn-primary:hover {
+        filter: brightness(1.06);
+      }
+      .btn:hover {
+        border-color: var(--muted);
+      }
+      .btn-sm {
+        min-height: 36px;
+        padding: 0 12px;
+        font-size: 0.875rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 0.8125rem;
+        color: var(--text);
+        background: var(--surface);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--brand);
+        flex: none;
+      }
+
+      /* Header */
+      header.top {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: color-mix(in oklch, var(--surface) 88%, transparent);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+      }
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        height: 60px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        text-decoration: none;
+        letter-spacing: -0.02em;
+        font-size: 1.0625rem;
+      }
+      .logo-mark {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: var(--brand);
+        display: grid;
+        place-items: center;
+      }
+      .logo-mark span {
+        width: 10px;
+        height: 10px;
+        border: 2px solid var(--brand-contrast);
+        border-radius: 3px;
+      }
+      .top nav {
+        display: none;
+        gap: 20px;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      .top nav a {
+        text-decoration: none;
+      }
+      .top nav a:hover {
+        color: var(--text);
+      }
+      .top .right {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .top .login {
+        display: none;
+      }
+      @media (min-width: 900px) {
+        .top nav {
+          display: flex;
+        }
+        .top .login {
+          display: inline-flex;
+        }
+      }
+
+      /* Hero */
+      .hero {
+        padding: 48px 0 64px;
+      }
+      .hero .wrap {
+        display: grid;
+        gap: 48px;
+        align-items: center;
+      }
+      @media (min-width: 1000px) {
+        .hero .wrap {
+          grid-template-columns: 1fr 1.1fr;
+        }
+        .hero {
+          padding: 72px 0 88px;
+        }
+      }
+      .hero h1 {
+        font-size: clamp(2.25rem, 5vw, 3.25rem);
+        line-height: 1.08;
+        font-weight: 600;
+        letter-spacing: -0.035em;
+      }
+      .hero h1 em {
+        font-style: normal;
+        color: var(--brand);
+      }
+      .hero p.sub {
+        margin: 20px 0 28px;
+        font-size: 1.125rem;
+        color: var(--muted);
+        max-width: 34rem;
+      }
+      .hero .ctas {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+      }
+      .hero .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      /* Mockups */
+      .browser {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow:
+          0 1px 2px oklch(0% 0 0 / 0.04),
+          0 12px 40px -12px oklch(0% 0 0 / 0.12);
+        overflow: hidden;
+      }
+      .browser-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-2);
+      }
+      .browser-bar i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--border);
+      }
+      .browser-bar .url {
+        margin-left: 10px;
+        flex: 1;
+        font-size: 0.75rem;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-family: var(--mono);
+      }
+      .hero-visual {
+        position: relative;
+        padding-bottom: 28px;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        min-height: 340px;
+        font-size: 0.75rem;
+      }
+      .app aside {
+        border-right: 1px solid var(--border);
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .app aside b {
+        font-size: 0.8125rem;
+        padding: 2px 8px 10px;
+      }
+      .app aside span {
+        padding: 6px 8px;
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .app aside span.on {
+        background: var(--brand-soft);
+        color: var(--text);
+        font-weight: 500;
+      }
+      .app main {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: var(--bg);
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .kpi {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .kpi small {
+        color: var(--muted);
+        display: block;
+      }
+      .kpi strong {
+        font-size: 1rem;
+        font-family: var(--mono);
+        font-weight: 500;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      .panel-h {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 52px 1fr auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 999px;
+        font-size: 0.6875rem;
+        font-weight: 500;
+        border: 1px solid transparent;
+      }
+      .b-new {
+        color: var(--info);
+        background: color-mix(in oklch, var(--info) 12%, transparent);
+      }
+      .b-paid {
+        color: var(--brand);
+        background: var(--brand-soft);
+      }
+      .b-sent {
+        color: var(--muted);
+        background: var(--surface-2);
+        border-color: var(--border);
+      }
+      .b-low {
+        color: oklch(45% 0.12 75);
+        background: color-mix(in oklch, var(--warning) 22%, transparent);
+      }
+      .phone {
+        position: absolute;
+        right: -6px;
+        bottom: 0;
+        width: 168px;
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        background: var(--surface);
+        padding: 8px;
+        box-shadow: 0 20px 50px -16px oklch(0% 0 0 / 0.3);
+      }
+      .phone-in {
+        border-radius: 19px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        font-size: 0.625rem;
+      }
+      .phone .notch {
+        height: 18px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .phone .notch i {
+        width: 42px;
+        height: 5px;
+        border-radius: 9px;
+        background: var(--border);
+      }
+      .ph-head {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 10px;
+        font-weight: 700;
+      }
+      .ph-hero {
+        margin: 0 8px;
+        height: 74px;
+        border-radius: 10px;
+        background: linear-gradient(140deg, var(--brand-soft), var(--surface-2));
+        display: flex;
+        align-items: end;
+        padding: 8px;
+        font-weight: 600;
+        font-size: 0.75rem;
+      }
+      .ph-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 8px;
+      }
+      .ph-grid div {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px;
+      }
+      .ph-grid div i {
+        display: block;
+        height: 44px;
+        border-radius: 5px;
+        background: var(--surface-2);
+        margin-bottom: 4px;
+      }
+      .ph-cta {
+        margin: 0 8px 8px;
+        height: 26px;
+        border-radius: 7px;
+        background: var(--brand);
+        color: var(--brand-contrast);
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+      }
+      @media (max-width: 560px) {
+        .app {
+          grid-template-columns: 1fr;
+        }
+        .app aside {
+          display: none;
+        }
+        .phone {
+          width: 132px;
+          right: 4px;
+        }
+        .row {
+          grid-template-columns: 44px 1fr auto;
+        }
+        .row .amt {
+          display: none;
+        }
+      }
+
+      /* Status-Animation: Bestellung wird bezahlt */
+      .flip {
+        position: relative;
+        display: inline-grid;
+      }
+      .flip > * {
+        grid-area: 1 / 1;
+        animation: flipA 6s infinite;
+      }
+      .flip > *:last-child {
+        animation-name: flipB;
+      }
+      @keyframes flipA {
+        0%,
+        45% {
+          opacity: 1;
+        }
+        50%,
+        95% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+      @keyframes flipB {
+        0%,
+        45% {
+          opacity: 0;
+        }
+        50%,
+        95% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flip > *,
+        .bar i,
+        .typing::after {
+          animation: none !important;
+        }
+        .flip > *:first-child {
+          opacity: 0;
+        }
+        .flip > *:last-child {
+          opacity: 1;
+        }
+      }
+
+      /* Umzug-Leiste */
+      .sources {
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        padding: 22px 0;
+      }
+      .sources .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 28px;
+      }
+      .sources small {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        margin-right: 4px;
+      }
+      .sources b {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 1rem;
+        letter-spacing: -0.01em;
+      }
+
+      /* Karten */
+      .grid3 {
+        display: grid;
+        gap: 20px;
+      }
+      @media (min-width: 640px) {
+        .grid3 {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (min-width: 1000px) {
+        .grid3 {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-card);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card .num {
+        color: var(--brand);
+        font-weight: 600;
+        font-size: 0.875rem;
+        margin-top: 6px;
+      }
+      .mock {
+        aspect-ratio: 16/10;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg);
+        overflow: hidden;
+        padding: 6%;
+        font-size: 0.6875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 6%;
+        position: relative;
+      }
+      .mock .line {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--border);
+      }
+      .field {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 6px;
+        padding: 5px 8px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .mini-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 9px;
+        background: var(--surface-2);
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+        width: 70%;
+        animation: grow 5s ease-in-out infinite;
+      }
+      @keyframes grow {
+        0% {
+          width: 8%;
+        }
+        70%,
+        100% {
+          width: 100%;
+        }
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 28px;
+      }
+      .tab {
+        min-height: 40px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .tab[aria-selected="true"] {
+        background: var(--brand);
+        color: var(--brand-contrast);
+        border-color: var(--brand);
+      }
+      .tabpanel {
+        display: grid;
+        gap: 32px;
+        align-items: center;
+      }
+      .tabpanel[hidden] {
+        display: none;
+      }
+      @media (min-width: 900px) {
+        .tabpanel {
+          grid-template-columns: 1fr 1.1fr;
+        }
+      }
+      .ticks {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .ticks li {
+        display: flex;
+        gap: 10px;
+      }
+      .ticks li::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--brand);
+        margin-top: 9px;
+        flex: none;
+      }
+
+      /* Dunkle Umzug-Sektion */
+      .dark {
+        background: var(--ink);
+        color: var(--ink-text);
+      }
+      .dark .lead,
+      .dark .muted {
+        color: var(--ink-muted);
+      }
+      .split {
+        display: grid;
+        gap: 40px;
+        align-items: center;
+      }
+      @media (min-width: 900px) {
+        .split {
+          grid-template-columns: 1fr 1.1fr;
+        }
+      }
+      .dark .panel2 {
+        border: 1px solid var(--ink-line);
+        border-radius: var(--r-card);
+        padding: 20px;
+        background: oklch(21% 0.012 260);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        font-size: 0.875rem;
+      }
+      .dark .bar {
+        background: oklch(25% 0.012 260);
+        border-color: var(--ink-line);
+      }
+      .dark .bar i {
+        background: oklch(68% 0.15 160);
+      }
+      .imp {
+        display: grid;
+        grid-template-columns: 110px 1fr 70px;
+        gap: 12px;
+        align-items: center;
+      }
+      .redir {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        border-top: 1px solid var(--ink-line);
+        padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: var(--ink-muted);
+        overflow-x: auto;
+      }
+      .redir span b {
+        color: oklch(68% 0.15 160);
+        font-weight: 500;
+      }
+      .steps-dark {
+        counter-reset: s;
+        list-style: none;
+        padding: 0;
+        margin: 24px 0 0;
+        display: grid;
+        gap: 10px;
+      }
+      .steps-dark li {
+        counter-increment: s;
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .steps-dark li::before {
+        content: counter(s, decimal-leading-zero);
+        font-family: var(--mono);
+        color: oklch(68% 0.15 160);
+        font-size: 0.8125rem;
+      }
+
+      /* Claude */
+      .chat {
+        border: 1px solid var(--border);
+        border-radius: var(--r-card);
+        background: var(--surface);
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        font-size: 0.875rem;
+      }
+      .msg-u {
+        align-self: flex-end;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 14px 14px 4px 14px;
+        padding: 10px 14px;
+        max-width: 85%;
+      }
+      .tool {
+        align-self: flex-start;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--muted);
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        padding: 6px 10px;
+      }
+      .msg-a {
+        max-width: 92%;
+      }
+      .msg-a table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 8px;
+        font-size: 0.8125rem;
+      }
+      .msg-a td {
+        padding: 6px 4px;
+        border-bottom: 1px solid var(--border);
+      }
+      .msg-a td:last-child {
+        text-align: right;
+      }
+      .typing::after {
+        content: "▍";
+        color: var(--brand);
+        animation: blink 1s steps(2) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      /* Apps-Teaser */
+      .app-tiles {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      @media (min-width: 700px) {
+        .app-tiles {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+      .tile {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        text-decoration: none;
+      }
+      .tile:hover {
+        border-color: var(--muted);
+      }
+      .ico {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 0.8125rem;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .ico.i2 {
+        background: color-mix(in oklch, var(--info) 14%, transparent);
+        color: var(--info);
+      }
+      .ico.i3 {
+        background: color-mix(in oklch, var(--warning) 25%, transparent);
+        color: oklch(45% 0.12 75);
+      }
+      .ico.i4 {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .tile small {
+        color: var(--muted);
+        font-size: 0.8125rem;
+      }
+
+      /* Germany */
+      .de {
+        display: grid;
+        gap: 32px;
+        align-items: center;
+      }
+      @media (min-width: 900px) {
+        .de {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      /* FAQ */
+      .faq {
+        max-width: 44rem;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .faq details {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+      .faq summary {
+        list-style: none;
+        cursor: pointer;
+        min-height: 52px;
+        padding: 0 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-weight: 500;
+      }
+      .faq summary::-webkit-details-marker {
+        display: none;
+      }
+      .faq summary::after {
+        content: "+";
+        color: var(--muted);
+        font-size: 1.25rem;
+      }
+      .faq details[open] summary::after {
+        content: "–";
+      }
+      .faq details p {
+        padding: 0 18px 16px;
+        color: var(--muted);
+      }
+
+      /* CTA + Footer */
+      .cta {
+        background: var(--brand);
+        color: var(--brand-contrast);
+        padding: 56px 0;
+      }
+      .cta .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .cta h2 {
+        margin: 0 0 6px;
+      }
+      .cta p {
+        opacity: 0.85;
+      }
+      .cta .btn {
+        background: var(--brand-contrast);
+        color: var(--brand);
+        border-color: var(--brand-contrast);
+      }
+      footer {
+        background: var(--surface-2);
+        border-top: 1px solid var(--border);
+        padding: 48px 0 32px;
+        font-size: 0.875rem;
+      }
+      footer .cols {
+        display: grid;
+        gap: 32px;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      @media (min-width: 900px) {
+        footer .cols {
+          grid-template-columns: 1.4fr repeat(4, 1fr);
+        }
+      }
+      footer h4 {
+        margin: 0 0 10px;
+        font-size: 0.875rem;
+      }
+      footer ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: var(--muted);
+      }
+      footer a {
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: var(--text);
+      }
+      .legal {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      /* Mobile Sticky-CTA (nur Handy) */
+      .m-cta {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        z-index: 30;
+        display: none;
+      }
+      @media (max-width: 640px) {
+        .m-cta {
+          display: flex;
+          opacity: 0;
+          transform: translateY(16px);
+          pointer-events: none;
+          transition:
+            opacity 0.2s,
+            transform 0.2s;
+        }
+        .m-cta.show {
+          opacity: 1;
+          transform: none;
+          pointer-events: auto;
+        }
+        .m-cta .btn {
+          flex: 1;
+          box-shadow: 0 10px 30px -10px oklch(0% 0 0 / 0.4);
+        }
+        footer {
+          padding-bottom: 96px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="logo" href="#"
+          ><span class="logo-mark"><span></span></span>wawisys</a
+        >
+        <nav aria-label="Hauptnavigation">
+          <a href="#funktionen">Funktionen</a>
+          <a href="#umzug">Umzug</a>
+          <a href="#claude">Claude</a>
+          <a href="marktplatz.html">Apps</a>
+          <a href="#preise">Preise</a>
+        </nav>
+        <div class="right">
+          <a class="btn btn-sm login" href="https://app.wawisys.com/login">Anmelden</a>
+          <a class="btn btn-sm btn-primary" href="https://app.wawisys.com/signup"
+            >Kostenlos starten</a
+          >
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- 1 Hero -->
+      <section class="hero">
+        <div class="wrap">
+          <div>
+            <h1>Dein Lager, dein Shop, deine Bestellungen. <em>In einer App.</em></h1>
+            <p class="sub">
+              Artikel anlegen, Bestand buchen, Bestellungen versenden – am Schreibtisch oder am
+              Handy. Dein Shop ist in unter 30 Minuten live, auf deiner eigenen Domain.
+            </p>
+            <div class="ctas">
+              <a class="btn btn-primary" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+              <a class="btn" href="https://demo.wawisys.com">Demo-Shop ansehen</a>
+            </div>
+            <div class="chips">
+              <span class="chip"><span class="dot"></span>Gehostet in Deutschland</span>
+              <span class="chip">Am Handy bedienbar</span>
+              <span class="chip">Umzug in einem Lauf</span>
+              <span class="chip">Mit Claude – optional</span>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="browser">
+              <div class="browser-bar">
+                <i></i><i></i><i></i><span class="url">app.wawisys.com</span>
+              </div>
+              <div class="app">
+                <aside>
+                  <b>nordfaden</b>
+                  <span class="on">Start</span><span>Artikel</span><span>Bestellungen</span
+                  ><span>Kunden</span><span>Lager</span><span>Mehr</span>
+                </aside>
+                <main>
+                  <div class="kpis">
+                    <div class="kpi"><small>Umsatz heute</small><strong>[BETRAG]</strong></div>
+                    <div class="kpi"><small>Offen</small><strong>3</strong></div>
+                    <div class="kpi"><small>Niedriger Bestand</small><strong>2</strong></div>
+                  </div>
+                  <div class="panel">
+                    <div class="panel-h">
+                      <span>Bestellungen</span><span class="muted">Alle</span>
+                    </div>
+                    <div class="row">
+                      <span class="mono">#1004</span><span>Merino-Mütze · 2×</span
+                      ><span class="flip"
+                        ><span class="badge b-new">Neu</span
+                        ><span class="badge b-paid">Bezahlt</span></span
+                      ><span class="mono amt muted">[BETRAG]</span>
+                    </div>
+                    <div class="row">
+                      <span class="mono">#1003</span><span>Leinenschal Sand</span
+                      ><span class="badge b-paid">Bezahlt</span
+                      ><span class="mono amt muted">[BETRAG]</span>
+                    </div>
+                    <div class="row">
+                      <span class="mono">#1002</span><span>Socken Merino 3er</span
+                      ><span class="badge b-sent">Versendet</span
+                      ><span class="mono amt muted">[BETRAG]</span>
+                    </div>
+                  </div>
+                  <div class="panel">
+                    <div class="panel-h"><span>Läuft bald leer</span></div>
+                    <div class="row">
+                      <span class="mono">NF-104</span><span>Merino-Mütze Petrol</span
+                      ><span class="badge b-low">noch 3</span><span></span>
+                    </div>
+                  </div>
+                </main>
+              </div>
+            </div>
+            <div class="phone">
+              <div class="phone-in">
+                <div class="notch"><i></i></div>
+                <div class="ph-head"><span>nordfaden</span><span>☰</span></div>
+                <div class="ph-hero">Neu: Leinen für den Herbst</div>
+                <div class="ph-grid">
+                  <div><i></i>Mütze</div>
+                  <div><i></i>Schal</div>
+                </div>
+                <div class="ph-cta">In den Warenkorb</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 Umzug-Leiste -->
+      <div class="sources" id="quellen">
+        <div class="wrap">
+          <small>Umzug in einem Lauf von</small>
+          <b>Shopify</b><b>WooCommerce</b><b>Shopware 6</b><b>plentyONE</b><b>weclapp</b
+          ><b>Billbee</b><b>CSV</b>
+        </div>
+      </div>
+
+      <!-- 3 So funktioniert's -->
+      <section class="alt">
+        <div class="wrap">
+          <h2>So funktioniert’s</h2>
+          <p class="lead">Sechs Schritte bis zum Livegang – die wichtigsten drei:</p>
+          <ol class="grid3" style="list-style: none; padding: 0; margin: 0">
+            <li class="card">
+              <div class="mock" aria-hidden="true">
+                <div class="field"><span class="muted">Firmenname</span><span>nordfaden</span></div>
+                <div class="field">
+                  <span class="muted">USt-ID</span><span class="mono">DE…</span>
+                </div>
+                <div class="field">
+                  <span class="muted">Shop-Adresse</span
+                  ><span class="mono">nordfaden.wawisys.com</span>
+                </div>
+              </div>
+              <p class="num">01</p>
+              <h3>Firma anlegen</h3>
+              <p class="muted">
+                E-Mail, Firmenname, fertig. Dein Shop läuft sofort unter einer eigenen Adresse.
+              </p>
+            </li>
+            <li class="card">
+              <div class="mock" aria-hidden="true">
+                <div class="mini-row">
+                  <span>Artikel</span><span class="mono muted">aus Shopify</span>
+                </div>
+                <div class="bar"><i></i></div>
+                <div class="mini-row">
+                  <span>Bestand</span><span class="badge b-paid">übernommen</span>
+                </div>
+                <div class="mini-row">
+                  <span>Weiterleitungen</span><span class="badge b-paid">aktiv</span>
+                </div>
+              </div>
+              <p class="num">02</p>
+              <h3>Artikel holen</h3>
+              <p class="muted">
+                Von Hand, per CSV oder aus deinem alten Shop – mit Bildern, Varianten und Bestand.
+              </p>
+            </li>
+            <li class="card">
+              <div class="mock" aria-hidden="true">
+                <div class="mini-row">
+                  <span class="mono">shop.nordfaden.de</span><span class="badge b-paid">live</span>
+                </div>
+                <div class="mini-row">
+                  <span>Mollie · Stripe · PayPal</span><span class="badge b-paid">verbunden</span>
+                </div>
+                <div class="mini-row">
+                  <span>Impressum, AGB, Widerruf</span><span class="badge b-paid">ausgefüllt</span>
+                </div>
+              </div>
+              <p class="num">03</p>
+              <h3>Live gehen</h3>
+              <p class="muted">
+                Zahlarten verbinden, Rechtstexte ausfüllen, eigene Domain eintragen – das Zertifikat
+                kommt automatisch.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 4 Tabs: Alltag -->
+      <section>
+        <div class="wrap">
+          <h2>Für jeden Teil deines Alltags</h2>
+          <p class="lead">
+            Eine Oberfläche für alles, was zwischen Wareneingang und Paketaufkleber passiert.
+          </p>
+          <div class="tabs" role="tablist" aria-label="Bereiche">
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="p-bestell"
+              id="t-bestell"
+            >
+              Bestellungen
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="p-lager"
+              id="t-lager"
+            >
+              Lager
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="p-artikel"
+              id="t-artikel"
+            >
+              Artikel
+            </button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-team" id="t-team">
+              Team
+            </button>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-bestell" aria-labelledby="t-bestell">
+            <ul class="ticks">
+              <li>Neu, bezahlt, versendet, storniert – Status auf einen Blick</li>
+              <li>„Als versendet markieren“ mit Sendungsnummer, direkt am Handy</li>
+              <li>Rechnung als PDF mit fortlaufender Nummer, automatisch per Mail</li>
+            </ul>
+            <div class="mock" aria-hidden="true" style="aspect-ratio: 16/9">
+              <div class="mini-row">
+                <span class="mono">#1004 · Merino-Mütze</span
+                ><span class="badge b-paid">Bezahlt</span>
+              </div>
+              <div class="field">
+                <span class="muted">Sendungsnummer</span><span class="mono">00340434…</span>
+              </div>
+              <div
+                class="mini-row"
+                style="
+                  justify-content: center;
+                  background: var(--brand);
+                  color: var(--brand-contrast);
+                  border-color: var(--brand);
+                  font-weight: 600;
+                "
+              >
+                Als versendet markieren
+              </div>
+            </div>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-lager" aria-labelledby="t-lager" hidden>
+            <ul class="ticks">
+              <li>Bestand pro Variante, jede Buchung im Journal nachvollziehbar</li>
+              <li>Wareneingang, Korrektur, Schwund – mit Grund und Mengen-Stepper</li>
+              <li>Warnung, bevor ein Artikel leerläuft</li>
+            </ul>
+            <div class="mock" aria-hidden="true" style="aspect-ratio: 16/9">
+              <div class="mini-row"><span>Grund</span><span>Wareneingang</span></div>
+              <div class="mini-row">
+                <span>Menge</span><span class="mono">−&nbsp;&nbsp;12&nbsp;&nbsp;+</span>
+              </div>
+              <div class="mini-row">
+                <span class="muted">Bestand danach</span><span class="mono">15</span>
+              </div>
+            </div>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-artikel" aria-labelledby="t-artikel" hidden>
+            <ul class="ticks">
+              <li>Varianten nach Größe und Farbe, eigene SKU und EAN</li>
+              <li>Preis brutto, Steuersatz 19 % oder 7 %, Kleinunternehmer-Schalter</li>
+              <li>Bilder werden automatisch als WebP und AVIF ausgeliefert</li>
+            </ul>
+            <div class="mock" aria-hidden="true" style="aspect-ratio: 16/9">
+              <div class="field"><span class="muted">Titel</span><span>Merino-Mütze</span></div>
+              <div style="display: flex; gap: 6px">
+                <span class="chip">S</span><span class="chip">M</span
+                ><span class="chip" style="text-decoration: line-through; color: var(--muted)"
+                  >L</span
+                ><span class="chip">Petrol</span>
+              </div>
+              <div class="field"><span class="muted">Steuersatz</span><span>19 %</span></div>
+            </div>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-team" aria-labelledby="t-team" hidden>
+            <ul class="ticks">
+              <li>
+                Rollen nach Aufgaben: Inhaber, Verwaltung, Lager, Versand, Buchhaltung,
+                Kundenservice
+              </li>
+              <li>Jeder sieht nur, was er braucht – auch über Claude</li>
+              <li>Verlauf: wer wen wann eingeladen oder entfernt hat</li>
+            </ul>
+            <div class="mock" aria-hidden="true" style="aspect-ratio: 16/9">
+              <div class="mini-row"><span>Anna</span><span class="badge b-paid">Inhaber</span></div>
+              <div class="mini-row">
+                <span>Jonas</span><span class="badge b-sent">Versand</span>
+              </div>
+              <div class="mini-row">
+                <span>Mira</span><span class="badge b-new">Buchhaltung</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 Funktionen -->
+      <section class="alt" id="funktionen">
+        <div class="wrap">
+          <h2>Alles, was ein Shop braucht</h2>
+          <p class="lead">Kein Theme-Code, keine Plugin-Sammlung. Das Wichtige ist eingebaut.</p>
+          <ul class="grid3" style="list-style: none; padding: 0; margin: 0">
+            <li class="card">
+              <h3>Mobiler Shop</h3>
+              <p class="muted">
+                Ein schnelles Template – Logo, Markenfarbe und Schrift anpassen, fertig.
+              </p>
+            </li>
+            <li class="card">
+              <h3>Drei Zahlungsanbieter</h3>
+              <p class="muted">Mollie, Stripe und PayPal. Das Geld geht direkt an dich.</p>
+            </li>
+            <li class="card">
+              <h3>Rechnungen</h3>
+              <p class="muted">Fortlaufende Nummern, PDF, Versand per Mail.</p>
+            </li>
+            <li class="card">
+              <h3>Eigene Domain</h3>
+              <p class="muted">DNS-Eintrag setzen, wir prüfen und holen das Zertifikat.</p>
+            </li>
+            <li class="card">
+              <h3>Rechtstexte-Pflicht</h3>
+              <p class="muted">
+                Ohne Impressum, AGB, Widerruf und Datenschutz geht kein Shop live.
+              </p>
+            </li>
+            <li class="card">
+              <h3>API und Webhooks</h3>
+              <p class="muted">
+                API-Schlüssel mit Berechtigungen, Ereignisse wie
+                <span class="mono">order.created</span>.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 6 Umzug (dunkel) -->
+      <section class="dark" id="umzug">
+        <div class="wrap split">
+          <div>
+            <h2>Umziehen, ohne von vorn anzufangen</h2>
+            <p class="lead" style="margin-bottom: 0">
+              Verbinde deinen alten Shop mit einem Lese-Schlüssel. wawisys übernimmt Artikel,
+              Varianten, Bilder, Bestand und Kunden – und leitet alte Adressen weiter, damit dein
+              Google-Ranking bleibt.
+            </p>
+            <ol class="steps-dark">
+              <li>Verbinden</li>
+              <li>Vorschau und Probelauf</li>
+              <li>Import im Hintergrund</li>
+              <li>Abgleich bis zum Umzugstag</li>
+              <li>Domain umstellen</li>
+            </ol>
+          </div>
+          <div class="panel2" aria-hidden="true">
+            <div style="display: flex; justify-content: space-between">
+              <b>Umzug von Shopify</b><span class="muted">läuft</span>
+            </div>
+            <div class="imp">
+              <span>Artikel</span><span class="bar"><i></i></span
+              ><span class="mono muted">[n]/[n]</span>
+            </div>
+            <div class="imp">
+              <span>Bilder</span><span class="bar"><i style="animation-delay: 0.6s"></i></span
+              ><span class="mono muted">[n]/[n]</span>
+            </div>
+            <div class="imp">
+              <span>Kunden</span><span class="bar"><i style="animation-delay: 1.2s"></i></span
+              ><span class="mono muted">[n]/[n]</span>
+            </div>
+            <div class="redir">
+              <span>/products/merino-muetze <b>→ 301</b> /merino-muetze</span>
+              <span>/collections/schals <b>→ 301</b> /kategorie/schals</span>
+              <span>/pages/ueber-uns <b>→ 301</b> /ueber-uns</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7 Claude -->
+      <section id="claude">
+        <div class="wrap split">
+          <div>
+            <h2>Frag deinen Shop einfach</h2>
+            <p class="lead" style="margin-bottom: 20px">
+              Verbinde wawisys mit Claude und arbeite per Chat: Texte schreiben, Bestand prüfen,
+              Bestellungen abarbeiten. Claude darf nie mehr als du selbst – und fragt nach, bevor es
+              etwas ändert.
+            </p>
+            <ul class="ticks">
+              <li>Optional: aus, bis du es einschaltest</li>
+              <li>Anmeldung per OAuth, Zugriff jederzeit trennbar</li>
+              <li>Für claude.ai, Claude Desktop und Claude Code</li>
+            </ul>
+          </div>
+          <div class="chat" aria-hidden="true">
+            <div class="msg-u">Welche Artikel laufen diese Woche leer?</div>
+            <div class="tool">wawisys_low_stock · nur lesen</div>
+            <div class="msg-a">
+              Zwei Artikel liegen unter dem Mindestbestand:
+              <table>
+                <tr>
+                  <td>Merino-Mütze Petrol</td>
+                  <td class="mono">3 Stk.</td>
+                </tr>
+                <tr>
+                  <td>Leinenschal Sand</td>
+                  <td class="mono">1 Stk.</td>
+                </tr>
+              </table>
+              <p style="margin-top: 8px" class="typing">Soll ich einen Wareneingang vormerken</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8 Apps -->
+      <section class="alt" id="apps">
+        <div class="wrap">
+          <h2>Erweitern mit Apps</h2>
+          <p class="lead">
+            Versand, Buchhaltung, Marketing: Apps verbinden sich mit deinem Shop und deiner
+            Warenwirtschaft – mit genau den Rechten, die du freigibst.
+          </p>
+          <div class="app-tiles">
+            <a class="tile" href="marktplatz.html#app-shopify"
+              ><span class="ico">Sh</span><b>Umzug von Shopify</b
+              ><small>Import · von wawisys</small></a
+            >
+            <a class="tile" href="marktplatz.html#app-claude"
+              ><span class="ico i2">Cl</span><b>Claude</b><small>KI · von wawisys</small></a
+            >
+            <a class="tile" href="marktplatz.html"
+              ><span class="ico i3">DH</span><b>DHL-Versandlabel</b><small>Versand · bald</small></a
+            >
+            <a class="tile" href="marktplatz.html"
+              ><span class="ico i4">DA</span><b>DATEV-Export</b><small>Buchhaltung · bald</small></a
+            >
+          </div>
+          <p style="margin-top: 24px">
+            <a href="marktplatz.html" style="color: var(--brand); font-weight: 500"
+              >Alle Apps ansehen →</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <!-- 9 Germany -->
+      <section>
+        <div class="wrap de">
+          <div>
+            <h2>Made &amp; hosted in Germany</h2>
+            <p class="muted">
+              wawisys läuft bei mittwald in Deutschland. Deine Daten sind von denen anderer Händler
+              auf Datenbank-Ebene getrennt.
+            </p>
+          </div>
+          <ul class="ticks">
+            <li>Server in Deutschland, kein Tracking auf unserer Website</li>
+            <li>Shop-Cookie-Banner nur, wenn du Tracking einschaltest</li>
+            <li>Claude nur nach deiner Zustimmung</li>
+            <li>Export deiner Daten jederzeit als CSV</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 10 Preise (Platzhalter) -->
+      <section class="alt" id="preise">
+        <div class="wrap">
+          <h2>Preise</h2>
+          <p class="lead">[PREISMODELL – offene Entscheidung, siehe docs/KONZEPT.md]</p>
+          <div class="grid3">
+            <div class="card">
+              <h3>Start</h3>
+              <p class="mono" style="font-size: 1.5rem">[PREIS]</p>
+              <p class="muted">[Leistungsumfang]</p>
+              <a class="btn" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+            </div>
+            <div class="card" style="border-color: var(--brand)">
+              <h3>Shop</h3>
+              <p class="mono" style="font-size: 1.5rem">[PREIS]</p>
+              <p class="muted">[Leistungsumfang]</p>
+              <a class="btn btn-primary" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+            </div>
+            <div class="card">
+              <h3>Team</h3>
+              <p class="mono" style="font-size: 1.5rem">[PREIS]</p>
+              <p class="muted">[Leistungsumfang]</p>
+              <a class="btn" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11 FAQ -->
+      <section>
+        <div class="wrap">
+          <h2 style="margin-bottom: 28px">Häufige Fragen</h2>
+          <div class="faq">
+            <details>
+              <summary>Was kostet wawisys?</summary>
+              <p>[PREIS – wird festgelegt]</p>
+            </details>
+            <details>
+              <summary>Kann ich meinen bestehenden Shop übernehmen?</summary>
+              <p>
+                Ja. Shopify, WooCommerce, Shopware 6, plentyONE, weclapp und Billbee per API, alles
+                andere per CSV. Alte Adressen werden weitergeleitet.
+              </p>
+            </details>
+            <details>
+              <summary>Brauche ich eine eigene Domain?</summary>
+              <p>
+                Nein. Dein Shop läuft sofort unter <span class="mono">deinname.wawisys.com</span>.
+                Eine eigene Domain kannst du jederzeit verbinden.
+              </p>
+            </details>
+            <details>
+              <summary>Welche Zahlarten gibt es?</summary>
+              <p>
+                Über Mollie, Stripe und PayPal: Karte, PayPal, Klarna, Apple Pay, Google Pay, iDEAL
+                und mehr. Das Geld geht direkt an dich.
+              </p>
+            </details>
+            <details>
+              <summary>Wo liegen meine Daten?</summary>
+              <p>Bei mittwald in Deutschland.</p>
+            </details>
+            <details>
+              <summary>Muss ich Claude nutzen?</summary>
+              <p>
+                Nein. Claude ist ein optionaler Zugang und erst aktiv, wenn du es selbst verbindest.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="cta">
+      <div class="wrap">
+        <div>
+          <h2>Bereit für deinen Shop?</h2>
+          <p>Registrieren, Artikel anlegen, live gehen – heute noch.</p>
+        </div>
+        <a class="btn" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+      </div>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <div class="cols">
+          <div>
+            <a class="logo" href="#"
+              ><span class="logo-mark"><span></span></span>wawisys</a
+            >
+            <p class="muted" style="margin-top: 10px">
+              Warenwirtschaft und Shop für kleine Händler, gehostet in Deutschland.
+            </p>
+          </div>
+          <div>
+            <h4>Produkt</h4>
+            <ul>
+              <li><a href="#funktionen">Funktionen</a></li>
+              <li><a href="#preise">Preise</a></li>
+              <li><a href="https://demo.wawisys.com">Demo-Shop</a></li>
+              <li><a href="marktplatz.html">Apps</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>Umzug von</h4>
+            <ul>
+              <li>Shopify</li>
+              <li>WooCommerce</li>
+              <li>Shopware 6</li>
+              <li>plentyONE, weclapp, Billbee</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Entwickler</h4>
+            <ul>
+              <li><a href="#">API &amp; Webhooks</a></li>
+              <li><a href="#claude">Claude-MCP</a></li>
+              <li><a href="marktplatz.html#entwickler">App einreichen</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>Rechtliches</h4>
+            <ul>
+              <li><a href="#">Impressum</a></li>
+              <li><a href="#">Datenschutz</a></li>
+              <li><a href="#">AGB</a></li>
+              <li><a href="#">AVV</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="legal"><span>© wawisys</span><span>Made &amp; hosted in Germany</span></div>
+      </div>
+    </footer>
+
+    <div class="m-cta">
+      <a class="btn btn-primary" href="https://app.wawisys.com/signup">Kostenlos starten</a>
+    </div>
+
+    <script>
+      // Tabs mit Pfeiltasten (WAI-ARIA Tabs)
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      function select(t) {
+        tabs.forEach((x) => {
+          const on = x === t;
+          x.setAttribute("aria-selected", on);
+          x.tabIndex = on ? 0 : -1;
+          document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+        });
+      }
+      tabs.forEach((t, i) => {
+        t.tabIndex = i ? -1 : 0;
+        t.addEventListener("click", () => select(t));
+        t.addEventListener("keydown", (e) => {
+          const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (d) {
+            const n = tabs[(i + d + tabs.length) % tabs.length];
+            select(n);
+            n.focus();
+          }
+        });
+      });
+      // Sticky-CTA am Handy erst nach dem Hero einblenden
+      const mcta = document.querySelector(".m-cta");
+      new IntersectionObserver(([e]) => mcta.classList.toggle("show", !e.isIntersecting)).observe(
+        document.querySelector(".hero"),
+      );
+    </script>
+  </body>
+</html>

@@ -1,0 +1,503 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  CARRIERS,
+  getInvoiceForOrder,
+  getOrder,
+  listWithdrawals,
+  missingInvoiceFields,
+  schema,
+  trackingUrl,
+  withTenant,
+  type Address,
+  getShippingAccount,
+  listShippingLabels,
+  orderParcelWeight,
+  zoneOptionFor,
+} from "@wawisys/db";
+import { formatPrice } from "@wawisys/db/catalog";
+import {
+  describeSchedule,
+  firstFixedDelivery,
+  formatDeliveryDate,
+} from "@wawisys/db/subscriptions";
+import { Printer } from "lucide-react";
+import { Alert, buttonClass, Card } from "@wawisys/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { formatDate, OrderBadges, PAYMENT_LABELS } from "@/components/order-badges";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import { carrierFromCode, EU_COUNTRIES } from "@/lib/labels";
+import { SendcloudError } from "@/lib/sendcloud";
+import { dhlProductOf } from "@/lib/dhl";
+import { dhlOptionsFor, sendcloudFor } from "@/lib/shipping";
+import { allowed, requirePermission } from "@/lib/session";
+import { markPaidAction } from "../actions";
+import { CancelLabelForm, CreateLabelForm } from "./label-forms";
+import { CancelForm, CreateInvoiceForm, ShipForm } from "./order-actions";
+
+export const metadata: Metadata = { title: "Bestellung" };
+
+function AddressCard({ title, address }: { title: string; address: Address }) {
+  return (
+    <Card className="space-y-1 p-4 text-sm">
+      <h2 className="font-medium">{title}</h2>
+      {[
+        address.name,
+        address.company,
+        address.street,
+        address.street2,
+        `${address.postalCode} ${address.city}`,
+        address.country,
+      ]
+        .filter(Boolean)
+        .map((line, i) => (
+          <p key={i} className="text-muted">
+            {line}
+          </p>
+        ))}
+    </Card>
+  );
+}
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const context = await requirePermission("orders:read");
+  const { tenant } = context;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const data = await withTenant(db, tenant.tenantId, async (tx) => {
+    const [company] = await tx.select().from(schema.companyProfiles);
+    const order = await getOrder(tx, id);
+    const account = await getShippingAccount(tx, "sendcloud");
+    const dhl = await getShippingAccount(tx, "dhl");
+    const zoneOption =
+      (account || dhl) && order?.shippingAddress
+        ? await zoneOptionFor(tx, order.shippingAddress.country)
+        : null;
+    // Gewichte (Verpackung, Standard) vom Anbieter der Versandart der Zone
+    const weightAccount = (dhlProductOf(zoneOption?.code) ? dhl : account) ?? dhl ?? account;
+    return {
+      order,
+      invoice: await getInvoiceForOrder(tx, id),
+      withdrawals: await listWithdrawals(tx, { orderId: id }),
+      missing: missingInvoiceFields(company ?? null),
+      account,
+      dhl,
+      labels: await listShippingLabels(tx, id),
+      weight: weightAccount && order?.ships ? await orderParcelWeight(tx, id, weightAccount) : 0,
+      zoneOption,
+    };
+  });
+  const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
+  if (!order) notFound();
+  const mayPay = allowed(context, "orders:pay");
+  const mayShip = allowed(context, "orders:ship");
+  const mayCancel = allowed(context, "orders:cancel");
+  // Versandetikett (P1): nur mit Sendcloud, für bezahlte bzw. versendete Bestellungen mit Versand
+  const labelCountry = order.shippingAddress?.country ?? "";
+  const showLabels =
+    mayShip &&
+    order.ships &&
+    !!order.shippingAddress &&
+    (order.status === "paid" || order.status === "shipped" || labels.length > 0);
+  const activeLabel = labels.find((l) => l.status === "created");
+  let labelOptions: { code: string; name: string }[] = [];
+  let labelError: string | null = null;
+  if (showLabels && !activeLabel && EU_COUNTRIES.has(labelCountry)) {
+    // DHL direkt (auch für Testbestellungen – die laufen in der DHL-Sandbox)
+    if (dhl)
+      labelOptions = dhlOptionsFor(order.test ? { ...dhl, sandbox: true } : dhl, labelCountry).map(
+        (o) => ({ code: o.code, name: o.name }),
+      );
+    if (account && !order.test) {
+      try {
+        labelOptions = labelOptions.concat(
+          (
+            await sendcloudFor(account).shippingOptions({
+              fromCountry: "DE",
+              toCountry: labelCountry,
+              weightGrams: weight,
+            })
+          ).map((o) => ({ code: o.code, name: `${o.carrier} – ${o.name}` })),
+        );
+      } catch (error) {
+        if (!(error instanceof SendcloudError)) throw error;
+        labelError = error.message;
+      }
+    }
+  }
+  const mollieRefund = order.paymentProvider === "mollie" && order.status === "paid";
+  const tracking = trackingUrl(order.carrier, order.trackingNumber);
+  const steps: [string, Date | null][] = [
+    ["Eingegangen", order.createdAt],
+    ["Bezahlt", order.paidAt],
+    [order.ships ? "Versendet" : "Erledigt", order.shippedAt],
+    // Zustellung meldet Sendcloud (P1 Schritt 3), nur wenn ein Etikett zugestellt ist
+    ...(labels.some((l) => l.deliveredAt)
+      ? [["Zugestellt", labels.find((l) => l.deliveredAt)!.deliveredAt] as [string, Date | null]]
+      : []),
+    ...(order.cancelledAt ? [["Storniert", order.cancelledAt] as [string, Date]] : []),
+  ];
+
+  return (
+    <>
+      <PageHeader title={`Bestellung ${order.number}`}>
+        <OrderBadges order={order} />
+      </PageHeader>
+      <p className="mb-6 text-sm text-muted">
+        {formatDate(order.createdAt)} ·{" "}
+        {PAYMENT_LABELS[order.paymentProvider] ?? order.paymentProvider}
+        {order.paymentRef ? ` (${order.paymentRef}, ${order.paymentStatus ?? "–"})` : null}
+        {" · "}
+        <a
+          href={`mailto:${order.email}?subject=Bestellung ${order.number}`}
+          className="hover:underline"
+        >
+          {order.email}
+        </a>
+        {order.phone ? ` · ${order.phone}` : null}
+        {order.customerId ? (
+          <>
+            {" · "}
+            <Link href={`/kunden/${order.customerId}`} className="hover:underline">
+              Kunde
+            </Link>
+          </>
+        ) : null}
+      </p>
+
+      {withdrawals.map((w) => (
+        <div
+          key={w.id}
+          role="status"
+          className="mb-4 rounded-card border border-warning/40 bg-warning/15 p-4 text-sm"
+        >
+          <p className="font-medium">
+            Widerruf eingegangen am {formatDate(w.receivedAt)} (über die Widerrufsfunktion)
+          </p>
+          <p className="text-muted">
+            {w.name} · {w.email} · „{w.contract}“{w.details ? ` · ${w.details}` : ""}
+          </p>
+          <p className="text-muted">
+            Bitte prüfen. Bei Rücksendung: erstatten (bei Mollie per Storno, solange nicht
+            versendet), Retouren mit Teilerstattung folgen später.
+          </p>
+        </div>
+      ))}
+      <div className="mb-4 grid gap-4 lg:grid-cols-3">
+        <Card className="space-y-3 p-4 text-sm">
+          <h2 className="font-medium">Ablauf</h2>
+          <ol className="space-y-2">
+            {steps.map(([label, at]) => (
+              <li key={label} className="flex justify-between gap-3">
+                <span className={at ? "" : "text-muted"}>{label}</span>
+                <span className="text-muted">{at ? formatDate(at) : "–"}</span>
+              </li>
+            ))}
+          </ol>
+          {order.carrier ? (
+            <p>
+              {CARRIERS[order.carrier as keyof typeof CARRIERS] ?? order.carrier}
+              {order.trackingNumber ? (
+                tracking ? (
+                  <>
+                    {" · "}
+                    <a
+                      href={tracking}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-brand hover:underline"
+                    >
+                      {order.trackingNumber}
+                    </a>
+                  </>
+                ) : (
+                  <span className="font-mono"> · {order.trackingNumber}</span>
+                )
+              ) : null}
+            </p>
+          ) : null}
+          {invoice ? (
+            <p>
+              <a
+                href={`/bestellungen/${order.id}/rechnung`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-brand hover:underline"
+              >
+                Rechnung {invoice.displayNumber} (PDF)
+              </a>
+            </p>
+          ) : order.status === "shipped" ? (
+            <div className="space-y-2">
+              <p className="text-muted">
+                Noch keine Rechnung.
+                {missing.length > 0 ? ` Im Firmenprofil fehlt: ${missing.join(", ")}.` : ""}
+              </p>
+              {mayShip || mayPay ? <CreateInvoiceForm id={order.id} /> : null}
+            </div>
+          ) : null}
+          {order.refundRef ? (
+            <p className="text-muted">Erstattet über Mollie ({order.refundRef})</p>
+          ) : null}
+        </Card>
+
+        {(mayPay || mayShip || mayCancel) &&
+        (order.status === "new" || order.status === "paid" || order.status === "shipped") ? (
+          <Card className="space-y-4 p-4 lg:col-span-2">
+            <h2 className="font-medium">Abwickeln</h2>
+            {mayPay && order.status === "new" && order.paymentProvider === "prepayment" ? (
+              <form action={markPaidAction} className="space-y-2">
+                <input type="hidden" name="id" value={order.id} />
+                <p className="text-sm text-muted">
+                  Vorkasse: Sobald {formatPrice(order.total)} mit „Bestellung {order.number}“
+                  eingegangen sind, als bezahlt markieren.
+                </p>
+                <ConfirmButton
+                  question={`Zahlungseingang für Bestellung ${order.number} bestätigen?`}
+                >
+                  Zahlung eingegangen
+                </ConfirmButton>
+              </form>
+            ) : null}
+            {order.status === "new" && order.paymentProvider !== "prepayment" ? (
+              <p className="text-sm text-muted">Die Zahlung ist noch nicht bestätigt.</p>
+            ) : null}
+            {mayShip && order.status === "paid" && missing.length > 0 ? (
+              <p className="rounded-control border border-warning/40 bg-warning/15 p-3 text-sm">
+                Beim Versand entsteht die Rechnung. Im{" "}
+                <Link href="/einstellungen/firma" className="font-medium underline">
+                  Firmenprofil
+                </Link>{" "}
+                fehlt dafür noch: {missing.join(", ")}. Versenden geht trotzdem – die Rechnung lässt
+                sich danach erstellen.
+              </p>
+            ) : null}
+            {mayShip && (order.status === "paid" || order.status === "shipped") ? (
+              <ShipForm
+                id={order.id}
+                carriers={Object.entries(CARRIERS)}
+                // Mit Etikett, aber noch nicht versendet: dessen Daten vorschlagen
+                carrier={
+                  order.carrier ??
+                  (activeLabel?.trackingNumber ? carrierFromCode(activeLabel.carrierCode) : null)
+                }
+                trackingNumber={order.trackingNumber ?? activeLabel?.trackingNumber ?? null}
+                shipped={order.status === "shipped"}
+              />
+            ) : null}
+            {mayCancel && order.status !== "shipped" ? (
+              <div className="border-t border-border pt-4">
+                <CancelForm
+                  id={order.id}
+                  question={
+                    mollieRefund
+                      ? `Bestellung ${order.number} stornieren? Mollie erstattet ${formatPrice(order.total)}, der Bestand wird zurückgebucht.`
+                      : order.status === "paid"
+                        ? `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht; den Betrag überweist du selbst zurück.`
+                        : `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht.`
+                  }
+                />
+              </div>
+            ) : null}
+            {order.status === "shipped" ? (
+              <p className="text-xs text-muted">Retouren und Teilerstattungen folgen später.</p>
+            ) : null}
+          </Card>
+        ) : null}
+      </div>
+
+      {showLabels ? (
+        <Card className="mb-4 space-y-3 p-4">
+          <h2 className="font-medium">Versandetikett</h2>
+          {labels.length > 0 ? (
+            <ul className="divide-y divide-border text-sm">
+              {labels.map((l) => (
+                <li key={l.id} className="space-y-2 py-2 first:pt-0">
+                  <p className={l.status === "cancelled" ? "text-muted line-through" : ""}>
+                    {l.optionName}
+                    {l.trackingNumber ? (
+                      <span className="font-mono"> · {l.trackingNumber}</span>
+                    ) : null}{" "}
+                    · {formatDate(l.createdAt)} · {(l.weight / 1000).toLocaleString("de-DE")} kg
+                  </p>
+                  {l.statusMessage && l.status === "created" ? (
+                    <p className="text-xs text-muted">
+                      {l.provider === "dhl" ? "DHL" : "Sendcloud"}: {l.statusMessage}
+                      {l.statusAt ? ` (${formatDate(l.statusAt)})` : ""}
+                    </p>
+                  ) : null}
+                  {l.status === "created" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={`/bestellungen/${order.id}/etikett/${l.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={buttonClass("secondary")}
+                      >
+                        <Printer aria-hidden className="size-4" />
+                        Etikett drucken (PDF)
+                      </a>
+                      <CancelLabelForm orderId={order.id} labelId={l.id} />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted">Storniert</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {!account && !dhl ? (
+            <p className="text-sm text-muted">
+              Etiketten direkt aus der Bestellung:{" "}
+              <Link href="/einstellungen/versand" className="font-medium text-brand underline">
+                Sendcloud oder DHL unter Einstellungen → Versand verbinden
+              </Link>
+              .
+            </p>
+          ) : activeLabel ? null : !EU_COUNTRIES.has(labelCountry) ? (
+            <p className="text-sm text-muted">
+              Lieferung außerhalb der EU: Das Etikett braucht Zolldaten – bitte direkt beim
+              Versanddienst erstellen und die Sendungsnummer unter „Abwickeln“ eintragen.
+            </p>
+          ) : labelError && labelOptions.length === 0 ? (
+            <Alert tone="danger">{labelError}</Alert>
+          ) : order.status === "paid" || order.status === "shipped" ? (
+            <CreateLabelForm
+              orderId={order.id}
+              options={labelOptions}
+              defaultCode={
+                zoneOption && labelOptions.some((o) => o.code === zoneOption.code)
+                  ? zoneOption.code
+                  : null
+              }
+              weight={weight}
+              paid={order.status === "paid"}
+              test={order.test}
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="self-start overflow-hidden p-0 md:p-0 lg:col-span-2">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-muted">
+              <tr>
+                <th className="px-4 py-2 font-medium">Artikel</th>
+                <th className="px-4 py-2 text-right font-medium">Menge</th>
+                <th className="px-4 py-2 text-right font-medium">Summe</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {order.items.map((item) => (
+                <tr key={item.id}>
+                  <td className="px-4 py-3">
+                    <p className="font-medium">{item.title}</p>
+                    {item.subscriptionTerms ? (
+                      <p className="text-xs font-medium text-brand">
+                        Im Abo „{item.subscriptionTerms.name}“:{" "}
+                        {describeSchedule(item.subscriptionTerms)}
+                      </p>
+                    ) : null}
+                    {item.subscriptionTerms?.fixed && !order.subscriptionContractId ? (
+                      <p className="text-xs font-medium text-warning-text">
+                        Feste Termine: erste Lieferung zum{" "}
+                        {formatDeliveryDate(
+                          firstFixedDelivery(
+                            order.paidAt ?? order.createdAt,
+                            item.subscriptionTerms.fixed,
+                          ),
+                        )}{" "}
+                        – nicht früher versenden
+                      </p>
+                    ) : null}
+                    <p className="text-xs text-muted">
+                      {[item.label, item.sku, `${formatPrice(item.unitPrice)} · ${item.taxRate} %`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">{item.quantity}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {formatPrice(item.lineTotal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="border-t border-border text-sm">
+              <tr>
+                <td className="px-4 pt-3" colSpan={2}>
+                  Zwischensumme
+                </td>
+                <td className="px-4 pt-3 text-right tabular-nums">{formatPrice(order.subtotal)}</td>
+              </tr>
+              {order.discount > 0 ? (
+                <tr>
+                  <td className="px-4 pt-1" colSpan={2}>
+                    Rabattcode {order.discountCode}
+                  </td>
+                  <td className="px-4 pt-1 text-right tabular-nums">
+                    {formatPrice(-order.discount)}
+                  </td>
+                </tr>
+              ) : null}
+              <tr>
+                <td className="px-4 pt-1" colSpan={2}>
+                  Versand ({order.shippingZone})
+                  {order.discountCode && order.discount === 0
+                    ? ` – kostenlos mit Code ${order.discountCode}`
+                    : ""}
+                </td>
+                <td className="px-4 pt-1 text-right tabular-nums">
+                  {formatPrice(order.shippingCost)}
+                </td>
+              </tr>
+              <tr className="font-semibold">
+                <td className="px-4 pt-1" colSpan={2}>
+                  Gesamt
+                </td>
+                <td className="px-4 pt-1 text-right tabular-nums">{formatPrice(order.total)}</td>
+              </tr>
+              {Object.entries(order.taxes).map(([rate, amount]) => (
+                <tr key={rate} className="text-xs text-muted">
+                  <td className="px-4 pt-1" colSpan={2}>
+                    enthaltene MwSt. {rate} %
+                  </td>
+                  <td className="px-4 pt-1 text-right tabular-nums">{formatPrice(amount)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="px-4 pb-3 text-xs text-muted" colSpan={3}>
+                  {order.smallBusiness ? "Kleinunternehmer nach § 19 UStG" : ""}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </Card>
+        <div className="space-y-4">
+          <AddressCard title="Lieferadresse" address={order.shippingAddress} />
+          <AddressCard title="Rechnungsadresse" address={order.billingAddress} />
+          {order.giftInfo ? (
+            <Card className="space-y-1 p-4 text-sm">
+              <h2 className="font-medium">Geschenk</h2>
+              <p className="text-muted">
+                Von {order.giftInfo.from}. Bitte keine Rechnung und keine Preise ins Paket.
+              </p>
+              {order.giftInfo.message ? (
+                <p className="whitespace-pre-line">Gruß fürs Paket: „{order.giftInfo.message}“</p>
+              ) : null}
+            </Card>
+          ) : null}
+          {order.note ? (
+            <Card className="space-y-1 p-4 text-sm">
+              <h2 className="font-medium">Anmerkung</h2>
+              <p className="whitespace-pre-line text-muted">{order.note}</p>
+            </Card>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

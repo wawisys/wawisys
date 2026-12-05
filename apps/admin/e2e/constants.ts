@@ -1,0 +1,64 @@
+import path from "node:path";
+
+/* Gemeinsame Werte der Browsertests (Verwaltung auf 3100, Shop im Pfad-Modus auf 3101) */
+
+export const ADMIN = "http://localhost:3100";
+export const SHOP = "http://localhost:3101/s/demo";
+/** Mailpit-API: lokal kommen alle Mails per SMTP an localhost:1027, die API liegt auf 8027 */
+export const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8027";
+
+export const E2E_PASSWORD = "e2e-passwort-123";
+
+export interface E2eProduct {
+  slug: string;
+  title: string;
+  sku: string;
+  price: number;
+  stock: number;
+  /** Abo-Plan der Demo-Daten, den der Artikel bekommt */
+  plan?: string;
+  membersOnly?: boolean;
+}
+
+/** Testartikel im Demo-Shop (auch im Abo „Jeden Monat“), legt global-setup.ts an */
+export const E2E_PRODUCT = {
+  slug: "e2e-testartikel",
+  title: "E2E Testartikel",
+  sku: "E2E-TEST-1",
+  price: 2000,
+  stock: 100,
+  plan: "Jeden Monat",
+} as const satisfies E2eProduct;
+
+/** Artikel nur für Mitglieder des Plans „Club monatlich“ (15 % Mitgliederrabatt) */
+export const E2E_MEMBER_PRODUCT = {
+  slug: "e2e-mitgliederartikel",
+  title: "E2E Mitgliederartikel",
+  sku: "E2E-MITGLIED-1",
+  price: 2000,
+  stock: 10,
+  membersOnly: true,
+} as const satisfies E2eProduct;
+
+/** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
+export const OPERATOR = {
+  email: "e2e-betreiber@wawisys.test",
+  name: "E2E Betreiber",
+  company: "E2E Betrieb GmbH",
+  slug: "e2e-betrieb",
+} as const;
+
+/** Firma, die der Betreiber sperrt und wieder entsperrt */
+export const TESTFIRMA = {
+  email: "e2e-testfirma@wawisys.test",
+  name: "E2E Testfirma",
+  company: "E2E Testfirma GmbH",
+  slug: "e2e-testfirma",
+} as const;
+
+export const AUTH_DIR = path.join(import.meta.dirname, ".auth");
+export const STATE = {
+  demo: path.join(AUTH_DIR, "demo.json"),
+  operator: path.join(AUTH_DIR, "betreiber.json"),
+  testfirma: path.join(AUTH_DIR, "testfirma.json"),
+} as const;

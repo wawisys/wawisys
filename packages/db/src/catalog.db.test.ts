@@ -1,0 +1,263 @@
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, withTenant } from "./client.js";
+import {
+  createCategory,
+  deleteCategory,
+  getProduct,
+  listProducts,
+  saveProduct,
+  type ProductInput,
+} from "./queries/catalog.js";
+import {
+  addProductImage,
+  deleteProductImage,
+  listProductImages,
+  reorderProductImages,
+  updateProductImage,
+} from "./queries/images.js";
+import { createTenant } from "./queries/tenants.js";
+import { products, tenants, user, variants } from "./schema/index.js";
+
+/* Artikel und Varianten gegen wawisys_test, als App-Rolle (wie rls.db.test.ts). */
+const OWNER_URL =
+  process.env.TEST_MIGRATION_DATABASE_URL ??
+  "postgres://wawisys_owner:wawisys_owner@localhost:5462/wawisys_test";
+const APP_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://wawisys_app:wawisys_app@localhost:5462/wawisys_test";
+
+const owner = createDb(OWNER_URL, { max: 1 });
+const app = createDb(APP_URL, { max: 4 });
+const run = randomUUID().slice(0, 8);
+let tenantA = "";
+let tenantB = "";
+const users: string[] = [];
+
+async function makeTenant(label: string): Promise<string> {
+  const id = randomUUID();
+  users.push(id);
+  await app.insert(user).values({ id, name: label, email: `${label}-${run}@wawisys.test` });
+  return createTenant(app, { ownerUserId: id, companyName: label, slug: `${label}-${run}` });
+}
+
+const shirt = (overrides: Partial<ProductInput> = {}): ProductInput => ({
+  title: "Merino-Shirt",
+  description: "",
+  categoryId: null,
+  active: true,
+  options: [{ name: "Größe", values: ["S", "M"] }],
+  variants: [
+    { optionValues: { Größe: "S" }, sku: "SHIRT-S", ean: null, priceGross: 4990, taxRate: 19 },
+    { optionValues: { Größe: "M" }, sku: "SHIRT-M", ean: null, priceGross: 4990, taxRate: 19 },
+  ],
+  ...overrides,
+});
+
+beforeAll(async () => {
+  const migrationsFolder = path.join(path.dirname(fileURLToPath(import.meta.url)), "../drizzle");
+  await migrate(owner, { migrationsFolder });
+  tenantA = await makeTenant("kat-a");
+  tenantB = await makeTenant("kat-b");
+});
+
+afterAll(async () => {
+  await owner.delete(tenants).where(sql`${tenants.id} in (${tenantA}, ${tenantB})`);
+  for (const id of users) await owner.delete(user).where(eq(user.id, id));
+  await owner.$client.end();
+  await app.$client.end();
+});
+
+describe("Artikel", () => {
+  it("legt Artikel mit Varianten an und findet sie wieder", async () => {
+    const id = await withTenant(app, tenantA, (tx) => saveProduct(tx, tenantA, shirt()));
+    const product = await withTenant(app, tenantA, (tx) => getProduct(tx, id));
+    expect(product?.slug).toBe("merino-shirt");
+    expect(product?.variants.map((v) => v.sku)).toEqual(["SHIRT-S", "SHIRT-M"]);
+  });
+
+  it("vergibt beim gleichen Titel einen neuen Slug", async () => {
+    const id = await withTenant(app, tenantA, (tx) =>
+      saveProduct(tx, tenantA, shirt({ variants: [{ ...shirt().variants[0]!, sku: "ZWEI" }] })),
+    );
+    const product = await withTenant(app, tenantA, (tx) => getProduct(tx, id));
+    expect(product?.slug).toBe("merino-shirt-2");
+  });
+
+  it("SKU ist pro Tenant eindeutig, aber zwischen Tenants frei", async () => {
+    await expect(
+      withTenant(app, tenantA, (tx) => saveProduct(tx, tenantA, shirt({ title: "Doppelt" }))),
+    ).rejects.toThrow();
+    const id = await withTenant(app, tenantB, (tx) => saveProduct(tx, tenantB, shirt()));
+    expect(id).toBeTruthy();
+  });
+
+  it("aktualisiert, tauscht SKUs und löscht entfernte Varianten", async () => {
+    const id = await withTenant(app, tenantB, (tx) =>
+      saveProduct(
+        tx,
+        tenantB,
+        shirt({
+          title: "Tausch",
+          variants: [
+            { optionValues: { Größe: "S" }, sku: "T-1", ean: null, priceGross: 100, taxRate: 19 },
+            { optionValues: { Größe: "M" }, sku: "T-2", ean: null, priceGross: 200, taxRate: 19 },
+          ],
+        }),
+      ),
+    );
+    const before = (await withTenant(app, tenantB, (tx) => getProduct(tx, id)))!;
+    const [s, m] = before.variants;
+    await withTenant(app, tenantB, (tx) =>
+      saveProduct(tx, tenantB, {
+        ...shirt({ title: "Tausch" }),
+        id,
+        variants: [
+          {
+            id: s!.id,
+            optionValues: { Größe: "S" },
+            sku: "T-2",
+            ean: "4006381333931",
+            priceGross: 150,
+            taxRate: 7,
+          },
+        ],
+      }),
+    );
+    const after = (await withTenant(app, tenantB, (tx) => getProduct(tx, id)))!;
+    expect(after.variants).toHaveLength(1);
+    expect(after.variants[0]).toMatchObject({ id: s!.id, sku: "T-2", priceGross: 150, taxRate: 7 });
+    expect(after.variants.some((v) => v.id === m!.id)).toBe(false);
+  });
+
+  it("Tenant A sieht und ändert keine Artikel von B", async () => {
+    const listA = await withTenant(app, tenantA, (tx) => listProducts(tx));
+    const listB = await withTenant(app, tenantB, (tx) => listProducts(tx));
+    const idsA = new Set(listA.map((p) => p.id));
+    expect(listB.some((p) => idsA.has(p.id))).toBe(false);
+    const foreign = listB[0]!;
+    expect(await withTenant(app, tenantA, (tx) => getProduct(tx, foreign.id))).toBeNull();
+    await expect(
+      withTenant(app, tenantA, (tx) => saveProduct(tx, tenantA, { ...shirt(), id: foreign.id })),
+    ).rejects.toThrow("Artikel nicht gefunden");
+  });
+
+  it("eine Variante kann nicht an den Artikel eines anderen Tenants gehängt werden", async () => {
+    const [foreign] = await withTenant(app, tenantB, (tx) => tx.select().from(products).limit(1));
+    await expect(
+      withTenant(app, tenantA, (tx) =>
+        tx.insert(variants).values({
+          tenantId: tenantA,
+          productId: foreign!.id,
+          sku: "FREMD",
+          priceGross: 1,
+          taxRate: 19,
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("sucht in Titel, SKU und EAN", async () => {
+    const byTitle = await withTenant(app, tenantB, (tx) => listProducts(tx, { q: "tausch" }));
+    const byEan = await withTenant(app, tenantB, (tx) => listProducts(tx, { q: "40063813" }));
+    const bySku = await withTenant(app, tenantB, (tx) => listProducts(tx, { q: "shirt-m" }));
+    expect(byTitle.map((p) => p.title)).toEqual(["Tausch"]);
+    expect(byEan.map((p) => p.title)).toEqual(["Tausch"]);
+    expect(bySku.map((p) => p.title)).toEqual(["Merino-Shirt"]);
+    // % ist kein Platzhalter
+    expect(await withTenant(app, tenantB, (tx) => listProducts(tx, { q: "%" }))).toEqual([]);
+  });
+
+  it("gelöschte Kategorie lässt Artikel ohne Kategorie zurück", async () => {
+    const id = await withTenant(app, tenantA, async (tx) => {
+      const category = await createCategory(tx, tenantA, "Oberteile");
+      const productId = await saveProduct(
+        tx,
+        tenantA,
+        shirt({
+          title: "Mit Kategorie",
+          categoryId: category.id,
+          variants: [{ optionValues: {}, sku: "KAT-1", ean: null, priceGross: 1, taxRate: 19 }],
+          options: [],
+        }),
+      );
+      const filtered = await listProducts(tx, { categoryId: category.id });
+      expect(filtered.map((p) => p.categoryName)).toEqual(["Oberteile"]);
+      await deleteCategory(tx, category.id);
+      return productId;
+    });
+    const product = await withTenant(app, tenantA, (tx) => getProduct(tx, id));
+    expect(product?.categoryId).toBeNull();
+    expect(product?.tenantId).toBe(tenantA);
+  });
+});
+
+describe("Produktbilder", () => {
+  const img = (productId: string, name: string) => ({
+    productId,
+    basePath: `tenants/x/products/${productId}/${name}`,
+    widths: [320, 640],
+    width: 800,
+    height: 800,
+  });
+
+  it("hängt an, sortiert, ordnet Varianten zu und bleibt beim Löschen der Variante", async () => {
+    await withTenant(app, tenantA, async (tx) => {
+      const productId = await saveProduct(
+        tx,
+        tenantA,
+        shirt({
+          title: "Mit Bildern",
+          variants: [
+            { optionValues: { Größe: "S" }, sku: "BILD-S", ean: null, priceGross: 1, taxRate: 19 },
+            { optionValues: { Größe: "M" }, sku: "BILD-M", ean: null, priceGross: 1, taxRate: 19 },
+          ],
+        }),
+      );
+      const a = await addProductImage(tx, tenantA, img(productId, "a"));
+      const b = await addProductImage(tx, tenantA, img(productId, "b"));
+      expect([a.position, b.position]).toEqual([0, 1]);
+      await reorderProductImages(tx, productId, [b.id, a.id]);
+      expect((await listProductImages(tx, productId)).map((i) => i.id)).toEqual([b.id, a.id]);
+
+      const product = (await getProduct(tx, productId))!;
+      const variantM = product.variants.find((v) => v.sku === "BILD-M")!;
+      await updateProductImage(tx, a.id, { variantId: variantM.id, alt: "Grün, Größe M" });
+      // Variante M fällt weg → Bild bleibt, nur ohne Variante
+      await saveProduct(tx, tenantA, {
+        ...shirt({ title: "Mit Bildern" }),
+        id: productId,
+        options: [{ name: "Größe", values: ["S"] }],
+        variants: [{ ...product.variants[0]!, ean: null }],
+      });
+      const after = await listProductImages(tx, productId);
+      expect(after.find((i) => i.id === a.id)).toMatchObject({
+        variantId: null,
+        alt: "Grün, Größe M",
+      });
+
+      expect((await deleteProductImage(tx, b.id))?.basePath).toContain("/b");
+      expect(await listProductImages(tx, productId)).toHaveLength(1);
+    });
+  });
+
+  it("Bilder sind pro Tenant getrennt, Varianten anderer Tenants nicht zuordenbar", async () => {
+    const [foreignVariant] = await withTenant(app, tenantB, (tx) =>
+      tx.select().from(variants).limit(1),
+    );
+    await expect(
+      withTenant(app, tenantA, async (tx) => {
+        const [own] = await tx.select().from(products).limit(1);
+        const image = await addProductImage(tx, tenantA, img(own!.id, "c"));
+        await updateProductImage(tx, image.id, { variantId: foreignVariant!.id });
+      }),
+    ).rejects.toThrow();
+    const seenByB = await withTenant(app, tenantB, (tx) => tx.select().from(products));
+    for (const p of seenByB) {
+      expect(await withTenant(app, tenantB, (tx) => listProductImages(tx, p.id))).toEqual([]);
+    }
+  });
+});

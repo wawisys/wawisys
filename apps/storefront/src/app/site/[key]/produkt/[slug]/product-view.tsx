@@ -1,0 +1,566 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { formatPrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
+import {
+  describeDiscount,
+  prepaidPrice,
+  priceForDelivery,
+  subscriptionFacts,
+  type PlanTerms,
+} from "@wawisys/db/subscriptions";
+import { pickWidth, srcSet } from "@wawisys/media/srcset";
+import type { ProductLayout } from "@wawisys/db/theme";
+import { formatRating } from "@wawisys/db/reviews";
+import { cx } from "@/lib/cx";
+import { Stars } from "@/components/reviews/stars";
+import { useCart } from "@/components/cart";
+import { dispatchCommerceEvent } from "@wawisys/consent";
+import { addToCartAction } from "../../cart-actions";
+
+interface Variant {
+  id: string;
+  sku: string;
+  optionValues: OptionValues;
+  priceGross: number;
+  stock: number;
+}
+interface Image {
+  id: string;
+  basePath: string;
+  widths: number[];
+  alt: string;
+  width: number;
+  height: number;
+  variantId: string | null;
+}
+
+/** Abo-Plan für das Widget (Sprint S2) */
+interface Plan {
+  id: string;
+  /** „Alle 4 Wochen · 10 %“ */
+  label: string;
+  /** Varianten, für die der Plan gilt; null = alle */
+  variantIds: string[] | null;
+  terms: PlanTerms;
+}
+
+/** Abo-Box (S7): Auswahl zum Selbstzusammenstellen bzw. Inhalt des Monats */
+export type ProductBox =
+  | {
+      kind: "pick";
+      count: number;
+      options: { variantId: string; title: string; price: number; stock: number }[];
+    }
+  | { kind: "curated"; month: string; items: { title: string; quantity: number }[] };
+
+interface Props {
+  title: string;
+  options: ProductOption[];
+  variants: Variant[];
+  images: Image[];
+  taxNote: string;
+  /** Aus dem Design (Phase G): Bild neben Text oder Galerie über die volle Breite */
+  layout?: ProductLayout;
+  plans?: Plan[];
+  /** Artikel gibt es nur im Abo – Einmalkauf ausgeblendet */
+  subscriptionOnly?: boolean;
+  /** Pfad-Präfix des Shops (lokal /site/…), für „Jetzt abonnieren“ → Kasse */
+  base?: string;
+  box?: ProductBox | null;
+  /** Bewertungen (Phase R1); null = im Shop aus */
+  rating?: { average: number | null; count: number } | null;
+}
+
+const LOW_STOCK = 3;
+
+/** Breite eines Bilds der Galerie – bei „Galerie oben“ sind am Rechner zwei zu sehen */
+const slideWidth = (el: HTMLElement) =>
+  (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth;
+
+/** Galerie, Varianten-Chips und Kaufleiste – die einzigen interaktiven Teile der Produktseite. */
+export function ProductView({
+  title,
+  options,
+  variants,
+  images,
+  taxNote,
+  layout = "seite",
+  plans = [],
+  subscriptionOnly = false,
+  base = "",
+  box = null,
+  rating = null,
+}: Props) {
+  // Abo-Box (S7): gewählte Mengen je Variante
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const picked = Object.values(picks).reduce((sum, n) => sum + n, 0);
+  const pickIncomplete = box?.kind === "pick" && picked !== box.count;
+  const pick = (variantId: string, delta: number) =>
+    setPicks((current) => ({
+      ...current,
+      [variantId]: Math.max(0, (current[variantId] ?? 0) + delta),
+    }));
+  const wide = layout === "galerie";
+  // Start: erste verfügbare Variante, sonst die erste
+  const initial = variants.find((v) => v.stock > 0) ?? variants[0]!;
+  const [selected, setSelected] = useState<OptionValues>(initial.optionValues);
+  const gallery = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(0);
+
+  const variant = useMemo(
+    () =>
+      variants.find((v) => options.every((o) => v.optionValues[o.name] === selected[o.name])) ??
+      null,
+    [variants, options, selected],
+  );
+
+  /** Gibt es eine Variante mit diesem Wert und den übrigen gewählten Werten? */
+  function lookup(name: string, value: string) {
+    return variants.find(
+      (v) =>
+        v.optionValues[name] === value &&
+        options.every((o) => o.name === name || v.optionValues[o.name] === selected[o.name]),
+    );
+  }
+
+  function choose(name: string, value: string) {
+    const next = { ...selected, [name]: value };
+    // Nicht angebotene Kombination: andere Werte an die erste passende Variante angleichen
+    const exact = variants.find((v) =>
+      options.every((o) => v.optionValues[o.name] === next[o.name]),
+    );
+    const target = exact ?? variants.find((v) => v.optionValues[name] === value);
+    setSelected(target ? target.optionValues : next);
+    const index = images.findIndex((i) => i.variantId && i.variantId === target?.id);
+    if (index >= 0) scrollTo(index);
+  }
+
+  function scrollTo(index: number) {
+    const el = gallery.current;
+    if (!el) return;
+    el.scrollTo({ left: index * slideWidth(el), behavior: "smooth" });
+  }
+
+  // Abo: Pläne der gewählten Variante; „im Abo“ gemerkt, auch wenn die Variante wechselt
+  const variantPlans = plans.filter(
+    (p) => !variant || p.variantIds === null || p.variantIds.includes(variant.id),
+  );
+  const [subscribe, setSubscribe] = useState(subscriptionOnly);
+  const [planId, setPlanId] = useState(plans[0]?.id ?? null);
+  const plan = variantPlans.find((p) => p.id === planId) ?? variantPlans[0] ?? null;
+  const inSubscription = Boolean(plan) && (subscribe || subscriptionOnly);
+  const noPlanForVariant = subscriptionOnly && !plan;
+  const price = variant
+    ? inSubscription
+      ? prepaidPrice(variant.priceGross, plan!.terms, 1)
+      : variant.priceGross
+    : null;
+
+  const soldOut = !variant || variant.stock <= 0;
+  const cart = useCart();
+  const router = useRouter();
+  const [adding, startAdding] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+
+  /** In den Korb; `checkout` = „Jetzt abonnieren“ direkt zur Kasse */
+  function add(checkout = false) {
+    if (!variant || soldOut || noPlanForVariant) return;
+    if (pickIncomplete) return setMessage(`Bitte genau ${box.count} Artikel für deine Box wählen.`);
+    setMessage(null);
+    startAdding(async () => {
+      const result = await addToCartAction(
+        variant.id,
+        1,
+        inSubscription ? plan!.id : null,
+        checkout,
+        box?.kind === "pick"
+          ? Object.entries(picks)
+              .filter(([, n]) => n > 0)
+              .map(([variantId, quantity]) => ({ variantId, quantity }))
+          : null,
+      );
+      if (!result.ok) return setMessage(result.error);
+      // In den Warenkorb (K3) – geht nur mit Einwilligung an die Dienste
+      dispatchCommerceEvent({
+        name: "add_to_cart",
+        currency: "EUR",
+        items: [{ id: variant.sku, name: title, price: price ?? variant.priceGross, quantity: 1 }],
+      });
+      if (result.clamped) setMessage(`Mehr als ${variant.stock} haben wir leider nicht auf Lager.`);
+      if (checkout && !result.clamped) return router.push(`${base}/kasse`);
+      router.refresh();
+      cart.open();
+    });
+  }
+
+  return (
+    <div className={wide ? "space-y-8" : "grid gap-8 md:grid-cols-2 md:gap-12"}>
+      <div className="space-y-3">
+        <div
+          ref={gallery}
+          className={cx(
+            "snap-gallery flex overflow-x-auto rounded-card bg-surface-2",
+            // Galerie: am Rechner zwei Bilder nebeneinander über die volle Breite – erst ab zwei
+            // Bildern, sonst mittig in normaler Größe (ein Bild quer zu beschneiden wirkt leer)
+            wide && images.length > 1
+              ? "aspect-[4/5] md:aspect-[16/9] md:[&>*]:w-1/2"
+              : wide
+                ? "aspect-[4/5] md:mx-auto md:max-w-xl"
+                : "aspect-[4/5]",
+          )}
+          onScroll={(e) =>
+            setSlide(Math.round(e.currentTarget.scrollLeft / slideWidth(e.currentTarget)))
+          }
+          aria-label={`Bilder von ${title}`}
+        >
+          {images.length === 0 ? <div className="w-full shrink-0" /> : null}
+          {images.map((image, i) => (
+            <picture key={image.id} className="w-full shrink-0">
+              <source
+                type="image/avif"
+                srcSet={srcSet(image, "avif")}
+                sizes="(min-width: 768px) 50vw, 100vw"
+              />
+              {}
+              <img
+                src={`/media/${image.basePath}-${pickWidth(image, 960)}.webp`}
+                srcSet={srcSet(image, "webp")}
+                sizes="(min-width: 768px) 50vw, 100vw"
+                alt={image.alt || title}
+                width={image.width}
+                height={image.height}
+                loading={i === 0 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : "auto"}
+                className="size-full object-cover"
+              />
+            </picture>
+          ))}
+        </div>
+        {images.length > 1 ? (
+          <div className="flex justify-center gap-2" role="tablist" aria-label="Bild wählen">
+            {images.map((image, i) => (
+              <button
+                key={image.id}
+                type="button"
+                role="tab"
+                aria-selected={slide === i}
+                aria-label={`Bild ${i + 1}`}
+                onClick={() => scrollTo(i)}
+                className="flex size-6 items-center justify-center"
+              >
+                <span
+                  className={cx("block size-2 rounded-full", slide === i ? "bg-text" : "bg-border")}
+                />
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className={cx("space-y-6", wide && "mx-auto max-w-2xl")}>
+        <div className="space-y-2">
+          <h1
+            data-wws="produkt-titel"
+            className="font-display text-3xl font-semibold leading-tight tracking-tight"
+          >
+            {title}
+          </h1>
+          {rating ? (
+            <a
+              href="#bewertungen"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-text"
+            >
+              {rating.count > 0 && rating.average !== null ? (
+                <>
+                  <Stars value={rating.average} />
+                  <span className="tabular-nums">
+                    {formatRating(rating.average)} ·{" "}
+                    {rating.count === 1 ? "1 Bewertung" : `${rating.count} Bewertungen`}
+                  </span>
+                </>
+              ) : (
+                "Noch keine Bewertungen – schreib die erste"
+              )}
+            </a>
+          ) : null}
+          <p className="text-2xl font-semibold tabular-nums text-brand">
+            {price !== null ? formatPrice(price) : "–"}
+            {inSubscription && variant && price !== variant.priceGross ? (
+              <s className="ml-2 text-base font-normal text-muted">
+                {formatPrice(variant.priceGross)}
+              </s>
+            ) : null}
+          </p>
+          <p className="text-xs text-muted">{taxNote}</p>
+        </div>
+
+        {options.map((option) => (
+          <fieldset key={option.name} className="space-y-2">
+            <legend className="text-sm">
+              <span className="font-medium">{option.name}:</span> {selected[option.name]}
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {option.values.map((value) => {
+                const match = lookup(option.name, value);
+                const offered = variants.some((v) => v.optionValues[option.name] === value);
+                const empty = match ? match.stock <= 0 : false;
+                const active = selected[option.name] === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!offered}
+                    onClick={() => choose(option.name, value)}
+                    className={cx(
+                      "min-h-11 min-w-11 rounded-button border px-4 text-sm transition",
+                      active ? "border-brand bg-brand" : "border-border hover:border-text",
+                      // Genau eine Textfarbe je Zustand (ohne tailwind-merge)
+                      active
+                        ? empty || !match
+                          ? "text-brand-contrast/80"
+                          : "text-brand-contrast"
+                        : (empty || !match) && "text-muted",
+                      (empty || !match) && "line-through decoration-1",
+                      !offered && "opacity-40",
+                    )}
+                  >
+                    {value}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+
+        {variant && variantPlans.length > 0 ? (
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">Kaufart</legend>
+            {subscriptionOnly ? null : (
+              <label
+                className={cx(
+                  "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border px-4 py-3 text-sm",
+                  !inSubscription ? "border-brand" : "border-border",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="kaufart"
+                  checked={!inSubscription}
+                  onChange={() => setSubscribe(false)}
+                  className="size-5 accent-brand"
+                />
+                <span className="flex-1">Einmalkauf</span>
+                <span className="tabular-nums">{formatPrice(variant.priceGross)}</span>
+              </label>
+            )}
+            <div
+              className={cx(
+                "space-y-3 rounded-control border px-4 py-3 text-sm",
+                inSubscription ? "border-brand" : "border-border",
+              )}
+            >
+              <label className="flex min-h-6 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="kaufart"
+                  checked={inSubscription}
+                  onChange={() => setSubscribe(true)}
+                  className="size-5 accent-brand"
+                />
+                <span className="flex-1 font-medium">
+                  Im Abo
+                  {plan?.terms.prepaid ? (
+                    <span className="text-brand">
+                      {" – "}
+                      {plan.terms.prepaid.deliveries} Lieferungen vorab
+                    </span>
+                  ) : plan?.terms.trial ? (
+                    <span className="text-brand">
+                      {" – "}
+                      {plan.terms.trial.days} Tage{" "}
+                      {plan.terms.trial.percent === 100
+                        ? "gratis testen"
+                        : `${plan.terms.trial.percent} % günstiger testen`}
+                    </span>
+                  ) : plan && plan.terms.discount.type !== "none" ? (
+                    <span className="text-brand">
+                      {" – "}
+                      {plan.terms.discount.type === "percent"
+                        ? `spare ${plan.terms.discount.value} %`
+                        : describeDiscount(plan.terms.discount)}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-right tabular-nums">
+                  {plan ? formatPrice(prepaidPrice(variant.priceGross, plan.terms, 1)) : ""}
+                  {/* Prepaid (S7): Gesamtpreis vorn, je Lieferung darunter */}
+                  {plan?.terms.prepaid ? (
+                    <span className="block text-xs text-muted">
+                      {plan.terms.prepaid.deliveries} ×{" "}
+                      {formatPrice(
+                        Math.round(
+                          prepaidPrice(variant.priceGross, plan.terms, 1) /
+                            plan.terms.prepaid.deliveries,
+                        ),
+                      )}
+                    </span>
+                  ) : null}
+                  {/* Probezeit (S7): der Preis danach gehört gleich daneben (PAngV) */}
+                  {plan?.terms.trial ? (
+                    <span className="block text-xs text-muted">
+                      danach {formatPrice(priceForDelivery(variant.priceGross, plan.terms, 2))}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+              {inSubscription && plan ? (
+                <>
+                  {variantPlans.length > 1 ? (
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Intervall">
+                      {variantPlans.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={p.id === plan.id}
+                          onClick={() => setPlanId(p.id)}
+                          className={cx(
+                            "min-h-11 rounded-button border px-3 text-sm",
+                            p.id === plan.id
+                              ? "border-brand bg-brand text-brand-contrast"
+                              : "border-border hover:border-text",
+                          )}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted">{plan.label}</p>
+                  )}
+                  <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted">
+                    {subscriptionFacts(
+                      plan.terms,
+                      [{ listPrice: variant.priceGross, quantity: 1 }],
+                      new Date(),
+                    ).map((fact) => (
+                      <li key={fact}>{fact}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {box?.kind === "pick" ? (
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">
+              Deine Box: {picked} von {box.count} gewählt
+            </legend>
+            <ul className="divide-y divide-border rounded-control border border-border">
+              {box.options.map((o) => {
+                const n = picks[o.variantId] ?? 0;
+                return (
+                  <li key={o.variantId} className="flex items-center gap-2 px-3 py-1 text-sm">
+                    <span className="min-w-0 flex-1">
+                      {o.title}
+                      {o.stock <= 0 ? <span className="text-muted"> · ausverkauft</span> : null}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`${o.title} weniger`}
+                      disabled={n === 0}
+                      onClick={() => pick(o.variantId, -1)}
+                      className="inline-flex size-11 items-center justify-center rounded-button border border-border disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center tabular-nums" aria-live="polite">
+                      {n}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`${o.title} mehr`}
+                      disabled={picked >= box.count || n >= o.stock}
+                      onClick={() => pick(o.variantId, 1)}
+                      className="inline-flex size-11 items-center justify-center rounded-button border border-border disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        ) : box?.kind === "curated" ? (
+          <p className="rounded-control border border-border px-4 py-3 text-sm">
+            <span className="font-medium">In der Box im {box.month}:</span>{" "}
+            {box.items.length > 0
+              ? box.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")
+              : "steht noch nicht fest"}
+          </p>
+        ) : null}
+
+        {message ? (
+          <p className="text-sm font-medium text-danger" role="alert">
+            {message}
+          </p>
+        ) : null}
+        <p className="text-sm" aria-live="polite">
+          {soldOut ? (
+            <span className="text-danger">Diese Variante ist leider ausverkauft.</span>
+          ) : variant.stock <= LOW_STOCK ? (
+            <span className="font-medium text-[oklch(55%_0.15_60)]">
+              Nur noch {variant.stock} auf Lager
+            </span>
+          ) : (
+            <span className="text-success">Auf Lager, Lieferzeit 1–3 Werktage</span>
+          )}
+        </p>
+
+        {/* Kaufleiste: am Handy unten fixiert, ab md im Fluss */}
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+          <div className="mx-auto flex max-w-6xl items-center gap-3">
+            {inSubscription ? null : (
+              <span className="text-lg font-semibold tabular-nums md:hidden">
+                {price !== null ? formatPrice(price) : ""}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={soldOut || adding || noPlanForVariant}
+              onClick={() => add()}
+              data-wws="kaufen-knopf"
+              className={cx(
+                "min-h-12 flex-1 rounded-button px-4 font-medium disabled:opacity-60",
+                inSubscription ? "border border-border bg-surface" : "shop-button px-6",
+              )}
+            >
+              {soldOut
+                ? "Ausverkauft"
+                : noPlanForVariant
+                  ? "Nicht im Abo erhältlich"
+                  : adding
+                    ? "Wird hinzugefügt …"
+                    : "In den Warenkorb"}
+            </button>
+            {inSubscription && !soldOut ? (
+              <button
+                type="button"
+                disabled={adding}
+                onClick={() => add(true)}
+                className="shop-button min-h-12 flex-1 rounded-button px-4 font-medium disabled:opacity-60"
+              >
+                Jetzt abonnieren
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

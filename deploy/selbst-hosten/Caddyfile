@@ -1,0 +1,30 @@
+# Caddy für wawisys selbst gehostet (docs/SELBST-HOSTEN.md).
+# Verwaltung unter ADMIN_HOST; jeder andere Host geht an die Shops. Zertifikate für Shop-
+# Subdomains und Händler-Domains holt Caddy beim ersten Aufruf – aber nur, wenn die Storefront
+# den Host kennt (/tls-check: bestehender Shop oder verifizierte Domain).
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://storefront:3000/tls-check
+	}
+}
+
+{$ADMIN_HOST} {
+	encode zstd gzip
+	reverse_proxy admin:3000
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	# Die Prüfadresse ist nur für Caddy selbst gedacht
+	@tlscheck path /tls-check
+	respond @tlscheck 404
+	reverse_proxy storefront:3000
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}

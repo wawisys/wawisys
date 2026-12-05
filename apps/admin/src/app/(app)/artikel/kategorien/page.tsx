@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import { listCategories, withTenant } from "@wawisys/db";
+import { Button, Card, Input } from "@wawisys/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import { requirePermission } from "@/lib/session";
+import { deleteCategoryAction, membersOnlyCategoryAction, renameCategoryAction } from "./actions";
+import { CreateCategoryForm } from "./create-category-form";
+
+export const metadata: Metadata = { title: "Kategorien" };
+
+export default async function CategoriesPage() {
+  const { tenant } = await requirePermission("products:write");
+  const categories = await withTenant(db, tenant.tenantId, (tx) => listCategories(tx));
+  return (
+    <>
+      <PageHeader title="Kategorien" />
+      <div className="space-y-4">
+        <Card>
+          <CreateCategoryForm />
+        </Card>
+        {categories.length > 0 ? (
+          <Card className="p-0 sm:p-0">
+            <ul className="divide-y divide-border">
+              {categories.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
+                  <form action={renameCategoryAction} className="flex flex-1 gap-2">
+                    <input type="hidden" name="id" value={c.id} />
+                    <Input
+                      name="name"
+                      defaultValue={c.name}
+                      aria-label={`Name von ${c.name}`}
+                      className="flex-1"
+                    />
+                    <Button type="submit" variant="secondary">
+                      Umbenennen
+                    </Button>
+                  </form>
+                  <form action={membersOnlyCategoryAction}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="membersOnly" value={c.membersOnly ? "0" : "1"} />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      aria-pressed={c.membersOnly}
+                      className={c.membersOnly ? "text-brand" : undefined}
+                    >
+                      {c.membersOnly ? "Nur für Mitglieder ✓" : "Nur für Mitglieder"}
+                    </Button>
+                  </form>
+                  <form action={deleteCategoryAction}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <ConfirmButton
+                      variant="ghost"
+                      className="text-danger"
+                      question={`Kategorie „${c.name}“ löschen? Die Artikel bleiben erhalten.`}
+                    >
+                      Löschen
+                    </ConfirmButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        <p className="text-sm text-muted">
+          Gelöschte Kategorien entfernen keine Artikel – diese stehen danach ohne Kategorie da. „Nur
+          für Mitglieder“ sperrt die Kategorie und alle Artikel darin im Shop für Kunden ohne
+          laufende Mitgliedschaft.
+        </p>
+      </div>
+    </>
+  );
+}

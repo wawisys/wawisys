@@ -1,0 +1,2 @@
+ALTER TABLE "shop_menus" DROP CONSTRAINT "shop_menus_location";--> statement-breakpoint
+ALTER TABLE "shop_menus" ADD CONSTRAINT "shop_menus_location" CHECK ("shop_menus"."location" in ('header', 'footer', 'footer2'));

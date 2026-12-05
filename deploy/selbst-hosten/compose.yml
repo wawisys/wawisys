@@ -1,0 +1,112 @@
+# wawisys selbst hosten (docs/SELBST-HOSTEN.md): docker compose --env-file .env up -d
+# Dienste: Caddy (HTTPS, auch für Händler-Domains), Verwaltung, Shops, Postgres, tägliches Backup.
+# Werte stehen in .env (Vorlage .env.example, nicht einchecken).
+name: wawisys
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ADMIN_HOST: ${ADMIN_HOST}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [admin, storefront]
+
+  admin:
+    image: ${WAWISYS_REGISTRY:-ghcr.io/wawisys}/wawisys-admin:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SELF_HOSTED: "true"
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
+      APP_URL: https://${ADMIN_HOST}
+      SHOPS_BASE_URL: https://${SHOPS_BASE_DOMAIN}
+      SHOP_INGRESS_IP: ${SHOP_INGRESS_IP}
+      DATABASE_URL: postgres://wawisys_app:${WAWISYS_APP_PASSWORD}@db:5432/wawisys
+      MIGRATION_DATABASE_URL: postgres://wawisys_owner:${WAWISYS_OWNER_PASSWORD}@db:5432/wawisys
+      AUTH_SECRET: ${AUTH_SECRET}
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM}
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS:-}
+      MOLLIE_CLIENT_ID: ${MOLLIE_CLIENT_ID:-}
+      MOLLIE_CLIENT_SECRET: ${MOLLIE_CLIENT_SECRET:-}
+      DHL_API_KEY: ${DHL_API_KEY:-}
+      DHL_API_SECRET: ${DHL_API_SECRET:-}
+      BILLBEE_API_KEY: ${BILLBEE_API_KEY:-}
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  storefront:
+    image: ${WAWISYS_REGISTRY:-ghcr.io/wawisys}/wawisys-storefront:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://wawisys_app:${WAWISYS_APP_PASSWORD}@db:5432/wawisys
+      SHOPS_BASE_DOMAIN: ${SHOPS_BASE_DOMAIN}
+      APP_URL: https://${ADMIN_HOST}
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS}
+      MOLLIE_CLIENT_ID: ${MOLLIE_CLIENT_ID:-}
+      MOLLIE_CLIENT_SECRET: ${MOLLIE_CLIENT_SECRET:-}
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: ${WAWISYS_REGISTRY:-ghcr.io/wawisys}/wawisys-db:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      WAWISYS_OWNER_PASSWORD: ${WAWISYS_OWNER_PASSWORD}
+      WAWISYS_APP_PASSWORD: ${WAWISYS_APP_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wawisys"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  # Täglicher Dump (22:30 UTC) ins Volume `backups`, 14 Tage aufbewahrt. Das Volume zusätzlich
+  # außerhalb des Servers sichern.
+  backup:
+    image: ${WAWISYS_REGISTRY:-ghcr.io/wawisys}/wawisys-db:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/wawisys-backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: wawisys
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: "14"
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  storage:
+  backups:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,42 @@
+{
+  "name": "@wawisys/import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./fields": {
+      "types": "./dist/fields.d.ts",
+      "default": "./dist/fields.js"
+    },
+    "./subscription-fields": {
+      "types": "./dist/subscription-fields.d.ts",
+      "default": "./dist/subscription-fields.js"
+    },
+    "./review-fields": {
+      "types": "./dist/review-fields.d.ts",
+      "default": "./dist/review-fields.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "VITEST_DB=1 vitest run"
+  },
+  "dependencies": {
+    "@wawisys/db": "workspace:*",
+    "papaparse": "5.7.1",
+    "read-excel-file": "9.3.20"
+  },
+  "devDependencies": {
+    "@types/papaparse": "5.5.2"
+  }
+}

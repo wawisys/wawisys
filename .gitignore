@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+deploy/.env.*
+!deploy/.env.example
+storage/
+.DS_Store
+deploy/.env
+
+# Playwright (K4)
+test-results/
+playwright-report/
+# Anmeldungen der Browsertests (storageState)
+.auth/

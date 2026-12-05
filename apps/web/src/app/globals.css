@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@import "@wawisys/ui/styles.css";
+@source "../../../../packages/ui/src";
+@source "../../../../packages/apps/src";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-surface);
+  }
+  /* Sprungziele nicht unter dem Sticky-Header verstecken */
+  [id] {
+    scroll-margin-top: 4.5rem;
+  }
+}
+
+/* Status-Wechsel im Mockup: „Neu“ → „Bezahlt“ */
+.flip > * {
+  grid-area: 1 / 1;
+  animation: flip-a 6s infinite;
+}
+.flip > *:last-child {
+  animation-name: flip-b;
+}
+@keyframes flip-a {
+  0%,
+  45%,
+  100% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+}
+@keyframes flip-b {
+  0%,
+  45%,
+  100% {
+    opacity: 0;
+  }
+  50%,
+  95% {
+    opacity: 1;
+  }
+}
+
+/* Fortschrittsbalken im Umzug */
+.bar-grow {
+  animation: grow 5s ease-in-out infinite;
+}
+@keyframes grow {
+  0% {
+    width: 8%;
+  }
+  70%,
+  100% {
+    width: 100%;
+  }
+}
+
+/* Schreibmarke im Claude-Chat */
+.typing::after {
+  content: "▍";
+  color: var(--color-brand);
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .flip > *,
+  .bar-grow,
+  .typing::after {
+    animation: none;
+  }
+  .flip > *:first-child {
+    opacity: 0;
+  }
+  .bar-grow {
+    width: 100%;
+  }
+}
+
+/* FAQ: eigenes Plus/Minus statt Browser-Dreieck */
+.faq summary {
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "+";
+  color: var(--color-muted);
+  font-size: 1.25rem;
+}
+.faq details[open] summary::after {
+  content: "–";
+}

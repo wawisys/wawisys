@@ -1,0 +1,2 @@
+ALTER TABLE "subscription_contracts" ADD COLUMN "retention_discount" jsonb;--> statement-breakpoint
+ALTER TABLE "subscription_settings" ADD COLUMN "cancel_reasons" jsonb DEFAULT '[{"id":"too_much","label":"Zu viel Ware – ich komme nicht hinterher","offer":{"type":"interval"}},{"id":"too_expensive","label":"Zu teuer","offer":{"type":"discount","percent":15,"deliveries":3}},{"id":"not_needed","label":"Brauche gerade nichts","offer":{"type":"pause","days":60}},{"id":"unhappy","label":"Bin nicht zufrieden","offer":null}]'::jsonb NOT NULL;

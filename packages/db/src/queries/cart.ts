@@ -1,0 +1,387 @@
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import type { Tx } from "../client.js";
+import { formatPrice, variantLabel } from "../catalog-rules.js";
+import {
+  cartItems,
+  carts,
+  productFiles,
+  productImages,
+  products,
+  sellingPlans,
+  shippingZones,
+  stockLevels,
+  variants,
+} from "../schema/index.js";
+import { boxLabel, type BoxItem } from "../box-rules.js";
+import { applyDiscount, prepaidPrice, type PlanTerms } from "../subscription-rules.js";
+import { boxOfVariant, packBox, resolveSelection } from "./boxes.js";
+import type { Membership } from "./membership.js";
+import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.js";
+import { membersOnlyProduct, type StoredImageRef } from "./storefront.js";
+
+/* Warenkorb und Versandzonen. Alle Funktionen erwarten withTenant (Tenant des Shops). */
+
+export const MAX_CART_QUANTITY = 99;
+
+export class CartError extends Error {
+  constructor(
+    readonly code:
+      "not_found" | "sold_out" | "subscription_only" | "plan_unavailable" | "members_only",
+  ) {
+    super(code);
+  }
+}
+
+export type ShippingZone = typeof shippingZones.$inferSelect;
+
+export async function listShippingZones(tx: Tx): Promise<ShippingZone[]> {
+  return tx
+    .select()
+    .from(shippingZones)
+    .orderBy(asc(shippingZones.position), asc(shippingZones.createdAt));
+}
+
+export async function createShippingZone(
+  tx: Tx,
+  tenantId: string,
+  input: {
+    name: string;
+    countries: string[];
+    price: number;
+    freeFrom: number | null;
+    deliveryTime: string;
+    /** Versand je Abo-Lieferung (Sprint S1); fehlt = unverändert, null = wie normal */
+    subscriptionPrice?: number | null;
+  },
+): Promise<void> {
+  await tx.insert(shippingZones).values({ tenantId, ...input });
+}
+
+export async function updateShippingZone(
+  tx: Tx,
+  id: string,
+  input: {
+    name: string;
+    countries: string[];
+    price: number;
+    freeFrom: number | null;
+    deliveryTime: string;
+    /** Versand je Abo-Lieferung (Sprint S1); fehlt = unverändert, null = wie normal */
+    subscriptionPrice?: number | null;
+  },
+): Promise<void> {
+  await tx.update(shippingZones).set(input).where(eq(shippingZones.id, id));
+}
+
+export async function deleteShippingZone(tx: Tx, id: string): Promise<void> {
+  await tx.delete(shippingZones).where(eq(shippingZones.id, id));
+}
+
+export async function createCart(
+  tx: Tx,
+  tenantId: string,
+  shopId: string,
+  country = "DE",
+): Promise<string> {
+  const [row] = await tx
+    .insert(carts)
+    .values({ tenantId, shopId, country })
+    .returning({ id: carts.id });
+  return row!.id;
+}
+
+/** Abo-Plan einer Korbposition: Bedingungen wie beim Abschluss, plus ID */
+export type CartLinePlan = PlanTerms & { id: string };
+
+export interface CartLine {
+  variantId: string;
+  /** null = Einmalkauf */
+  sellingPlanId: string | null;
+  plan: CartLinePlan | null;
+  sku: string;
+  productTitle: string;
+  productSlug: string;
+  label: string;
+  /**
+   * Stückpreis dieser Bestellung – im Abo nach dem Rabatt der ersten Lieferung, beim Einmalkauf
+   * eines Mitglieds nach dem Mitgliederrabatt (S8)
+   */
+  priceGross: number;
+  /** Stückpreis des Artikels ohne Abo-Rabatt */
+  listPrice: number;
+  taxRate: number;
+  quantity: number;
+  stock: number;
+  /** Artikel noch aktiv? Inaktive bleiben sichtbar, können aber nicht bestellt werden */
+  available: boolean;
+  /** Artikel gibt es nur im Abo */
+  subscriptionOnly: boolean;
+  /** Abo-Box (S7): Inhalt dieser Lieferung; null = keine Box */
+  selection: BoxItem[] | null;
+  /** Wird versendet; false bei Lieferart „ohne Versand“ (S8) */
+  ships: boolean;
+  /** Nur für Mitglieder (S8), selbst oder über die Kategorie */
+  membersOnly: boolean;
+  /** Artikel mit Dateien zum Herunterladen (S8) – Kasse fragt die Zustimmung ab */
+  digital: boolean;
+  /**
+   * Warum die Position so nicht bestellbar ist (Abo aus, Plan nicht mehr für den Artikel,
+   * Mindestbestellwert, „nur im Abo“, „nur für Mitglieder“); null = in Ordnung
+   */
+  subscriptionProblem: string | null;
+  image: StoredImageRef | null;
+}
+
+export interface Cart {
+  id: string;
+  country: string;
+  lines: CartLine[];
+  /** Eingegebener Rabattcode (P2), ungeprüft */
+  discountCode: string | null;
+  /** Mitgliedschaft der angemeldeten Adresse (S8); null = kein Mitglied oder nicht angemeldet */
+  member: Membership | null;
+}
+
+/**
+ * Korb laden; null, wenn es ihn nicht gibt (z. B. Cookie aus einem anderen Shop). `member` ist die
+ * Mitgliedschaft der im Kundenportal angemeldeten Adresse – nur dann gelten Mitgliederrabatt auf
+ * Einmalkäufe und Artikel „nur für Mitglieder“ (S8).
+ */
+export async function getCart(
+  tx: Tx,
+  cartId: string,
+  shopId: string,
+  member: Membership | null = null,
+): Promise<Cart | null> {
+  const [cart] = await tx
+    .select()
+    .from(carts)
+    .where(and(eq(carts.id, cartId), eq(carts.shopId, shopId)));
+  if (!cart) return null;
+  const rows = await tx
+    .select({
+      variantId: variants.id,
+      plan: sellingPlans,
+      sku: variants.sku,
+      optionValues: variants.optionValues,
+      listPrice: variants.priceGross,
+      taxRate: variants.taxRate,
+      quantity: cartItems.quantity,
+      selection: cartItems.selection,
+      stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+      productTitle: products.title,
+      productSlug: products.slug,
+      productOptions: products.options,
+      available: products.active,
+      subscriptionOnly: products.subscriptionOnly,
+      membersOnly: membersOnlyProduct,
+      digital: sql<boolean>`exists (select 1 from ${productFiles} pf where pf.product_id = ${products.id})`,
+      // Bild der Variante, sonst ein allgemeines, erst zuletzt das einer anderen Variante
+      image: sql<StoredImageRef | null>`(
+        select json_build_object('basePath', i.base_path, 'widths', i.widths, 'alt', i.alt, 'width', i.width, 'height', i.height)
+        from ${productImages} i where i.product_id = ${products.id}
+        order by case when i.variant_id = ${variants.id} then 0 when i.variant_id is null then 1 else 2 end,
+          i.position limit 1)`,
+    })
+    .from(cartItems)
+    .innerJoin(variants, eq(variants.id, cartItems.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(sellingPlans, eq(sellingPlans.id, cartItems.sellingPlanId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(eq(cartItems.cartId, cartId))
+    .orderBy(asc(cartItems.createdAt));
+  // Mehrartikel-Rabatt (S6): Positionen je Plan
+  const perPlan = new Map<string, number>();
+  for (const { plan } of rows) if (plan) perPlan.set(plan.id, (perPlan.get(plan.id) ?? 0) + 1);
+  const lines: CartLine[] = [];
+  for (const { optionValues, productOptions, plan, selection, ...r } of rows) {
+    const terms = plan ? { id: plan.id, ...planTerms(plan) } : null;
+    // Abo-Box (S7): Bestand und Text aus dem Inhalt
+    const box = await packBox(tx, r.variantId, selection, new Date());
+    if (box.items) r.stock = box.stock ?? 0;
+    lines.push({
+      ...r,
+      selection: box.items,
+      ships: box.ships,
+      label: box.items?.length ? boxLabel(box.items) : variantLabel(optionValues, productOptions),
+      sellingPlanId: plan?.id ?? null,
+      plan: terms,
+      priceGross: terms
+        ? prepaidPrice(r.listPrice, terms, 1, perPlan.get(terms.id))
+        : member
+          ? applyDiscount(r.listPrice, { type: "percent", value: member.percent })
+          : r.listPrice,
+      // Gesperrt für Nicht-Mitglieder zuerst, dann Box nicht packbar (Inhalt nicht geplant, …)
+      subscriptionProblem:
+        r.membersOnly && !member
+          ? "Nur für Mitglieder"
+          : box.problem
+            ? box.problem
+            : !plan
+              ? r.subscriptionOnly && (await plansForVariant(tx, r.variantId)).length > 0
+                ? "Nur im Abo erhältlich"
+                : null
+              : (await planCoversVariant(tx, plan.id, r.variantId))
+                ? null
+                : "Dieses Abo gibt es nicht mehr",
+    });
+  }
+  // Mindestbestellwert je Plan: alle Positionen im selben Plan zusammen
+  for (const line of lines) {
+    const min = line.plan?.minOrderValue;
+    if (!min || line.subscriptionProblem) continue;
+    const value =
+      lines
+        .filter((l) => l.sellingPlanId === line.sellingPlanId)
+        // Prepaid (S7): der Block zählt je Lieferung
+        .reduce((sum, l) => sum + l.priceGross * l.quantity, 0) /
+      (line.plan!.prepaid?.deliveries ?? 1);
+    if (value < min) {
+      line.subscriptionProblem = `Im Abo „${line.plan!.name}“ mindestens ${formatPrice(min)} je Lieferung`;
+    }
+  }
+  return { id: cart.id, country: cart.country, lines, discountCode: cart.discountCode, member };
+}
+
+async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | null = null) {
+  const [row] = await tx
+    .select({
+      stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+      active: products.active,
+      subscriptionOnly: products.subscriptionOnly,
+      box: products.box,
+      delivery: products.delivery,
+      membersOnly: membersOnlyProduct,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(eq(variants.id, variantId));
+  if (!row) return null;
+  // Abo-Box (S7): so oft, wie sich der Inhalt packen lässt; ohne Versand (S8) unbegrenzt
+  if (row.box || row.delivery === "none")
+    row.stock = (await packBox(tx, variantId, selection, new Date())).stock ?? 0;
+  return row;
+}
+
+function lineWhere(cartId: string, variantId: string, sellingPlanId: string | null) {
+  return and(
+    eq(cartItems.cartId, cartId),
+    eq(cartItems.variantId, variantId),
+    sellingPlanId === null
+      ? isNull(cartItems.sellingPlanId)
+      : eq(cartItems.sellingPlanId, sellingPlanId),
+  );
+}
+
+async function touchCart(tx: Tx, cartId: string) {
+  await tx
+    .update(carts)
+    .set({ updatedAt: sql`now()` })
+    .where(eq(carts.id, cartId));
+}
+
+/**
+ * Menge hinzufügen – als Einmalkauf oder im Abo-Plan `sellingPlanId`. Begrenzt auf den Bestand
+ * (und 99); gibt die neue Menge zurück und ob gekürzt wurde. Wirft CartError bei unbekannter,
+ * inaktiver oder ausverkaufter Variante, bei „nur im Abo“ ohne Plan, bei einem Plan, der für
+ * die Variante nicht (mehr) gilt, und bei „nur für Mitglieder“ ohne `member` (S8).
+ */
+export async function addToCart(
+  tx: Tx,
+  tenantId: string,
+  cartId: string,
+  variantId: string,
+  quantity: number,
+  sellingPlanId: string | null = null,
+  /** Box zum Selbstzusammenstellen (S7): gewählte Artikel; ersetzt eine frühere Auswahl */
+  picks: { variantId: string; quantity: number }[] | null = null,
+  /** Besucher ist gerade Mitglied (S8) */
+  member = false,
+): Promise<{ quantity: number; clamped: boolean }> {
+  const box = await boxOfVariant(tx, variantId);
+  if (box && sellingPlanId === null) throw new CartError("subscription_only");
+  const selection = box?.kind === "pick" ? await resolveSelection(tx, box, picks ?? []) : null;
+  const info = await variantInfo(tx, variantId, selection);
+  if (!info || !info.active) throw new CartError("not_found");
+  if (info.membersOnly && !member) throw new CartError("members_only");
+  if (info.stock <= 0) throw new CartError("sold_out");
+  // „Nur im Abo“ greift nur, solange es ein Abo für die Variante gibt (Abos aus → Einmalkauf)
+  if (
+    sellingPlanId === null &&
+    info.subscriptionOnly &&
+    (await plansForVariant(tx, variantId)).length > 0
+  ) {
+    throw new CartError("subscription_only");
+  }
+  if (sellingPlanId !== null && !(await planCoversVariant(tx, sellingPlanId, variantId))) {
+    throw new CartError("plan_unavailable");
+  }
+  const [current] = await tx
+    .select({ quantity: cartItems.quantity })
+    .from(cartItems)
+    .where(lineWhere(cartId, variantId, sellingPlanId));
+  const wanted = (current?.quantity ?? 0) + quantity;
+  const next = Math.min(wanted, info.stock, MAX_CART_QUANTITY);
+  await tx
+    .insert(cartItems)
+    .values({ cartId, tenantId, variantId, sellingPlanId, quantity: next, selection })
+    .onConflictDoUpdate({
+      target: [cartItems.cartId, cartItems.variantId, cartItems.sellingPlanId],
+      set: { quantity: next, selection, updatedAt: sql`now()` },
+    });
+  await touchCart(tx, cartId);
+  return { quantity: next, clamped: next < wanted };
+}
+
+/** Menge einer Position setzen (0 = entfernen), begrenzt auf den Bestand. */
+export async function setCartQuantity(
+  tx: Tx,
+  cartId: string,
+  variantId: string,
+  quantity: number,
+  sellingPlanId: string | null = null,
+): Promise<number> {
+  const where = lineWhere(cartId, variantId, sellingPlanId);
+  const [line] = await tx.select({ selection: cartItems.selection }).from(cartItems).where(where);
+  const info = await variantInfo(tx, variantId, line?.selection ?? null);
+  const next = Math.min(Math.max(quantity, 0), info?.stock ?? 0, MAX_CART_QUANTITY);
+  if (next <= 0) await tx.delete(cartItems).where(where);
+  else
+    await tx
+      .update(cartItems)
+      .set({ quantity: next, updatedAt: sql`now()` })
+      .where(where);
+  await touchCart(tx, cartId);
+  return next;
+}
+
+/**
+ * Abo einer Position im Korb ändern: anderes Intervall, Einmalkauf ↔ Abo. Liegt die Variante im
+ * Ziel schon im Korb, werden die Mengen zusammengelegt. Wirft CartError wie addToCart.
+ */
+export async function setCartPlan(
+  tx: Tx,
+  tenantId: string,
+  cartId: string,
+  variantId: string,
+  from: string | null,
+  to: string | null,
+): Promise<void> {
+  if (from === to) return;
+  const [line] = await tx
+    .select({ quantity: cartItems.quantity, selection: cartItems.selection })
+    .from(cartItems)
+    .where(lineWhere(cartId, variantId, from));
+  if (!line) return;
+  // Die Position liegt schon im Korb; „nur für Mitglieder“ prüft getCart beim Anzeigen und Bestellen
+  await addToCart(tx, tenantId, cartId, variantId, line.quantity, to, line.selection, true);
+  await tx.delete(cartItems).where(lineWhere(cartId, variantId, from));
+}
+
+export async function setCartCountry(tx: Tx, cartId: string, country: string): Promise<void> {
+  await tx
+    .update(carts)
+    .set({ country, updatedAt: sql`now()` })
+    .where(eq(carts.id, cartId));
+}

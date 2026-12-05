@@ -1,0 +1,183 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  getPaymentAccount,
+  missingMollieScopes,
+  schema,
+  setMollieLiveReady,
+  withTenant,
+} from "@wawisys/db";
+import { Alert, Badge, Button, buttonClass, Card } from "@wawisys/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import {
+  adminMollieAccess,
+  MOLLIE_SCOPES,
+  mollieCanReceivePayments,
+  mollieConnectConfigured,
+} from "@/lib/mollie";
+import { requirePermission } from "@/lib/session";
+import { connectMollieAction, removeMollieAction } from "./actions";
+import { MollieForm } from "./mollie-form";
+
+export const metadata: Metadata = { title: "Zahlung" };
+
+const HINTS: Record<string, { tone: "success" | "info" | "danger"; text: string }> = {
+  "mollie-verbunden": { tone: "success", text: "Mollie ist verbunden." },
+  "mollie-abgebrochen": {
+    tone: "info",
+    text: "Abgebrochen – bei Mollie wurde nichts freigegeben.",
+  },
+  "mollie-kein-profil": {
+    tone: "danger",
+    text: "In deinem Mollie-Konto gibt es noch kein Website-Profil. Lege es im Mollie-Dashboard an und verbinde dann noch einmal.",
+  },
+  "mollie-fehler": {
+    tone: "danger",
+    text: "Die Verbindung mit Mollie hat nicht geklappt. Bitte noch einmal versuchen.",
+  },
+  "nicht-eingerichtet": {
+    tone: "danger",
+    text: "„Mit Mollie verbinden“ ist noch nicht eingerichtet. Bis dahin geht es mit einem API-Schlüssel.",
+  },
+};
+
+export default async function PaymentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hinweis?: string }>;
+}) {
+  const { tenant } = await requirePermission("payments:write");
+  const { hinweis } = await searchParams;
+  const hint = hinweis ? HINTS[hinweis] : undefined;
+  const { mollie, hasIban, shopLive } = await withTenant(db, tenant.tenantId, async (tx) => {
+    const [company] = await tx
+      .select({ iban: schema.companyProfiles.iban })
+      .from(schema.companyProfiles);
+    const [shop] = await tx.select({ status: schema.shops.status }).from(schema.shops);
+    return {
+      mollie: await getPaymentAccount(tx, "mollie"),
+      hasIban: Boolean(company?.iban),
+      shopLive: shop?.status === "live",
+    };
+  });
+  const oauth = mollie?.auth === "oauth";
+  // Mollie Connect: Freischaltung für echtes Geld bei jedem Aufruf nachfragen (Mollie prüft nach dem Verbinden)
+  let liveReady = mollie?.liveReady ?? false;
+  if (oauth && !liveReady) {
+    const ready = await withTenant(db, tenant.tenantId, async (tx) => {
+      const access = await adminMollieAccess(tx).catch(() => null);
+      const can = access ? await mollieCanReceivePayments(access.token) : null;
+      if (can) await setMollieLiveReady(tx, true);
+      return can;
+    });
+    liveReady = ready ?? false;
+  }
+  const mismatch = mollie && !oauth && mollie.mode !== (shopLive ? "live" : "test");
+  const connectable = mollieConnectConfigured();
+  // Neue Berechtigungen (z. B. für Abos) verlangen eine neue Zustimmung bei Mollie
+  const missing = missingMollieScopes(mollie, MOLLIE_SCOPES);
+
+  return (
+    <>
+      <PageHeader title="Zahlung" />
+      <div className="space-y-6">
+        {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
+        <p className="text-sm text-muted">
+          Zahlarten in der Kasse deines Shops. Das Geld geht direkt an dich – wawisys bekommt keinen
+          Zugriff auf dein Konto.
+        </p>
+
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">Mollie – Karte, PayPal, Apple Pay und mehr</h2>
+            {oauth ? (
+              <Badge tone={liveReady ? "brand" : "warning"}>
+                Verbunden · {liveReady ? "echtes Geld" : "nur Testzahlungen"}
+              </Badge>
+            ) : mollie ? (
+              <Badge tone={mollie.mode === "live" ? "brand" : "warning"}>
+                {mollie.mode === "live" ? "Live" : "Testmodus"} · …{mollie.keyHint}
+              </Badge>
+            ) : (
+              <Badge>Nicht verbunden</Badge>
+            )}
+          </div>
+          {oauth ? (
+            <p className="text-sm">
+              Verbunden mit <b>{mollie.accountName ?? "deinem Mollie-Konto"}</b>.{" "}
+              {liveReady
+                ? "Mollie hat dein Konto für echtes Geld freigeschaltet – im geöffneten Shop wird Mollie angeboten, im Entwurf laufen Testzahlungen."
+                : "Mollie prüft dein Konto noch (Firmendaten, Ausweis, Bankkonto). Bis dahin laufen nur Testzahlungen; die Freigabe erscheint hier automatisch."}
+            </p>
+          ) : null}
+          {oauth && missing.length > 0 && connectable ? (
+            <form action={connectMollieAction} className="space-y-2">
+              <Alert tone="info">
+                wawisys braucht bei Mollie eine weitere Freigabe (für Abos: Kunden und Mandate).
+                Verbinde einmal neu – deine Einstellungen bleiben.
+              </Alert>
+              <Button type="submit">Erneut mit Mollie verbinden</Button>
+            </form>
+          ) : null}
+          {connectable && !oauth ? (
+            <form action={connectMollieAction} className="space-y-2">
+              <Button type="submit">Mit Mollie verbinden</Button>
+              <p className="text-xs text-muted">
+                Du meldest dich bei Mollie an (oder legst ein Konto an) und gibst wawisys frei,
+                Zahlungen für deinen Shop anzulegen und zu erstatten. Kein Schlüssel zum Kopieren.
+                Das Geld geht direkt an dich, wawisys verdient daran nichts.
+              </p>
+            </form>
+          ) : null}
+          {mismatch ? (
+            <p className="text-sm text-danger">
+              {shopLive
+                ? "Dein Shop ist geöffnet, aber hier steht ein Testschlüssel – Mollie wird in der Kasse nicht angeboten. Trage den live_…-Schlüssel ein."
+                : "Dein Shop ist noch im Entwurf und nimmt nur Testbestellungen an. Mit einem live_…-Schlüssel wird Mollie dort erst nach der Eröffnung angeboten."}
+            </p>
+          ) : null}
+          {oauth ? null : connectable ? (
+            <details>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-text">
+                Stattdessen einen API-Schlüssel eintragen (für Entwickler)
+              </summary>
+              <MollieForm connected={Boolean(mollie)} />
+            </details>
+          ) : (
+            <MollieForm connected={Boolean(mollie)} />
+          )}
+          {mollie ? (
+            <form action={removeMollieAction}>
+              <ConfirmButton
+                variant="secondary"
+                question="Mollie wirklich trennen? Die Kasse bietet Mollie dann nicht mehr an."
+              >
+                Mollie trennen
+              </ConfirmButton>
+            </form>
+          ) : null}
+          <p className="text-xs text-muted">
+            Zahlarten wählst du im Mollie-Dashboard. Für echtes Geld muss dein Mollie-Konto
+            freigeschaltet sein (Firmendaten, Ausweis, Bankkonto).
+          </p>
+        </Card>
+
+        <Card className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">Vorkasse per Überweisung</h2>
+            <Badge tone={hasIban ? "brand" : "neutral"}>{hasIban ? "Aktiv" : "Keine IBAN"}</Badge>
+          </div>
+          <p className="text-sm text-muted">
+            Aktiv, sobald im Firmenprofil eine IBAN steht. Kunden bekommen die Bankverbindung nach
+            der Bestellung.
+          </p>
+          <Link href="/einstellungen/firma" className={buttonClass("secondary")}>
+            Firmenprofil öffnen
+          </Link>
+        </Card>
+      </div>
+    </>
+  );
+}

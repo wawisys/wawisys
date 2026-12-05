@@ -1,0 +1,65 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { createdAt, updatedAt } from "./columns.js";
+import { tenantId } from "./tenant.js";
+
+/** Postanschrift (Rechnung oder Lieferung). Land als ISO-Code (DE, AT, CH, …). */
+export interface Address {
+  name: string;
+  company?: string;
+  street: string;
+  street2?: string;
+  postalCode: string;
+  city: string;
+  country: string;
+}
+
+/**
+ * Kunden (Sprint B5). Ab Sprint C3 entstehen sie auch automatisch aus Bestellungen (Gastkauf).
+ * Kundennummer fortlaufend je Tenant ab 10001 – für Rechnungen und den späteren DATEV-Export.
+ * E-Mail klein geschrieben und je Tenant eindeutig (wenn vorhanden).
+ */
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: integer().notNull(),
+    email: text(),
+    firstName: text().notNull().default(""),
+    lastName: text().notNull().default(""),
+    company: text(),
+    phone: text(),
+    billingAddress: jsonb().$type<Address>(),
+    /** null = wie Rechnungsadresse */
+    shippingAddress: jsonb().$type<Address>(),
+    note: text().notNull().default(""),
+    /**
+     * Mitglied laut letzter Meldung (S8) – nur, um Änderungen per Webhook zu melden. Ob jemand
+     * gerade Mitglied ist, rechnet `isMember` aus den Abos.
+     */
+    member: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex().on(t.tenantId, t.number),
+    uniqueIndex().on(t.tenantId, t.email),
+    index().on(t.tenantId, t.lastName),
+    check("customers_email_lowercase", sql`${t.email} is null or ${t.email} = lower(${t.email})`),
+    check(
+      "customers_has_name",
+      sql`${t.email} is not null or ${t.lastName} <> '' or ${t.company} is not null`,
+    ),
+  ],
+);

@@ -1,0 +1,92 @@
+{
+  "name": "@wawisys/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./slug": {
+      "types": "./dist/slug.d.ts",
+      "default": "./dist/slug.js"
+    },
+    "./catalog": {
+      "types": "./dist/catalog-rules.d.ts",
+      "default": "./dist/catalog-rules.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
+    "./theme-css": {
+      "types": "./dist/theme-css.d.ts",
+      "default": "./dist/theme-css.js"
+    },
+    "./discounts": {
+      "types": "./dist/discount-rules.d.ts",
+      "default": "./dist/discount-rules.js"
+    },
+    "./reviews": {
+      "types": "./dist/review-rules.d.ts",
+      "default": "./dist/review-rules.js"
+    },
+    "./shipping": {
+      "types": "./dist/shipping-rules.d.ts",
+      "default": "./dist/shipping-rules.js"
+    },
+    "./legal": {
+      "types": "./dist/legal-rules.d.ts",
+      "default": "./dist/legal-rules.js"
+    },
+    "./content": {
+      "types": "./dist/content-rules.d.ts",
+      "default": "./dist/content-rules.js"
+    },
+    "./mail": {
+      "types": "./dist/mail-template-rules.d.ts",
+      "default": "./dist/mail-template-rules.js"
+    },
+    "./menu": {
+      "types": "./dist/menu-rules.d.ts",
+      "default": "./dist/menu-rules.js"
+    },
+    "./roles": {
+      "types": "./dist/roles.d.ts",
+      "default": "./dist/roles.js"
+    },
+    "./plans": {
+      "types": "./dist/plans.d.ts",
+      "default": "./dist/plans.js"
+    },
+    "./subscriptions": {
+      "types": "./dist/subscription-rules.d.ts",
+      "default": "./dist/subscription-rules.js"
+    }
+  },
+  "files": [
+    "dist",
+    "drizzle"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "VITEST_DB=1 vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "pnpm build && node dist/migrate.js",
+    "db:seed": "pnpm build && node dist/seed.js",
+    "db:upgrade-secrets": "pnpm build && node dist/upgrade-secrets.js"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "drizzle-orm": "0.45.4",
+    "postgres": "3.4.9"
+  },
+  "devDependencies": {
+    "better-auth": "1.7.27",
+    "drizzle-kit": "0.31.11"
+  }
+}

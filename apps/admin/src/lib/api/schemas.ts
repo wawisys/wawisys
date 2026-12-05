@@ -1,0 +1,132 @@
+import { z } from "zod";
+import { isValidEan } from "@wawisys/db/catalog";
+import type { ImportGroup } from "@wawisys/import";
+
+/* Eingaben der REST-API (snake_case wie die Antworten). */
+
+const sku = z.string().trim().min(1).max(64);
+
+export const productUpsertSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(20_000).optional(),
+  category: z.string().trim().min(1).max(80).nullable().optional(),
+  active: z.boolean().optional(),
+  variants: z
+    .array(
+      z.object({
+        sku,
+        ean: z.string().trim().refine(isValidEan, "Keine gültige EAN.").nullable().optional(),
+        price_gross: z.number().int().min(0).max(100_000_000).optional(),
+        tax_rate: z.union([z.literal(19), z.literal(7), z.literal(0)]).optional(),
+        option_values: z
+          .record(z.string().trim().min(1).max(40), z.string().trim().min(1).max(60))
+          .optional(),
+        stock: z.number().int().min(0).max(10_000_000).optional(),
+        min_stock: z.number().int().min(0).max(10_000_000).nullable().optional(),
+        /** Versandgewicht in Gramm */
+        weight: z.number().int().min(0).max(1_000_000).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+/**
+ * Body → Import-Gruppe: Anlegen oder Aktualisieren läuft über dieselbe Logik wie der CSV-Import
+ * (Abgleich per SKU, Optionen zusammenführen, Bestand als Zielwert ins Journal).
+ */
+export function toImportGroup(body: z.infer<typeof productUpsertSchema>): ImportGroup {
+  const options: { name: string; values: string[] }[] = [];
+  for (const v of body.variants) {
+    for (const [name, value] of Object.entries(v.option_values ?? {})) {
+      let option = options.find((o) => o.name === name);
+      if (!option) options.push((option = { name, values: [] }));
+      if (!option.values.includes(value)) option.values.push(value);
+    }
+  }
+  return {
+    key: body.title ?? body.variants[0]!.sku,
+    line: 0,
+    title: body.title ?? null,
+    description: body.description ?? null,
+    category: body.category ?? null,
+    active: body.active ?? null,
+    options,
+    variants: body.variants.map((v, i) => ({
+      line: i,
+      sku: v.sku,
+      ean: v.ean ?? null,
+      priceGross: v.price_gross ?? null,
+      taxRate: v.tax_rate ?? null,
+      optionValues: v.option_values ?? {},
+      stock: v.stock ?? null,
+      weight: v.weight ?? null,
+      minStock: v.min_stock ?? null,
+    })),
+  };
+}
+
+export const stockMovementSchema = z
+  .object({
+    sku: sku.optional(),
+    variant_id: z.uuid().optional(),
+    quantity: z
+      .number()
+      .int()
+      .refine((n) => n !== 0, "Menge darf nicht 0 sein."),
+    reason: z.enum(["receipt", "correction", "shrinkage"]),
+    note: z.string().max(200).optional(),
+    /** Lager per ID oder Name; ohne Angabe das Standard-Lager */
+    warehouse: z.string().trim().min(1).max(60).optional(),
+  })
+  .refine((b) => b.sku || b.variant_id, { message: "sku oder variant_id angeben.", path: ["sku"] })
+  .refine(
+    (b) =>
+      b.reason === "receipt" ? b.quantity > 0 : b.reason === "shrinkage" ? b.quantity < 0 : true,
+    {
+      message: "receipt braucht eine positive, shrinkage eine negative Menge.",
+      path: ["quantity"],
+    },
+  );
+
+const addressSchema = z.object({
+  name: z.string().trim().max(120),
+  company: z.string().trim().max(120).nullable().optional(),
+  street: z.string().trim().min(1).max(120),
+  street2: z.string().trim().max(120).nullable().optional(),
+  postal_code: z.string().trim().min(2).max(10),
+  city: z.string().trim().min(1).max(80),
+  country: z.string().trim().toUpperCase().length(2),
+});
+
+export function toAddress(a: z.infer<typeof addressSchema> | null | undefined) {
+  if (!a) return null;
+  return {
+    name: a.name,
+    ...(a.company ? { company: a.company } : {}),
+    street: a.street,
+    ...(a.street2 ? { street2: a.street2 } : {}),
+    postalCode: a.postal_code,
+    city: a.city,
+    country: a.country,
+  };
+}
+
+export const customerSchema = z.object({
+  email: z
+    .email()
+    .transform((v) => v.toLowerCase())
+    .nullable()
+    .optional(),
+  first_name: z.string().trim().max(80).optional(),
+  last_name: z.string().trim().max(80).optional(),
+  company: z.string().trim().max(120).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  billing_address: addressSchema.nullable().optional(),
+  shipping_address: addressSchema.nullable().optional(),
+  note: z.string().max(2000).optional(),
+});
+
+export function zodDetails(error: z.ZodError) {
+  return error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+}

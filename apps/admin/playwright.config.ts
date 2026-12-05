@@ -1,0 +1,50 @@
+import { defineConfig, devices } from "@playwright/test";
+import { OPERATOR, STATE } from "./e2e/constants";
+
+/*
+ * Browsertests der Abnahmen (Verwaltung auf 3100, Demo-Shop im Pfad-Modus auf 3101/s/demo) gegen
+ * die Entwicklungs-DB. Angemeldet ist der Demo-Inhaber aus dem Seed (storageState aus
+ * e2e/global-setup.ts). Fremde Hosts beantworten die Tests selbst – es geht nichts an echte Dienste.
+ * Start: `pnpm --filter @wawisys/admin e2e` (Docker, Seed und Mailpit auf 1027/8027 müssen laufen).
+ */
+export default defineConfig({
+  testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  fullyParallel: false,
+  workers: 1,
+  reporter: "list",
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  use: {
+    baseURL: "http://localhost:3100",
+    storageState: STATE.demo,
+    trace: "retain-on-failure",
+    locale: "de-DE",
+    timezoneId: "Europe/Berlin",
+  },
+  projects: [
+    { name: "mobil", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+  ],
+  webServer: [
+    {
+      // Betreiber-Bereich: die Testadresse muss in OPERATOR_EMAILS stehen
+      command: "pnpm dev",
+      url: "http://localhost:3100/health",
+      env: {
+        OPERATOR_EMAILS: [process.env.OPERATOR_EMAILS, OPERATOR.email].filter(Boolean).join(","),
+      },
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
+      command: "pnpm --filter @wawisys/storefront dev",
+      url: "http://localhost:3101/health",
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+  ],
+});

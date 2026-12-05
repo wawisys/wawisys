@@ -1,0 +1,2 @@
+ALTER TABLE "subscription_contracts" ADD COLUMN "import_ref" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "subscription_contracts_tenant_id_import_ref_index" ON "subscription_contracts" USING btree ("tenant_id","import_ref");

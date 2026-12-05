@@ -1,0 +1,14 @@
+# Secret-Scan (CI-Job „sicherheit“, ENTWICKLERREGELN.md Abschnitt 5). Standardregeln plus
+# Ausnahmen für bekannte Platzhalter – nie für echte Werte.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Platzhalter für die lokale Entwicklung (in Produktion verlangt env.ts echte Werte)"
+regexes = [
+  '''lokal-nur-fuer-entwicklung-mindestens-32-zeichen''',
+  # Ausgedachter Testwert in mollie.db.test.ts (Commit 188d979), inzwischen durch den Platzhalter ersetzt
+  '''test-geheimnis-mindestens-32-zeichen-lang''',
+  # Ausgedachte Testpasswörter in passwords.test.ts und passwords.db.test.ts (Argon2id-Umstellung)
+  '''altes-passwort-12[34]''',
+]

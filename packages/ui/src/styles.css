@@ -1,0 +1,101 @@
+/*
+ * Design-Tokens für Admin und Storefront. Komponenten nutzen nur diese Variablen
+ * (über die Tailwind-Klassen bg-surface, text-muted, …), nie Hex-Werte.
+ * Die Storefront überschreibt --color-brand, --color-brand-contrast und das Schriftpaar pro Shop.
+ * Leitlinien und Herkunft der Werte: docs/DESIGN.md.
+ */
+@theme {
+  --color-bg: oklch(98.5% 0.003 250);
+  --color-surface: oklch(100% 0 0);
+  --color-border: oklch(91% 0.006 250);
+  --color-text: oklch(22% 0.02 260);
+  --color-muted: oklch(50% 0.015 260);
+  --color-brand: oklch(52% 0.17 160);
+  --color-brand-contrast: oklch(100% 0 0);
+  --color-danger: oklch(55% 0.2 25);
+  --color-success: oklch(55% 0.14 155);
+  --color-focus: oklch(60% 0.17 160);
+  /* Aktiver Nav-Eintrag, Badge „Bezahlt“ */
+  --color-brand-soft: oklch(95% 0.04 160);
+  /* Niedriger Bestand */
+  --color-warning: oklch(75% 0.15 75);
+  /* Badge „Neu“ */
+  --color-info: oklch(55% 0.15 250);
+  /* Tabellenkopf, Hinweisflächen */
+  --color-surface-2: oklch(96.5% 0.005 250);
+  /* Dunkle Marketing-Sektionen, Footer */
+  --color-ink: oklch(17% 0.01 260);
+  /* Auf ink: Text, Nebentext, Linien, Karten, Akzent (Marketing-Seite) */
+  --color-ink-text: oklch(95% 0.005 260);
+  --color-ink-muted: oklch(70% 0.01 260);
+  --color-ink-line: oklch(30% 0.012 260);
+  --color-ink-surface: oklch(21% 0.012 260);
+  --color-ink-brand: oklch(68% 0.15 160);
+  /* Kleiner Text auf getönten Flächen (brand-soft, info/10, warning/20) mit Kontrast ≥ 4,5:1 */
+  --color-brand-text: oklch(44% 0.13 160);
+  --color-info-text: oklch(46% 0.15 250);
+  --color-warning-text: oklch(45% 0.12 75);
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  /*
+   * Schriften kommen per next/font aus den Apps (selbst ausgeliefert, keine Anfragen an Google)
+   * und setzen --font-geist, --font-geist-mono, --font-bricolage. Ohne sie greift die Systemschrift.
+   */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  /* Überschriften im Shop; Backend und Marketing bleiben bei --font-sans */
+  --font-display: var(--font-bricolage, var(--font-geist)), ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: oklch(17% 0.01 260);
+    --color-surface: oklch(21% 0.012 260);
+    --color-border: oklch(30% 0.012 260);
+    --color-text: oklch(95% 0.005 260);
+    --color-muted: oklch(70% 0.01 260);
+    --color-brand: oklch(68% 0.15 160);
+    --color-brand-contrast: oklch(18% 0.02 160);
+    --color-brand-soft: oklch(30% 0.06 160);
+    --color-warning: oklch(80% 0.14 75);
+    --color-info: oklch(70% 0.13 250);
+    --color-surface-2: oklch(25% 0.012 260);
+    --color-ink: oklch(13% 0.01 260);
+    --color-ink-line: oklch(25% 0.012 260);
+    --color-ink-surface: oklch(17% 0.01 260);
+    --color-brand-text: oklch(82% 0.12 160);
+    --color-info-text: oklch(80% 0.11 250);
+    --color-warning-text: oklch(82% 0.13 75);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Zahlenfelder ohne Browser-Pfeile – Mengen haben eigene −/+-Knöpfe mit 44-px-Zielen */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  /* Zahlen in Mono bleiben in Spalten bündig (SKUs, Belegnummern, Beträge) */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "shipping_zones" ADD COLUMN "delivery_time" text DEFAULT '2–4 Werktage' NOT NULL;

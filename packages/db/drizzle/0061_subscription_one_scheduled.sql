@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "subscription_cycles_one_scheduled" ON "subscription_cycles" USING btree ("contract_id") WHERE "subscription_cycles"."status" = 'scheduled';

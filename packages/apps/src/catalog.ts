@@ -1,0 +1,408 @@
+import { z } from "zod";
+import { PERMISSIONS, type Permission } from "@wawisys/db/roles";
+
+/*
+ * Katalog des App-Marktplatzes (Sprint F1, Vorlage docs/design/marktplatz.html). Nur Apps aus
+ * Konzept und Roadmap, keine erfundenen Partner. Berechtigungen nur aus PERMISSIONS
+ * (packages/db/src/roles.ts) – für „Bald“-Apps, deren Rechte es noch nicht gibt
+ * (z. B. invoices:read, discounts:write), bleibt die Liste leer, bis die Funktion kommt.
+ */
+
+export const CATEGORIES = {
+  import: "Umzug & Import",
+  payment: "Zahlung",
+  shipping: "Versand",
+  accounting: "Buchhaltung",
+  marketing: "Marketing",
+  ai: "KI",
+  shop: "Shop-Blöcke",
+  channels: "Marktplätze",
+} as const;
+
+export type Category = keyof typeof CATEGORIES;
+
+export const WIRKT_IN = { admin: "Warenwirtschaft", shop: "Shop" } as const;
+
+/** live: installierbar · builtin: fest eingebaut (Einstellungen) · soon: angekündigt */
+export type CatalogStatus = "live" | "builtin" | "soon";
+/** Wie eine App einer Firma angezeigt wird – „installed“ nur im Backend */
+export type AppStatus = CatalogStatus | "installed";
+
+export const ICON_TONES = ["brand", "info", "warning", "danger", "neutral"] as const;
+
+const permission = z
+  .string()
+  .refine((p) => Object.hasOwn(PERMISSIONS, p), "Unbekannte Berechtigung")
+  .transform((p) => p as Permission);
+
+export const appSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.string().min(1),
+  /** Zwei Zeichen fürs Icon */
+  kuerzel: z.string().min(1).max(2),
+  ton: z.enum(ICON_TONES),
+  kurz: z.string().min(1).max(140),
+  beschreibung: z.array(z.string().min(1)).min(1),
+  kategorie: z.enum(Object.keys(CATEGORIES) as [Category, ...Category[]]),
+  anbieter: z.enum(["wawisys", "partner"]),
+  wirktIn: z.array(z.enum(["admin", "shop"])).min(1),
+  status: z.enum(["live", "builtin", "soon"]),
+  /** „folgt“: Preis steht noch nicht fest (angekündigte Apps) */
+  preis: z.enum(["kostenlos", "folgt"]),
+  berechtigungen: z.array(permission),
+  /** Interner Link im Backend, wohin „Öffnen“ bzw. „Einrichten“ führt */
+  ziel: z.string().startsWith("/").optional(),
+  empfohlen: z.boolean().default(false),
+});
+
+export type App = z.output<typeof appSchema>;
+
+const IMPORT_RIGHTS = ["import:run", "products:write", "stock:write", "customers:write"];
+
+const importer = (
+  id: string,
+  name: string,
+  kuerzel: string,
+  kurz: string,
+  quelle: string,
+  extra: Partial<z.input<typeof appSchema>> = {},
+): z.input<typeof appSchema> => ({
+  id,
+  slug: id,
+  name: `Umzug von ${name}`,
+  kuerzel,
+  ton: "brand",
+  kurz,
+  beschreibung: [
+    `Verbinde ${name} mit einem Lese-Zugang. wawisys holt Artikel, Varianten, Bilder, Bestand und Kunden in einem Lauf – erst als Probelauf mit Bericht, dann im Hintergrund.`,
+    "Ein erneuter Abgleich bis zum Umzugstag aktualisiert per SKU, statt doppelt anzulegen.",
+  ],
+  kategorie: "import",
+  anbieter: "wawisys",
+  wirktIn: ["admin"],
+  status: "live",
+  preis: "kostenlos",
+  berechtigungen: IMPORT_RIGHTS,
+  ziel: `/einstellungen/umzug/${quelle}`,
+  ...extra,
+});
+
+const RAW: z.input<typeof appSchema>[] = [
+  importer(
+    "shopify",
+    "Shopify",
+    "Sh",
+    "Artikel, Varianten, Bilder, Bestand und Kunden übernehmen, alte Adressen weiterleiten.",
+    "shopify",
+    { empfohlen: true },
+  ),
+  importer(
+    "woocommerce",
+    "WooCommerce",
+    "Wo",
+    "Einfache und variable Produkte, Kategorien, Bestand und Kunden – mit Weiterleitungen.",
+    "woocommerce",
+  ),
+  importer(
+    "shopware",
+    "Shopware 6",
+    "Sw",
+    "Produkte mit Varianten, Medien, Kunden und SEO-Adressen als Weiterleitungen.",
+    "shopware",
+  ),
+  importer(
+    "plentyone",
+    "plentyONE",
+    "pl",
+    "Artikel und Varianten, Bestände aus mehreren Lagern zusammengefasst.",
+    "plenty",
+  ),
+  importer(
+    "weclapp",
+    "weclapp",
+    "we",
+    "Artikel, Variantenartikel, Bestände und Kunden aus deiner Warenwirtschaft.",
+    "weclapp",
+  ),
+  importer(
+    "billbee",
+    "Billbee",
+    "Bb",
+    "Artikel, Bestände und Kunden aus deiner Auftragsverwaltung.",
+    "billbee",
+  ),
+  {
+    id: "claude",
+    slug: "claude",
+    name: "Claude",
+    kuerzel: "Cl",
+    ton: "info",
+    kurz: "wawisys per Chat bedienen – Claude darf nie mehr als du selbst.",
+    beschreibung: [
+      "Verbinde wawisys mit claude.ai, Claude Desktop oder Claude Code und arbeite per Chat: Artikel suchen und pflegen, Bestand prüfen und buchen, Bestellungen abarbeiten, Umsätze auswerten.",
+      "Claude handelt immer mit den Rechten der angemeldeten Person und stimmt Änderungen vorher ab. Stornos und Erstattungen gehen nur im Admin.",
+      "Auch den Shop gestalten: Claude ändert nur einen Entwurf und gibt dir einen Vorschau-Link – veröffentlicht wird von dir unter Einstellungen → Shop gestalten.",
+    ],
+    kategorie: "ai",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "live",
+    preis: "kostenlos",
+    berechtigungen: [
+      "products:read",
+      "products:write",
+      "stock:read",
+      "stock:write",
+      "orders:read",
+      "orders:pay",
+      "orders:ship",
+      "reports:read",
+      "shop:design",
+    ],
+    ziel: "/einstellungen/api-schluessel",
+    empfohlen: true,
+  },
+  {
+    id: "mollie",
+    slug: "mollie",
+    name: "Mollie",
+    kuerzel: "Mo",
+    ton: "neutral",
+    kurz: "Karte, PayPal, Klarna, Apple Pay, iDEAL und mehr. Eingebaut unter Einstellungen → Zahlung.",
+    beschreibung: [
+      "Mollie ist fest eingebaut: API-Schlüssel unter Einstellungen → Zahlung eintragen, fertig. Das Geld geht direkt auf dein Mollie-Konto.",
+      "Stornos erstatten automatisch über Mollie.",
+    ],
+    kategorie: "payment",
+    anbieter: "wawisys",
+    wirktIn: ["shop"],
+    status: "builtin",
+    preis: "kostenlos",
+    berechtigungen: [],
+    ziel: "/einstellungen/zahlung",
+  },
+  {
+    id: "stripe",
+    slug: "stripe",
+    name: "Stripe",
+    kuerzel: "St",
+    ton: "neutral",
+    kurz: "Karte, Klarna, Apple Pay und Google Pay über Stripe Connect.",
+    beschreibung: [
+      "Geplant als zweiter Zahlungsanbieter mit eigenem Onboarding über Stripe Connect. Bis dahin laufen Karte und Apple Pay über Mollie.",
+    ],
+    kategorie: "payment",
+    anbieter: "wawisys",
+    wirktIn: ["shop"],
+    status: "soon",
+    preis: "kostenlos",
+    berechtigungen: [],
+  },
+  {
+    id: "paypal",
+    slug: "paypal",
+    name: "PayPal",
+    kuerzel: "PP",
+    ton: "neutral",
+    kurz: "PayPal, Später bezahlen und Lastschrift direkt über PayPal.",
+    beschreibung: [
+      "Geplant als eigener Anbieter über PayPal Complete Payments. Bis dahin ist PayPal über Mollie verfügbar.",
+    ],
+    kategorie: "payment",
+    anbieter: "wawisys",
+    wirktIn: ["shop"],
+    status: "soon",
+    preis: "kostenlos",
+    berechtigungen: [],
+  },
+  {
+    id: "sendcloud",
+    slug: "sendcloud",
+    name: "Sendcloud",
+    kuerzel: "Sc",
+    ton: "warning",
+    kurz: "Versandetiketten für mehrere Versanddienstleister, Sendungsnummer automatisch.",
+    beschreibung: [
+      "Etikett direkt aus der Bestellung erstellen; die Sendungsnummer landet in der Bestellung und in der Versandmail (Sprint P1).",
+    ],
+    kategorie: "shipping",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "soon",
+    preis: "folgt",
+    berechtigungen: ["orders:read", "orders:ship"],
+  },
+  {
+    id: "dhl",
+    slug: "dhl",
+    name: "DHL-Versandlabel",
+    kuerzel: "DH",
+    ton: "warning",
+    kurz: "Label aus der Bestellung drucken, Sendungsnummer automatisch eintragen.",
+    beschreibung: ["DHL-Etiketten direkt aus der Bestellung, ohne Umweg über das DHL-Portal."],
+    kategorie: "shipping",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "soon",
+    preis: "folgt",
+    berechtigungen: ["orders:read", "orders:ship"],
+  },
+  {
+    id: "datev",
+    slug: "datev",
+    name: "DATEV-Export",
+    kuerzel: "DA",
+    ton: "neutral",
+    kurz: "Rechnungen und Umsätze im DATEV-Format für deine Steuerkanzlei.",
+    beschreibung: ["Monatlicher Export für die Buchhaltung deiner Steuerkanzlei."],
+    kategorie: "accounting",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "soon",
+    preis: "folgt",
+    berechtigungen: [],
+  },
+  {
+    id: "e-rechnung",
+    slug: "e-rechnung",
+    name: "E-Rechnung",
+    kuerzel: "eR",
+    ton: "neutral",
+    kurz: "ZUGFeRD und XRechnung für Geschäftskunden.",
+    beschreibung: [
+      "Rechnungen zusätzlich als E-Rechnung nach EN 16931 – das Datenmodell ist schon vorbereitet.",
+    ],
+    kategorie: "accounting",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "soon",
+    preis: "folgt",
+    berechtigungen: [],
+  },
+  {
+    id: "cookie-banner",
+    slug: "cookie-banner",
+    name: "Cookie-Banner",
+    kuerzel: "Ck",
+    ton: "neutral",
+    kurz: "Einwilligung für Analyse und Werbung im Shop – mit Präferenz-Center und Nachweis.",
+    beschreibung: [
+      "Cookie-Leiste und Präferenz-Center für deinen Shop: „Alle akzeptieren“ und „Optionale ablehnen“ gleichwertig, Kategorien einzeln wählbar, Widerruf jederzeit über „Cookie-Einstellungen“ im Fuß des Shops.",
+      "Google (Analytics, Ads), Meta Pixel, Matomo, TikTok und Pinterest trägst du nur als Kennung ein; sie laden erst nach Einwilligung, Google mit Consent Mode v2. Sie stehen automatisch mit Cookies und Laufzeit im Präferenz-Center, und der Shop öffnet nur ihre Adressen. Jede Entscheidung wird mit gekürzter IP als Nachweis protokolliert, Export als CSV.",
+      "Texte, Farben und Dienste passt du im Admin an – mit Live-Vorschau für Handy und Desktop und einem Baustein für deine Datenschutzerklärung. Der Banner erscheint erst, wenn du einen Dienst einträgst; ohne Tracking setzt der Shop keine Tracking-Cookies.",
+    ],
+    kategorie: "marketing",
+    anbieter: "wawisys",
+    wirktIn: ["admin", "shop"],
+    status: "live",
+    preis: "kostenlos",
+    berechtigungen: [],
+    ziel: "/einstellungen/cookie-banner",
+  },
+  {
+    id: "chatgpt-ads",
+    slug: "chatgpt-ads",
+    name: "ChatGPT Ads",
+    kuerzel: "AI",
+    ton: "info",
+    kurz: "Produktfeed für Kampagnen in ChatGPT und Bestellungen als Conversion messen – Pixel und Conversions API.",
+    beschreibung: [
+      "Produktfeed im OpenAI-Produktschema: Eine geheime Feed-Adresse trägst du in ChatGPT Ads unter Tools → Feeds → Hosted URL ein. Der Feed ist immer aktuell – Preise, Bestand und neue Artikel ohne Export.",
+      "Conversions: Der OpenAI-Pixel misst Bestellungen als „order_created“ auf der Bestellbestätigung, die Conversions API meldet sie zusätzlich vom Server – mit derselben ID, damit nichts doppelt zählt. Kundendaten gehen nur gehasht raus.",
+      "Pixel und Server-Events laufen nur mit Einwilligung über die App „Cookie-Banner“. Ein Testmodus prüft Events bei OpenAI, ohne sie zu zählen; ein Protokoll zeigt jede Übertragung.",
+    ],
+    kategorie: "marketing",
+    anbieter: "wawisys",
+    wirktIn: ["admin", "shop"],
+    status: "live",
+    preis: "kostenlos",
+    berechtigungen: ["products:read", "orders:read"],
+    ziel: "/einstellungen/chatgpt-ads",
+    empfohlen: true,
+  },
+  {
+    id: "bewertungen",
+    slug: "bewertungen",
+    name: "Bewertungen",
+    kuerzel: "★",
+    ton: "brand",
+    kurz: "Produktbewertungen mit Sternen, Text und Fotos – mit „Verifizierter Kauf“ und Google-Sternen. Eingebaut unter Einstellungen → Bewertungen.",
+    beschreibung: [
+      "Fest eingebaut: Kunden bewerten Artikel auf der Produktseite, bestätigen per Mail und sind als „Verifizierter Kauf“ gekennzeichnet, wenn sie den Artikel gekauft haben.",
+      "Sterne auf Produktseite und Kacheln, Verteilung als Filter, Kundenfotos, Sortierung, „Hilfreich?“ und Sterne in den Google-Suchergebnissen. Ohne fremdes Skript im Shop.",
+    ],
+    kategorie: "marketing",
+    anbieter: "wawisys",
+    wirktIn: ["admin", "shop"],
+    status: "builtin",
+    preis: "kostenlos",
+    berechtigungen: [],
+    ziel: "/bewertungen",
+  },
+  {
+    id: "rabattcodes",
+    slug: "rabattcodes",
+    name: "Rabattcodes",
+    kuerzel: "%",
+    ton: "danger",
+    kurz: "Rabattcodes mit Prozent, Betrag oder Gratisversand, Laufzeit und Mindestbestellwert. Eingebaut unter Kunden → Rabattcodes.",
+    beschreibung: [
+      "Fest eingebaut: Codes unter Kunden → Rabattcodes anlegen, Kunden lösen sie im Warenkorb oder in der Kasse ein – oder per Link mit ?rabatt=CODE.",
+      "Grenzen insgesamt und je Kunde, nur für die erste Bestellung, Zeitraum. Rechnung und Umsatzsteuer verrechnen den Rabatt je Steuersatz.",
+    ],
+    kategorie: "marketing",
+    anbieter: "wawisys",
+    wirktIn: ["admin", "shop"],
+    status: "builtin",
+    preis: "kostenlos",
+    berechtigungen: [],
+    ziel: "/kunden/rabattcodes",
+  },
+  {
+    id: "section-editor",
+    slug: "section-editor",
+    name: "Section-Editor",
+    kuerzel: "Se",
+    ton: "info",
+    kurz: "Startseite aus Bausteinen frei anordnen: Banner, Kategorien, Bestseller, Text.",
+    beschreibung: ["Bausteine per Ziehen sortieren, Vorschau am Handy und am Desktop."],
+    kategorie: "shop",
+    anbieter: "wawisys",
+    wirktIn: ["shop"],
+    status: "soon",
+    preis: "kostenlos",
+    berechtigungen: ["settings:write"],
+  },
+  {
+    id: "marktplaetze",
+    slug: "marktplaetze",
+    name: "Marktplätze",
+    kuerzel: "Mp",
+    ton: "neutral",
+    kurz: "Artikel und Bestand mit Amazon, eBay und Otto abgleichen.",
+    beschreibung: ["Ein Bestand für alle Kanäle – verkauft ist verkauft, egal wo."],
+    kategorie: "channels",
+    anbieter: "wawisys",
+    wirktIn: ["admin"],
+    status: "soon",
+    preis: "folgt",
+    berechtigungen: ["products:read", "stock:write"],
+  },
+];
+
+/** Der geprüfte Katalog – ein Fehler hier bricht Build und Tests, nicht erst die Seite */
+export const APPS: App[] = z.array(appSchema).parse(RAW);
+
+export function findApp(slug: string): App | undefined {
+  return APPS.find((app) => app.slug === slug);
+}
+
+export function priceLabel(app: App): string {
+  return app.preis === "kostenlos" ? "Kostenlos" : "Preis folgt";
+}
+
+/** „lesen“ für :read, sonst „schreiben“ */
+export function accessOf(permission: Permission): "lesen" | "schreiben" {
+  return permission.endsWith(":read") ? "lesen" : "schreiben";
+}

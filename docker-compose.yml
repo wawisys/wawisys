@@ -1,0 +1,29 @@
+# Lokale Infrastruktur: Postgres + Mailpit. Die Apps laufen mit `pnpm dev` auf dem Mac.
+# Ports bewusst neben den anderen Projekten (wytboard 5452, inhouseticket 5442).
+name: wawisys
+
+services:
+  db:
+    build: docker/postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      WAWISYS_EXTRA_DATABASES: wawisys_test
+    ports:
+      - "${DB_PORT:-5462}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wawisys"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${SMTP_PORT:-1027}:1025"
+      - "${MAILPIT_PORT:-8027}:8025"
+
+volumes:
+  db:

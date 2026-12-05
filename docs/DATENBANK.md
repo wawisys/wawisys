@@ -1,0 +1,70 @@
+# Datenbank und Mandantentrennung
+
+## Rollen
+
+| Rolle           | Zweck                                                          | Verbindung                 |
+| --------------- | -------------------------------------------------------------- | -------------------------- |
+| `wawisys_owner` | besitzt Schema, Tabellen und Funktionen, führt Migrationen aus | `MIGRATION_DATABASE_URL`   |
+| `wawisys_app`   | Lesen und Schreiben, **kein** Besitzer, **kein** `BYPASSRLS`   | `DATABASE_URL` beider Apps |
+
+Tabellenbesitzer umgehen Row-Level-Security. Die Apps dürfen deshalb nie als `wawisys_owner`
+verbinden. Lokal legt [docker/postgres/init-roles.sh](../docker/postgres/init-roles.sh) beide Rollen und die
+Datenbanken `wawisys` und `wawisys_test` an. Auf dem Live-Server dasselbe Skript (ohne die
+lokalen Passwörter) einmal als Superuser ausführen.
+
+## Row-Level-Security
+
+- Jede fachliche Tabelle trägt `tenant_id` und die Policy `tenant_isolation`:
+  `tenant_id = app_tenant_id()` für Lesen und Schreiben ([Migration 0001](../packages/db/drizzle/0001_rls.sql)).
+- `app_tenant_id()` liest `current_setting('app.tenant_id')`. Gesetzt wird es nur über
+  `withTenant(db, tenantId, fn)` – `set_config(…, true)` gilt bis zum Ende der Transaktion und
+  sickert über den Verbindungspool nicht in andere Anfragen.
+- Ohne Kontext ist jede fachliche Tabelle leer und nicht beschreibbar.
+- Ein neuer Tenant entsteht im eigenen Kontext: Die ID wird in der App erzeugt, dann gesetzt,
+  dann eingefügt (`createTenant`). Es gibt keine Hintertür für „noch kein Tenant“.
+- `domains` darf nur auf einen Shop desselben Tenants zeigen (Trigger).
+- `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
+  aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
+- `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:
+  Sie gehört zur Person, nicht zur Firma (bei der Registrierung gibt es noch keine). Gelesen und
+  geschrieben wird nur auf dem Server mit der eigenen `user_id`.
+
+**Neue Tabelle mit `tenant_id`:** RLS und Policy in einer eigenen Migration ergänzen
+(`pnpm --filter @wawisys/db exec drizzle-kit generate --custom --name …`). Der Test
+`jede Tabelle mit tenant_id hat RLS aktiv` in `rls.db.test.ts` schlägt sonst fehl.
+
+## Abfragen über Tenant-Grenzen
+
+Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
+`SECURITY DEFINER`-Funktionen mit festem `search_path`, die nur die nötigen Spalten liefern:
+
+| Funktion                            | Wofür                                                                                              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `user_tenants(user_id)`             | Tenants eines Kontos (Login, Tenant-Wechsel)                                                       |
+| `shop_by_slug(slug)`                | Storefront: `<slug>.wawisys.com`                                                                   |
+| `shop_by_hostname(host)`            | Storefront: eigene Domain, nur wenn verifiziert                                                    |
+| `subscription_tenant(paypal_id)`    | PayPal-Webhook: Firma zu einem Abo (Phase T)                                                       |
+| `delete_unverified_domains(hours)`  | Worker: Domains ohne Nachweis nach 24 h entfernen (gibt nur die Anzahl zurück)                     |
+| `purge_consent_log()`               | Worker: Cookie-Einwilligungen nach der Frist der Firma löschen (30 Tage bis 10 Jahre, Standard 3)  |
+| `billing_tenants()`                 | Worker: Firmen mit Abo oder geöffnetem Shop (außer intern) für den Lauf der Abrechnung (T2)        |
+| `shop_slug_taken(slug)`             | Registrierung: Shop-Adresse noch frei?                                                             |
+| `api_key_by_hash(hash)`             | API: Schlüssel zum SHA-256-Hash mit der Rolle der anlegenden Person (nur, solange sie im Team ist) |
+| `mcp_oauth_actor(hash, resource)`   | Claude-Connector: Firma und Rolle zum Token                                                        |
+| `invitation_by_token(hash)`         | Einladungsseite: Firma, Adresse, Rolle, Status                                                     |
+| `accept_invitation(hash, user_id)`  | Einladung annehmen: nur offen, nicht abgelaufen, gleiche Adresse; legt die Mitgliedschaft an       |
+| `delete_tenant(tenant_id, user_id)` | Firma löschen: nur Inhaber, nie intern, ohne echte Rechnungen, laufenden Tarif, eigene Domain      |
+| `dhl_tracking_tenants(since)`       | Worker: Firmen mit offenen DHL-Sendungen für die Sendungsverfolgung (P1b, nur Kennungen)           |
+| `user_block_reason(user_id)`        | Anmeldung/Sitzung: Ist die Person vom Betreiber gesperrt? (Sprint B)                               |
+| `shop_blocked(slug, host)`          | Storefront: Firma gesperrt → 503 „vorübergehend nicht erreichbar“ (Sprint B)                       |
+| `operator_*(actor, …)`              | Betreiber-Bereich `/betrieb`: Kennzahlen, Firmen, Personen, sperren, löschen, Protokoll (Sprint B) |
+
+Die Better-Auth-Tabellen (`user`, `session`, `account`, `verification`) haben bewusst keine RLS:
+Ein Konto kann zu mehreren Tenants gehören.
+
+Betreiber-Bereich (Sprint B, Migration 0093): `tenant_blocks`, `user_blocks` und `operator_log`
+schreibt die App nie selbst – `wawisys_app` hat dort keine Schreibrechte (auf `user_blocks` und
+`operator_log` gar keine), nur die `operator_*`-Funktionen. Die eigene Firmensperre liest die App
+per RLS (Hinweis im Admin). Wer Betreiber ist, prüft der Server (`OPERATOR_EMAILS`); jede
+`operator_*`-Funktion verlangt zusätzlich eine bestehende, nicht gesperrte Person und schreibt ins
+Protokoll. Gesperrte Firmen lösen `shop_by_*`, `api_key_by_hash`, `mcp_oauth_actor` nicht mehr auf,
+`subscription_due_tenants` lässt sie aus.

@@ -1,0 +1,1 @@
+ALTER TABLE "shops" ADD COLUMN "theme_draft_log" jsonb DEFAULT '[]'::jsonb NOT NULL;

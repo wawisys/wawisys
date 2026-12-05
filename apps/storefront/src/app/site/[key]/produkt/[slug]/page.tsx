@@ -1,0 +1,288 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import Link from "next/link";
+import {
+  boxMonth,
+  boxOptions,
+  describeMonth,
+  getStorefrontProduct,
+  packBox,
+  getSubscriptionSettings,
+  planTerms,
+  plansForProduct,
+  withTenant,
+} from "@wawisys/db";
+import { pickWidth } from "@wawisys/media/srcset";
+import { breadcrumbs, JsonLd } from "@/components/json-ld";
+import { CommerceEvent } from "@wawisys/consent/react";
+import { MembersOnly } from "@/components/members-only";
+import { planLabel } from "@/lib/cart";
+import { db } from "@/lib/db";
+import { alternates, deliveryTime, getFront, shopBase, shopOrigin } from "@/lib/front";
+import { memberSession } from "@/lib/portal";
+import { redirectOrNotFound } from "@/lib/redirects";
+import { ReviewSection } from "@/components/reviews/review-section";
+import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
+import { ProductView, type ProductBox } from "./product-view";
+
+type Props = {
+  params: Promise<{ key: string; slug: string }>;
+  searchParams?: Promise<ReviewQuery>;
+};
+
+// Einmal pro Anfrage: generateMetadata und die Seite teilen sich das Ergebnis
+const loadBySlug = cache(async (key: string, slug: string) => {
+  const front = await getFront(key);
+  if (!front) return null;
+  const session = await memberSession(front);
+  const member = session?.membership ?? null;
+  return withTenant(db, front.shop.tenantId, async (tx) => {
+    const product = await getStorefrontProduct(tx, decodeURIComponent(slug));
+    if (!product) return null;
+    // Nur für Mitglieder (S8): ohne Mitgliedschaft nur der Hinweis, kein Preis, kein Bild
+    if (product.membersOnly && !member)
+      return { front, product, plans: [], box: null, member, locked: true, signedIn: !!session };
+    // Abo-Widget nur, wenn Abos eingeschaltet sind (Einstellungen → Abos)
+    const plans = (await getSubscriptionSettings(tx)).enabled
+      ? await plansForProduct(tx, product.id)
+      : [];
+    // Abo-Box (S7): Auswahl bzw. Monatsinhalt; Bestand ergibt sich aus den Inhalten
+    let box: ProductBox | null = null;
+    if (product.box?.kind === "pick") {
+      const options = await boxOptions(tx, product.box.categoryId);
+      box = { kind: "pick", count: product.box.count, options };
+      const enough = options.reduce((sum, o) => sum + Math.max(0, o.stock), 0) >= product.box.count;
+      product.variants = product.variants.map((v) => ({ ...v, stock: enough ? 99 : 0 }));
+    } else if (product.box?.kind === "curated" && product.variants[0]) {
+      const now = new Date();
+      const packed = await packBox(tx, product.variants[0].id, null, now);
+      box = { kind: "curated", month: describeMonth(boxMonth(now)), items: packed.items ?? [] };
+      product.variants = product.variants.map((v) => ({ ...v, stock: packed.stock ?? 0 }));
+    }
+    return { front, product, plans, box, member, locked: false, signedIn: !!session };
+  });
+});
+
+async function load(params: Props["params"]) {
+  const { key, slug } = await params;
+  return loadBySlug(key, slug);
+}
+
+/** Kurzbeschreibung für Suchmaschinen: erste 160 Zeichen ohne Zeilenumbrüche */
+function summary(text: string) {
+  const plain = text.replace(/\s+/g, " ").trim();
+  return plain.length > 160 ? `${plain.slice(0, 157)}…` : plain;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const data = await load(params);
+  if (!data) return {};
+  const { product } = data;
+  const origin = await shopOrigin();
+  const image = data.locked ? undefined : product.images[0];
+  return {
+    // Nur für Mitglieder (S8): nicht in Suchmaschinen
+    ...(product.membersOnly ? { robots: { index: false, follow: false } } : {}),
+    title: product.title,
+    description: summary(product.description) || undefined,
+    alternates: await alternates(`/produkt/${product.slug}`),
+    openGraph: image
+      ? {
+          images: [
+            {
+              url: `${origin}/media/${image.basePath}-${pickWidth(image, 1280)}.webp`,
+              width: image.width,
+              height: image.height,
+            },
+          ],
+        }
+      : undefined,
+  };
+}
+
+export default async function ProductPage({ params, searchParams }: Props) {
+  const data = await load(params);
+  if (!data) {
+    const { key, slug } = await params;
+    return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
+  }
+  const { front, product, plans, box, member } = data;
+  const base = await shopBase();
+  if (data.locked)
+    return (
+      <MembersOnly
+        base={base}
+        path={`/produkt/${product.slug}`}
+        title={product.title}
+        signedIn={data.signedIn}
+      />
+    );
+  const origin = await shopOrigin();
+  const delivery = deliveryTime(front);
+  // Bewertungen (Phase R1); null = im Shop aus
+  const reviews = await loadProductReviews(front, product.id, (await searchParams) ?? {});
+  const variantLabels = [
+    ...new Set(
+      product.variants
+        .map((v) =>
+          product.options
+            .map((o) => v.optionValues[o.name])
+            .filter(Boolean)
+            .join(" / "),
+        )
+        .filter(Boolean),
+    ),
+  ];
+  const tax = front.smallBusiness
+    ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet"
+    : "inkl. MwSt.";
+  // Ohne Versand (S8, z. B. Mitgliedschaft): kein Porto, keine Lieferzeit
+  const taxNote =
+    product.delivery === "none"
+      ? `${tax}, ohne Versand`
+      : `${tax}, zzgl. Versandkosten${delivery ? ` · Lieferzeit ${delivery}` : ""}`;
+
+  // Schema.org Product mit Angeboten je Variante
+  const prices = product.variants.map((v) => v.priceGross);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: summary(product.description),
+    image: product.images
+      .slice(0, 5)
+      .map((i) => `${origin}/media/${i.basePath}-${pickWidth(i, 1280)}.webp`),
+    brand: { "@type": "Brand", name: front.shop.name },
+    sku: product.variants[0]?.sku,
+    ...(product.variants[0]?.ean ? { gtin: product.variants[0].ean } : {}),
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "EUR",
+      lowPrice: (Math.min(...prices) / 100).toFixed(2),
+      highPrice: (Math.max(...prices) / 100).toFixed(2),
+      offerCount: product.variants.length,
+      availability: product.variants.some((v) => v.stock > 0)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url: `${origin}/produkt/${product.slug}`,
+    },
+    // Sterne in Google (nur Produktbewertungen, nur veröffentlichte)
+    ...(reviews && reviews.summary.count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: reviews.summary.average,
+            reviewCount: reviews.summary.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.reviews.slice(0, 5).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.displayName },
+            datePublished: r.publishedAt.toISOString().slice(0, 10),
+            reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
+            ...(r.title ? { name: r.title } : {}),
+            reviewBody: r.body,
+          })),
+        }
+      : {}),
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 md:pb-0">
+      <nav aria-label="Brotkrümel" className="mb-4 text-sm text-muted">
+        <Link href={base || "/"} className="hover:text-brand">
+          Start
+        </Link>
+        {product.categoryName ? (
+          <>
+            {" / "}
+            <Link href={`${base}/kategorie/${product.categorySlug}`} className="hover:text-brand">
+              {product.categoryName}
+            </Link>
+          </>
+        ) : null}
+      </nav>
+      {member && !product.subscriptionOnly && !box ? (
+        <p className="mb-4 rounded-card bg-surface-2 p-3 text-sm">
+          Als Mitglied zahlst du beim Einzelkauf {member.percent} % weniger – der Rabatt steht im
+          Warenkorb.
+        </p>
+      ) : null}
+      {product.variants[0] ? (
+        // Artikel angesehen (K3) – geht nur mit Einwilligung an die Dienste
+        <CommerceEvent
+          event={{
+            name: "view_item",
+            currency: "EUR",
+            items: [
+              {
+                id: product.variants[0].sku,
+                name: product.title,
+                price: product.variants[0].priceGross,
+                quantity: 1,
+              },
+            ],
+          }}
+        />
+      ) : null}
+      <ProductView
+        title={product.title}
+        options={product.options}
+        variants={product.variants.map((v) => ({
+          id: v.id,
+          sku: v.sku,
+          optionValues: v.optionValues,
+          priceGross: v.priceGross,
+          stock: v.stock,
+        }))}
+        images={product.images}
+        taxNote={taxNote}
+        layout={front.theme.productLayout}
+        plans={plans.map(({ plan, variantIds }) => ({
+          id: plan.id,
+          label: planLabel(plan),
+          variantIds,
+          terms: planTerms(plan),
+        }))}
+        // „Nur im Abo“ gilt nur, solange es ein Abo gibt – sonst wäre der Artikel unverkäuflich
+        // Boxen gibt es nur im Abo
+        subscriptionOnly={(product.subscriptionOnly || Boolean(box)) && plans.length > 0}
+        box={box}
+        base={base}
+        rating={reviews ? reviews.summary : null}
+      />
+      {product.description ? (
+        <section
+          className={`mt-12 max-w-2xl space-y-3 ${front.theme.productLayout === "galerie" ? "mx-auto" : ""}`}
+        >
+          <h2 className="font-display text-xl font-semibold">Beschreibung</h2>
+          <div className="whitespace-pre-line leading-relaxed text-text/90">
+            {product.description}
+          </div>
+        </section>
+      ) : null}
+      {reviews ? (
+        <ReviewSection
+          data={reviews}
+          path={`${base}/produkt/${product.slug}`}
+          productId={product.id}
+          productTitle={product.title}
+          variantLabels={variantLabels}
+          base={base}
+          shopName={front.shop.name}
+        />
+      ) : null}
+      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={breadcrumbs([
+          { name: front.shop.name, url: `${origin}/` },
+          ...(product.categoryName
+            ? [{ name: product.categoryName, url: `${origin}/kategorie/${product.categorySlug}` }]
+            : []),
+          { name: product.title, url: `${origin}/produkt/${product.slug}` },
+        ])}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,336 @@
+import {
+  CARRIERS,
+  finishJob,
+  getLegalPages,
+  describeSchedule,
+  getOrderMailContext,
+  subscriptionFacts,
+  trackingUrl,
+  withTenant,
+  type ClaimedJob,
+} from "@wawisys/db";
+import { formatPrice } from "@wawisys/db/catalog";
+import { db } from "../db";
+import { env } from "../env";
+import { escapeHtml, sendMail } from "../mail";
+import { shopUrl } from "../urls";
+import { sendCancellationMail } from "./cancellation-mail";
+import { sendReviewMail } from "./review-mail";
+import { isSubscriptionMail, sendSubscriptionMail } from "./subscription-mail";
+import { sendWithdrawalMail } from "./withdrawal-mail";
+
+/*
+ * Mails zur Bestellung: Bestätigung an den Kunden (mit Bankverbindung bei Vorkasse) und Hinweis an
+ * den Händler. Die ausführliche Fassung mit Rechnung folgt in Sprint C5.
+ */
+
+type Context = NonNullable<Awaited<ReturnType<typeof getOrderMailContext>>>;
+
+export function formatIban(iban: string) {
+  return iban
+    .replace(/\s+/g, "")
+    .replace(/(.{4})/g, "$1 ")
+    .trim();
+}
+
+/** Zeilen als [Beschriftung, Wert]; daraus entstehen Text- und HTML-Fassung */
+function orderLines({ order }: Context): [string, string][] {
+  return [
+    ...order.items.map((i): [string, string] => [
+      `${i.quantity} × ${i.title}${i.label ? ` (${i.label})` : ""}${
+        i.subscriptionTerms ? `, im Abo ${describeSchedule(i.subscriptionTerms)}` : ""
+      }`,
+      formatPrice(i.lineTotal),
+    ]),
+    // Rabattcode (P2)
+    ...(order.discount > 0
+      ? [[`Rabatt (${order.discountCode})`, formatPrice(-order.discount)] as [string, string]]
+      : []),
+    // Ohne Paket (S8) keine Versandzeile
+    ...(order.ships
+      ? [
+          [
+            "Versand",
+            order.shippingCost > 0
+              ? formatPrice(order.shippingCost)
+              : order.discountCode && order.discount === 0
+                ? `kostenlos (${order.discountCode})`
+                : "kostenlos",
+          ] as [string, string],
+        ]
+      : []),
+    ["Gesamt", formatPrice(order.total)],
+  ];
+}
+
+export function render(
+  heading: string,
+  paragraphs: string[],
+  lines: [string, string][],
+  link?: { label: string; url: string },
+  /** Lange Texte unter der Mail, z. B. AGB und Widerrufsbelehrung (Vertragsbestätigung) */
+  appendix: { title: string; text: string }[] = [],
+) {
+  const rows = lines
+    .map(
+      ([l, v]) =>
+        `<tr><td style="padding:4px 0">${escapeHtml(l)}</td><td style="padding:4px 0;text-align:right;white-space:nowrap">${escapeHtml(v)}</td></tr>`,
+    )
+    .join("");
+  // E-Mail-Clients kennen keine CSS-Variablen; die Farben entsprechen @wawisys/ui/styles.css.
+  /* eslint-disable no-restricted-syntax */
+  const html = `<!doctype html>
+<html lang="de"><body style="margin:0;padding:24px;background:#f7f8fa;font-family:system-ui,sans-serif;color:#1f2430">
+<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
+<h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(heading)}</h1>
+${paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.5;white-space:pre-line">${escapeHtml(p)}</p>`).join("\n")}
+<table style="width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 24px">${rows}</table>
+${link ? `<p style="margin:0"><a href="${escapeHtml(link.url)}" style="display:inline-block;background:#0f8a5f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(link.label)}</a></p>` : ""}
+${appendix.map((a) => `<h2 style="margin:32px 0 8px;font-size:16px">${escapeHtml(a.title)}</h2><div style="font-size:13px;line-height:1.5;color:#4b5563;white-space:pre-line">${escapeHtml(a.text)}</div>`).join("\n")}
+</div></body></html>`;
+  /* eslint-enable no-restricted-syntax */
+  const text = [
+    heading,
+    ...paragraphs,
+    lines.map(([l, v]) => `${l}: ${v}`).join("\n"),
+    link ? `${link.label}: ${link.url}` : "",
+    ...appendix.map((a) => `${a.title.toUpperCase()}\n\n${a.text}`),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { html, text };
+}
+
+/**
+ * Abo-Bedingungen als Absätze (Vertragsbestätigung, § 312f BGB): je Abo Nummer, Preise je
+ * Lieferung, Laufzeit, Kündigung – und der Weg zum Kündigungsbutton (§ 312k BGB)
+ */
+function subscriptionParagraphs({ subscriptions, shop }: Context): string[] {
+  if (subscriptions.length === 0) return [];
+  return [
+    ...subscriptions.map((sub) =>
+      [
+        `Dein Abo „${sub.name}“${sub.contractNumber ? ` (Abo ${sub.contractNumber})` : ""}: ${sub.lines
+          .map((l) => `${l.quantity} × ${l.title}`)
+          .join(", ")}`,
+        ...subscriptionFacts(sub.terms, sub.lines, sub.startedAt).map((f) => `– ${f}`),
+      ].join("\n"),
+    ),
+    `Dein Abo verwalten – pausieren, Lieferung überspringen, Termin verschieben – kannst du unter ${shopUrl(shop.slug)}/abo („Mein Abo“ unten im Shop). Kündigen geht jederzeit auch ohne Anmeldung unter ${shopUrl(shop.slug)}/kuendigen („Verträge hier kündigen“).`,
+  ];
+}
+
+async function confirmation(ctx: Context, tenantId: string) {
+  const { order, shop, company } = ctx;
+  const legal = await withTenant(db, tenantId, (tx) => getLegalPages(tx));
+  const statusUrl = `${shopUrl(shop.slug)}/bestellung/${order.statusToken}`;
+  const paragraphs = [
+    `Danke für deine Bestellung ${order.number} bei ${shop.name}! Hier ist die Übersicht.`,
+  ];
+  if (order.test)
+    paragraphs.unshift(
+      "Testbestellung – der Shop ist noch nicht geöffnet. Es wird nichts versendet und nichts berechnet.",
+    );
+  if (order.paymentProvider === "prepayment" && company?.iban) {
+    paragraphs.push(
+      [
+        `Bitte überweise ${formatPrice(order.total)} an:`,
+        `Empfänger: ${company.bankAccountHolder || company.legalName}`,
+        `IBAN: ${formatIban(company.iban)}`,
+        company.bic ? `BIC: ${company.bic}` : null,
+        `Verwendungszweck: Bestellung ${order.number}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      ctx.subscriptions.length > 0
+        ? "Wir versenden, sobald die Zahlung eingegangen ist – damit startet auch dein Abo."
+        : "Wir versenden, sobald die Zahlung eingegangen ist.",
+    );
+  }
+  paragraphs.push(...subscriptionParagraphs(ctx));
+  // Digitale Inhalte (S8): Bestätigung der Zustimmung auf dauerhaftem Datenträger (§ 312f Abs. 3 BGB)
+  if (order.digitalConsentAt)
+    paragraphs.push(
+      "Du hast zugestimmt, die Downloads sofort nach der Zahlung zu erhalten, und bestätigt, dass dein Widerrufsrecht für diese digitalen Inhalte damit vorzeitig erlischt. Die Downloads findest du nach der Zahlung über „Bestellung ansehen“.",
+    );
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${order.test ? "[Test] " : ""}Deine Bestellung ${order.number} bei ${shop.name}`,
+    ...render(
+      `Bestellung ${order.number}`,
+      paragraphs,
+      orderLines(ctx),
+      { label: "Bestellung ansehen", url: statusUrl },
+      // Vertragsbestätigung auf dauerhaftem Datenträger (§ 312f Abs. 2 BGB)
+      [
+        { title: "Allgemeine Geschäftsbedingungen", text: legal.terms },
+        { title: "Widerrufsbelehrung", text: legal.withdrawal },
+      ]
+        .filter((a) => a.text.trim() !== "")
+        .map((a) => ({
+          ...a,
+          // Eigene Hauptüberschrift entfällt (steht schon als Titel), „## “ wird zur Zeile
+          text: a.text
+            .trim()
+            .replace(/^# .*\n+/, "")
+            .replace(/^#{1,2} /gm, ""),
+        })),
+    ),
+  });
+}
+
+async function notification(ctx: Context) {
+  const { order, company, ownerEmail } = ctx;
+  const to = company?.email ?? ownerEmail;
+  if (!to) return;
+  const a = order.shippingAddress;
+  await sendMail({
+    to,
+    replyTo: order.email,
+    subject: `${order.test ? "[Test] " : ""}${
+      (order.subscriptionCycle ?? 0) > 1 ? "Abo-Verlängerung" : "Neue Bestellung"
+    } ${order.number} – ${formatPrice(order.total)}`,
+    ...render(
+      `Neue Bestellung ${order.number}`,
+      [
+        `${a.name}, ${a.postalCode} ${a.city} (${a.country}) · ${order.email}`,
+        order.note ? `Anmerkung: ${order.note}` : "",
+      ].filter(Boolean),
+      orderLines(ctx),
+      { label: "Im Admin öffnen", url: `${env.APP_URL}/bestellungen/${order.id}` },
+    ),
+  });
+}
+
+function statusLink({ order, shop }: Context) {
+  return {
+    label: "Bestellung ansehen",
+    url: `${shopUrl(shop.slug)}/bestellung/${order.statusToken}`,
+  };
+}
+
+function testPrefix({ order }: Context) {
+  return order.test ? "[Test] " : "";
+}
+
+export type MailAttachment = NonNullable<Parameters<typeof sendMail>[0]["attachments"]>[number];
+
+/** Versandmail, mit Rechnung als Anhang, sobald es eine gibt (Job „invoice“) */
+export async function sendShippedMail(ctx: Context, invoice?: MailAttachment) {
+  const { order, shop, company } = ctx;
+  // Ohne Paket (S8, z. B. Mitgliedschaft): mit der Zahlung erledigt
+  if (!order.ships) {
+    await sendMail({
+      to: order.email,
+      fromName: shop.name,
+      replyTo: company?.email ?? undefined,
+      subject: `${testPrefix(ctx)}Deine Bestellung ${order.number} ist erledigt`,
+      attachments: invoice ? [invoice] : undefined,
+      ...render(
+        `Bestellung ${order.number} erledigt`,
+        [
+          `Danke für deine Zahlung – deine Bestellung ${order.number} ist erledigt. Verschickt wird dafür nichts.`,
+          ...(order.digitalConsentAt
+            ? ["Deine Downloads findest du über „Bestellung ansehen“."]
+            : []),
+          ...(invoice ? ["Deine Rechnung findest du im Anhang."] : []),
+        ],
+        orderLines(ctx),
+        statusLink(ctx),
+      ),
+    });
+    return;
+  }
+  const carrier = order.carrier
+    ? (CARRIERS[order.carrier as keyof typeof CARRIERS] ?? order.carrier)
+    : null;
+  const tracking = trackingUrl(order.carrier, order.trackingNumber);
+  const paragraphs = [
+    `Gute Nachricht: Deine Bestellung ${order.number} ist unterwegs${carrier && order.carrier !== "other" ? ` mit ${carrier}` : ""}.`,
+  ];
+  if (order.trackingNumber) paragraphs.push(`Sendungsnummer: ${order.trackingNumber}`);
+  if (invoice) paragraphs.push("Deine Rechnung findest du im Anhang.");
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Deine Bestellung ${order.number} ist unterwegs`,
+    attachments: invoice ? [invoice] : undefined,
+    ...render(
+      `Bestellung ${order.number} versendet`,
+      paragraphs,
+      orderLines(ctx),
+      tracking ? { label: "Sendung verfolgen", url: tracking } : statusLink(ctx),
+    ),
+  });
+}
+
+async function cancelled(ctx: Context) {
+  const { order, shop, company } = ctx;
+  const paragraphs = [`Deine Bestellung ${order.number} bei ${shop.name} wurde storniert.`];
+  if (order.refundRef) {
+    paragraphs.push(
+      `Den Betrag von ${formatPrice(order.total)} erstatten wir über deine Zahlart; das dauert meist ein paar Tage.`,
+    );
+  } else if (order.paidAt) {
+    paragraphs.push(`Bereits gezahlte ${formatPrice(order.total)} überweisen wir dir zurück.`);
+  }
+  if (company?.email) paragraphs.push(`Fragen? Antworte einfach auf diese Mail.`);
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Bestellung ${order.number} storniert`,
+    ...render(`Bestellung ${order.number} storniert`, paragraphs, orderLines(ctx)),
+  });
+}
+
+/** Vorkasse-Abo: Geld ist da, der Vertrag läuft ab jetzt */
+async function subscriptionStarted(ctx: Context) {
+  const { order, shop, company } = ctx;
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Dein Abo bei ${shop.name} läuft`,
+    ...render(
+      "Dein Abo läuft",
+      [
+        `Deine Zahlung für Bestellung ${order.number} ist da – wir versenden die erste Lieferung. Zu jeder weiteren Lieferung bekommst du eine Rechnung.`,
+        ...subscriptionParagraphs(ctx),
+      ],
+      orderLines(ctx),
+      statusLink(ctx),
+    ),
+  });
+}
+
+const TEMPLATES: Record<string, (ctx: Context, tenantId: string) => Promise<void>> = {
+  subscription_started: subscriptionStarted,
+  order_confirmation: confirmation,
+  order_notification: notification,
+  order_shipped: (ctx) => sendShippedMail(ctx),
+  order_cancelled: cancelled,
+};
+
+export async function sendOrderMail(job: ClaimedJob): Promise<void> {
+  if ("withdrawalId" in job.payload) return sendWithdrawalMail(job);
+  if ("cancellationId" in job.payload) return sendCancellationMail(job);
+  if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
+  if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
+  const { template, orderId } = job.payload as { template: string; orderId: string };
+  const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
+  if (ctx) {
+    const send = TEMPLATES[template];
+    if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);
+    await send(ctx, job.tenantId);
+  }
+  await withTenant(db, job.tenantId, (tx) =>
+    finishJob(tx, job.id, {
+      status: "done",
+      result: ctx ? { template } : { skipped: "Bestellung gelöscht" },
+    }),
+  );
+}

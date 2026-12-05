@@ -1,0 +1,814 @@
+import { APPS, CATEGORIES } from "@wawisys/apps";
+
+/*
+ * Hilfe (Phase N, N3): Gliederung aller Funktionen – Warenwirtschaft, Shop, Apps, Anbindungen. Jeder
+ * Eintrag erklärt, wofür es da ist und wie es geht (Schritte, Tipps), und führt zur Stelle im Admin. Die Apps kommen aus dem Katalog, damit die Liste aktuell
+ * bleibt; ihre Schritte stehen in APP_HELP. help.test.ts prüft, dass jede Adresse eine Seite im Admin hat.
+ */
+
+export interface HelpTopic {
+  title: string;
+  /** Wofür es da ist – ein, zwei Sätze */
+  text: string;
+  /** So geht's: Schritte mit den Bezeichnungen aus dem Admin */
+  steps?: string[];
+  /** Gut zu wissen: Grenzen, Zusammenhänge, häufige Fragen */
+  tips?: string[];
+  /** Seite im Admin */
+  href: string;
+  /** Zusätzliche Suchwörter */
+  keywords?: string;
+  /** Nur bei Apps: noch nicht verfügbar */
+  soon?: boolean;
+}
+
+export interface HelpSection {
+  id: string;
+  title: string;
+  intro: string;
+  topics: HelpTopic[];
+}
+
+type HowTo = Pick<HelpTopic, "steps" | "tips">;
+
+/** Claude – unter Anbindungen und als App */
+const CLAUDE_HELP: HowTo = {
+  steps: [
+    "Unter Einstellungen → „API-Schlüssel“ bei „Mit Claude verbinden“ die Adresse des MCP-Servers kopieren (app.wawisys.com/mcp).",
+    "In claude.ai unter Einstellungen → Konnektoren „Benutzerdefinierten Konnektor hinzufügen“ wählen und die Adresse eintragen.",
+    "Mit deinem wawisys-Konto anmelden und die Firma wählen.",
+    "Für Claude Code stattdessen unter „Neuer Schlüssel“ einen Schlüssel anlegen und den angezeigten Befehl im Terminal ausführen.",
+    "Im Chat fragen, z. B. „Welche Artikel laufen diese Woche leer?“ – verbundene Anwendungen trennst du unter API-Schlüssel mit „Trennen“.",
+  ],
+  tips: [
+    "Claude kennt deine Abos: Liste, Kennzahlen wie MRR und Abwanderung – und pausiert, setzt fort, überspringt oder kündigt ein Abo erst, nachdem es mit dir abgestimmt hat.",
+    "Die Claude-Anbindung gibt es ab dem Tarif Shop.",
+    "Claude handelt mit den Rechten der angemeldeten Person bzw. des Schlüssels und fragt vor Änderungen nach. Stornos und Erstattungen gehen nur im Admin.",
+    "Am Shop-Design ändert Claude nur den Entwurf – veröffentlichen kannst du unter „Shop gestalten“.",
+  ],
+};
+
+/** Mollie – unter Anbindungen und als App */
+const MOLLIE_HELP: HowTo = {
+  steps: [
+    "Unter Einstellungen → „Zahlung“ „Mit Mollie verbinden“ tippen.",
+    "Bei Mollie anmelden und wawisys freigeben – du kommst danach zurück ins Admin.",
+    "Die Zahlarten (Karte, PayPal, Apple Pay …) im Mollie-Dashboard einschalten.",
+    "Für Abo-Abbuchungen: Zeigt die Seite einen Hinweis zur Freigabe für Kunden und Mandate, „Erneut mit Mollie verbinden“ tippen.",
+  ],
+  tips: [
+    "Bis Mollie dein Konto für echtes Geld freigeschaltet hat (Firmendaten, Ausweis, Bankkonto), laufen nur Testzahlungen; die Freigabe erscheint automatisch.",
+    "Das Geld geht direkt an dich, wawisys bekommt keinen Zugriff auf dein Konto. Mollie verbinden darf nur der Inhaber.",
+    "Stornierst du eine mit Mollie bezahlte Bestellung vor dem Versand, erstattet Mollie den Betrag.",
+  ],
+};
+
+const START: HelpSection = {
+  id: "start",
+  title: "Erste Schritte",
+  intro: "Firma einrichten, Team einladen und den Shop eröffnen.",
+  topics: [
+    {
+      title: "Dashboard",
+      text: "Umsatz heute, offene Bestellungen und was als Nächstes zu tun ist.",
+      steps: [
+        "„Offen“ antippen: Bestellungen, die noch auf die Zahlung warten.",
+        "„Zu versenden“ antippen: bezahlte Bestellungen, die noch raus müssen.",
+        "Unter „Nächster Schritt“ steht, welcher Pflichtpunkt vor der Eröffnung fehlt – „Zur Prüfliste“ führt hin.",
+        "„Niedriger Bestand“ antippen: Varianten am oder unter dem Mindestbestand.",
+      ],
+      tips: [
+        "Jede Kachel erscheint nur, wenn deine Rolle den Bereich sehen darf – Umsätze z. B. nur mit dem Recht „Umsätze sehen“.",
+        "Solange der Shop im Entwurf ist, enthalten die Zahlen Testbestellungen.",
+        "Die Kachel „Aktive Abos“ erscheint, sobald es Abo-Pläne oder Abos gibt.",
+      ],
+      href: "/",
+      keywords: "übersicht start umsatz",
+    },
+    {
+      title: "Shop eröffnen",
+      text: "Pflichtpunkte vor dem Livegang abhaken. Vorher sehen Besucher einen Vorschau-Hinweis und Bestellungen sind Testbestellungen.",
+      steps: [
+        "Unter Einstellungen → „Shop eröffnen“ die Liste „Vor dem Eröffnen“ durchgehen; jeder Punkt führt zur passenden Seite.",
+        "Die Pflichtpunkte erledigen: Abo-Tarif, Firmenprofil mit Anschrift, E-Mail und Steuernummer/USt-ID, AGB, Widerrufsbelehrung, Datenschutzerklärung, mindestens eine Versandzone und eine Zahlart für echtes Geld.",
+        "Sind alle erledigt, „Shop eröffnen“ tippen und bestätigen.",
+        "Zurück in die Vorschau geht es mit „Shop schließen (Vorschau)“.",
+      ],
+      tips: [
+        "Ab der Eröffnung sind Bestellungen echt und verbindlich, und Suchmaschinen dürfen den Shop aufnehmen.",
+        "„Aktive Artikel mit Bestand“ ist nur empfohlen – ohne Bestand kann aber niemand bestellen.",
+        "Eröffnen und schließen darf nur der Inhaber.",
+      ],
+      href: "/einstellungen/livegang",
+      keywords: "livegang vorschau test online eröffnung",
+    },
+    {
+      title: "Firmenprofil",
+      text: "Name, Adresse, Steuernummer, Bankverbindung, Logo und Kleinunternehmer-Regel. Hier lässt sich die Firma auch löschen.",
+      steps: [
+        "Unter Einstellungen → „Firmenprofil“ „Firmenname (wie im Handelsregister)“, Anschrift und „E-Mail für Kunden“ eintragen.",
+        "Unter „Steuern“ „USt-IdNr.“ oder „Steuernummer“ angeben; als Kleinunternehmer „Kleinunternehmer nach § 19 UStG“ anhaken.",
+        "Unter „Bankverbindung für Rechnungen“ Kontoinhaber, IBAN und BIC eintragen.",
+        "Bei „Neues Logo hochladen“ ein Bild wählen und „Speichern“ tippen.",
+      ],
+      tips: [
+        "Aus diesen Angaben entstehen Impressum und Rechnungen; ohne sie lässt sich der Shop nicht eröffnen. Mit IBAN ist auch Vorkasse aktiv.",
+        "Logo: PNG, JPG oder WebP, höchstens 2 MB. Als Kleinunternehmer weisen Rechnungen keine Umsatzsteuer aus.",
+        "„Firma endgültig löschen“ darf nur der Inhaber – nicht möglich mit echten Rechnungen, laufendem Tarif oder verbundener eigener Domain.",
+      ],
+      href: "/einstellungen/firma",
+      keywords: "logo adresse ust steuer kleinunternehmer impressum iban bank",
+    },
+    {
+      title: "Team",
+      text: "Mitarbeitende einladen und Rollen vergeben. Jede Rolle sieht nur, was sie darf – auch über Claude.",
+      steps: [
+        "Unter Einstellungen → „Team“ bei „Person einladen“ die „E-Mail-Adresse“ eintragen.",
+        "Eine „Rolle“ wählen, z. B. Lager, Versand, Buchhaltung oder Kundenservice.",
+        "„Einladung schicken“ tippen – die Person bekommt einen Link per Mail.",
+        "Die Rolle später in der Liste wählen und „Ändern“ tippen; „Zurückziehen“ macht eine offene Einladung ungültig, „Entfernen“ nimmt jemanden aus dem Team.",
+      ],
+      tips: [
+        "Ein Einladungslink gilt 7 Tage; eine neue Einladung an dieselbe Adresse ersetzt die alte.",
+        "Nutzer je Tarif: Start 1, Shop 2, Team 5 – offene Einladungen zählen mit.",
+        "Entfernen sperrt den Zugang sofort, auch über Claude. Der letzte Inhaber lässt sich nicht entfernen; das Team verwaltet nur der Inhaber.",
+      ],
+      href: "/einstellungen/team",
+      keywords: "rechte rollen benutzer mitarbeiter einladen",
+    },
+    {
+      title: "Tarif",
+      text: "Tarif wählen, wechseln oder kündigen; bezahlt wird über PayPal.",
+      steps: [
+        "Unter Einstellungen → „Abo-Tarif“ bei „Abrechnung“ „Monatlich“ oder „Jährlich“ wählen.",
+        "Bei „Tarif“ Start, Shop oder Team wählen.",
+        "„Mit PayPal abonnieren“ tippen und das Abo bei PayPal bestätigen.",
+        "Zum Wechseln einen anderen Tarif wählen und „Wechsel bei PayPal bestätigen“ tippen; zum Beenden „Kündigen“.",
+      ],
+      tips: [
+        "Ein größerer Tarif gilt sofort, der Rest des bisherigen Beitrags wird anteilig erstattet; ein kleinerer gilt ab dem Ende des bezahlten Zeitraums. Preise sind netto, PayPal zieht sie mit 19 % USt ein.",
+        "Start: bis 20 Bestellungen im Monat (darüber laufen sie weiter), 50 Artikel, 1 Nutzer. REST-API, Webhooks, Claude und mehr Gestaltung ab Shop.",
+        "Scheitert eine Abbuchung, wird der Shop nach 30 Tagen ohne Zahlung geschlossen – die Daten bleiben. Den Tarif verwaltet nur der Inhaber.",
+      ],
+      href: "/einstellungen/tarif",
+      keywords: "abo preis rechnung kündigen upgrade paypal",
+    },
+  ],
+};
+
+const WAWI: HelpSection = {
+  id: "wawi",
+  title: "Warenwirtschaft",
+  intro: "Artikel, Bestand, Bestellungen, Kunden und Abos an einem Ort.",
+  topics: [
+    {
+      title: "Artikel",
+      text: "Artikel mit Varianten, SKU, EAN, Preisen, Bildern und Steuersatz anlegen. Digitale Artikel mit Dateien zum Herunterladen.",
+      steps: [
+        "Unter „Artikel“ auf „Neuer Artikel“ tippen.",
+        "„Titel“, „Beschreibung“ und „Kategorie“ ausfüllen; „Aktiv“ bestimmt, ob der Artikel im Shop erscheint.",
+        "Für Varianten unter „Optionen“ „Option hinzufügen“ tippen, z. B. Name „Größe“ und Werte „S, M, L“.",
+        "Je Variante „SKU“, „EAN (optional)“, „Preis brutto €“ und „USt.“ eintragen – „SKU-Basis“ mit „Leere füllen“ und „Preis für alle“ mit „Übernehmen“ füllen alle auf einmal.",
+        "„Speichern“ tippen und danach mit „Bilder hinzufügen“ Fotos hochladen.",
+        "Für Downloads oder Mitgliedschaften unter „Lieferung und Zugang“ „Ohne Versand“ wählen – dann erscheint „Downloads“ mit „Datei hochladen“.",
+      ],
+      tips: [
+        "Unter „Direktlink zur Kasse“ auf der Artikelseite entsteht ein Link, der den Artikel – auch im Abo – in den Korb legt und die Kasse öffnet. Gut für Mails, Social Media und QR-Codes.",
+        "Höchstens 3 Optionen und 100 Varianten je Artikel, 20 Bilder (JPG, PNG, WebP oder AVIF bis 10 MB) und Dateien bis 200 MB. Das erste Bild ist das Titelbild.",
+        "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
+        "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
+      ],
+      href: "/artikel",
+      keywords: "produkt variante sku ean preis bild digital download option",
+    },
+    {
+      title: "Kategorien",
+      // Korrigiert: Eine Reihenfolge lässt sich im Admin nicht einstellen
+      text: "Artikel in Kategorien ordnen. „Nur für Mitglieder“ sperrt eine Kategorie für Kunden ohne Mitgliedschaft.",
+      steps: [
+        "Unter „Artikel“ auf „Kategorien“ tippen.",
+        "Bei „Neue Kategorie“ einen Namen eintragen und „Anlegen“ tippen.",
+        "Im Artikel unter „Kategorie“ die Kategorie wählen und speichern.",
+        "Namen ändern und „Umbenennen“ tippen; „Nur für Mitglieder“ schaltet die Sperre ein und aus.",
+      ],
+      tips: [
+        "„Löschen“ entfernt nur die Kategorie – die Artikel bleiben und stehen danach ohne Kategorie da.",
+        "„Nur für Mitglieder“ sperrt die Kategorie und alle Artikel darin für Kunden ohne laufende Mitgliedschaft (Abo mit einem Mitglieds-Plan).",
+        "Im Menü des Shops erscheinen nur Kategorien mit sichtbaren Artikeln.",
+      ],
+      href: "/artikel/kategorien",
+      keywords: "kategorie gruppe mitglieder",
+    },
+    {
+      title: "Artikel importieren",
+      text: "Artikel aus einer CSV- oder Excel-Datei übernehmen – Spalten zuordnen, im Probelauf prüfen, importieren.",
+      steps: [
+        "Unter „Artikel“ auf „Import“ tippen.",
+        "„CSV- oder Excel-Datei wählen“ tippen und die Datei hochladen.",
+        "Bei „1. Spalten zuordnen“ die Vorschläge prüfen; „SKU / Artikelnummer“ ist Pflicht, nicht benötigte Felder bleiben auf „—“.",
+        "„Probelauf“ tippen – er zeigt neue und aktualisierte Artikel, Varianten und Fehler, ohne etwas zu speichern.",
+        "„3. Import starten“ tippen.",
+      ],
+      tips: [
+        "Gleiche SKU aktualisiert die Variante statt sie doppelt anzulegen; Zeilen mit gleichem Titel oder gleicher „Gruppe“ werden ein Artikel mit Varianten.",
+        "Fehlende Kategorien werden angelegt, Bestand wird als Korrektur ins Lagerjournal gebucht.",
+        "Die Datei darf höchstens 10 MB groß sein. Für ganze Shops ist der Umzug bequemer.",
+      ],
+      href: "/artikel/import",
+      keywords: "csv excel tabelle import",
+    },
+    {
+      title: "Lager",
+      text: "Bestand je Variante, Mindestbestand und jede Buchung nachvollziehbar.",
+      steps: [
+        "Unter „Lager“ nach „Titel, SKU oder EAN“ suchen; „Nur niedriger Bestand“ zeigt nur knappe Varianten.",
+        "Bei der Variante „Buchen“ tippen.",
+        "Einen „Grund“ wählen – „Wareneingang“, „Korrektur“ (+ oder −) oder „Schwund“ – und Menge sowie optional eine Notiz eintragen.",
+        "Mit „… buchen“ bestätigen, z. B. „Wareneingang buchen“.",
+        "Auf die Variante tippen: Das Lagerjournal zeigt jede Buchung, dort trägst du auch den „Mindestbestand“ ein.",
+      ],
+      tips: [
+        "Verkäufe und Stornos bucht wawisys selbst. Der Bestand kann nicht unter 0 fallen.",
+        "Leerer Mindestbestand = keine Warnung. Varianten am oder unter dem Mindestbestand stehen auf dem Dashboard.",
+        "Buchen darf, wer das Recht „Bestand buchen“ hat, z. B. die Rolle Lager.",
+        "Mehrere Lager legst du unter Einstellungen → „Lager“ an. Dann wählst du beim Buchen das Lager, mit „Umbuchung“ bringst du Ware von einem Lager ins andere, und die Liste lässt sich nach Lager filtern.",
+        "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe buchen zuerst vom Standard-Lager ab, dann von den anderen; ein Storno geht dorthin zurück, woher die Ware kam.",
+        "Die Bestandsspalte beim Artikel-Import gilt für das Standard-Lager.",
+      ],
+      href: "/lager",
+      keywords:
+        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort umbuchen umbuchung standardlager",
+    },
+    {
+      title: "Bestellungen",
+      text: "Bestellungen nach Status abwickeln: Zahlung bestätigen, versenden, Rechnung als PDF, stornieren und erstatten.",
+      steps: [
+        "Unter „Bestellungen“ oben nach Status filtern, z. B. „Zu versenden“, und die Bestellung öffnen.",
+        "Bei Vorkasse „Zahlung eingegangen“ tippen, sobald das Geld da ist.",
+        "Unter „Abwickeln“ den „Versanddienst“ wählen, optional die „Sendungsnummer“ eintragen und „Als versendet markieren“ tippen – der Kunde bekommt eine Mail.",
+        "Die Rechnung entsteht beim Versand und steht dann als PDF in der Bestellung; fehlt sie, „Rechnung erstellen“ tippen.",
+        "Vor dem Versand storniert „Bestellung stornieren“: Der Bestand wird zurückgebucht, bei Mollie erstattet Mollie den Betrag, sonst überweist du ihn selbst zurück.",
+      ],
+      tips: [
+        "Versendete Bestellungen lassen sich nicht mehr stornieren. Retouren und Teilerstattungen folgen später.",
+        "Geht ein Widerruf über „Vertrag widerrufen“ ein, steht er oben in der Bestellung.",
+        "Mit Sendcloud (Einstellungen → Versand) erstellst du das Versandetikett direkt in der Bestellung unter „Versandetikett“: Versandart und Gewicht sind vorausgefüllt, „Etikett erstellen“ übernimmt die Sendungsnummer und markiert – mit Häkchen – gleich als versendet. „Etikett drucken (PDF)“ öffnet es zum Drucken; „Etikett stornieren“ geht, solange der Versanddienst es zulässt.",
+        "Testbestellungen bekommen ein kostenloses Test-Etikett (DHL-Sandbox bzw. Sendcloud). Für Länder außerhalb der EU (Schweiz, Liechtenstein) erstellst du das Etikett mit Zolldaten direkt beim Versanddienst.",
+        "Mit DHL direkt wählst du in der Bestellung „DHL direkt – DHL Paket“ (bzw. Kleinpaket, Paket International). Stornieren geht bis zum Tagesabschluss bei DHL. Den Zustellstatus fragt wawisys bei DHL selbst ab, alle paar Stunden – „Zugestellt“ steht dann mit Datum in der Bestellung.",
+        "Viele auf einmal: In „Bestellungen“ oben „Etiketten erstellen“ tippen – bezahlte Bestellungen ohne Etikett anhaken (höchstens 20), „Etiketten erstellen“ und dann „Alle drucken (PDF)“.",
+        "Zugestellt: Trägst du in Sendcloud die Webhook-Adresse aus Einstellungen → Versand ein, zeigt jede Bestellung den Stand von Sendcloud und „Zugestellt“ mit Datum.",
+        "Ohne Sendcloud trägst du die Sendungsnummer selbst ein. Fehlen im Firmenprofil Angaben, geht der Versand trotzdem; die Rechnung erstellst du danach.",
+      ],
+      href: "/bestellungen",
+      keywords:
+        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken",
+    },
+    {
+      title: "Kunden",
+      text: "Kunden suchen, anlegen und exportieren; aus dem Shop entstehen sie automatisch.",
+      steps: [
+        "Unter „Kunden“ nach „Name, Firma, E-Mail oder Kundennummer“ suchen; „Mitglieder“ zeigt nur Kunden mit Mitgliedschaft.",
+        "„Neuer Kunde“ tippen, „Kontakt“ und „Rechnungsadresse“ ausfüllen und bei Bedarf „Abweichende Lieferadresse“ anhaken.",
+        "Eigene Vermerke in „Notiz (nur intern)“ eintragen und „Speichern“ tippen.",
+        "„Export“ lädt alle Kunden als CSV-Datei für Excel.",
+      ],
+      tips: [
+        "Aus Bestellungen im Shop entstehen Kunden automatisch; die Kundennummer vergibt wawisys.",
+        "Den Export darf nur, wer das Recht „Kunden exportieren“ hat – er enthält alle personenbezogenen Daten.",
+        "„Kunde löschen“ ist für Löschanfragen nach DSGVO gedacht.",
+      ],
+      href: "/kunden",
+      keywords: "kunde adresse export kundennummer dsgvo mitglied",
+    },
+    {
+      title: "Bewertungen",
+      text: "Kunden bewerten Artikel mit Sternen, Text und Fotos; du schaltest es ein und gibst bei Bedarf frei.",
+      steps: [
+        "Unter Einstellungen → „Bewertungen“ „Bewertungen im Shop zeigen und annehmen“ anhaken.",
+        "„Wer darf bewerten?“ wählen: „Nur Käufer des Artikels“ oder „Alle mit bestätigter E-Mail“, dazu „Veröffentlichen“: sofort oder erst nach deiner Prüfung – dann „Speichern“.",
+        "Kunden tippen auf der Produktseite „Bewertung schreiben“ und bestätigen per Mail; erst dann erscheint die Bewertung.",
+        "Im Menü unter „Bewertungen“ (auf dem Handy als Reiter unter „Kunden“) bei „Zur Prüfung“ „Veröffentlichen“ oder „Verbergen …“ mit Grund wählen.",
+      ],
+      tips: [
+        "Wer den Artikel unter derselben E-Mail-Adresse bezahlt gekauft hat, bekommt „Verifizierter Kauf“.",
+        "Verbergen nur aus sachlichen Gründen (Beleidigung, Werbung, persönliche Daten, kein Bezug) – nie wegen der Sterne. Das verlangt das Wettbewerbsrecht.",
+        "Den Hinweis „So prüfen wir Bewertungen“ zeigt der Shop automatisch passend zu deinen Einstellungen.",
+        "Texte mit Schimpfwörtern oder Links landen immer erst in der Prüfung.",
+        "„Nach dem Versand per Mail um eine Bewertung bitten“ fragt nur Kunden, die in der Kasse das Häkchen gesetzt haben – nach den eingestellten Tagen, mit höchstens einer Erinnerung und Abmeldelink. Die Texte passt du unter Einstellungen → Bewertungen → „Mails anpassen“ an.",
+        "Mit einem Dankeschön-Rabattcode bekommt jeder Kunde nach der Bewertung den Code – unabhängig von den Sternen. Solche Bewertungen tragen „Mit Dankeschön bewertet“.",
+        "„Öffentlich antworten“ zeigt deine Antwort im Shop unter der Bewertung; mit „Per Mail benachrichtigen“ bekommt der Kunde sie auch per Mail.",
+        "Über die Filter findest du z. B. alle 1-Stern-Bewertungen ohne Antwort. Mit „Alle auswählen“ und „Mit Auswahl“ veröffentlichst, verbirgst, verschlagwortest oder löschst du mehrere auf einmal.",
+        "Auf neue Bewertungen weist dich wawisys per Mail hin: 1 bis 3 Sterne sofort, alle anderen gesammelt um 18 Uhr. Abschalten unter „Mich auf neue Bewertungen hinweisen“.",
+        "Löschst du einen Kunden, bleiben seine Bewertungen als „Ehemaliger Kunde“ ohne E-Mail stehen. Will er sie ganz weg haben, lösche sie hier einzeln.",
+        "Kunden können eine Bewertung im Shop „Melden“. Du bekommst eine Mail; unter „Gemeldet“ entscheidest du: bleibt sichtbar (mit Begründung) oder verbergen (mit Grund). Wer gemeldet hat, bekommt deine Entscheidung per Mail.",
+        "Unter Einstellungen → Bewertungen → „Eigene Fragen“ legst du Zusatzfragen an, z. B. „Wie fällt die Größe aus?“ – als Auswahl, Skala 0 bis 10 oder kurzer Text, für alle Artikel oder bestimmte Kategorien. Nach Auswahl-Antworten können Kunden im Shop filtern.",
+        "Unter „Import und Export“ übernimmst du Bewertungen aus Judge.me, Shopify Product Reviews oder WooCommerce: CSV-Export hochladen, Probelauf ansehen (welche Artikel fehlen), Import starten. Datum, Antworten und Fotos ziehen mit; im Shop steht „Übernommen von …“. Dieselbe Datei noch einmal hochladen legt nichts doppelt an.",
+        "„CSV herunterladen“ unter „Import und Export“ liefert alle Bewertungen im Judge.me-Format – für eine Sicherung oder einen Wechsel.",
+      ],
+      href: "/bewertungen",
+      keywords:
+        "bewertung bewertungen rezension review sterne kundenmeinung feedback verifiziert antwort antworten schlagwort spam melden meldung frage fragen passform import export umzug judge.me csv",
+    },
+    {
+      title: "Rabattcodes",
+      text: "Codes für Prozent, einen festen Betrag oder Gratisversand – mit Mindestwert, Zeitraum und Grenzen.",
+      steps: [
+        "Unter „Kunden“ auf „Rabattcodes“ tippen (auch unter Einstellungen) und „Neuer Code“ wählen.",
+        "„Code“ und „Art“ festlegen, dazu den Rabatt in % oder €.",
+        "Bei Bedarf „Mindestwarenwert €“, „Gültig ab“, „Gültig bis einschließlich“, „Einlösungen insgesamt“ und „Einlösungen je Kunde“ ausfüllen oder „Nur für die erste Bestellung eines Kunden“ anhaken.",
+        "„Rabattcode anlegen“ tippen. Kunden geben den Code im Warenkorb oder in der Kasse unter „Rabattcode eingeben“ ein.",
+        "Für Newsletter und Social Media die Adresse deines Shops mit „?rabatt=CODE“ am Ende teilen, z. B. „/?rabatt=WILLKOMMEN10“ – der Code liegt dann schon im Warenkorb.",
+      ],
+      tips: [
+        "Ein Code je Bestellung. Er gilt zusätzlich zu Abo- und Mitgliederrabatt.",
+        "Bei Prozent-Codes legt „Bei Abos“ fest, ob der Rabatt auch für die Folgelieferungen gilt: nur die erste Bestellung, die ersten Lieferungen oder jede. Der Kunde sieht das in der Kasse bei den Abo-Bedingungen.",
+        "Auf der Rechnung steht der Rabatt als eigene Zeile; die Umsatzsteuer sinkt je Steuersatz anteilig.",
+        "Wird eine Bestellung storniert, zählt ihre Einlösung nicht mehr.",
+        "Ein eingelöster Code lässt sich nur pausieren, nicht löschen – Code, Art und Wert bleiben dann fest.",
+      ],
+      href: "/kunden/rabattcodes",
+      keywords:
+        "rabatt rabattcode gutschein gutscheincode coupon aktion prozent gratisversand newsletter",
+    },
+    {
+      title: "Abos",
+      text: "Laufende Kundenabos, pausieren, kündigen und Massenaktionen. Dazu Zahlungskalender und Bestandsprognose.",
+      steps: [
+        "Unter „Abos“ nach „Nummer, E-Mail, Name oder Artikel“ suchen oder nach Status und Fälligkeit filtern.",
+        "Ein Abo öffnen – dort gibt es u. a. „Nächste Lieferung überspringen“, „Termin verschieben“, „Pausieren“, „Menge ändern“, „Artikel tauschen“ und „Abo kündigen“.",
+        "Steht „Kündigung prüfen“ am Abo, „Übernehmen“ oder „Ablehnen“ wählen und „Entscheidung senden“ tippen.",
+        "Für viele Abos auf einmal Abos anhaken, „Massenaktion …“ tippen und eine Aktion wählen, z. B. „Termin verschieben“ oder „Preise übernehmen (heutiger Artikelpreis)“.",
+        "„Abo anlegen“ legt ein Abo von Hand an, „Als CSV“ exportiert die Liste.",
+      ],
+      tips: [
+        "Jede Abo-Lieferung wird eine normale Bestellung mit Rechnung und Lagerbuchung.",
+        "Bei einer Ablehnung ist ein Grund Pflicht, er steht in der Mail an den Kunden. Massenaktionen laufen im Hintergrund und verschieben höchstens um 90 Tage.",
+        "Beim „Abo anlegen“ hinterlegt der Kunde seine Zahlungsart per Link (7 Tage gültig); bis dahin kommt zu jeder Lieferung eine Rechnung.",
+      ],
+      href: "/abos",
+      keywords:
+        "abo abonnement wiederkehrend mitglied mitgliedschaft kündigung pausieren massenaktion",
+    },
+    {
+      title: "Abo-Auswertung",
+      text: "Kennzahlen der Abos: laufende Abos, MRR, Umsatzprognose für 30 und 90 Tage, neue Abos und Abgänge je Monat, Abwanderung, Bindung nach Startmonat und Kündigungsgründe.",
+      steps: [
+        "Unter „Abos“ auf „Auswertung“ tippen.",
+        "Oben stehen laufende Abos, MRR, die erwarteten Abo-Umsätze der nächsten 30 und 90 Tage und die Abwanderung im Vormonat.",
+        "Unter „Monate“ siehst du je Monat neue Abos, Abgänge und die Abwanderung, unter „Bindung nach Startmonat“, wie viele Abos nach 1, 2, 3, 6 und 12 Monaten noch laufen.",
+        "„Kündigungsgründe“ zeigt, was Kunden beim Kündigen angegeben haben – häufigste zuerst.",
+      ],
+      tips: [
+        "MRR rechnet die nächste Lieferung jedes laufenden Abos auf einen Monat um; Pausen auf Widerruf zählen nicht mit. Beträge sind brutto.",
+        "Als Abgang zählen Kündigungen (im Monat der Kündigung), das Ende der Laufzeit und das Ende nach gescheiterter Zahlung. „So wird gerechnet“ unten auf der Seite erklärt alle Begriffe.",
+      ],
+      href: "/abos/auswertung",
+      keywords:
+        "kennzahlen mrr umsatz churn abwanderung kohorte bindung kündigungsgrund prognose statistik",
+    },
+    {
+      title: "Abos umziehen",
+      text: "Laufende Kundenabos aus Seal Subscriptions, Recharge, Appstle oder Stripe übernehmen – mit Inhalt, Rhythmus, nächstem Termin und bisherigem Preis.",
+      steps: [
+        "Im alten Abo-System die Abo-Liste als CSV exportieren – mit Abo-Nummer, Status, E-Mail, Adresse, SKU, Menge, Preis, Intervall und nächstem Termin.",
+        "Unter „Abos“ auf „Abos umziehen“ tippen und die Datei wählen – wawisys erkennt die Quelle und ordnet die Spalten zu.",
+        "Den Probelauf prüfen: wie viele Abos umziehen, welche schon da sind, welche beendet sind und welche Fehler haben (z. B. eine SKU, die es in wawisys nicht gibt).",
+        "Passt eine Spalte nicht, unter „Spalten-Zuordnung“ die richtige wählen – die Datei wird sofort neu geprüft.",
+        "„… Abos übernehmen“ tippen. Kunden bekommen die Mail „Abo umgezogen“.",
+        "Erst danach die Abos im alten System kündigen – sonst wird doppelt geliefert.",
+      ],
+      tips: [
+        "Zahlungsdaten ziehen nur mit, wenn sie schon bei Mollie liegen (Spalten mit cst_… und mdt_…). Alle anderen Kunden bekommen einen Link, um ihre Zahlungsart zu hinterlegen (7 Tage gültig); bis dahin kommt zu jeder Lieferung eine Rechnung.",
+        "Den Plan übernimmt wawisys, wenn einer mit gleichem Intervall dem Artikel zugeordnet ist – ohne Probezeit und Einrichtungsgebühr. Steht ein Preis in der Datei, zahlt der Kunde genau diesen, ohne weiteren Rabatt.",
+        "Dieselbe Datei zweimal hochladen legt nichts doppelt an. Den Text der Mail änderst du unter Einstellungen → Abos → Abo-Mails → „Abo umgezogen“.",
+      ],
+      href: "/abos/umzug",
+      keywords: "umzug import csv seal recharge appstle stripe migration abos übernehmen",
+    },
+    {
+      title: "Abo-Mails",
+      text: "Die Mails rund um Abos an deine Kunden anpassen: Betreff, Überschrift und eigene Texte am Anfang und am Ende.",
+      steps: [
+        "Unter Einstellungen → „Abos“ auf „Abo-Mails“ tippen und eine Mail wählen, z. B. „Erinnerung vor der Lieferung“.",
+        "„Betreff“, „Überschrift“, „Text am Anfang“ und „Text am Ende“ ausfüllen – leere Felder behalten den Standard.",
+        "Mit den Platzhalter-Knöpfen z. B. {kunde} oder {datum} an der Stelle des Cursors einfügen.",
+        "„Vorschau aktualisieren“ zeigt die Mail mit deinem neuesten Abo, „Testmail an mich“ schickt sie an deine Adresse.",
+        "„Speichern“ tippen – die nächsten Mails gehen mit deinen Texten raus.",
+      ],
+      tips: [
+        "Beträge, Termine, Positionen, die Ankündigung der Abbuchung und der Weg zum Kündigen bleiben immer drin. Die Eingangsbestätigung einer Kündigung lässt sich nicht ändern.",
+        "Kennt eine Mail einen Platzhalter nicht (z. B. keine Bestellnummer vor der Lieferung), bleibt die Stelle leer.",
+        "„Standard wiederherstellen“ löscht deine Texte für diese Mail.",
+      ],
+      href: "/einstellungen/abos/mails",
+      keywords: "mail e-mail vorlage text betreff platzhalter testmail erinnerung",
+    },
+    {
+      title: "Zahlungskalender",
+      text: "Welche Abo-Abbuchungen an welchem Tag anstehen.",
+      steps: [
+        "Unter „Abos“ auf „Zahlungskalender“ tippen.",
+        "„Monat“ oder „Woche“ wählen und mit „← Zurück“ und „Weiter →“ blättern.",
+        "Je Tag stehen die Abbuchungen mit Status „geplant“, „offen“, „bezahlt“, „gescheitert“ oder „ausgefallen“; oben steht die „Summe“.",
+      ],
+      tips: [
+        "Wann nach einer gescheiterten Abbuchung erneut versucht wird und was danach passiert, stellst du unter Einstellungen → Abos bei „Wenn eine Abbuchung scheitert“ ein.",
+      ],
+      href: "/abos/kalender",
+      keywords: "abbuchung termine",
+    },
+    {
+      title: "Bestandsprognose",
+      text: "Wie viel Ware die kommenden Abo-Lieferungen brauchen.",
+      steps: [
+        "Unter „Abos“ auf „Bestandsprognose“ tippen.",
+        "„7 Tage“ oder „30 Tage“ wählen.",
+        "Unter „Bedarf aus Abos in … Tagen“ steht je Artikel, wie viele Lieferungen anstehen und wie viel Bestand da ist; reicht er nicht, ist die Zahl rot.",
+        "„Lieferungen von morgen“ zeigt, was morgen fällig ist.",
+      ],
+      tips: [
+        "Nachgelieferte Ware buchst du unter Lager als „Wareneingang“.",
+        "Was bei fehlendem Bestand passiert – Lieferung überspringen oder täglich erneut versuchen –, stellst du unter Einstellungen → Abos ein.",
+      ],
+      href: "/abos/prognose",
+      keywords: "planung bedarf",
+    },
+    {
+      title: "Abo-Pläne",
+      text: "Abos einschalten, Pläne mit Intervall, Rabattstaffel, Mindestlaufzeit, Probezeit, Prepaid, Boxen und Mitgliedschaften anlegen.",
+      steps: [
+        "Unter Einstellungen → „Abos“ „Abos im Shop anbieten“ anhaken, die Bezahlung wählen und „Einstellungen speichern“ tippen.",
+        "„Neuer Abo-Plan“ tippen, „Name“ und „Liefern und abrechnen alle“ festlegen, z. B. 4 Wochen.",
+        "„Abo-Rabatt“ eintragen und bei Bedarf gestaffelten Rabatt, Probezeit, Mitgliedschaft, Prepaid oder „Mindestlaufzeit in Lieferungen“ einstellen.",
+        "Unter „Gilt für“ „Ganze Kategorien“ oder „Einzelne Artikel“ anhaken; „nur im Abo“ macht einen Artikel einzeln unkaufbar.",
+        "„Aktiv – im Shop anbieten“ anhaken und „Abo-Plan anlegen“ tippen.",
+      ],
+      tips: [
+        "Automatische Abbuchung (Karte, SEPA-Lastschrift, PayPal) braucht Mollie; ohne Mollie geht nur der Rechnungsmodus. Abos sind in jedem Tarif kostenlos.",
+        "Boxen stellst du am Artikel unter „Abo-Box“ ein. Für eine Mitgliedschaft braucht der Artikel zum Plan die Lieferart „Ohne Versand“.",
+        "Unter „Kündigungsgründe und Angebote“ legst du fest, welches Angebot ein Kunde beim Kündigen im Kundenportal sieht.",
+      ],
+      href: "/einstellungen/abos",
+      keywords: "abo plan rabatt intervall box prepaid probezeit mitgliedschaft kündigungsgrund",
+    },
+  ],
+};
+
+const SHOP: HelpSection = {
+  id: "shop",
+  title: "Shop",
+  intro: "Aussehen, Inhalte, Menüs und alles, was ein Shop rechtlich und technisch braucht.",
+  topics: [
+    {
+      title: "Shop gestalten",
+      // Korrigiert: Das Logo kommt aus dem Firmenprofil, hier nur seine Darstellung
+      text: "Farben, Schriften, Aufbau, Banner und Abschnitte der Startseite; Logo und Firmenangaben kommen aus dem Firmenprofil. Erst Entwurf mit Vorschau-Link, dann veröffentlichen; frühere Versionen lassen sich zurückholen.",
+      steps: [
+        "Unter Einstellungen → „Shop gestalten“ „Farben“, „Aufbau“, „Schrift und Form“, „Banner“ und die „Abschnitte der Startseite“ einstellen.",
+        "„Als Entwurf speichern“ tippen – der Shop bleibt noch unverändert.",
+        "„Vorschau öffnen“ tippen und den Entwurf im Shop ansehen.",
+        "Passt alles, „Veröffentlichen“ tippen, sonst „Verwerfen“.",
+        "Unter „Frühere Versionen“ holt „In den Entwurf laden“ einen alten Stand zurück.",
+      ],
+      tips: [
+        "Der Vorschau-Link gilt 24 Stunden und zeigt den Entwurf nur dir.",
+        "Mehr Gestaltung – eigene Farben für Text, Kopf- und Fußzeile, eigene Schrift, Knopf- und Kartenstil, Banner-Höhe, Zusatz-CSS – und „Entwurf aus Figma oder Claude übernehmen“ gibt es ab dem Tarif Shop.",
+        "Claude ändert nur den Entwurf; veröffentlicht wird hier.",
+      ],
+      href: "/einstellungen/shop",
+      keywords: "design theme farbe schrift logo banner vorschau entwurf version css figma",
+    },
+    {
+      title: "Content",
+      text: "Seiten wie „Über uns“ oder „FAQ“ und Blogbeiträge – mit Bildern sowie Videos und Karten, die erst nach einem Klick laden.",
+      steps: [
+        "Unter „Content“ „Seite anlegen“ oder „Beitrag erstellen“ tippen.",
+        "„Titel“ und „Text“ ausfüllen; „So formatierst du“ zeigt Überschriften, fett, Links, Listen sowie @youtube(…), @vimeo(…) und @maps(…).",
+        "Für ein Bild bei „Bild hochladen“ eine Datei wählen und hochladen – die Bildzeile steht danach unten im Text.",
+        "„Status“ auf „Veröffentlicht“ stellen und „Speichern“ tippen.",
+        "Unter „Menü“ festlegen, wo die Seite im Shop verlinkt ist.",
+      ],
+      tips: [
+        "Die Rechtsseiten stehen unter „Seiten“ mit, bearbeitet werden sie unter Rechtstexte; löschen lassen sie sich nicht.",
+        "„Blog“ erscheint im Shop, sobald ein Beitrag online ist. Bilder: JPG, PNG oder WebP bis 3 MB.",
+        "Beim Umzug übernommene Seiten und Beiträge kommen als Entwurf hierher – prüfen und veröffentlichen.",
+      ],
+      href: "/inhalte",
+      keywords: "seite blog beitrag faq über uns video youtube vimeo karte bild",
+    },
+    {
+      title: "Menü",
+      text: "Kopfzeile, Fußzeile 1 und Fußzeile 2 zusammenstellen: Kategorien, Seiten, Beiträge, Blog und eigene Links, oben mit Untermenüs.",
+      steps: [
+        "Unter „Menü“ „Kopfzeile“, „Fußzeile 1“ oder „Fußzeile 2“ wählen.",
+        "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
+        "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken.",
+        "Einen Eintrag bearbeiten, um die „Beschriftung“ oder bei eigenen Links die „Adresse“ zu ändern.",
+        "„Menü speichern“ tippen – der Shop zeigt es sofort.",
+      ],
+      tips: [
+        "Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2 – lassen sich verschieben, aber nicht entfernen oder umbenennen. „Verträge hier kündigen“ und „Mein Abo“ erscheinen, sobald der Shop Abos hat.",
+        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 8 Einträgen. Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
+        "„Standardmenü wiederherstellen“ löscht dein eigenes Menü für diesen Bereich.",
+      ],
+      href: "/menue",
+      keywords: "navigation kopfzeile fußzeile link untermenü widerruf kündigen",
+    },
+    {
+      title: "Rechtstexte",
+      text: "Impressum, AGB, Widerrufsbelehrung und Datenschutzerklärung für den Shop.",
+      steps: [
+        "Unter Einstellungen → „Rechtstexte“ das Impressum prüfen: Es kommt aus dem Firmenprofil, Ergänzungen wie Registergericht trägst du darunter ein.",
+        "Bei „AGB“ und „Datenschutzerklärung“ deinen Text einfügen und „Speichern“ tippen.",
+        "Bei „Widerrufsbelehrung“ „Gesetzliches Muster einsetzen“ tippen, prüfen und speichern.",
+        "„Versand & Zahlung“ entsteht automatisch aus Versand und Zahlung.",
+      ],
+      tips: [
+        "Ohne AGB, Widerrufsbelehrung und Datenschutzerklärung (je mindestens 200 Zeichen) lässt sich der Shop nicht eröffnen.",
+        "wawisys liefert keine Rechtsberatung – lass die Texte prüfen oder nutze einen Rechtstexte-Dienst.",
+        "Unter „Was der Shop technisch tut“ steht, was in die Datenschutzerklärung gehört; den Absatz zu wawisys gibt es unter „Rechtliches mit wawisys“.",
+      ],
+      href: "/einstellungen/rechtstexte",
+      keywords: "impressum agb widerruf datenschutz recht",
+    },
+    {
+      title: "Versand",
+      text: "Versandzonen mit Pauschale und Schwelle für kostenlosen Versand, eigener Preis für Abo-Lieferungen.",
+      steps: [
+        "Unter Einstellungen → „Versand“ bei „Neue Zone“ einen „Name“ eintragen, z. B. Deutschland.",
+        "Unter „Länder“ die Länder der Zone anhaken.",
+        "„Versandkosten €“, optional „Kostenlos ab €“ und die „Lieferzeit“ eintragen.",
+        "Bei eingeschalteten Abos optional „Versand im Abo €“ angeben.",
+        "„Zone anlegen“ tippen.",
+      ],
+      tips: [
+        "Jedes Land kann nur in einer Zone stehen; in Länder ohne Zone wird nicht versendet.",
+        "Mindestens eine Zone ist Pflicht für die Eröffnung; daraus entsteht die Seite „Versand & Zahlung“. Die Lieferzeit steht im Shop beim Artikel.",
+        "„Versand im Abo €“ gilt je Abo-Lieferung ohne Schwelle; leer = wie die normalen Versandkosten.",
+        "Versandetiketten: In Sendcloud (kostenloser Tarif genügt) unter Einstellungen → Integrationen → Sendcloud API Schlüssel anlegen, hier bei „Versandetiketten mit Sendcloud“ Public und Secret Key eintragen und „Mit Sendcloud verbinden“ tippen.",
+        "Danach Absender, Etikettformat (A4 oder A6 für Etikettendrucker), Verpackungs- und Standardgewicht festlegen und je Zone die „Versandart für Etiketten“ wählen, z. B. DHL Paket.",
+        "Das Gewicht je Variante trägst du im Artikel ein („Gewicht g“) oder per Import (Gramm oder kg). Ohne Gewicht zählt das Standardgewicht.",
+        "DHL direkt (ohne Sendcloud): bei „DHL Geschäftskunden direkt“ den Systembenutzer aus dem DHL-Geschäftskundenportal, das Passwort und die Abrechnungsnummern (14 Zeichen, aus deinem Vertrag) für DHL Paket, Kleinpaket und Paket International eintragen. wawisys prüft alles sofort bei DHL, ohne etwas anzulegen. Mit „Testmodus“ probierst du es kostenlos in der DHL-Sandbox aus.",
+      ],
+      href: "/einstellungen/versand",
+      keywords:
+        "versandkosten zone land kostenlos lieferzeit etikett versandetikett sendcloud dhl dpd hermes gls ups gewicht geschäftskunden abrechnungsnummer ekp kleinpaket",
+    },
+    {
+      title: "Zahlung",
+      text: "Zahlarten in der Kasse über Mollie verbinden, dazu Vorkasse per Überweisung; das Geld geht direkt an dich.",
+      steps: [
+        "Unter Einstellungen → „Zahlung“ „Mit Mollie verbinden“ tippen, bei Mollie anmelden und freigeben.",
+        "Die Zahlarten im Mollie-Dashboard einschalten.",
+        "Für Vorkasse „Firmenprofil öffnen“ tippen und eine IBAN eintragen.",
+        "Entwickler können stattdessen einen API-Schlüssel von Mollie eintragen.",
+      ],
+      tips: [
+        "Bis Mollie dein Konto für echtes Geld freigeschaltet hat, laufen nur Testzahlungen; die Freigabe erscheint hier automatisch.",
+        "Vorkasse ist aktiv, sobald im Firmenprofil eine IBAN steht.",
+        "Zahlungsanbieter verbinden und trennen darf nur der Inhaber.",
+      ],
+      href: "/einstellungen/zahlung",
+      keywords: "mollie kasse karte zahlart vorkasse überweisung",
+    },
+    {
+      title: "Domains",
+      text: "Eigene Domain verbinden; das Zertifikat kommt automatisch. Erreichbar bleibt der Shop immer unter seiner wawisys-Adresse.",
+      steps: [
+        "Unter Einstellungen → „Domains“ bei „Domain“ z. B. deine-firma.de eintragen und „Domain verbinden“ tippen.",
+        "Bei deinem Domain-Anbieter die drei angezeigten Einträge anlegen: einen A-Eintrag und zwei TXT-Einträge.",
+        "Warten oder „Jetzt prüfen“ tippen – geprüft wird alle 5 Minuten, danach folgt das Zertifikat.",
+        "Ist die Domain aktiv, „Als Hauptadresse“ tippen; die anderen Adressen leiten dann dorthin weiter.",
+      ],
+      tips: [
+        "Keinen CNAME verwenden und einen vorhandenen AAAA-Eintrag für den Namen entfernen. Bei deine-firma.de kommt www automatisch dazu.",
+        "Ohne Nachweis wird der Eintrag nach 24 Stunden entfernt; höchstens 5 Domains je Shop.",
+        "Die eigene Domain ist in jedem Tarif enthalten.",
+      ],
+      href: "/einstellungen/domains",
+      keywords: "domain dns a-record txt ssl zertifikat adresse hauptadresse",
+    },
+    {
+      title: "Umzug",
+      text: "Aus einem anderen Shop oder einer Warenwirtschaft umziehen – mit Artikeln, Kunden, Seiten, Blog, Design und Weiterleitungen der alten Adressen.",
+      steps: [
+        "Unter Einstellungen → „Umzug (Shops und Warenwirtschaften)“ die bisherige Quelle wählen – oder den „Umzugs-Assistent“ starten.",
+        "Bei „1. … verbinden“ einen Zugang mit Leserechten eintragen (die Seite erklärt, wo du ihn bekommst) und „Verbinden“ tippen.",
+        "Unter „2. Einstellungen“ den Standard-Steuersatz und „Kunden übernehmen“ festlegen und „Einstellungen speichern“ tippen.",
+        "Unter „3. Probelauf und Import“ erst „Probelauf“, dann „Import starten“ tippen.",
+        "Am Umzugstag „Erneut abgleichen“ und danach unter Domains deine Domain verbinden.",
+      ],
+      tips: [
+        "Der Import ist wiederholbar: Gleiche SKU wird aktualisiert, nichts doppelt angelegt; Kunden mit gleicher E-Mail bleiben unverändert.",
+        "Alte Adressen leiten auf die neuen weiter, damit Suchmaschinen-Platzierungen erhalten bleiben.",
+        "Seiten und Blog sowie das Design übernimmst du in den Karten „Seiten und Blog“ und „Design“; das bisherige Design übernehmen gibt es ab dem Tarif Shop.",
+      ],
+      href: "/einstellungen/umzug",
+      keywords: "umzug wechsel migration import weiterleitung",
+    },
+    {
+      title: "Umzugs-Assistent",
+      text: "Führt Schritt für Schritt vom alten System bis zur eigenen Domain.",
+      steps: [
+        "Unter Einstellungen → „Umzug“ beim „Umzugs-Assistent“ „Starten“ tippen.",
+        "„System wählen“: Online-Shop oder Warenwirtschaft und den Anbieter, dann „Weiter“.",
+        "Nacheinander „Verbinden“, „Probelauf“, „Design“ und „Import“ erledigen.",
+        "Bei „Vorschau“ den Shop und die alten Adressen testen und „Alles geprüft“ tippen.",
+        "„Abgleich am Umzugstag“ holt neue und geänderte Daten; zum Schluss bei „Domain und Eröffnung“ die Domain verbinden und den Shop eröffnen.",
+      ],
+      tips: [
+        "Der Stand bleibt gespeichert – „Fortsetzen“ führt zum nächsten offenen Schritt. „Neu beginnen“ behält Verbindungen und übernommene Daten.",
+        "Seiten und Blog lassen sich mit „Seiten und Blog nicht übernehmen“ überspringen.",
+        "Claude sieht den Stand des Assistenten und kann Probelauf, Import und den Umzug von Seiten und Blog anstoßen – verbinden, Design wählen und die Vorschau bestätigen machst du selbst.",
+      ],
+      href: "/einstellungen/umzug/assistent",
+      keywords: "assistent schritt für schritt",
+    },
+    {
+      title: "Rechtliches mit wawisys",
+      text: "AGB und Auftragsverarbeitungsvertrag zwischen dir und wawisys.",
+      steps: [
+        "Unter Einstellungen → „Rechtliches (AGB, AVV)“ den Stand von AGB und AVV ansehen; „Lesen“ öffnet den Text.",
+        "Steht ein neuer Stand auf „Offen“, „Bestätigen“ tippen.",
+        "„AVV als PDF mit deinen Firmendaten“ für deine Unterlagen herunterladen.",
+        "Den „Baustein für die Datenschutzerklärung deines Shops“ kopieren und unter Rechtstexte in deine Datenschutzerklärung einfügen.",
+      ],
+      tips: [
+        "Die Seite sieht nur der Inhaber – er ist Vertragspartner von wawisys.",
+        "Änderungen kündigt wawisys mindestens 30 Tage vorher per E-Mail an. Wer im Auftrag mitarbeitet, steht unter „Unterauftragsverarbeiter“.",
+      ],
+      href: "/einstellungen/rechtliches",
+      keywords: "avv auftragsverarbeitung vertrag dsgvo",
+    },
+  ],
+};
+
+const LINKS: HelpSection = {
+  id: "anbindungen",
+  title: "Anbindungen",
+  intro: "wawisys mit anderen Systemen verbinden.",
+  topics: [
+    {
+      title: "Claude",
+      text: "wawisys im Chat bedienen: Artikel suchen und pflegen, Bestand, Bestellungen, Umzug, Shop-Design aus Figma. Claude darf nie mehr als du selbst.",
+      ...CLAUDE_HELP,
+      href: "/apps/claude",
+      keywords: "ki mcp chat assistent figma konnektor",
+    },
+    {
+      title: "Shopify, WooCommerce, Shopware 6",
+      text: "Bisherige Shops nur lesend anbinden und umziehen.",
+      steps: [
+        "Unter Einstellungen → „Umzug (Shops und Warenwirtschaften)“ den Shop wählen.",
+        "Im alten Shop einen Zugang nur mit Leserechten anlegen – Shopify: App im Dev Dashboard (Client-ID und Secret), WooCommerce: REST-API-Schlüssel, Shopware: Integration (Zugangs-ID und Sicherheitsschlüssel).",
+        "Den Zugang eintragen und „Verbinden“ tippen.",
+        "„Probelauf“ tippen, den Bericht prüfen, dann „Import starten“.",
+      ],
+      tips: [
+        "wawisys liest nur – im alten Shop wird nichts geändert.",
+        "Seiten, Blog und Design kommen über den Umzug mit; alte Adressen werden weitergeleitet.",
+        "WooCommerce und Shopware müssen über https erreichbar sein.",
+      ],
+      href: "/einstellungen/umzug",
+      keywords: "shopify woocommerce wordpress shopware",
+    },
+    {
+      title: "plentyONE, weclapp, Billbee",
+      text: "Warenwirtschaften nur lesend anbinden: Artikel, Bestand und Kunden übernehmen.",
+      steps: [
+        "Unter Einstellungen → „Umzug (Shops und Warenwirtschaften)“ die Warenwirtschaft wählen.",
+        "Einen Lese-Zugang anlegen – plentyONE: REST-Benutzer (ab Vertrag Expand), weclapp: API-Token eines Benutzers mit Leserechten, Billbee: Benutzername und API-Passwort.",
+        "Den Zugang eintragen und „Verbinden“ tippen.",
+        "„Probelauf“ tippen, dann „Import starten“.",
+      ],
+      tips: [
+        "Billbee kennt keine Varianten: Jede SKU wird ein eigener Artikel.",
+        "Große Kataloge brauchen Zeit – plentyONE erlaubt 200 Abrufe je Minute, Billbee 2 je Sekunde.",
+        "Ein neues weclapp-Token macht das alte dieses Benutzers ungültig.",
+      ],
+      href: "/einstellungen/umzug",
+      keywords: "plenty weclapp billbee warenwirtschaft",
+    },
+    {
+      title: "API-Schlüssel",
+      text: "REST-Schnittstelle für eigene Skripte und Integrationen; jeder Schlüssel nur mit den nötigen Rechten.",
+      steps: [
+        "Unter Einstellungen → „API-Schlüssel“ bei „Neuer Schlüssel“ einen „Name“ eintragen, z. B. „Shopify-Import“.",
+        "Nur die nötigen „Berechtigungen“ anhaken.",
+        "„Schlüssel erstellen“ tippen und den Schlüssel sofort kopieren – er wird nur einmal angezeigt.",
+        "Aufrufe gehen an /api/v1; die „API-Beschreibung (OpenAPI)“ beschreibt die Schnittstelle.",
+        "„Widerrufen“ sperrt einen Schlüssel.",
+      ],
+      tips: [
+        "Abos lesen und pausieren, fortsetzen, überspringen oder kündigen geht mit den Berechtigungen „Kundenabos lesen“ bzw. „Kundenabos pausieren, …“ – im Namen der Person, die den Schlüssel angelegt hat.",
+        "REST-API und Schlüssel gibt es ab dem Tarif Shop; vorhandene Schlüssel ruhen sonst.",
+        "Ein Schlüssel hat nie mehr Rechte als die Person, die ihn angelegt hat, und sieht nur die Daten dieser Firma.",
+      ],
+      href: "/einstellungen/api-schluessel",
+      keywords: "api rest openapi schnittstelle token",
+    },
+    {
+      title: "Webhooks",
+      text: "Signierte Meldungen an deine Adresse, wenn sich Artikel, Bestand, Kunden, Bestellungen oder Abos ändern.",
+      steps: [
+        "Unter Einstellungen → „Webhooks“ bei „Neues Ziel“ die „Adresse (https)“ eintragen.",
+        "Die „Ereignisse“ anhaken, z. B. „Neue Bestellung“ oder „Bestand gebucht“.",
+        "„Ziel anlegen“ tippen und das Geheimnis sofort kopieren – es wird nur einmal angezeigt.",
+        "Mit „Testmeldung senden“ prüfen; „Pausieren“ hält die Zustellung an.",
+      ],
+      tips: [
+        "Die Signatur steht im Header X-Wawisys-Signature (HMAC-SHA256); damit prüft dein Empfänger die Meldung.",
+        "Schlägt die Zustellung fehl, versucht wawisys es nach 1 Min., 5 Min., 30 Min., 2 Std. und 12 Std. erneut.",
+        "Webhooks gibt es ab dem Tarif Shop.",
+      ],
+      href: "/einstellungen/webhooks",
+      keywords: "webhook ereignis benachrichtigung signatur",
+    },
+    {
+      title: "Mollie",
+      text: "Zahlungen im Shop und Abbuchungen der Abos.",
+      ...MOLLIE_HELP,
+      href: "/einstellungen/zahlung",
+      keywords: "zahlung lastschrift mandat",
+    },
+  ],
+};
+
+/** Schritte für die Umzugs-Apps aus dem Katalog */
+const IMPORTER_HELP: HowTo = {
+  steps: [
+    "Unter Einstellungen → „Umzug (Shops und Warenwirtschaften)“ die Quelle wählen.",
+    "Im alten System einen Zugang nur mit Leserechten anlegen; die Seite erklärt jeden Schritt.",
+    "Den Zugang eintragen und „Verbinden“ tippen.",
+    "„Probelauf“ tippen und den Bericht prüfen, dann „Import starten“.",
+    "Bis zum Umzugstag mit „Erneut abgleichen“ aktualisieren.",
+  ],
+  tips: [
+    "Der Abgleich aktualisiert per SKU, statt doppelt anzulegen; Kunden mit gleicher E-Mail bleiben unverändert.",
+    "wawisys liest nur – im alten System wird nichts geändert.",
+  ],
+};
+
+/** So geht's je App (nach App-ID); Apps mit Status „soon“ bekommen keine Schritte */
+const APP_HELP: Record<string, HowTo> = {
+  shopify: IMPORTER_HELP,
+  woocommerce: IMPORTER_HELP,
+  shopware: IMPORTER_HELP,
+  plentyone: IMPORTER_HELP,
+  weclapp: IMPORTER_HELP,
+  billbee: IMPORTER_HELP,
+  claude: CLAUDE_HELP,
+  mollie: MOLLIE_HELP,
+  "cookie-banner": {
+    steps: [
+      "Unter „Apps“ „Cookie-Banner“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.",
+      "Unter „Dienste“ die Kennungen eintragen, z. B. „Google-Tag-IDs (Analytics G-…, Ads AW-…)“, „Meta-Pixel-ID“ oder „TikTok-Pixel-ID“.",
+      "„Texte“ und „Aussehen“ anpassen; die „Vorschau“ zeigt das Ergebnis.",
+      "„Banner im Shop zeigen“ anhaken und „Speichern“ tippen.",
+      "Den Text unter „Für deine Datenschutzerklärung“ in deine Datenschutzerklärung unter Rechtstexte übernehmen.",
+    ],
+    tips: [
+      "Der Banner erscheint erst, wenn ein Dienst eingetragen ist; die Dienste laden erst nach Einwilligung.",
+      "Jede Entscheidung wird mit gekürzter IP protokolliert, „Protokoll als CSV“ lädt den Nachweis.",
+      "„Erneut fragen“ zeigt allen Besuchern den Banner noch einmal, z. B. nach einer Änderung der Datenschutzerklärung.",
+    ],
+  },
+  "chatgpt-ads": {
+    steps: [
+      "Unter „Apps“ „ChatGPT Ads“ öffnen und installieren.",
+      "Unter „Produktfeed“ „Feed-Adresse ausliefern“ anhaken und die „Feed-URL“ in ChatGPT Ads unter Tools → Feeds → Hosted URL eintragen.",
+      "Unter „Conversions“ „Tracking einschalten“ anhaken und die „Pixel-ID“ aus dem ChatGPT Ads Manager eintragen.",
+      "Für die Conversions API „Bestellungen serverseitig senden“ anhaken und den „API-Schlüssel“ eintragen.",
+      "„Einstellungen speichern“ tippen und mit „Test-Event senden“ prüfen.",
+    ],
+    tips: [
+      "Die Feed-Adresse antwortet erst, wenn der Shop eröffnet ist; Testbestellungen werden nicht gemessen.",
+      "Pixel und Server-Events laufen nur mit Einwilligung über die App „Cookie-Banner“. Der Testmodus prüft Events bei OpenAI, ohne sie zu zählen.",
+      "„Neue URL erzeugen“ macht die alte Feed-Adresse ungültig – dann die neue in ChatGPT Ads eintragen.",
+    ],
+  },
+};
+
+/** Apps aus dem Katalog – verfügbare zuerst */
+function appSection(): HelpSection {
+  const order = { live: 0, builtin: 0, soon: 1 } as const;
+  return {
+    id: "apps",
+    title: "Apps",
+    intro: "Zusatzfunktionen aus dem App-Katalog – installieren unter Apps.",
+    topics: [...APPS]
+      .sort((a, b) => order[a.status] - order[b.status])
+      .map((app) => ({
+        title: app.name,
+        text: app.kurz,
+        ...(app.status === "soon" ? {} : APP_HELP[app.id]),
+        href: app.ziel ?? `/apps/${app.slug}`,
+        keywords: CATEGORIES[app.kategorie],
+        soon: app.status === "soon",
+      })),
+  };
+}
+
+export function helpSections(): HelpSection[] {
+  return [START, WAWI, SHOP, appSection(), LINKS];
+}

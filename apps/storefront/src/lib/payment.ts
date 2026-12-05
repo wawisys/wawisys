@@ -1,0 +1,61 @@
+import { getPaymentAccount, getSubscriptionSettings, mollieUsable, withTenant } from "@wawisys/db";
+import { db } from "./db";
+import type { Front } from "./front";
+
+/*
+ * Zahlarten im Shop. Vorkasse braucht nur eine IBAN im Firmenprofil, Mollie einen Schlüssel unter
+ * Einstellungen → Zahlung. Shops im Entwurf nehmen nur Testbestellungen an – dazu passt nur ein
+ * Mollie-Testschlüssel; geöffnete Shops nur ein Live-Schlüssel (kein „bezahlt“ ohne echtes Geld).
+ * Mit Mollie Connect gilt eine Verbindung für beides: Testzahlungen immer, echte erst, wenn Mollie
+ * das Konto freigeschaltet hat (mollieUsable).
+ */
+
+export type PaymentMethodId = "mollie" | "prepayment";
+
+export interface PaymentMethod {
+  id: PaymentMethodId;
+  label: string;
+  description: string;
+}
+
+/**
+ * Mit Abo im Korb nur, was Verlängerungen tragen kann: Mollie mit Mandat (Abbuchung) und
+ * Vorkasse nur, wenn der Händler den Rechnungsmodus eingeschaltet hat (docs/ABOS.md).
+ */
+export async function paymentMethods(
+  front: Front,
+  options: { subscription?: boolean } = {},
+): Promise<PaymentMethod[]> {
+  const methods: PaymentMethod[] = [];
+  const { mollie, settings } = await withTenant(db, front.shop.tenantId, async (tx) => ({
+    mollie: await getPaymentAccount(tx, "mollie"),
+    settings: await getSubscriptionSettings(tx),
+  }));
+  if (mollieUsable(mollie, front.shop.status === "live")) {
+    methods.push({
+      id: "mollie",
+      label: "Online bezahlen",
+      description: options.subscription
+        ? "Kreditkarte, PayPal oder SEPA-Lastschrift über Mollie. Damit erlaubst du die Abbuchung der folgenden Lieferungen."
+        : "Kreditkarte, PayPal, Apple Pay und mehr – du wirst sicher zu Mollie weitergeleitet.",
+    });
+  }
+  if (front.company?.iban && (!options.subscription || settings.invoiceMode)) {
+    methods.push({
+      id: "prepayment",
+      label: "Vorkasse per Überweisung",
+      description: options.subscription
+        ? "Du bekommst unsere Bankverbindung nach der Bestellung und zu jeder weiteren Lieferung eine Rechnung."
+        : "Du bekommst unsere Bankverbindung nach der Bestellung. Wir versenden, sobald das Geld da ist.",
+    });
+  }
+  return methods;
+}
+
+/** „DE89370400440532013000“ → „DE89 3704 0044 0532 0130 00“ */
+export function formatIban(iban: string): string {
+  return iban
+    .replace(/\s+/g, "")
+    .replace(/(.{4})/g, "$1 ")
+    .trim();
+}

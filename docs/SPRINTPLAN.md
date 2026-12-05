@@ -1,0 +1,713 @@
+# wawisys – Sprintplan
+
+Grundlage: Roadmap in [KONZEPT.md](KONZEPT.md) (Phasen A–F). Jede Phase ist hier in Sprints
+geschnitten, die jeweils mit etwas Testbarem enden. Der erste echte Shop geht nach **Phase C**
+live, Wechsel-Kunden kommen ab **Phase E**.
+
+Arbeitsweise: Claude Code, vor jedem Sprint Plan zeigen und auf Freigabe durch Len warten. Nach
+jeder Aufgabe `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`. Am Sprintende hier
+abhaken. Commits: `feat(b1): …`, `fix(b1): …`, `chore(a2): …`
+
+Legende: ☐ offen · ☑ erledigt · ⚠ Risiko oder offene Frage
+
+---
+
+## Phase A – Fundament
+
+### Sprint A1 – Monorepo, Tenants, Auth ☑ (24.10.)
+
+- ☑ pnpm/Turborepo: `apps/admin`, `apps/storefront`, `packages/db`, `packages/ui`
+- ☑ Postgres 18 + Mailpit per Docker, Rollen owner/app ([DATENBANK.md](DATENBANK.md))
+- ☑ Schema tenants, memberships, company_profiles, shops, domains, api_keys; RLS über `app.tenant_id`
+- ☑ Registrierung mit Mailbestätigung → Tenant + Owner + Shop; Login per Passwort und Magic Link
+- ☑ Admin-Shell mobile-first, Firmenprofil mit Logo, API-Schlüssel mit Scopes
+- ☑ Storefront: Hostname → Shop, unbekannte Hosts 404; Seed; Tests für RLS-Isolation
+  **Done:** Registrieren, bestätigen, Firmenprofil pflegen, Shop unter der Subdomain sehen.
+
+### Sprint A2 – Hosting auf mittwald ☑ (25.10.)
+
+- ☑ Dockerfiles (admin, storefront, db mit Rollen), `/health`, Migration beim Start mit Warten auf die DB
+- ☑ GitHub Actions: Format, Lint, Typecheck, Tests, DB-Tests, Build, Images nach GHCR
+- ☑ `deploy/compose.mittwald.yml`, Anleitung [DEPLOYMENT.md](DEPLOYMENT.md); Stack lokal geprüft
+- ☑ Erster CI-Lauf grün, Images öffentlich in GHCR (25.10.)
+- ☑ mStudio (Len): Stack „wawi“, Postfächer `no-reply@` und `hello@wawisys.com` (25.10.)
+- ☑ Ausgerollt, `app.wawisys.com` → admin mit Let's-Encrypt-Zertifikat (25.10.)
+- ☑ `SMTP_PASSWORD` gesetzt, echte Registrierung mit Bestätigungsmail funktioniert (25.10.)
+- ☑ Shops direkt unter `<slug>.wawisys.com`, `demo.wawisys.com` als Demo-Shop (Len, 25.10.; `*.shops.wawisys.com` ließ sich im mStudio nicht anlegen)
+- ☑ Wildcard `*.wawisys.com` vom mStudio abgelehnt → Ingress pro Shop über die mittwald-API (vorgezogen aus D1, 25.10.)
+- ☑ `MITTWALD_API_TOKEN` mit Schreibrecht; eine Test-Subdomain von selbst angelegt, Zertifikat aktiv (25.10.)
+- ☑ Demo-Shop `demo` („nordfaden“) live unter demo.wawisys.com (25.10.)
+  **Done:** `https://app.wawisys.com/health` antwortet, Registrierung mit echter Mail funktioniert. ☑ 25.10.
+
+## Phase B – Warenwirtschaft
+
+### Sprint B1 – Artikel und Varianten ☑ (25.10.)
+
+- ☑ Schema `categories`, `products` (Optionsgruppen als JSON), `variants` (sku, ean, option_values, price_gross in Cent, tax_rate 19/7/0), RLS; zusammengesetzte Fremdschlüssel halten Varianten und Kategorien beim Tenant des Artikels
+- ☑ Artikelliste (Suche in Titel/SKU/EAN, Filter aktiv/inaktiv, Kategorie), mobil als Karten, ab md als Tabelle
+- ☑ Artikel anlegen/bearbeiten: Titel, Beschreibung, Kategorie, Varianten-Editor (bis 3 Optionen → alle Kombinationen, bestehende Varianten behalten ihre ID), SKU-Vorschläge, Preis für alle
+- ☑ Eindeutige SKU pro Tenant (verständliche Meldung), EAN-Prüfziffer (GTIN-8/12/13/14), Preise als Ganzzahl in Cent
+- ☑ Kleinunternehmer: Steuersatz-Feld ausgeblendet, intern 0 %
+- ☑ Kategorien anlegen, umbenennen, löschen (Artikel bleiben ohne Kategorie); Löschen mit Rückfrage
+  **Done:** T-Shirt mit 3 Größen × 2 Farben anlegen, Preise ändern, deaktivieren; Tenant B sieht nichts. ☑ im Browser und in `catalog.db.test.ts` geprüft.
+
+### Sprint B2 – Bilder und Speicher ☑ (25.10.)
+
+- ☑ `packages/media`: Speichern im Volume `storage` (Admin und Storefront teilen es), relative Pfade, die später als Object-Storage-Schlüssel passen; Lesen ohne sharp (`@wawisys/media/read`)
+- ☑ Produktbilder: Upload mehrerer Bilder mit Fortschritt (eine Anfrage je Bild), Reihenfolge per Ziehen oder Pfeilen, Bild je Variante, Alt-Text, Löschen (Dateien werden mit entfernt); Titelbild als Vorschau in der Artikelliste
+- ☑ Umwandlung in AVIF und WebP in den Breiten 320–1920 (nie hochskaliert), EXIF-Drehung angewendet, alle Metadaten inkl. GPS entfernt; Format wird mit sharp geprüft, nicht am Dateinamen
+- ☑ Logo aus dem Firmenprofil über dieselbe Schnittstelle (PNG, höchstens 1200 px)
+- ☑ ⚠ sharp auf Alpine: läuft (musl-Binärdatei im Standalone-Build über Turbopack-Symlink geprüft, 1280 px AVIF in ~0,5 s)
+  **Done:** 5 Bilder hochladen, sortieren, einer Variante zuordnen; Storefront kann `srcset` bauen (`@wawisys/media/srcset`) und liefert `/media/…` unter der Shop-Domain aus. ☑ im Browser geprüft.
+
+### Sprint B3 – Lagerjournal ☑ (25.10.)
+
+- ☑ `stock_movements` (Variante, Menge ±, Grund: Wareneingang/Korrektur/Schwund, Verkauf/Storno vorbereitet, Notiz, Bestellung, Benutzer), Vorzeichen passt per CHECK zum Grund
+- ☑ Bestand = Summe des Journals, fortgeschrieben per Trigger in `stock_levels` (Entscheidung: Materialisierung statt View – schnell lesbar, Zeilensperre für Verkäufe). Die App darf das Journal nur anhängen und den Bestand nicht schreiben (Rechte entzogen)
+- ☑ Buchen als Blatt von unten (Desktop: Dialog): Grund, Menge mit −/+, „Bestand danach“; Journal je Variante mit Benutzer und Notiz
+- ☑ Mindestbestand je Variante, Lagerübersicht mit Suche und „Nur niedriger Bestand“, Kachel auf dem Dashboard, Bestand im Artikel
+- ☑ Nebenläufigkeit: 5 parallele Verkäufe auf 3 Stück → genau 3 gehen durch, Bestand 0 (`stock.db.test.ts`)
+  **Done:** Eingang 10, Korrektur −2, Bestand 8, Warnung unter Mindestbestand. ☑ im Browser und in der DB geprüft.
+
+### Sprint B4 – CSV-Import ☑ (25.10.)
+
+- ☑ Upload CSV/XLSX (CSV: Trennzeichen automatisch, UTF-8 und Windows-1252, BOM; XLSX: erstes Blatt), Spalten-Zuordnung mit Vorschlägen (deutsche Tabellen, Shopify, WooCommerce), Vorschau der ersten Zeilen
+- ☑ Probelauf ohne Schreiben: neue/aktualisierte Artikel, Varianten, Fehlerliste mit Zeilennummern
+- ☑ Import von Artikeln, Varianten (bis 3 Optionen, Teilmenge der Kombinationen), Kategorien, Preisen, EAN, Bestand (als Korrektur ins Journal) und Mindestbestand als Hintergrund-Job mit Fortschritt; jede Artikelgruppe in eigener Transaktion
+- ☑ Erneuter Import aktualisiert per SKU statt zu duplizieren; Bestand als Zielwert – Import ist wiederholbar
+- ☑ ⚠ Job-Ausführung: eigene Postgres-Warteschlange (`jobs`, `claim_job()` mit SKIP LOCKED), Worker im Admin-Prozess (ENTSCHEIDUNGEN.md, Punkt 9)
+  **Done:** 1.000 Zeilen importieren, Fehler korrigieren, erneut importieren ohne Duplikate. ☑ 1.000 Zeilen in 11 s, zweiter Lauf 8 s, nur Aktualisierungen.
+
+### Sprint B5 – Kunden ☑ (25.10.)
+
+- ☑ Schema `customers` mit RLS: fortlaufende Kundennummer je Tenant ab 10001 (Sperre gegen Doppelvergabe), E-Mail eindeutig und klein, Name/Firma/Telefon, Rechnungs- und abweichende Lieferadresse, interne Notiz
+- ☑ Kundenliste mit Suche (Name, Firma, E-Mail, Kundennummer), mobil Karten, Desktop Tabelle; Anlegen, Bearbeiten, Löschen mit Rückfrage (DSGVO); PLZ je Land geprüft
+- ☑ CSV-Export für Excel (Semikolon, UTF-8 mit BOM, Schutz vor CSV-Injection), nur für Owner
+- ☑ Gastkunden entstehen mit dem Checkout (C3); ☐ Kundenkonto mit Login später
+  **Done:** Kunde anlegen, bearbeiten, exportieren. ☑ im Browser geprüft.
+
+### Sprint B6 – REST-API und Webhooks ☑ (25.10.)
+
+- ☑ `/api/v1` mit API-Schlüsseln (Scopes, neu `customers:write`), Limit 120/Minute je Schlüssel (429 mit Retry-After), `last_used_at` höchstens minütlich
+- ☑ Artikel: auflisten, lesen, anlegen/aktualisieren per SKU (gleiche Logik wie der Import), löschen; Bestand lesen und buchen; Kunden lesen, anlegen, ändern (PATCH); OpenAPI 3.1 unter `/api/v1/openapi.json`
+- ☑ Webhooks: Ziele mit Ereignissen `product.updated`, `product.deleted`, `stock.changed`, `customer.updated`, Testmeldung; Outbox in derselben Transaktion, HMAC-Signatur, Wiederholungen 1 Min. … 12 Std., SSRF-Schutz, Geheimnis verschlüsselt (ENTSCHEIDUNGEN.md, Punkte 11 und 12); `order.created` seit C3
+- ☑ Tests: Schlüssel von Tenant A erreicht nie Daten von B (curl: 404/leere Liste), Outbox-Tests in der DB
+  **Done:** Mit `curl` und API-Schlüssel Artikel anlegen und Bestand buchen; Webhook kommt signiert an. ☑ 17 API-Prüfungen, 9 Meldungen mit gültiger Signatur, Limit und Wiederholung geprüft.
+
+## Phase C – Shop und Checkout (erster echter Shop)
+
+### Sprint C1 – Shop-Template ☑ (25.10.)
+
+- ☑ Startseite (Banner, Vorteile-Leiste, Kategorie-Kacheln, „Neu eingetroffen“), Kategorie und „Alle Artikel“ (2-Spalten-Grid mobil, Filter als Bottom-Sheet: Optionswerte, Höchstpreis, nur verfügbar; Sortierung), Produktseite (Wisch-Galerie, Varianten-Chips mit nicht angebotenen und ausverkauften Werten, „Nur noch N“, Bild je Variante, Kaufleiste unten fixiert – Warenkorb folgt in C2)
+- ☑ Theme-Einstellungen unter Mehr → Shop gestalten: 2 Farben mit Kontrastprüfung, 3 Schriftpaare, Banner (Bild, Titel, Text, Knopf), 3 Vorteile; Logo und Firmenangaben aus dem Firmenprofil
+- ☑ Schema.org Product/AggregateOffer, sitemap.xml und robots.txt je Shop, Canonical, Preise mit PAngV-Hinweis bzw. § 19 UStG
+- ☑ Vorschau-Modus vor dem Livegang (ENTSCHEIDUNGEN.md, Punkt 13)
+- ☑ API: Bilder hochladen (`POST /products/{id}/images`), Skript `scripts/demo-katalog.mjs` füllt einen Shop mit 20 Demo-Artikeln
+- ☐ ⚠ Lighthouse Mobile ≥ 95 / LCP < 2 s **nicht ganz erreicht** – Messung 25.10. (Produktions-Build, lokal, simuliertes 4G, 2 Läufe):
+
+  | Seite     | Performance | Barrierefreiheit | Best Practices | SEO* | LCP       | CLS   | TBT        |
+  | --------- | ----------- | ---------------- | -------------- | ---- | --------- | ----- | ---------- |
+  | Start     | 93          | 100              | 100            | 66   | 3,0 s     | 0,001 | 110–130 ms |
+  | Produkt   | 93          | 100              | 100            | 69   | 2,9 s     | 0,001 | 140–160 ms |
+  | Kategorie | 91–93       | 100              | 100            | 69   | 3,0–3,1 s | 0     | 150–200 ms |
+
+  Live auf demo.wawisys.com (mittwald, gleiche Einstellungen, 25.10.): Start 92 / LCP 2,4 s, Produkt 93 / 2,2 s,
+  Kategorie **98** / 2,1 s; Barrierefreiheit und Best Practices je 100; Server-Antwort 50 ms.
+
+  *SEO niedrig nur wegen der gewollten Sperre im Vorschau-Modus (noindex). Ungedrosselt ist das LCP-Bild nach ~0,3 s gezeichnet; in der Simulation teilt es sich die Leitung mit ~140 KB JavaScript (Next.js-Grundlast). Schon umgesetzt: kein Vorabladen ungenutzter Schriften (+7 Punkte), CSS im HTML, Favicon, ARIA. Nächste Hebel zum Livegang (C6): Caching der Shop-Seiten, weniger Client-JavaScript, Messung mit echten Besucherdaten.
+  **Done:** Demo-Shop mit 20 Artikeln am Handy durchklicken, Lighthouse-Messung festgehalten. ☑
+
+### Sprint C2 – Warenkorb und Versand ☑ (25.10.)
+
+- ☑ Warenkorb als Blatt von rechts: Positionen mit Bild der Variante, Mengen-Stepper (begrenzt auf den Bestand), Entfernen, Hinweise bei ausverkauften oder nicht mehr erhältlichen Artikeln, Gratis-Versand-Fortschritt, Lieferland, Zwischensumme, Versand, Gesamt; Zähler im Kopf; „In den Warenkorb“ auf der Produktseite
+- ☑ Korb auf dem Server mit RLS, Cookie nur mit Korb-ID (ENTSCHEIDUNGEN.md, Punkt 15)
+- ☑ Versandzonen (Länder, Pauschale, Gratis-ab-Schwelle) unter Mehr → Versand; jedes Land nur in einer Zone; Startzone „Deutschland 4,90 €, ab 50 € frei“ für neue und bestehende Tenants
+- ☑ Job zum Aufräumen alter Körbe (gebaut in C6)
+  **Done:** Warenkorb mit Versandkosten je Land. ☑ im Browser: DE 4,90 € → ab 50 € kostenlos, AT (Zone EU) 9,90 €, Mengengrenze am Bestand.
+
+### Sprint C3 – Checkout und Zahlung ☑ (25.10.)
+
+- ☑ Ein-Seiten-Checkout, Gast als Standard: Kontakt, Lieferadresse (Land stellt die Versandkosten um), abweichende Rechnungsadresse, Zahlart, Anmerkung, Übersicht direkt über „Zahlungspflichtig bestellen“ (§ 312j BGB)
+- ☑ Bestellung + Lagerbuchung atomar, Bestellnummern pro Tenant ab 1001, Kunde wird angelegt oder verknüpft (ENTSCHEIDUNGEN.md, Punkt 16)
+- ☑ Statusseite per geheimem Link, Bestätigung an den Kunden (mit Bankverbindung) und Hinweis an den Händler als Mail-Jobs, Webhook `order.created`
+- ☑ Testbestellungen in Shops im Entwurf; einfache Liste und Detailansicht unter Bestellungen
+- ☑ Zahlart Vorkasse (Überweisung), sobald im Firmenprofil eine IBAN steht
+- ☑ Mollie mit Schlüssel je Händler (Mehr → Zahlung): Weiterleitung zu Mollie, Status per Webhook und bei Rückkehr, Mails erst bei „bezahlt“, Abbruch storniert und füllt den Korb wieder (ENTSCHEIDUNGEN.md, Punkt 17) – lokal gegen einen Mollie-Nachbau und live mit Lens Testschlüssel geprüft
+- ☐ Mollie Connect (OAuth), Stripe und PayPal – später, vorerst nur Mollie (Len, 25.10.)
+- ☐ ⚠ Mollie-Konto für echtes Geld freischalten (Len, vor dem Livegang); Stripe und PayPal vorerst nicht
+  **Done:** Testkauf mit Mollie im Testmodus, Bestand sinkt (Stripe und PayPal später). ☑ live auf demo.wawisys.com: Bestellung 1001 bezahlt, Bestand −2, Bestätigung und Händler-Mail verschickt.
+
+### Sprint C4 – Bestellungen im Admin ☑ (25.10.)
+
+- ☑ Liste mit Statusfilter (neu, zu versenden, versendet, storniert), Detail mit Ablauf, Versanddienst und Sendungsnummer (Link zur Sendungsverfolgung), Vorkasse von Hand als bezahlt markieren
+- ☑ Storno mit Rückbuchung und Erstattung über Mollie; Mails an den Kunden bei Versand und Storno; Webhook `order.shipped` (ENTSCHEIDUNGEN.md, Punkt 18)
+- ☑ Dashboard: Umsatz heute/30 Tage, offene und zu versendende Bestellungen, niedriger Bestand
+- ☐ Retouren und Teilerstattungen – später
+  **Done:** Bestellung versenden und eine stornieren, Bestand und Umsatz stimmen. ☑ im Browser gegen Mollie-Nachbau: Vorkasse bezahlt → versendet mit DHL-Nummer (Mail, Statusseite mit Sendungsverfolgung), Mollie-Bestellung storniert mit Erstattung, Dashboard 5 × 54,80 € = 274,00 €.
+
+### Sprint C5 – Rechnungen und Mails ☑ (25.10., rechtliche Prüfung offen)
+
+- ☑ Fortlaufende Rechnungsnummern pro Tenant (Testreihe getrennt), PDF mit Pflichtangaben nach § 14 Abs. 4 UStG, Nettobeträge und USt je Satz bzw. Kleinunternehmer-Hinweis; unveränderbar abgelegt (ENTSCHEIDUNGEN.md, Punkt 19)
+- ☑ Mails: Bestellbestätigung, Händler-Hinweis, Versand mit Rechnung als Anhang, Storno
+- ☑ Rechnung im Admin und für Kunden über die Statusseite; Warnung bei unvollständigem Firmenprofil, Rechnung nachholen
+- ☑ E-Rechnung für B2B ab 2027 im Datenmodell mitgedacht (`InvoiceData` nach EN 16931) – Ausgabe als XRechnung/ZUGFeRD folgt
+- ☐ Stornorechnung/Gutschrift (mit Retouren)
+- ☐ ⚠ Rechnung von Steuerberater/Anwalt prüfen lassen (Len)
+  **Done:** Rechnung als PDF, rechtlich vollständig geprüft. ☑ PDF im Browser erzeugt (Versand ohne Pflichtangaben → Warnung, Rechnung nachgeholt; Versand mit Profil → Mail mit Anhang); rechtliche Prüfung steht aus.
+
+### Sprint C6 – Rechtstexte und Livegang ☑ (25.10.)
+
+- ☑ Pflichtseiten Impressum, AGB, Widerruf, Datenschutz, Versand und Zahlung, im Fuß jeder Seite; ohne sie lässt sich der Shop nicht eröffnen (Prüfliste unter Mehr → Shop eröffnen)
+- ☑ Widerrufsfunktion „Vertrag widerrufen“ nach § 356a BGB (Pflicht seit 19.06.2026) mit Eingangsbestätigung; Muster-Widerrufsbelehrung mit Firmendaten; AGB und Widerruf in der Bestellbestätigung; Lieferzeit je Versandzone (ENTSCHEIDUNGEN.md, Punkt 20)
+- ☑ Status `live` schalten und zurück; kein Cookie-Banner, solange es kein Tracking gibt
+- ☑ Job zum Aufräumen alter Körbe (30 Tage, stündlich)
+- ☑ Backup: Projekt-Backup von mittwald für alle Volumes plus täglicher `pg_dump`; Wiederherstellung lokal getestet (ENTSCHEIDUNGEN.md, Punkt 21)
+- ☑ Überwachung: mittwald-Cronjob alle 5 Minuten auf einem anderen Server, Mail an Len (docs/DEPLOYMENT.md)
+- ☐ Lighthouse-Hebel aus C1 (Caching der Shop-Seiten, weniger Client-JavaScript) → Sprint C9
+  **Done:** Erster echter Shop live unter `<slug>.wawisys.com`. ☐ technisch bereit, lokal einmal eröffnet und wieder geschlossen; wartet auf Firmenprofil, Rechtstexte und Zahlart für echtes Geld (Len)
+
+### Sprint C7 – Team und Rollen (eingeplant 25.10., Len: „passt so, nimm auf“; gebaut 26.10.)
+
+Vor dem ersten echten Shop: Heute kann sich nur die Person anmelden, die die Firma registriert
+hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und feinere Rollen.
+
+- ☑ Einladen per E-Mail (Link 7 Tage, nur für diese Adresse); ohne Konto beim Annehmen Name und Passwort, mit Konto anmelden und beitreten (Mehr → Team)
+- ☑ Rollen nach Aufgaben:
+  - **Inhaber** – alles, auch Zahlung, Domains, Rechtstexte, Team
+  - **Verwaltung** – alles außer Team, Zahlungszugang und Shop eröffnen/schließen
+  - **Lager** – Artikel ansehen, Bestand buchen, Wareneingang
+  - **Versand** – Bestellungen ansehen, als versendet markieren
+  - **Buchhaltung** – Bestellungen, Rechnungen, Umsätze lesen, Zahlung bestätigen
+  - **Kundenservice** – Kunden und Bestellungen ansehen, Widerrufe bearbeiten
+- ☑ Rechte an einer Stelle (`packages/db/src/roles.ts`): Rollen nutzen dieselben Berechtigungen wie API-Schlüssel und Claude-Zugang – Claude darf für eine Person nie mehr als sie selbst (heute: Mitarbeiter = alle Berechtigungen außer Umzug, ENTSCHEIDUNGEN.md, Punkt 26)
+- ☑ Rolle ändern, Personen entfernen; der letzte Inhaber kann nicht entfernt werden; Entfernen sperrt sofort, auch über Claude
+- ☑ Nachvollziehbar (Verlauf auf der Team-Seite, nicht änderbar): wer wen wann eingeladen, geändert oder entfernt hat
+- ☑ Navigation und Seiten blenden aus, was die Rolle nicht darf; Server-Aktionen prüfen es (Regel 3)
+  **Done:** Eine Person als „Versand“ einladen, sie meldet sich an, sieht nur Bestellungen und kann versenden, aber nicht stornieren; entfernen sperrt sofort. ☑ lokal im Browser durchgespielt (Einladungsmail, Konto per Link, nur Dashboard/Bestellungen/Mehr, Versenden ja, Stornieren nein, nach dem Entfernen sofort draußen)
+
+### Sprint C8 – Retouren, Teilerstattungen, Gutschrift (Len, 26.10.: „1–3 umsetzen“)
+
+- ☐ Retoure je Position und Menge erfassen (Grund, Zustand), Ware zurück ins Lager oder als Schwund
+- ☐ Erstattung ganz oder teilweise (Positionen, Versandkosten, freier Betrag); bei Mollie über die Refund-API, bei Vorkasse als Aufgabe „überweisen“ mit Bestätigung
+- ☐ Rechnungskorrektur (Gutschrift/Stornorechnung) mit eigener Nummernfolge, unveränderlich, Bezug auf die Rechnung; PDF und Mail an den Kunden
+- ☐ Storno nach Versand (Komplett-Retoure) und Widerruf aus der Widerrufsfunktion als Retoure übernehmen
+- ☐ Rechte: Retoure anlegen `orders:ship`, Erstattung `orders:pay`/Inhaber; REST-API und Webhook `order.refunded`
+  **Done:** Bestellung mit 2 Positionen versendet, 1 Position zurück → Bestand +1, Mollie erstattet den Teilbetrag, Gutschrift-PDF beim Kunden.
+
+### Sprint C9 – SEO und Tempo der Shops (Len, 26.10.)
+
+- ☑ Sitemap, robots.txt und alle Seiten der Subdomain auf die Hauptdomain umleiten (Rest aus D1; Webhooks bleiben auf jeder Adresse)
+- ☑ Lighthouse-Hebel aus C1: Bilder mit Prioritäten (LCP-Bild mit Preload und `fetchpriority`, erste Kacheln ohne Lazy-Load), weniger Client-JavaScript (`cx` statt tailwind-merge). Shop-Seiten zwischenspeichern entfällt: Der Server antwortet in 50 ms, gebremst hat nur das JavaScript (ENTSCHEIDUNGEN.md, Punkt 29)
+- ☑ Strukturierte Daten (Product, Offer, BreadcrumbList, Organization, WebSite), Canonical auf allen Listen- und Detailseiten, hreflang vorbereitet (`de-DE`, `x-default`)
+  **Done:** Lighthouse Mobile ≥ 95, LCP < 2 s auf der Demo; Rich-Results-Test ohne Fehler. ☐ lokal mit echter Drosselung: Start 98 / LCP 2,0 s (mit Bannerbild), Produkt 99 / 0,7 s; live und Rich-Results-Test nach dem Ausrollen
+
+### Sprint C10 – Mollie Connect ☑ (Len, 28.10.)
+
+- ☑ „Mit Mollie verbinden“ unter Einstellungen → Zahlung (OAuth, state-Cookie gegen CSRF, nur `payments:write` in derselben Firma), Profil, Name und Freischaltung von Mollie abgefragt; Schlüssel bleibt als Weg für Entwickler
+- ☑ Tokens verschlüsselt, Zugriffs-Token automatisch erneuert (Admin und Storefront über `mollieAccess`); Zahlungen mit `profileId` und `testmode`, Abfrage und Erstattung im richtigen Modus
+- ☑ Shop: Testzahlungen sofort, echte erst nach Freischaltung durch Mollie (`mollieUsable`, auch in „Shop eröffnen“); Trennen widerruft das Token
+- ☑ Keine Gebühr an Zahlungen (ENTSCHEIDUNGEN.md, Punkt 44)
+  **Done:** ☑ lokal gegen einen strengen Mollie-Nachbau: verbinden → Testbestellung im Demo-Shop mit Mollie bezahlt → Storno mit Erstattung im Testmodus → trennen mit Widerruf (17/17); gefälschte Rücksprünge abgewiesen. ☐ (Len) mit dem echten Mollie-Konto verbinden.
+
+## Phase D – Eigene Domain
+
+### Sprint D1 – Domain-Verbindung
+
+- ☑ Domain eintragen (Mehr → Domains), DNS-Anleitung: A-Record, TXT für mittwald, TXT `_wawisys-verify` (ENTSCHEIDUNGEN.md, Punkt 22)
+- ☑ Job prüft alle 5 Minuten DNS + TXT, 72 Stunden lang, „Jetzt prüfen“ startet neu
+- ☑ Nach Treffer Ingress über die mittwald-API anlegen, Inhaberschaft prüfen lassen → Let's-Encrypt-Zertifikat
+- ☑ Status ausstehend → verifiziert → SSL aktiv → live; dauerhafte Weiterleitung (308) von der Subdomain und allen weiteren Domains zur Hauptadresse; zur Hauptdomain kommt www automatisch dazu
+- ☑ Rechte und Grenzen der mittwald-API geklärt: fremde Domains brauchen den mittwald-TXT, kein dokumentiertes Limit, 429 bei zu vielen Aufrufen
+- ☑ Sitemap und robots.txt auf der Subdomain ebenfalls auf die Hauptadresse umleiten (Sprint C9)
+  **Done:** `shop.testfirma.de` zeigt den Shop mit gültigem Zertifikat. ☐ lokal simuliert (Auslieferung, Weiterleitung, Webhook ohne Weiterleitung); echter Test mit einer externen Domain von Len steht aus
+
+## Phase E – Wechsel und Claude
+
+### Sprint E1 – Import-Gerüst + erster Importer
+
+- ☑ Ablauf Verbinden → Einstellungen (Steuersätze) → Probelauf → Import → erneuter Abgleich → Umzug mit 301-Liste alter URLs (Mehr → Umzug von Shopify)
+- ☑ Erster Importer: Shopify (Len, 25.10.; ENTSCHEIDUNGEN.md, Punkt 23) – Artikel, Varianten, Bilder, Bestand, Kategorien, Kunden
+- ☐ Bestellhistorie übernehmen (bleibt vorerst in Shopify)
+- ☐ Offizielle wawisys-App für Shopify („Mit Shopify verbinden“, OAuth) – braucht ein Partnerkonto
+  **Done:** Ein echter Testshop vollständig übernommen. ☐ gegen einen Shopify-Nachbau vollständig durchgespielt (12 Artikel, Drosselung, fehlende/doppelte SKUs, Netto/Brutto, Kunden, 19 Weiterleitungen, zweiter Lauf ohne Dubletten); echter Shop mit Zugang von Len steht aus
+
+### Sprint E2 – Weitere Importer
+
+- ☑ WooCommerce (ENTSCHEIDUNGEN.md, Punkt 24) – gegen einen Nachbau getestet: 107 Artikel über 2 Seiten, variabler Artikel mit Variantenbild, Steuerklassen, nicht geführter Bestand, gruppierter Artikel übersprungen, 116 Weiterleitungen, zweiter Lauf ohne Dubletten
+- ☑ Gemeinsamer Umzugs-Ablauf mit Adapter je Quelle (Mehr → Umzug)
+- ☑ Shopware 6 (ENTSCHEIDUNGEN.md, Punkt 25) – gegen einen Nachbau getestet: 30 Artikel über 2 Seiten, Varianten erben Preis/Steuer, Steuer je Artikel, tiefste Kategorie, Variantenbild, 69 Weiterleitungen (SEO-Adressen, /detail), zweiter Lauf ohne Dubletten
+- ☑ weclapp (ENTSCHEIDUNGEN.md, Punkt 28) – gegen einen Nachbau getestet: 120 Artikel über 2 Seiten, Variantenartikel mit Merkmal, Netto-/Bruttokanal, Steuerart → Satz, Lagerbestand summiert, Bilder nur mit Token, Dienstleistung übersprungen
+- ☑ plentyONE (Punkt 28) – gegen einen Nachbau getestet: 61 Artikel, Varianten aus Attributen, Preis der Hauptvariation geerbt, Bestand über 2 Lager, Set übersprungen, 252 Weiterleitungen alter plentyShop-Adressen, Warten am Abruflimit
+- ☑ Billbee (Punkt 28, auf Lens Wunsch ergänzt) – gegen einen Nachbau getestet: 300 Artikel über 2 Seiten, Drosselung 2 je Sekunde, Bundle übersprungen, Kunden mit Adressen; braucht den Entwicklerschlüssel von Billbee (Len beantragt)
+  **Done:** Je ein Testshop pro Quelle übernommen. ☐ echte Systeme stehen aus: ein WooCommerce-Shop, je ein Zugang zu plentyONE, weclapp und Billbee
+
+### Sprint E3 – Claude-MCP
+
+- ☑ Remote-MCP unter `app.wawisys.com/mcp` (statt eigener Domain), OAuth über Better Auth mit Zustimmung und Firmenwahl; Zugang auch per API-Schlüssel (ENTSCHEIDUNGEN.md, Punkt 26)
+- ☑ Acht Werkzeuge aus dem Konzept, schreibende markiert, Rechte je Werkzeug, kein Storno
+  **Done:** In claude.ai verbinden, „Welche Artikel laufen diese Woche leer?“ beantworten lassen. ☐ lokal den ganzen Ablauf wie claude.ai durchgespielt (Registrierung, Anmeldung, Zustimmung, Token, alle Werkzeuge, Trennen → 401); Verbindung aus claude.ai mit Lens Konto steht aus
+
+## Phase F – App-Marktplatz (Konzept: [APP-MARKTPLATZ.md](APP-MARKTPLATZ.md), Len 26.10.)
+
+Nach dem Modell von Shopify: Partnerkonto, eigene und öffentliche Apps, OAuth mit Scopes,
+Admin-Erweiterungen, Shop-Blöcke, Prüfung, Abrechnung über wawisys. Design für den Marktplatz
+lässt Len erstellen.
+
+### Sprint F1 – Partner und eigene Apps
+
+Erster Teil gebaut am 26.10. nach Lens Vorlage (`docs/design/marktplatz.html`, Prompt 2):
+Katalog, Oberfläche und Installation der eigenen Apps (ENTSCHEIDUNGEN.md, Punkt 31).
+
+- ☑ Katalog als Code in `packages/apps` mit Zod-Schema: 6 Importer und Claude (installierbar), Mollie (eingebaut), Stripe, PayPal, Sendcloud, DHL, DATEV, E-Rechnung, Rabattcodes, Section-Editor, Marktplätze („Bald“). Rechte nur aus `PERMISSIONS`
+- ☑ Öffentlich `wawisys.com/apps` und `/apps/[slug]` (statisch), im Backend `/apps` unter Mehr → Apps mit installierten Apps; gemeinsame Bausteine in `packages/ui` und `packages/apps`
+- ☑ Suche (Taste „/“), Kategorie-Chips mit Anzahl, Filter (Spalte am Desktop, Bottom-Sheet am Handy), „Empfohlen“ nur ohne Filter, leerer Zustand, Entwickler-Box
+- ☑ Installieren als Bottom-Sheet bzw. Dialog mit Rechten; neue Berechtigung `apps:write` (Inhaber, Verwaltung); nie mehr Rechte als die eigene Rolle; Entfernen sofort; Verlauf unveränderlich (`app_installations`, RLS)
+- ☑ Importer und Claude gelten als installiert, sobald eine Umzugsquelle bzw. Claude-Verbindung besteht; „Bald“-Apps: „Benachrichtigen“ speichert einen Eintrag (`app_waitlist`)
+- ☐ Partnerkonto (`partner.wawisys.com`), App anlegen, Client-ID/Secret, Testfirmen
+- ☐ OAuth-Installation mit Scopes und Zustimmung, Token je Firma, Deinstallation sperrt sofort
+- ☐ Webhooks je App, Pflicht-Webhooks Datenschutz
+  **Done:** Eine Agentur verbindet ihre Integration als eigene App ohne API-Schlüssel.
+
+### Sprint F2 – Admin-Erweiterungen
+
+- ☐ Menüpunkt „Apps“, App-Seite im iFrame, Session-Token (JWT), JS-Brücke (Navigation, Hinweise)
+  **Done:** App-Seite erscheint mobil und am Desktop im Admin.
+
+### Sprint F3 – Shop-Blöcke
+
+- ☐ Block-Stellen im Template, serverseitig abgerufene HTML-Blöcke mit Cache, App-Embeds mit Tempo-Budget
+  **Done:** Bewertungs-App zeigt Sterne auf der Produktseite, Lighthouse unverändert.
+
+### Sprint F4 – Marktplatz `apps.wawisys.com`
+
+- ☐ Listing (Kategorien, Suche, Screenshots, Preise, Rechte, Datenschutz), Prüfprozess, Bewertungen, Siegel „Gebaut für wawisys“, Sitemap; Design von Len
+  **Done:** Erste geprüfte App ist öffentlich installierbar.
+
+### Sprint F5 – Abrechnung und Auszahlung
+
+- ☐ Billing-API (Abo, einmalig, nutzungsbasiert), Zustimmung im Admin, Einzug, Gutschrift, Auszahlung
+- ☐ ⚠ Abgabe (Vorschlag 0 % bis 250.000 €, danach 15 %), Steuer-Rolle, P2B/DSA (Len, Steuerberater)
+  **Done:** Erste bezahlte App, erste Auszahlung.
+
+## Phase M – Marketing-Seite `wawisys.com` (Len, 26.10.)
+
+Design und Auftrag von Len: [docs/design/](design/) (`startseite.html`, `PROMPT-CLAUDE-CODE.md`, Prompt 1).
+
+- ☑ Eigene App `apps/web` (Next.js, statisch gerendert, keine Datenbank, kein Login), Image `wawisys-web`, Dienst `web` im Stack, `/health`; `www` → 308 auf `wawisys.com`
+- ☑ Sektionen nach der Vorlage, je eine Komponente unter `apps/web/src/components/landing/`; Mockups aus HTML/CSS (aria-hidden), Animationen nur per CSS und bei reduzierter Bewegung aus; Tabs nach WAI-ARIA mit Pfeiltasten; Sticky-CTA auf dem Handy erst nach dem Hero
+- ☑ Nur belegte Aussagen: Zahlung über Mollie und Vorkasse (Stripe/PayPal „folgen“), Weiterleitungen wie im Importer (`/products/… → /produkt/…`), Export nur für Kunden
+- ☑ Preise (Len, 26.10.): drei Tarife mit Umschalter Monatlich | Jährlich, CTAs „Jetzt starten“ mit `?plan=…&billing=…`, FAQ zu Preis, Tarifwechsel und Start-Grenze, Angebote in den strukturierten Daten; App-Katalog „Preis folgt“ statt `[PREIS]`
+- ☐ ⚠ Tarife im Produkt: Registrierung wertet `plan`/`billing` noch nicht aus, keine Abrechnung, keine Grenzen (20 Bestellungen, 50 Artikel, Nutzerzahl), kein wawisys-Hinweis im Start-Shop → Phase T (Abrechnung über PayPal)
+- ☑ SEO: Meta, Open-Graph-Bild (`next/og`), Canonical, `robots.txt`, `sitemap.xml`, Schema.org Organization, SoftwareApplication und FAQPage; indexierbar
+- ☑ Impressum und Datenschutz für eine Seite ohne Cookies und Tracking; Zugriffsprotokolle bei mittwald 60 Tage, IP gekürzt (Auskunft an Len, 26.10.)
+- ☑ Kein Tracking, kein Cookie-Banner (Auftrag 26.10.). Matomo mit Einwilligung zurückgestellt – kommt nur, wenn Len es wieder will; dann Banner (TDDDG § 25) und Datenschutz nachziehen und die Aussage „kein Tracking“ auf der Seite ändern
+- ☑ Domains `wawisys.com` und `www.wawisys.com` im mStudio auf den web-Container gelegt (Len, 26.10.)
+  **Done:** `wawisys.com` live, Lighthouse mobil ≥ 95 in allen vier Kategorien, kein horizontales Scrollen bei 360 px, Search Console ohne Fehler. ☐ lokal: Lighthouse mobil 95/100/100/100, 360 und 390 px ohne Überlauf; live und Search Console nach der Domain-Umstellung
+
+## Phase T – Tarife und Abrechnung über PayPal (Len, 26.10.)
+
+Die Website nennt seit `8c249b4` drei Tarife (ENTSCHEIDUNGEN.md, Punkt 32); das Produkt kennt sie
+noch nicht. Abgerechnet wird ausschließlich über PayPal (Len, 26.10.; Punkt 33). Händler zahlen
+wawisys – das ist getrennt von der Zahlung ihrer Kunden über Mollie.
+
+### Sprint T1 – Abo über PayPal
+
+Vorlage: Die PayPal-Abo-Anbindung aus wanalyse (Branch `claude/sharp-allen-htz5js`, zurückgestellt):
+`server/paypal.ts` (Abo anlegen, abfragen, kündigen, Webhook-Signatur), `server/abo.ts`,
+Rückkehr- und Webhook-Route, `scripts/paypal-einrichten.ts` (Produkt und Plan), mit Tests –
+übertragen statt neu schreiben. Zugang: eigene REST-App „wawisys“ im PayPal-Geschäftskonto von
+Len (eigene Client-ID, eigener Webhook auf `app.wawisys.com`), nicht die Zugangsdaten anderer
+Projekte.
+
+- ☑ Tarife an einer Stelle (`packages/db/src/plans.ts`) für Website, Admin und PayPal; Abos in `subscriptions` (RLS), Demo und nordfaden als `internal` (Migration 0037/0038)
+- ☑ Zwei PayPal-Pläne (monatlich, jährlich) mit 19 % USt obendrauf, Betrag je Abschluss aus `plans.ts` (ENTSCHEIDUNGEN.md, Punkt 34); `pnpm --filter @wawisys/admin paypal:einrichten` legt Produkt, Pläne und Webhook an – in der Sandbox angelegt
+- ☑ Registrierung übernimmt `?plan=…&billing=…`, nach der Bestätigung direkt zu Mehr → Tarif mit Vorauswahl
+- ☑ Mehr → Tarif (nur Inhaber, neue Berechtigung `billing:write`): Tarif wählen, „Mit PayPal abonnieren“, Stand, nächste Zahlung, Kündigen, „In PayPal verwalten“; ein neues Abo erst, wenn kein anderes mehr gilt
+- ☑ Rückkehr (`/api/paypal/rueckkehr`) und Webhook (`/api/paypal/webhook`, Signatur bei PayPal geprüft) gleichen nur ab – den Stand liefert immer PayPal; der Webhook findet die Firma über `subscription_tenant()`
+- ☑ Live eingerichtet (27.10.): neue REST-App, Pläne monatlich/jährlich und Webhook mit 10 Ereignissen, IDs in `deploy/.env`, Admin ausgerollt
+- ☐ ⚠ Datenschutz und AGB von wawisys: PayPal als Zahlungsdienst für die Tarife (Len)
+  **Done:** In der PayPal-Sandbox Shop jährlich abonnieren → Firma steht auf „Shop, jährlich, aktiv“; Kündigen → aktiv bis Laufzeitende, danach beendet. ☐ lokal gegen die Sandbox: Abschluss führt zur PayPal-Bestätigung, Rückkehr gleicht ab („wartet“), fremde Abo-ID wird abgewiesen; die Bestätigung mit einem Sandbox-Käuferkonto steht aus (Len)
+
+### Sprint T2 – Grenzen und Tarifwechsel ☑ (27.10.)
+
+- ☑ Grenzen an einer Stelle (`PLAN_LIMITS` in `packages/db/src/plans.ts`; ein Test prüft, dass die Website dieselben Zahlen verspricht): Start 20 Bestellungen/Monat, 50 Artikel, 1 Nutzer; Shop 2 Nutzer; Team 5 Nutzer. Ohne Abo gelten die Grenzen von Start
+- ☑ Bestellungen über der Grenze laufen weiter (FAQ-Zusage): Hinweis im Dashboard und per Mail (einmal im Monat), Upgrade vorgeschlagen – nie eine Bestellung abgelehnt; Testbestellungen zählen nicht
+- ☑ Artikel und Nutzer: Anlegen bzw. Einladen über der Grenze wird mit Hinweis abgelehnt (in der Datenbank-Schicht: Admin, REST-API, Claude, CSV- und Shop-Import)
+- ☑ Freischaltungen je Tarif: REST-API, API-Schlüssel, Webhooks und Claude ab Shop (403 `plan_required`, Webhooks ruhen); Rollen ergeben sich aus der Nutzerzahl
+- ☑ Upgrade sofort, der Rest des alten Abos wird bei PayPal anteilig erstattet (Len, 27.10.); Downgrade zum Ende des Zeitraums (`start_time`), nur wenn die neuen Grenzen eingehalten sind; Wechsel wird genau einmal ausgeführt, Ausfälle holt der stündliche Lauf nach
+- ☑ Zahlung fehlgeschlagen: Hinweise an den Inhaber (Tag 1, 14, 25), nach 30 Tagen Shop schließen – Daten bleiben; ebenso nach Rückbuchung und zum Ende eines gekündigten Abos (ENTSCHEIDUNGEN.md, Punkt 42)
+- ☑ Start-Shop zeigt in der Fußzeile „Shop mit wawisys“ (Link auf wawisys.com); ab Tarif Shop ausgeblendet; Demo und nordfaden („intern“) ohne Hinweis
+  **Done:** ☑ Tests: 51. Artikel abgelehnt, Shop hebt die Grenze sofort auf; Einladung über der Grenze abgelehnt; Wechsel einmalig. ☑ lokal gegen einen PayPal-Nachbau: Start jährlich → Upgrade auf Team mit Erstattung → Downgrade auf Shop zum Laufzeitende. ☐ (Len) erster echter Wechsel bei PayPal Live.
+
+### Sprint T3 – Rechnungen an Händler
+
+- ☐ Rechnung der Studio Luy UG je Zahlung (eigene Nummernfolge, PDF, Mail), USt 19 %; ⚠ EU-Händler mit USt-ID (Reverse Charge) und Kleinunternehmer-Händler klären (Len, Steuerberater)
+- ☐ Rechnungen unter Mehr → Tarif zum Herunterladen
+  **Done:** Jede PayPal-Zahlung in der Sandbox erzeugt eine Rechnung mit richtiger Steuer.
+
+**Entschieden vor T1 (Len, 26.10.):**
+
+- PayPal zieht den Bruttopreis ein (netto + 19 % USt), die Website bleibt bei „zzgl. 19 % USt.“: Start 2,26 € bzw. 11,90 €, Shop 15,35 € bzw. 119,00 €, Team 35,58 € bzw. 297,50 € (monatlich bzw. jährlich, kaufmännisch gerundet). Die Pläne rechnen das aus `pricing.ts`, nicht von Hand.
+- Demo und nordfaden bleiben kostenlos (Tarif „intern“, ohne Grenzen, ohne Abo).
+- Der Start-Shop zeigt einen Hinweis auf wawisys (Fußzeile, „Shop mit wawisys“, verlinkt auf wawisys.com); ab Shop nicht → Sprint T2.
+- Fehlgeschlagene Zahlung: 30 Tage Frist mit Hinweisen an den Inhaber, danach Shop schließen; Daten bleiben.
+- PayPal-Zugang: REST-App „wawisys“ (Merchant), Live in `deploy/.env`, Sandbox in `.env.local` – beide geprüft.
+
+## Phase G – Shop gestalten mit Claude (Len, 27.10.)
+
+Händler verbinden Claude über den Connector (E3) und lassen ihr Shop-Design gestalten. Claude
+arbeitet nur im **Entwurf** auf dem Standard-Template; veröffentlicht wird nach eigener Prüfung
+im Admin – bewusst ohne MCP-Werkzeug dafür (ENTSCHEIDUNGEN.md, Punkt 37). Kein eigenes CSS oder
+HTML: Gestaltet wird aus einer geprüften Auswahl, damit Updates des Templates, Barrierefreiheit,
+Ladezeit und die Sicherheitsgrenze zum Admin (gleiche Site `*.wawisys.com`) halten.
+
+Entschieden (Len, 27.10.): erweiterter Spielraum (Layout-Varianten, Abschnitte, mehr Schriften,
+Ecken und Abstände), Bilder nur aus vorhandenen wählen, neues Recht `shop:design`, ein Entwurf
+plus die letzten 10 veröffentlichten Versionen.
+
+### Sprint G1 – Entwurf, Versionen und erweitertes Design-Modell
+
+- ☑ Design-Modell v2 in `packages/db/src/theme.ts` (abwärtskompatibel zu `resolveTheme`): Startseiten-Layout (3 Varianten), Produktseiten-Layout (2), Abschnitte der Startseite mit Reihenfolge und Ein/Aus (Banner, Vorteile, Kategorien, Neuheiten, Textblock), 6 Schriftpaare, Ecken (eckig/weich/rund), Abstände (kompakt/normal/luftig)
+- ☑ Kontrastprüfung auf dem Server (WCAG AA: Text ≥ 4,5:1, Knöpfe ≥ 3:1) – zu schwache Farben werden mit Begründung abgelehnt, nicht still verändert
+- ☑ Entwurf neben dem Live-Design (`shops.theme_draft`), Versionen in `theme_versions` (RLS, die letzten 10 je Shop, wer und wann)
+- ☑ Neues Recht `shop:design` (Inhaber, Verwaltung): Entwurf bearbeiten, Vorschau, Verwerfen. Veröffentlichen und „Zurück zu Version X“ mit `shop:design` im Admin
+- ☑ Einstellungen → Shop gestalten arbeitet auf dem Entwurf: Speichern = Entwurf, „Vorschau öffnen“, „Veröffentlichen“, „Verwerfen“, Vergleich Live/Entwurf, Versionsliste
+- ☑ Vorschau: geheimer Link (Zufallstoken, gehasht, 24 h gültig) zeigt den echten Shop mit dem Entwurf, `noindex`, nicht gecacht, Leiste „Vorschau – nicht veröffentlicht“
+  **Done:** ☑ lokal im Produktions-Build (19 Prüfpunkte, 390 px): Im Admin Farbe und Layout ändern → Live-Shop unverändert, Vorschau-Link zeigt den Entwurf; Veröffentlichen → live; „Zurück zu Version 1“ stellt das alte Design wieder her; Rolle Versand sieht die Seite nicht (Recht `shop:design`, `server-actions.test.ts`). Layouts, Abschnitte, Ecken und Abstände speichert G1 schon, der Shop zeigt sie ab G2.
+
+### Sprint G2 – Layout-Varianten im Shop
+
+- ☑ Startseite: 3 Layouts („Bühne“ mit großem Banner, „Raster“ kompakt und dicht, „Ruhig“ textbetont mit Bild in einer Karte), Abschnitte in der gewählten Reihenfolge; das Layout bestimmt das Aussehen, die Abschnittsliste Reihenfolge und Sichtbarkeit
+- ☑ Produktseite: 2 Layouts (Bild neben Text, Galerie oben – am Rechner zwei Bilder nebeneinander, erst ab zwei Bildern)
+- ☑ Ecken und Abstände als Design-Tokens (`--radius-card/-control/-button`, `--shop-gap`) aus dem Theme; Knöpfe mit `rounded-button`
+- ☑ Neue Schriftpaare per `next/font`, selbst ausgeliefert, nur die genutzten werden geladen
+- ☑ Jede Variante: 360 und 1280 px ohne Überlauf, ohne Fehler (25 Prüfpunkte); Lighthouse mobil mit echter Drosselung 98–100, Barrierefreiheit 100, CLS ≈ 0. Simulation lokal 94–95 (bekannter localhost-Effekt, siehe C9) – live nachmessen
+  **Done:** ☑ lokal: Alle Kombinationen rendern im Demo-Shop sauber; Lighthouse je Layout ≥ 95.
+
+### Sprint G3 – Claude gestaltet über MCP
+
+- ☑ Werkzeuge (Namen wie die übrigen auf Englisch): `wawisys_design_read` (Live, Entwurf mit Unterschieden, alle Möglichkeiten mit Beschreibung), `wawisys_design_draft` (Teiländerung, gleiches Schema wie das Admin-Formular, Kontrastprobleme mit Begründung), `wawisys_design_images` (Bannerbilder aus Live/Entwurf/Versionen und das erste Bild jedes aktiven Artikels), `wawisys_design_preview` (Vorschau-Link, 24 h) – alle mit `shop:design`; auch als Scope für API-Schlüssel
+- ☑ Artikelbilder werden fürs Banner kopiert: Wird der Artikel gelöscht, bleibt das Banner heil
+- ☑ Kein Werkzeug zum Veröffentlichen; jede Antwort verweist auf Einstellungen → Shop gestalten (Test prüft das)
+- ☑ Gestaltungsleitfaden als MCP-Ressource `wawisys://design/leitfaden` (Ablauf, Farben, Branchen, Texte, nichts erfinden)
+- ☑ Limit: 30 Entwurfsänderungen je Firma und Stunde; „per Claude“ am Entwurf und in der Version (`theme_draft_by_claude`, `theme_versions.by_claude`)
+- ☑ Lokal per MCP durchgespielt: herbstlicher Entwurf mit Artikelbild → Vorschau zeigt ihn, live unverändert; zu helle Farbe, unbekanntes Layout und fremdes Bild abgelehnt; Sperre nach 30 Änderungen; im Admin „per Claude“, veröffentlicht, Version „Entwurf per Claude“
+  **Done:** ☐ (Abnahme Len) In claude.ai „Gestalte meinen Shop herbstlich und ruhiger“ → Entwurf mit Vorschau-Link, Live-Shop unverändert; der Inhaber veröffentlicht im Admin.
+
+### Sprint G4 – Theme v3: mehr Design-Tokens ☑ (Len, 27.10.; [DESIGN-IMPORT.md](DESIGN-IMPORT.md))
+
+- ☑ Modell v3 in `packages/db/src/theme.ts`, abwärtskompatibel: Farben (Text, Hintergrund, Akzent, Rahmen, gedämpft, Kopf- und Fußzeile), Schriften getrennt aus erweiterter Auswahl, Größenstufe, Strichstärke, Laufweite, Großbuchstaben; Knöpfe (gefüllt/Kontur/Text, Schatten, Großbuchstaben), Karten (Rahmen, Schatten), Bildformat der Kacheln, Kopfzeile (Logo links/mittig, transparent über dem Banner), Banner (Höhe, Abdunklung, Ausrichtung), Abstände stufenlos in Grenzen
+- ☑ Kontrastprüfung für alle Farbpaare (Text/Hintergrund, Knopf, Kopf- und Fußzeile, Banner-Text auf Bild mit Abdunklung)
+- ☑ Storefront liest nur noch CSS-Variablen; Lighthouse ≥ 95 und kein Überlauf bei 360/1280 px
+- ☑ Eigene Schrift: WOFF2-Upload (Größe begrenzt, geprüft), Lizenzbestätigung, ausgeliefert vom eigenen Server
+- ☑ Admin „Shop gestalten“: neue Bereiche, nur in Shop und Team; Start sieht die heutigen Felder und einen Hinweis; nach Downgrade gelten die Grundeinstellungen, die erweiterten Werte bleiben gespeichert
+- ☑ Claude-Werkzeuge `wawisys_design_read`/`_draft` kennen die neuen Tokens
+  **Done:** ☑ lokal im Produktions-Build: Demo-Shop mit eigener Schrift, Kontur-Knöpfen, mittigem Logo (Menü darunter), dunkler Kopf- und Fußzeile, quadratischen Kacheln – Lighthouse mobil 99, Barrierefreiheit 100, kein Überlauf bei 360/1280 px; Admin: zu helle Textfarbe abgelehnt, Teiländerung behält den Rest, Start sieht nur den Hinweis (9/9). Ursprünglich: Ein Shop im Tarif Shop mit eigener Schrift, Kontur-Knöpfen, mittigem Logo und dunkler Kopfzeile – Lighthouse ≥ 95, Kontrastprüfung lehnt zu helle Textfarbe ab; derselbe Shop auf Start zeigt die Grundeinstellungen.
+
+### Sprint G5 – Entwurf aus Figma oder Claude übernehmen ☑ (27.10.)
+
+- ☑ MCP-Werkzeug `wawisys_design_import`: Design-Tokens (W3C, z. B. Figma-Variablen über den Figma-Connector), eigene Zuordnung (`theme`, z. B. aus einem Claude-Artifact) und Notizen; zu schwache Farben werden behutsam lesbar gemacht statt abgelehnt (`ensureReadable`); nur Tarif Shop und Team, gleiches Limit wie `_draft`
+- ☑ Übernahme-Bericht (übernommen / angepasst / nicht möglich) am Eintrag im Verlauf des Entwurfs, im Admin aufklappbar
+- ☑ Zuordnung über die Namen der Tokens (primary/background/surface/text/muted/border/header/footer, fontFamily heading/body, radius, shadow); aus Paletten die mittlere Stufe; fehlende Schriften → ähnliche mit Hinweis auf WOFF2-Upload
+- ☑ Leitfaden `wawisys://design/leitfaden`: Ablauf aus Figma, aus Claude-Entwürfen und Screenshots
+- ☑ Admin: Token-Datei (JSON, höchstens 512 KB) hochladen → Entwurf mit Bericht
+  **Done:** ☑ lokal über die echte MCP-Schnittstelle: Figma-artiger Export → Entwurf mit Bericht (Hauptfarbe und Nebentext lesbar gemacht, Avenir Next → Inter mit Hinweis, Claudes Notiz unter „nicht möglich“), im Admin sichtbar; Upload einer Token-Datei (7/7). ☐ (Len) echte Figma-Datei in claude.ai mit Figma- und wawisys-Connector.
+
+### Sprint G6 – Zusatz-CSS ☑ (27.10.)
+
+- ☑ 18 stabile Ankerpunkte `data-wws="…"` (`CSS_ANCHORS` in `packages/db/src/theme-css.ts`), ein Test in der Storefront prüft, dass jeder vorkommt und keiner in Kasse, Zahlung, Bestellung, Widerruf, Preisen, Warenkorb oder Rechtstexten sitzt
+- ☑ Zusatz-CSS im Entwurf (höchstens 20 KB), eigener Parser ohne neue Bibliothek: nur Selektoren auf Ankerpunkte (mit :hover, :focus-visible, :nth-child …, Kombinatoren > und Leerzeichen), Erlaubnisliste der Eigenschaften (Farben, Rahmen, Schatten, Schrift, Abstände), @media nur mit min-/max-width; kein display/position/opacity/transform/content/url()/@import/!important, keine negativen Abstände, Schrift 12–120 px; Ausgabe kanonisch neu geschrieben und beim Ausliefern noch einmal geprüft, auf `.shop` begrenzt
+- ☑ Warenkorb, Kasse, Zahlung, Bestellstatus und Widerruf laden nie Zusatz-CSS
+- ☑ Claude darf Zusatz-CSS in den Entwurf schreiben (Ankerpunkte in `wawisys_design_read`, Leitfaden), nicht veröffentlichen; nur Tarif Shop und Team
+  **Done:** ☑ lokal: Claude schreibt über MCP Kopfzeile gelb, Rahmen um Produktbilder, Laufweite im Banner-Titel → Vorschau zeigt es; „display: none“ und Selektor „footer“ mit Begründung abgelehnt; Kasse (auch mit Vorschau) und Live-Shop ohne Zusatz-CSS (8/8).
+
+## Phase K – Cookie-Consent ausbauen (Len, 31.10.)
+
+Lens Sprintplan „Cookie-Consent 1:1 nach Studio Luy“ gegen den Bestand abgeglichen: Kern, Banner
+(Nachbau „Luy Consent“), Präferenz-Center, Consent Mode v2, Protokoll und Versionen gibt es seit
+der App „Cookie-Banner“ (ENTSCHEIDUNGEN 40). Gebaut werden nur die Lücken (ENTSCHEIDUNGEN 67).
+Vor U3.
+
+### Sprint K1 – Dienste-Registry und CSP je Shop
+
+- ☑ Feste Dienste mit Kennung statt Code: Google (GA4/Ads), Meta, Matomo (Cloud und selbst betrieben), TikTok, Pinterest – je Lade-Code, Hosts, Cookies, Angaben für die Datenschutzerklärung (31.10.)
+- ☑ Aktive Dienste stehen automatisch im Präferenz-Center ihrer Kategorie; Widerruf löscht ihre Cookies (31.10.)
+- ☑ CSP je Shop im Proxy: fremde Hosts nur für eingetragene Dienste (und den OpenAI-Pixel der App „ChatGPT Ads“), 1 Minute zwischengespeichert (31.10.)
+  **Done:** Shop ohne Dienste ohne fremde Hosts; mit Matomo und TikTok genau diese; Tags blockiert bis zur Einwilligung.
+
+### Sprint K2 – Admin vervollständigen
+
+- ☑ Banner nur, wenn ein Dienst eingetragen ist (auch Google „advanced“) oder der OpenAI-Pixel läuft; Hinweis im Admin (31.10.)
+- ☑ Live-Vorschau Handy/Desktop, Banner/Einstellungen – iframe auf /vorschau/cookie-banner mit den ungespeicherten Einstellungen (31.10.)
+- ☑ Baustein „Cookies und Dienste in diesem Shop“ für die Datenschutzerklärung (je Dienst Anbieter, Zweck, Cookies, Dauer, Drittland, Datenschutzhinweise), mit einem Klick übernommen – ersetzt einen früheren Abschnitt (31.10.)
+
+### Sprint K3 – E-Commerce-Events
+
+- ☑ view_item (Produktseite), add_to_cart, begin_checkout (Kasse), purchase (Bestellseite, nur am Bestelltag, ohne Test/Abo-Folge) über eine Warteschlange an Google, Meta, Matomo (Warenkorb, Kauf), TikTok, Pinterest (ohne Kassenbeginn) – nur mit Einwilligung, nur Artikelnummer, Name, Preis, Menge, Summe und Bestellnummer (31.10.)
+- ☑ Kauf je Browser nur einmal; gemerkt wird das erst nach dem Senden mit Einwilligung (31.10.)
+- ☐ Später: Google-Ads-Conversion mit eigenem Label (send_to AW-…/…); der OpenAI-Pixel misst Käufe weiter selbst (App „ChatGPT Ads“)
+
+### Sprint K4 – Parität, QA, wawisys.com/app
+
+- ☑ docs/consent: SPEC.md, PARITY.md, GAPS.md, README.md gegen studioluy.de mit Screenshots mobil/desktop – Maße und Farben identisch, Schrift gewollt die des Shops (31.10.)
+- ☑ Playwright + axe (Entwicklungsabhängigkeiten, Storefront `pnpm e2e`): ohne Einwilligung keine Tracking-Anfragen, nach Auswahl genau die gewählten, Warenkorb an Matomo, Widerruf löscht Cookies, ESC, axe ohne schwere Befunde – mobil und Desktop (31.10.)
+- ☑ Banner 9,6 KB JS + 3,1 KB CSS gzip (< 15 KB) (31.10.)
+- ☐ Lighthouse ≥ 95 mit Banner – kein Lighthouse im Projekt; mit der C9-Prüfung per PageSpeed (Len)
+- ☑ app.wawisys.com: Tracking nur auf Login und Registrieren, Conversion „signup_completed“ nach der Registrierung, nie im eingeloggten Admin; aus ohne Kennungen beim Bauen (31.10.)
+
+Zwei-Klick-Einbettungen (YouTube, Vimeo, Maps) kommen mit U3 (Inhaltsseiten).
+
+## Phase U – Frontend-Umzug: Design und Inhalte (Len, 31.10.)
+
+Idee von Len: Beim Umzug fragen, ob das bisherige Design übernommen oder die wawisys-Vorlage
+genutzt wird; zum Übernehmen eine URL zum Auslesen von HTML und CSS, alternativ ein Export aus dem
+alten System. Dazu ziehen CMS-Inhalte mit. Übernommen werden Theme-Einstellungen, kein fremdes
+HTML/CSS (ENTSCHEIDUNGEN 37, 47, 64). Reihenfolge: U vor S9.
+
+### Sprint U1 – Abfrage im Umzug, Design von einer URL
+
+- ☑ Umzug → Schritt „Design“: bisheriges Design übernehmen oder mit der wawisys-Vorlage starten (31.10.)
+- ☑ Website auslesen (Startseite, Stylesheets inkl. nachgeladener und @import, Farbschemata, CSS-Variablen): Farben, Schriften, Ecken, Knopfstil, Großbuchstaben, Logo mittig, Logo, Menü – über safeFetch mit Grenzen, ohne JavaScript (31.10.)
+- ☑ Ergebnis als Entwurf mit Bericht über dieselbe Zuordnung wie Figma-Tokens; Logo nur, wenn die Firma noch keins hat; nur Tarif Shop und Team; Bestätigung „Website gehört mir“ (31.10.)
+- ☑ Claude-MCP `wawisys_design_from_url` (31.10.)
+  **Done:** ein WooCommerce-Shop (Flatsome) und die Shopify-Dawn-Demo ergeben stimmige Entwürfe.
+
+### Sprint U2 – Design-Export importieren
+
+- ☑ Upload „Theme-Export“ mit Erkennung: Shopify-Theme-ZIP (`config/settings_data.json`: Farbschemata, ältere Themes, Schriften, Ecken), WordPress `theme.json` (Palette, Styles, Verweise), W3C-Tokens – Logo steckt nicht im Export, Hinweis im Bericht (31.10.)
+- ☑ Shopware 6: Theme-Konfiguration des Verkaufskanals über die bestehende Verbindung (braucht Leserecht für Themes) (31.10.)
+- ☑ Schriften: nächstliegende aus der Auswahl (Serifen erkannt), Hinweis auf eigenen WOFF2-Upload (31.10.)
+- ☐ Später: Webfont automatisch vom alten Server mitnehmen (nur mit Lizenzbestätigung); WordPress-Customizer-Export (klassische Themes)
+  **Done:** Dawn-ZIP und ein WordPress-Block-Theme ergeben denselben Entwurf wie das Auslesen der Website. (Geprüft mit dem echten Dawn-`settings_data.json` und Twenty Twenty-Four/-Five.)
+
+### Sprint U3 – Inhaltsseiten und CMS-Umzug
+
+- ☑ U3a: Inhaltsseiten (/seite/…) und Blog (/blog, /blog/…) im Shop – eigenes Textformat ohne HTML (Überschriften, Absätze, fett, Links, Listen, Bilder aus dem eigenen Speicher, @youtube/@vimeo/@maps), Link in Kopf- oder Fußzeile, „Blog“ in der Fußzeile, Sitemap, BlogPosting-Daten; Admin „Seiten und Blog“ mit Bild-Upload, Entwurf/Veröffentlicht (31.10.)
+- ☑ Zwei-Klick-Einbettungen YouTube (nocookie), Vimeo (dnt), Google Maps – laden erst nach Klick; CSP frame-src nur für diese Hosts (31.10.)
+- ☑ U3b: Umzug Seiten und Blog – WordPress/WooCommerce über die öffentliche REST-API, Shopify, Shopware und jedes CMS über die Sitemap (Hauptinhalt herausgelöst, Inhalts-Sitemaps); HTML → Textformat (Shortcodes fallen weg, iframes → Zwei-Klick), Bilder in den eigenen Speicher, Weiterleitungen, Systemseiten (Warenkorb, Kasse, Konto) übersprungen; Probelauf und Abgleich; alles als Entwurf (31.10.)
+- ☑ Erkannte Rechtsseiten nur als Entwurf mit Hinweis (Rechtstexte bleiben unter Einstellungen → Rechtstexte), ohne Weiterleitung (31.10.)
+  **Done:** ein WooCommerce-Testshop zieht mit Blog und Seiten um, alte Adressen leiten weiter. (Lokal: 14 Seiten, 34 Beiträge, 5 Rechtsseiten erkannt, 25 Bilder, 42 Weiterleitungen; zweiter Lauf gleicht ab.)
+
+### Sprint U4 – Umzugs-Assistent
+
+- ☑ Ein Ablauf unter Umzug → „Umzugs-Assistent“: System wählen → verbinden → Probelauf → Design (bisheriges übernehmen oder Vorlage) → Import (Artikel, dazu Seiten und Blog oder überspringen) → Vorschau (Shop, Design-Entwurf, Seiten, alte Adressen testen; bestätigen) → Abgleich am Umzugstag (Artikel und Inhalte in einem Klick) → Domain und Eröffnung; Fortschritt aus der Datenbank, Entscheidungen in `migration_plans` (Migration 0075, RLS); Einstieg mit Stand auf der Umzugsseite (31.10.)
+- ☑ Gescheiterte Läufe (0 gelesen) zählen nicht und stehen mit Fehler im Schritt (31.10.)
+- ☑ Claude-MCP: `wawisys_import` status mit Stand des Assistenten und Seiten/Blog, content_dryrun/content_import (31.10.)
+  **Done:** ☑ lokal im Browser (Desktop und 390 px, ohne Überlauf, ohne Konsolenfehler): Shopify gewählt, falscher Zugang mit deutscher Meldung, Design der Dawn-Demo als Entwurf übernommen, Import, Vorschau bestätigt, Abgleich legt zwei Läufe an, gescheiterter Abgleich bleibt offen, mit Domain und geöffnetem Shop „Umzug geschafft“. Verbindung und Läufe dabei in der Entwicklungs-DB gesetzt (kein echter Shopify-Shop); der echte Umzug eines neuen Händlers von Shopify bleibt die Abnahme (Len).
+
+## Phase N – Content, Menü und Hilfe in der Navigation (Len, 31.10.)
+
+Lens Wunsch: drei Bereiche in der linken Navigation über „Einstellungen“ – Content (Seiten anlegen,
+Beitrag erstellen), Menü (eigener Editor) und Hilfe (Gliederung aller Funktionen von Wawi, Shop,
+Apps und Anbindungen). „Seiten und Blog“ wandert aus den Einstellungen hierher. Vor S9.
+
+### Sprint N1 – Navigation und Content
+
+- ☑ Seitenleiste: Dashboard, Artikel, Bestellungen, Abos, Kunden, **Content, Menü, Hilfe**, Einstellungen; Content und Menü mit Recht `shop:design`, Hilfe für alle. Auf dem Handy (fünf Plätze unten) stehen die drei oben unter „Einstellungen“ (31.10.)
+- ☑ Content: Abschnitte Seiten und Beiträge mit „Seite anlegen“ bzw. „Beitrag erstellen“; „Seiten und Blog“ aus den Einstellungen entfernt (31.10.)
+
+### Sprint N2 – Menü-Editor
+
+- ☑ Kopf- und Fußzeile frei zusammenstellen: Kategorie, Seite, Beitrag, Blog, Alle Artikel, eigener Link (https, mailto, eigener Pfad); eigene Beschriftung; Reihenfolge und Einrücken per Knopf (Handy und Tastatur); Kopfzeile mit einer Ebene Untermenü (12 Einträge, je 8 darunter), Fußzeile 20 (31.10.)
+- ☑ `shop_menus` (Migration 0076, RLS); ohne gespeichertes Menü gilt das Standardmenü wie bisher; „Standardmenü wiederherstellen“; Einträge ohne sichtbares Ziel fallen im Shop weg, ihr Untermenü rückt hoch; Hinweis „nicht sichtbar“ im Editor (31.10.)
+- ☑ Shop: Untermenü auf dem Desktop beim Zeigen oder Fokus, auf dem Handy als Chips; externe Links in neuem Tab. Rechtstexte stehen weiter fest in der Fußzeile. „Link im Shop“ fällt aus dem Content-Formular (31.10.)
+
+### Sprint N3 – Hilfe
+
+- ☑ /hilfe: Erste Schritte, Warenwirtschaft, Shop, Apps (aus dem App-Katalog, „Demnächst“ markiert), Anbindungen – jeder Eintrag mit kurzer Erklärung und Link an die Stelle im Admin; Suche ohne Umlaut-Unterschiede; Test prüft, dass jede Adresse eine Seite hat (31.10.)
+  **Done:** ☑ lokal im Browser (Desktop und 390 px, ohne Überlauf, ohne Konsolenfehler): Navigation in Lens Reihenfolge, Seite und Beitrag angelegt, Kopfzeile mit eigenem Link oben und Seite im Untermenü von „Alle Artikel“, Fußzeile mit Beitrag; falsche Link-Adresse mit deutscher Meldung abgelehnt; Shop zeigt beides, Untermenü führt zur Seite; Hilfe-Suche „domain“ findet Domains und Umzugs-Assistent.
+
+### Sprint N4 – Nachbesserung nach Lens Abnahme (01.11.)
+
+- ☑ Rechtsseiten unter Content → Seiten mit Status („Online“, „Text fehlt“), Link zu Rechtstexte (01.11.)
+- ☑ Fußzeile 1 als Menü mit den Rechtsseiten als Pflichteinträgen; Fußzeile 2 mit „Vertrag widerrufen“, „Verträge hier kündigen“ (Pflicht) und „Mein Abo“; Migration 0077 (01.11.)
+- ☑ Keine runden Knöpfe mehr im Fuß: alles schlichte Links (rechtliche Prüfung in LEGAL_TODO) (01.11.)
+- ☑ Hilfe erklärt je Thema „So geht's“ (Schritte mit den Bezeichnungen im Admin) und „Gut zu wissen“, aufklappbar, durchsuchbar (01.11.)
+
+## Phase S – Abos für Händler (Nachbau Seal Subscriptions, Len, 27.10.)
+
+Konzept, Feature-Scan und Recht: [ABOS.md](ABOS.md). Alle Funktionen in jedem Tarif kostenlos,
+ohne Grenze bei der Zahl der Abos. Achtung Begriffe: `subscriptions` ist der Tarif des Händlers
+(Phase T); Kundenabos heißen `subscription_contracts`. S1–S5 ergeben ein vollständiges Abo,
+S6–S9 bauen es aus. Entschieden (Len, 27.10.): fest eingebaut und unter Einstellungen → Abos
+einschaltbar, in jedem Tarif ohne Grenze, Abbuchungen nur über Mollie (ENTSCHEIDUNGEN.md, Punkt 45).
+
+### Sprint S1 – Abo-Pläne und Datenmodell ☑ (27.10.)
+
+- ☑ Schema mit RLS (Migrationen 0046/0047, `rls.db.test.ts` prüft alle Tabellen): `subscription_settings` (eine Zeile je Firma, ohne Zeile aus), `selling_plans` (Name, Intervall Tag/Woche/Monat/Jahr × Anzahl, Rabatt %/Betrag/Festpreis als JSON, Rabattstaffel `[{from, discount}]`, Mindestlaufzeit und Ende in Lieferungen, Einrichtungsgebühr, Mindestbestellwert, Versand normal/nur erste Lieferung/gratis, aktiv), `selling_plan_assignments` (genau ein Artikel, eine Variante oder eine Kategorie, Fremdschlüssel mit `tenant_id`), `products.subscription_only`
+- ☑ `subscription_contracts` (Nummer je Firma, Kunde, Status aktiv/pausiert/gekündigt/beendet/fehlgeschlagen, Bedingungen als Momentaufnahme `terms`, nächster Termin, Adressen, Zahlungsmodus Abbuchung/Rechnung, Mollie-Kunde und -Mandat, Lieferzähler, Kündigung), `subscription_lines` (Variante, Menge, Preisbasis; `null` = aktueller Artikelpreis), `subscription_cycles` (Primärschlüssel Vertrag + Nummer – nie doppelt buchen, Bestellung, Versuche), `subscription_events` (Verlauf mit Händler/Kunde/System). Wird ein Plan gelöscht, behalten Abos ihre Bedingungen (`ON DELETE SET NULL (selling_plan_id)`)
+- ☑ Reine Regeln mit Unit-Tests (`packages/db/src/subscription-rules.ts`, Export `@wawisys/db/subscriptions`): nächster Termin in Berliner Ortszeit mit Ankertag (31.01. → 28./29.02. → 31.03.), gleiche Uhrzeit über die Zeitumstellung; Preis je Lieferung mit Staffel (Rabatt kaufmännisch gerundet, nie unter 0); Prüfung der Pläne mit deutschen Meldungen, Mindestlaufzeit ≤ 24 Monate (§ 309 Nr. 9 BGB); Kündigung wirkt frühestens zum Ende der Mindestlaufzeit
+- ☑ Admin: Einstellungen → Abos (einschalten, Rechnungsmodus, erlaubte Kundenaktionen; Hinweis, wenn Mollie fehlt), Abo-Pläne anlegen/bearbeiten/löschen mit bis zu 3 Staffeln, Artikel und Kategorien zuordnen, „nur im Abo“ je Artikel. Neue Rechte `subscriptions:write` (Inhaber, Verwaltung) und `subscriptions:read` (zusätzlich Versand und Kundenservice)
+- ☑ Versand: „Versand im Abo €“ je Versandzone (`shipping_zones.subscription_price`), sichtbar, sobald Abos eingeschaltet sind
+- ☐ Einzelne Varianten zuordnen: im Datenmodell und in `plansForProduct` fertig, das Formular folgt mit dem Shop-Widget (S2)
+  **Done:** ☑ lokal (390 px, ohne Überlauf, ohne Konsolenfehler): Abos einschalten, Plan „Alle 4 Wochen, 10 %, ab 4. Lieferung 15 %“ anlegen (Mindestlaufzeit 30 Lieferungen abgelehnt, Eingaben bleiben stehen), Espresso zuordnen, Abo-Versand je Zone; Tenant B sieht nichts und kann A-Artikel nicht zuordnen (`subscriptions.db.test.ts`); Regeltests decken 31.01. + 1 Monat, Schaltjahr und Zeitumstellung ab.
+
+### Sprint S2 – Shop-Widget und Abschluss im Checkout ☑ (29.10.)
+
+- ☑ Produktseite: Auswahl „Einmalkauf / Im Abo – spare 10 %“, Intervall als Chips, Preis der ersten Lieferung mit durchgestrichenem Grundpreis, Bedingungen mit Staffel (PAngV) aus `subscriptionFacts`, „Nur im Abo“ (Einmalkauf ausgeblendet); nur Design-Tokens, Touch-Ziele ≥ 44 px, eine Komponente für beide Produktseiten-Layouts (G2). Ohne Vorauswahl: Einmalkauf ist voreingestellt
+- ☑ „Jetzt abonnieren“ legt in den Korb und geht direkt zur Kasse
+- ☑ Warenkorb: Abo-Positionen gekennzeichnet, Intervall dort änderbar; Abo und Einmalkauf gemischt
+  - ☑ Schritt 1 (29.10., Migration 0055): `cart_items` mit eigener ID und `selling_plan_id` (eindeutig je Korb, Variante, Plan – `NULLS NOT DISTINCT`), Preis der ersten Lieferung mit Abo-Rabatt, Prüfung „Plan gilt für die Variante“, „nur im Abo“, Mindestbestellwert je Plan; `setCartPlan` wechselt das Intervall und legt Mengen zusammen. `cartTotals`: Einrichtungsgebühr je Plan einmal, Abo-Versand der Zone bzw. gratis nur ohne Einmalkauf im Korb. `order_items.selling_plan_id` + `subscription_terms` (Momentaufnahme, Plan löschen → SET NULL), Gebühr als eigene Position; `restoreCart` legt Abo-Positionen ins selbe Abo zurück. Warenkorb, Kasse und Bestelldetail im Admin zeigen „Im Abo: alle 4 Wochen“. Tests: `subscription-cart.db.test.ts` (9), `shipping-rules.test.ts`
+  - ☑ Schritt 2: Intervall im Warenkorb als Auswahl (`plansForVariant`, `setPlanAction`); Mengenknöpfe im Korb auf 44 px. „Nur im Abo“ greift nur, solange es einen Plan für die Variante gibt
+- ☑ Checkout: je Plan „Dein Abo …“ (Lieferung, Preis je Lieferung mit Staffel, Gebühr, Versand, Laufzeit, Kündigung) über „Zahlungspflichtig abonnieren“ (§ 312j BGB); mit Abo nur Mollie (Mandat) und Vorkasse nur im Rechnungsmodus
+- ☑ Mollie: Kunde anlegen (`createMollieCustomer`, mit Connect `testmode`), erste Zahlung `sequenceType: "first"`; `applyPaymentStatus` legt mit „bezahlt“ die Verträge an (`createContractsForOrder`: je Plan ein Vertrag, Positionen mit Grundpreis, Zyklus 1 bezahlt, nächster Termin, Mandat, Verlauf „created“) – idempotent; Abbruch legt keinen Vertrag an, Storno der ersten Bestellung beendet ihn. Vorkasse im Rechnungsmodus: Vertrag mit `markOrderPaid`, Mail „Dein Abo läuft“
+- ☑ Bestätigungsmail mit Abo-Nummer, Bedingungen und Kündigungsweg, dazu AGB und Widerruf wie bisher (dauerhafter Datenträger). Der Link zum Kundenportal folgt mit S4
+- ☑ Kündigungsbutton „Verträge hier kündigen“ im Fuß, solange Abos an sind oder eins läuft (`needsCancelButton`); `/kuendigen` ohne Login (Name, Abo-Nummer, E-Mail, ordentlich/außerordentlich mit Grund, nächstmöglich oder Datum) → „Jetzt kündigen“ → Eingangsbestätigung mit Uhrzeit auf der Seite und per Mail, Hinweis an den Händler. Passt die Kündigung zu einem Abo und ist ordentlich zum nächstmöglichen Termin, wirkt sie sofort (Mindestlaufzeit beachtet); sonst prüft der Händler. Tabelle `subscription_cancellations` mit RLS (Migration 0056)
+  **Done:** ☑ lokal im Demo-Shop gegen den Mollie-Nachbau (390 px, ohne Überlauf, ohne Konsolenfehler): Kleid im Abo „alle 4 Wochen“ → Kasse nur mit Mollie → Kunde + erste Zahlung `first` → Bestellung bezahlt, Vertrag 1 aktiv mit Mandat, nächster Termin 26.11.; Abbruch → kein Vertrag, Korb wieder da; Intervall im Korb gewechselt; Kündigung über den Fuß → sofort gekündigt; Mails in Mailpit geprüft. Lighthouse Produktseite mit und ohne Widget gleich (lokal 94). Tests: `subscription-contracts.db.test.ts` (12), `subscription-rules.test.ts` (`subscriptionFacts`). Offen: echte Testbestellung mit Lens Mollie-Konto (nach „Erneut mit Mollie verbinden“)
+
+### Sprint S3 – Verlängerungen, Abbuchung und fehlgeschlagene Zahlungen
+
+- ☑ Planer-Job (stündlich, `jobs`): fällige Zyklen anlegen; je Zyklus Bestellung über die vorhandene Bestell-Logik (Nummer, Lagerbuchung, Rechnung, Mails, `order.created`), `orders.subscription_contract_id`
+- ☑ Preis zur Verlängerung: fester Grundpreis vom Abschluss (Punkt 46, kein stiller Preis-Sync), Staffel und Treuerabatt, Versandkosten neu berechnet
+- ☑ Abbuchung `sequenceType: "recurring"` mit Mandat; Status per Webhook; Idempotenz-Schlüssel je Zyklus – nie doppelt abbuchen (DB-Test mit parallelen Workern)
+- ☑ Fehlschlag: Wiederholungen einstellbar (Standard 3 Versuche nach 1, 3 und 7 Tagen), Mails an Kunden mit Link „Zahlungsart aktualisieren“, Hinweis an den Händler; danach Vertrag pausiert oder gekündigt (Einstellung)
+- ☑ Rechnungsmodus: Bestellung mit Zahlungslink bzw. Vorkasse je Verlängerung, Erinnerung zu einem festen Tag
+- ☑ Erinnerung vor der Verlängerung (Standard 3 Tage, zugleich SEPA-Vorabankündigung mit Betrag und Datum); Hinweis vor Ende einer Probezeit
+- ☑ Lagerkontrolle: fehlt Bestand, Lieferung überspringen oder warten (Einstellung), Kunde und Händler informieren
+  **Done:** Uhr im Test vorstellen → 3 Verlängerungen mit Bestellung, Rechnung und Lagerbuchung; abgelehnte Karte → 3 Versuche, Mails, danach pausiert; zwei Worker gleichzeitig → genau eine Abbuchung.
+
+### Sprint S4 – Kundenportal ohne Passwort
+
+- ☑ Storefront `/abo`: E-Mail eingeben → Magic Link (Token gehasht, 30 Min. gültig, Sperre gegen Durchprobieren), Sitzung als Cookie; auch für Gastkunden; Link auch in jeder Abo-Mail
+- ☑ Übersicht aller Abos des Kunden bei diesem Händler, Verlauf der Lieferungen, Rechnungen
+- ☑ Aktionen (je nach Händler-Einstellung; Grenzen für Pause und Verschieben einstellbar): pausieren bis Datum, nächste Lieferung überspringen, Termin verschieben, Intervall ändern (Preis neu berechnen), Menge, Variante oder Produkt tauschen (Tauschrabatt), Einmal-Artikel zur nächsten Lieferung, Lieferadresse, Zahlungsart aktualisieren (neue erste Zahlung über 0,01 €, sofort erstattet, für das neue Mandat)
+- ☑ Kündigen nach § 312k BGB: Formular ohne Login, Bestätigung auf der Seite und per Mail sind seit S2 fertig (`/kuendigen`); im Portal „Abo kündigen“ für eingeloggte Kunden (S4), im Admin (S5) die Liste der Kündigungen zum Prüfen
+- ☑ Alles mobil, Touch-Ziele ≥ 44 px, Bottom-Sheet für Aktionen; jede Änderung als `subscription_events` mit „durch Kunde“
+  **Done:** Am Handy per Magic Link einloggen, überspringen, Intervall ändern, kündigen; Händler sieht alles im Verlauf; fremder Token → 404.
+
+### Sprint S5 – Abos im Admin
+
+- ☑ Menüpunkt Abos (Handy: Reiter unter Bestellungen): Liste mit Suche (Kunde, Artikel, Nummer), Filter Status/Plan/nächster Termin, mobil Karten, Desktop Tabelle
+- ☑ Detail: Positionen, Termine, Zahlungen, Verlauf; bearbeiten (Positionen, Preis mit Vorankündigung, Termin, Adresse, Intervall), pausieren, kündigen, Verlängerung jetzt auslösen, erste Mail erneut senden; Kündigungen aus dem Kündigungsbutton übernehmen oder ablehnen
+- ☑ Abo manuell anlegen (Kunde, Artikel, Plan) – Zahlung per Rechnungsmodus oder Link „Zahlungsart hinterlegen“ an den Kunden
+- ☑ Zahlungskalender (Monat/Woche): kommende, übersprungene, fehlgeschlagene Zahlungen, Summe je Tag
+- ☑ Bestandsprognose: benötigte Menge je Variante für 7/30 Tage gegen den Bestand, „Bestellungen von morgen“
+- ☑ Massenaktionen mit Vorschau und Hintergrund-Job: pausieren, Termin verschieben, Intervall, Preis-Sync (Rabatt über den Plan); CSV-Export (Schutz vor CSV-Injection wie bei Kunden)
+- ☑ Bestellungen: Kennzeichen „Abo“ und Filter; Dashboard-Kachel aktive Abos, Abo-Umsatz 30 Tage
+  **Done:** 50 Demo-Abos per Seed (`scripts/demo-abos.mjs`); Kalender zeigt die nächsten Abbuchungen, Massenaktion verschiebt 10 Abos um eine Woche, Prognose stimmt mit den Zyklen überein.
+
+### Sprint S6 – Kündigungsablauf und Kundenbindung
+
+- ☑ Kündigungsgründe (Liste je Händler, Freitext) und optionale Angebote – Rabatt für n Lieferungen, pausieren statt kündigen, überspringen – als überspringbarer Schritt; der § 312k-Weg bleibt immer direkt erreichbar
+- ☑ Mindestlaufzeit (vorher vereinbart, im Checkout genannt) statt „Kündigung erst nach n Lieferungen“ (seit S1/S2)
+- ☑ Treuerabatt ab der n-ten Lieferung (Staffel, seit S1), höherer Rabatt ab mehreren Abo-Artikeln
+- ☑ Gratis-Geschenk bei der ersten oder der n-ten Lieferung (0-€-Position mit Lagerbuchung)
+- ☐ Rabattcodes für Abos: nur erste Lieferung oder dauerhaft (setzt Sprint P2 voraus – verschoben dorthin, Len 30.10.)
+  **Done:** Kündigung mit Grund „zu viel Kaffee“ → Angebot „alle 8 Wochen“ angenommen; Geschenk liegt in Lieferung 3; Kündigungsbutton funktioniert weiterhin ohne Umweg.
+
+### Sprint S7 – Abo-Boxen, Prepaid, feste Termine, Probezeit
+
+- ☑ Kuratierte Box: Artikel „Box“ mit Monatsinhalt je Zyklus (Händler plant die Inhalte voraus, Lager je Inhalt) (30.10.)
+- ☑ Box selbst zusammenstellen: Auswahl aus einer Kategorie, N Artikel, fester Boxpreis; Kunde ändert die Auswahl im Portal, bis die nächste Lieferung bestellt ist (30.10.)
+- ☑ Prepaid: n Lieferungen vorab bezahlt, Lieferungen ohne Abbuchung, danach enden oder je Lieferung weiter; neuer Block nur aktiv im Kundenportal (§ 309 Nr. 9 BGB); Rechnung über den Gesamtbetrag, Lieferscheine je Lieferung (30.10.)
+- ☑ Feste Termine (z. B. jeden 1. und 15.) mit Stichtag; Abschluss nach dem Stichtag beginnt mit dem übernächsten Termin; erste Zahlung sofort in der Kasse, Lieferung zum ersten Termin (Len, 30.10.)
+- ☑ Probezeit (gratis oder vergünstigt, x Tage) mit Hinweis vor dem Wechsel ☑; Geschenk-Abo ☑ (Lieferadresse ≠ Käufer, feste Zahl Lieferungen, Geschenkmail) (30.10.)
+  **Done:** Box „3 Sorten nach Wahl“ im Demo-Shop; 6-Monats-Prepaid erzeugt 6 Lieferungen und eine Zahlung; Magazin-Abo bucht immer am 1.
+
+### Sprint S8 – Mitgliedschaften und digitale Abos
+
+- ☑ Mitgliedschafts-Plan (ohne Versand): Status steuert Vorteile; Kundenmerkmal „aktives Abo/Mitglied“ (für Filter, Export, Webhooks) – Artikel-Lieferart „Ohne Versand“, Zugang bis Ende der bezahlten Zeit (ENTSCHEIDUNGEN 61)
+- ☑ Shopweiter Mitgliederrabatt im Warenkorb nach Magic-Link-Anmeldung (nur Einzelkäufe, ENTSCHEIDUNGEN 62)
+- ☑ Artikel oder Kategorien „nur für Mitglieder“ (im Shop gesperrt, nicht in Sitemap) (31.10.)
+- ☑ Digitale Abos: Download-Links je Zyklus (signiert, ablaufend) aus `packages/media` – Ausgaben je bezahlter Lieferung, Zustimmung § 356 Abs. 5 BGB in der Kasse (ENTSCHEIDUNGEN 63, 31.10.)
+  **Done:** Mitglied sieht und kauft den Mitgliederartikel mit 15 %, Nicht-Mitglied nicht; nach Kündigung erlischt der Zugang zum Laufzeitende.
+
+### Sprint S9 – Auswertung, Mails, Schnittstellen, Umzug
+
+- ☑ Schritt 1 – Kennzahlen unter Abos → „Auswertung“: laufende Abos, MRR, Umsatzprognose 30/90 Tage, neue Abos und Abgänge je Monat, Abwanderung (Abgänge unter den am Monatsersten laufenden), Bindung nach Startmonat (1/2/3/6/12 Monate), Kündigungsgründe der letzten 12 Monate; Berliner Kalendermonate, Regeln in `subscription-metrics.ts` mit Tests (01.11.)
+- Reihenfolge der übrigen Schritte (Len, 01.11.): 2 Mailvorlagen, 3 Schnittstellen (REST, Webhooks, MCP, Quick-Checkout-Links), 4 Umzug von Abos per CSV
+- ☑ Schritt 2 – Abo-Mails unter Einstellungen → Abos → „Abo-Mails“: 13 Mails an Kunden; je Mail Betreff, Überschrift, Text am Anfang und am Ende mit Platzhaltern ({kunde}, {shop}, {abo}, {abo_nummer}, {lieferung}, {datum}, {betrag}, {bestellnummer}); Beträge, Termine, Positionen, SEPA-Vorabankündigung, Kündigungshinweis und Links bleiben fest; Vorschau aus dem neuesten Abo bzw. der neuesten Abo-Bestellung, Testmail an die eigene Adresse; `mail_templates` (Migration 0078, RLS). Eingangsbestätigung und Entscheidung einer Kündigung bleiben unverändert (01.11.)
+- ☑ Schritt 3 – Direktlink zur Kasse: `/kaufen?sku=…&abo=<Plan>&menge=…` legt den Artikel (auch im Abo) in den Korb und öffnet die Kasse; zweiter Aufruf legt nichts doppelt an; ausverkauft oder Plan passt nicht → Produktseite. Erzeugen auf der Artikelseite („Direktlink zur Kasse“) (01.11.)
+- ☑ Schritt 3 – REST-API `/api/v1/subscriptions` (Liste mit Status/Kunde, lesen, `POST …/{pause|resume|skip|cancel}`) mit Scopes `subscriptions:read`/`:write`, im Namen der Person hinter dem Schlüssel; Webhooks `subscription.created`, `.updated`, `.paused`, `.cancelled`, `.payment_failed` aus jedem Verlaufseintrag (`recordSubscriptionEvent`); OpenAPI ergänzt (01.11.)
+- ☑ Schritt 3 – Claude-MCP: `wawisys_list_subscriptions`, `wawisys_subscription_report` (lesend), `wawisys_update_subscription` (pausieren, fortsetzen, überspringen, kündigen – nur nach Abstimmung mit der Person) (01.11.)
+- ☑ Nebenbei behoben: „Pausieren bis“ mit einem Datum vor der nächsten Lieferung zog die Lieferung (und Abbuchung) vor – jetzt abgelehnt mit Hinweis auf „Termin verschieben“ (01.11.)
+- ☑ Schritt 4 – Import aus Seal/Recharge/Appstle/Stripe per CSV unter Abos → „Abos umziehen“ (eigene Seite statt E1-Importer, Entscheidung 79): Verträge, Termine, Positionen, Preise; Spalten-Zuordnung mit Vorschlägen, Probelauf, kein doppelter Import (`import_ref`, Migration 0079); Mollie-Mandate werden übernommen, sonst Rechnung und Mail „Abo umgezogen“ mit Link „Zahlungsart hinterlegen“ (01.11.)
+  **Done:** Dashboard zeigt MRR und Abwanderung für die 50 Seed-Abos; Webhook bei Kündigung kommt signiert an; CSV mit 100 Seal-Abos importiert, Kunden bekommen den Hinterlegen-Link.
+
+## Phase R – Bewertungen (Nachbau Judge.me, Len, 01.11.)
+
+Konzept, Feature-Scan und Recht: [BEWERTUNGEN.md](BEWERTUNGEN.md). Alles kostenlos und eingebaut,
+vom Server gerendert (kein fremdes Skript im Shop), nur Fotos, ohne KI, Mail-Anfragen nur mit
+Einwilligung (Len, 01.11.). Vor jedem Sprint Plan zeigen.
+
+### Sprint R1 – Produktbewertungen: Datenmodell, Anzeige, Formular ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 82)
+
+- ☑ Tabellen `reviews`, `review_media`, `review_votes`, `review_settings` mit RLS; Durchschnitt und Verteilung je Artikel
+- ☑ Produktseite: Sterne mit Anzahl unter dem Titel (Sprung zum Bereich), Bewertungsbereich mit Durchschnitt, Verteilung (Klick filtert), Sortierung, Karten (gekürzter Name, „Verifizierter Kauf“, Datum, Variante, Text mit „Mehr“, Fotos), Foto-Galerie, „Hilfreich?“; Filter über URL-Parameter, ohne JavaScript lesbar
+- ☑ Sterne auf den Artikelkacheln (Kategorie, Suche, Startseite)
+- ☑ Formular (Bottom-Sheet am Handy): Sterne, Titel, Text, Name, E-Mail, bis 5 Fotos (im Browser verkleinert), Zustimmung zu den Nutzungsbedingungen; E-Mail bestätigen per Link und Knopf; verifiziert, wenn die Adresse den Artikel gekauft hat; Spam-Schutz (Drossel, Fangfeld, Schimpfwort- und Linkfilter)
+- ☑ Veröffentlichen: sofort oder erst nach Prüfung – gleich für alle Sterne (UWG); Hinweis „So prüfen wir Bewertungen“ (§ 5b Abs. 3 UWG) aus den Einstellungen; Admin „Bewertungen“ mit Einstellungen, Liste, Freigeben und Verbergen mit Grund
+- ☑ JSON-LD `AggregateRating` und die obersten `Review` im Produkt; Design-Tokens, Touch-Ziele ≥ 44 px
+  **Done:** Im Demo-Shop eine Bewertung mit Foto abgeben, bestätigen, sie erscheint mit „Verifizierter Kauf“; Rich-Results-Test zeigt Sterne; Lighthouse der Produktseite unverändert. ☑ lokal (Browser, Produktions-Build, DB-Tests); ☐ live: Rich-Results-Test und Lighthouse (Len)
+
+### Sprint R2 – Bewertungsanfragen per Mail ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 83)
+
+- ☑ Anfrage x Tage nach Versand (digitale Artikel nach Zahlung), eine Erinnerung, eigene Texte je Mail im Mail-Editor (Bewertungen → Mails)
+- ☑ Link ohne Login: alle Artikel der Bestellung auf einer Seite bewerten; schon bewertete Artikel fallen weg; keine Abo-Verlängerungen
+- ☑ Nur mit Einwilligung (BGH VI ZR 225/17; Len, 01.11.): Häkchen in der Kasse, nicht vorangekreuzt, gespeichert an der Bestellung; Abmeldelink in jeder Mail, Sperrliste je Adresse
+- ☑ Dankeschön-Rabattcode (aus P2) für jede Bewertung bzw. jede mit Foto, sichtbar gekennzeichnet; Beileger-Link öffnet das Formular; Übersicht (gesendet, bewertet, Rücklauf, Abmeldungen). QR-Code zum Herunterladen (SVG, `qrcode`, Punkt 84). Nicht gebaut: Anfragen für frühere Bestellungen (ohne Einwilligung nicht zulässig)
+  **Done:** Bestellung versenden → nach der eingestellten Frist Mail in Mailpit → zwei Artikel bewerten ohne Login → beide verifiziert, keine Erinnerung mehr. ☑ lokal (Browser mit verkürzter Frist, DB-Tests)
+
+### Sprint R3 – Verwalten, Antworten, Umzug (Plan freigegeben 01.11.)
+
+Schritt 1 ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 85) · Schritt 2 ☑ (01.11., Punkt 86) · Schritt 3 ☑ (02.11., Punkt 87)
+
+- ☑ Admin „Bewertungen“: Liste mit Filtern (Sterne, Status, verifiziert, Foto, Artikel, Schlagwort, ohne Antwort, Suche), Freigeben, Verbergen mit Grund (Spam = Grund, kein eigener Status), Schlagworte, Massenaktionen; Recht `reviews:write` (Inhaber, Verwaltung, Kundenservice). Filter „gemeldet“ seit Schritt 2
+- ☑ Öffentliche Antwort des Händlers, Mail an den Kunden; Hinweis an den Händler bei neuer Bewertung (≤ 3 Sterne sofort, sonst um 18 Uhr gesammelt); Kunde löschen anonymisiert seine Bewertungen
+- ☑ „Melden“ im Shop (DSA Art. 16) mit Entscheidung im Admin (Reiter „Gemeldet“, Mail an den Melder)
+- ☑ Eigene Fragen im Formular (Auswahl, Skala 0–10, Text; je Kategorie) mit Anzeige an der Karte und Filter
+- ☑ CSV-Import (Judge.me-Export, Shopify Product Reviews, WooCommerce; Zuordnung per SKU oder Handle, Quelle bleibt sichtbar, kein doppelter Import, Fotos von den URLs) und Export
+  **Done:** Judge.me-Export eines Shops mit 500 Bewertungen samt Fotos übernommen, Antwort auf eine 2-Sterne-Bewertung erscheint im Shop und kommt per Mail an.
+
+### Sprint R4 – Shopbewertungen, Fragen und Antworten, „Alle Bewertungen“
+
+- ☐ Shopbewertung (Service, Versand) in der Anfrage-Mail und auf der Seite „Bewertungen“; Reiter „Produkte · Shop · Fragen“ im Bewertungsbereich
+- ☐ Fragen zum Artikel: Kunde fragt (E-Mail bestätigen), Händler antwortet im Admin, Mail an den Fragenden, Anzeige mit Antwort
+- ☐ Seite „Alle Bewertungen“ mit Filter nach Sternen und Artikel; Shopbewertungen ohne Rich Result (Google: self-serving)
+  **Done:** Frage stellen → Antwort im Admin → Mail und Anzeige im Shop; Seite „Alle Bewertungen“ im Menü.
+
+### Sprint R5 – Bausteine, Feeds, Schnittstellen
+
+- ☐ Startseiten-Sektion „Kundenstimmen“ (Karussell, auch Raster) und schwebendes Siegel mit Durchschnitt, wählbar unter Shop gestalten
+- ☐ Google-Merchant-Feed für Produktbewertungen (XML), Bewertungen im ChatGPT-Feed
+- ☐ REST-API (`/api/v1/reviews`), Webhooks `review.created`/`review.published`, Claude-Werkzeuge (Bewertungen lesen, antworten – mit Rückfrage)
+- ☐ App „Bewertungen“ im Katalog als eingebaut; F3 bekommt ein anderes Beispiel
+  **Done:** Feed-URL in Google Merchant Center eingetragen ohne Fehler; Karussell auf der Demo-Startseite.
+
+Nicht geplant (Len, 01.11.): KI-Funktionen (Zusammenfassung, Antwortvorschläge, Übersetzung), Video-Bewertungen, SMS, Import von Amazon/AliExpress/Etsy, Medaillen und
+Netzwerk-Siegel, Instagram-UGC, TikTok-Shop, Fremddienste wie Klaviyo.
+
+## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
+
+### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)
+
+Schritt 1 ☑ (03.11., ENTSCHEIDUNGEN.md Punkt 90): Sendcloud verbinden, Absender, Etikettformat, Gewichte, Versandart je Zone · Schritt 2 ☑ (03.11., Punkt 91): Etikett aus der Bestellung · Schritt 3 ☑ (03.11., Punkt 92): Sammeletiketten, Zustellstatus
+
+- ☑ Sendcloud zuerst (ein Konto für DHL, DPD, Hermes, GLS, UPS; Zugang je Händler), DHL direkt später
+- ☑ Etikett aus der Bestellung erzeugen (Gewicht, Paketart), PDF drucken, Sendungsnummer und Versanddienst übernehmen, Versandmail wie bisher
+  **Done:** Bestellung → Etikett-PDF → versendet mit Sendungsnummer in einem Ablauf.
+
+### Sprint P1b – DHL direkt (Len, 03.11.; Plan freigegeben 04.11.)
+
+Schritt 1 ☑ (04.11., ENTSCHEIDUNGEN.md Punkt 93): Zugang, Abrechnungsnummern, Absender, Testmodus, Versandart je Zone · Schritt 2 ☑ (04.11., Punkt 94): Etiketten (Bestellung, Sammeletiketten, Storno) · Schritt 3 ☑ (04.11., Punkt 96): Zustellstatus über die DHL-Sendungsverfolgung
+**Done:** Mit Lens Geschäftskundenkonto ein echtes DHL-Paket-Etikett aus einer Bestellung.
+
+### Sprint B – Betreiber-Bereich (Len, 04.11.; Plan freigegeben 04.11.)
+
+☑ B1 Übersicht (Kennzahlen, Firmen mit Inhaber-Kontakt, Personen, Protokoll) · ☑ B2 Firma/Person
+sperren und entsperren (Shop 503, Admin-Hinweis, Schlüssel/Claude/Abo-Planer ruhen, Mail an den
+Inhaber) · ☑ B3 löschen nach den Aufbewahrungsregeln (04.11., ENTSCHEIDUNGEN.md Punkt 97)
+**Done:** Len sperrt und entsperrt unter app.wawisys.com/betrieb eine Testfirma.
+
+### Sprint P2 – Rabattcodes (Len, 26.10.; Plan freigegeben 01.11.)
+
+Schritt 1 (01.11., ENTSCHEIDUNGEN.md Punkt 80): ein Code je Bestellung, zusätzlich zu anderen Rabatten.
+
+- ☑ Codes mit Prozent/Betrag/Gratisversand, Mindestbestellwert, Zeitraum, Nutzungen gesamt/je Kunde, nur erste Bestellung; Kunden → Rabattcodes, Recht `discounts:write`
+- ☑ Eingabe im Warenkorb und in der Kasse, Link `?rabatt=CODE`; Rabatt in Bestellung, Mail, Statusseite, Rechnung (Steuer je Satz anteilig) und Storno richtig verrechnet; Grenzen halten auch bei gleichzeitigen Bestellungen
+- ☑ Schritt 2 (01.11., ENTSCHEIDUNGEN.md Punkt 81): Prozent-Codes für Abo-Folgelieferungen (n Lieferungen oder jede), Code und Rabatt im Webhook `order.created` und in `wawisys_list_orders`, Rabattsumme im Umsatzbericht (REST-API für Bestellungen gibt es noch nicht)
+  **Done:** Code „WILLKOMMEN10“ im Demo-Shop, Rechnung zeigt den Rabatt korrekt. ☑ lokal (Browser und DB-Tests)
+
+### Danach
+
+DATEV-Export, E-Rechnung (ZUGFeRD/XRechnung), Section-Editor, Marktplätze.

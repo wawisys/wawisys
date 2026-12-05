@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { productUpsertSchema, stockMovementSchema, toImportGroup } from "./schemas";
+
+describe("API-Schemas", () => {
+  it("baut aus dem Body eine Import-Gruppe mit Optionen", () => {
+    const body = productUpsertSchema.parse({
+      title: "Shirt",
+      variants: [
+        { sku: "S1", price_gross: 1990, option_values: { Größe: "S", Farbe: "Blau" }, stock: 3 },
+        { sku: "M1", option_values: { Größe: "M", Farbe: "Blau" } },
+      ],
+    });
+    const group = toImportGroup(body);
+    expect(group.options).toEqual([
+      { name: "Größe", values: ["S", "M"] },
+      { name: "Farbe", values: ["Blau"] },
+    ]);
+    expect(group.variants.map((v) => [v.sku, v.priceGross, v.stock])).toEqual([
+      ["S1", 1990, 3],
+      ["M1", null, null],
+    ]);
+  });
+
+  it("prüft EAN, Steuersatz und Preis als ganze Cent", () => {
+    expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", ean: "123" }] }).success).toBe(
+      false,
+    );
+    expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", tax_rate: 16 }] }).success).toBe(
+      false,
+    );
+    expect(
+      productUpsertSchema.safeParse({ variants: [{ sku: "A", price_gross: 19.99 }] }).success,
+    ).toBe(false);
+  });
+
+  it("Buchungen: Vorzeichen passt zum Grund, SKU oder ID nötig", () => {
+    expect(
+      stockMovementSchema.safeParse({ sku: "A", quantity: 5, reason: "receipt" }).success,
+    ).toBe(true);
+    expect(
+      stockMovementSchema.safeParse({ sku: "A", quantity: -5, reason: "receipt" }).success,
+    ).toBe(false);
+    expect(
+      stockMovementSchema.safeParse({ sku: "A", quantity: 5, reason: "shrinkage" }).success,
+    ).toBe(false);
+    expect(stockMovementSchema.safeParse({ quantity: 5, reason: "receipt" }).success).toBe(false);
+  });
+});

@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import { and, arrayContains, desc, eq, sql } from "drizzle-orm";
+import type { Tx } from "../client.js";
+import { jobs, webhookEndpoints } from "../schema/index.js";
+
+/*
+ * Webhooks: Ereignisse werden in der Transaktion der Änderung als Jobs eingereiht (Outbox) –
+ * rollt die Änderung zurück, wird auch nichts gemeldet; gelingt sie, geht keine Meldung verloren.
+ * Zugestellt wird vom Worker (apps/admin/src/lib/jobs/webhook.ts).
+ */
+
+export const WEBHOOK_EVENTS = {
+  "product.updated": "Artikel angelegt oder geändert",
+  "product.deleted": "Artikel gelöscht",
+  "stock.changed": "Bestand gebucht",
+  "customer.updated": "Kunde angelegt oder geändert",
+  "order.created": "Neue Bestellung",
+  "order.paid": "Bestellung bezahlt",
+  "order.shipped": "Bestellung versendet",
+  "order.cancelled": "Bestellung storniert",
+  "subscription.created": "Abo abgeschlossen",
+  "subscription.updated": "Abo geändert (Lieferung, Termin, Inhalt, Fortsetzung, Ende)",
+  "subscription.paused": "Abo pausiert",
+  "subscription.cancelled": "Abo gekündigt",
+  "subscription.payment_failed": "Abo-Zahlung fehlgeschlagen",
+} as const;
+
+export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;
+export const WEBHOOK_JOB = "webhook";
+
+export function isWebhookEvent(value: string): value is WebhookEvent {
+  return Object.hasOwn(WEBHOOK_EVENTS, value);
+}
+
+export type WebhookEndpoint = typeof webhookEndpoints.$inferSelect;
+
+export interface WebhookPayload {
+  endpointId: string;
+  attempt: number;
+  event: {
+    id: string;
+    type: WebhookEvent | "ping";
+    createdAt: string;
+    data: Record<string, unknown>;
+  };
+}
+
+export async function listWebhookEndpoints(tx: Tx): Promise<WebhookEndpoint[]> {
+  return tx.select().from(webhookEndpoints).orderBy(desc(webhookEndpoints.createdAt));
+}
+
+export async function getWebhookEndpoint(tx: Tx, id: string): Promise<WebhookEndpoint | null> {
+  const [row] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, id));
+  return row ?? null;
+}
+
+export async function createWebhookEndpoint(
+  tx: Tx,
+  tenantId: string,
+  input: { url: string; events: WebhookEvent[]; secretEncrypted: string },
+): Promise<WebhookEndpoint> {
+  const [row] = await tx
+    .insert(webhookEndpoints)
+    .values({ tenantId, ...input })
+    .returning();
+  return row!;
+}
+
+export async function setWebhookActive(tx: Tx, id: string, active: boolean): Promise<void> {
+  await tx.update(webhookEndpoints).set({ active }).where(eq(webhookEndpoints.id, id));
+}
+
+export async function deleteWebhookEndpoint(tx: Tx, id: string): Promise<void> {
+  await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, id));
+}
+
+export async function recordWebhookAttempt(tx: Tx, id: string, status: string): Promise<void> {
+  await tx
+    .update(webhookEndpoints)
+    .set({ lastStatus: status.slice(0, 200), lastAttemptAt: sql`now()` })
+    .where(eq(webhookEndpoints.id, id));
+}
+
+function webhookJob(tenantId: string, payload: WebhookPayload, delaySeconds = 0) {
+  return {
+    tenantId,
+    type: WEBHOOK_JOB,
+    status: "queued" as const,
+    payload: payload as unknown as Record<string, unknown>,
+    runAfter: sql`now() + make_interval(secs => ${delaySeconds})`,
+  };
+}
+
+/** Ereignis für alle aktiven Ziele einreihen, die es abonniert haben. */
+export async function enqueueEvent(
+  tx: Tx,
+  tenantId: string,
+  type: WebhookEvent,
+  data: Record<string, unknown>,
+): Promise<number> {
+  const targets = await tx
+    .select({ id: webhookEndpoints.id })
+    .from(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.active, true), arrayContains(webhookEndpoints.events, [type])));
+  if (targets.length === 0) return 0;
+  const event = { id: randomUUID(), type, createdAt: new Date().toISOString(), data };
+  await tx
+    .insert(jobs)
+    .values(targets.map((t) => webhookJob(tenantId, { endpointId: t.id, attempt: 1, event })));
+  return targets.length;
+}
+
+/** Testmeldung an ein einzelnes Ziel. */
+export async function enqueuePing(tx: Tx, tenantId: string, endpointId: string): Promise<void> {
+  const event = {
+    id: randomUUID(),
+    type: "ping" as const,
+    createdAt: new Date().toISOString(),
+    data: { message: "Test von wawisys" },
+  };
+  await tx.insert(jobs).values(webhookJob(tenantId, { endpointId, attempt: 1, event }));
+}
+
+/** Erneuter Versuch nach `delaySeconds` (gleiche Ereignis-ID, damit Empfänger doppelte erkennen). */
+export async function enqueueWebhookRetry(
+  tx: Tx,
+  tenantId: string,
+  payload: WebhookPayload,
+  delaySeconds: number,
+): Promise<void> {
+  await tx
+    .insert(jobs)
+    .values(webhookJob(tenantId, { ...payload, attempt: payload.attempt + 1 }, delaySeconds));
+}

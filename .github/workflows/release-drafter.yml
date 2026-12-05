@@ -1,0 +1,21 @@
+name: Release-Notes
+
+# Pflegt den Entwurf des nächsten Releases. Veröffentlicht wird von Hand unter „Releases“,
+# dabei entsteht der Tag wawisys/vX.Y.Z.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  entwurf:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: release-drafter/release-drafter@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

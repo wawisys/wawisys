@@ -1,0 +1,72 @@
+[
+  {
+    "name": "type: bug",
+    "color": "d73a4a",
+    "description": "Etwas funktioniert nicht"
+  },
+  {
+    "name": "type: feature",
+    "color": "1d76db",
+    "description": "Neue Funktion"
+  },
+  {
+    "name": "type: improvement",
+    "color": "0e8a16",
+    "description": "Verbesserung oder UX"
+  },
+  {
+    "name": "type: technical",
+    "color": "5319e7",
+    "description": "Umbau, Infrastruktur, Tests"
+  },
+  {
+    "name": "type: performance",
+    "color": "fbca04",
+    "description": "Schneller oder sparsamer"
+  },
+  {
+    "name": "type: docs",
+    "color": "0075ca",
+    "description": "Dokumentation"
+  },
+  {
+    "name": "highlight",
+    "color": "ff7619",
+    "description": "Kommt in den Release-Notes nach oben"
+  },
+  {
+    "name": "breaking change",
+    "color": "b60205",
+    "description": "Bricht bestehendes Verhalten oder APIs"
+  },
+  {
+    "name": "good first issue",
+    "color": "7057ff",
+    "description": "Gut für den Einstieg"
+  },
+  {
+    "name": "experienced contributor",
+    "color": "c5def5",
+    "description": "Braucht gute Kenntnis des Codes"
+  },
+  {
+    "name": "size: long",
+    "color": "bfd4f2",
+    "description": "Größere Aufgabe; Entwurfs-PR innerhalb einer Woche nach Zuweisung"
+  },
+  {
+    "name": "priority: high",
+    "color": "e99695",
+    "description": "Dringend"
+  },
+  {
+    "name": "dependencies",
+    "color": "0366d6",
+    "description": "Abhängigkeiten (Dependabot)"
+  },
+  {
+    "name": "skip-changelog",
+    "color": "ededed",
+    "description": "Nicht in den Release-Notes"
+  }
+]

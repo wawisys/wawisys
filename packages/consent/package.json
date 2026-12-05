@@ -1,0 +1,36 @@
+{
+  "name": "@wawisys/consent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cookie-Banner und Präferenz-Center für die Shops der Händler (TDDDG, Google Consent Mode v2, Consent-Log).",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.ts",
+    "./server": "./src/server/index.ts",
+    "./styles.css": "./src/react/consent.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "30.1.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

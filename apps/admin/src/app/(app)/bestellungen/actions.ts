@@ -1,0 +1,143 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  cancelOrder,
+  CARRIERS,
+  getOrder,
+  InvoiceError,
+  markOrderPaid,
+  shipOrder,
+  withTenant,
+  type Carrier,
+} from "@wawisys/db";
+import { db } from "@/lib/db";
+import { issueInvoice } from "@/lib/invoices";
+import { MollieRefundError, refundMolliePayment } from "@/lib/mollie";
+import { requirePermission } from "@/lib/session";
+
+export interface OrderActionState {
+  error?: string;
+  message?: string;
+}
+
+const idSchema = z.uuid();
+
+function refresh(id: string) {
+  revalidatePath(`/bestellungen/${id}`);
+  revalidatePath("/bestellungen");
+  revalidatePath("/");
+}
+
+export async function markPaidAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("orders:pay");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return;
+  await withTenant(db, tenant.tenantId, (tx) => markOrderPaid(tx, tenant.tenantId, id.data));
+  refresh(id.data);
+}
+
+const shipSchema = z.object({
+  id: z.uuid(),
+  carrier: z.enum(
+    Object.keys(CARRIERS) as [Carrier, ...Carrier[]],
+    "Bitte einen Versanddienst wählen.",
+  ),
+  trackingNumber: z
+    .string()
+    .trim()
+    .max(60, "Die Sendungsnummer ist zu lang.")
+    .regex(/^[A-Za-z0-9 -]*$/, "Die Sendungsnummer enthält ungültige Zeichen."),
+});
+
+export async function shipAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:ship");
+  const parsed = shipSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const { id, carrier, trackingNumber } = parsed.data;
+  const result = await withTenant(db, tenant.tenantId, (tx) =>
+    shipOrder(tx, tenant.tenantId, id, {
+      carrier,
+      trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
+    }),
+  );
+  if (!result) return { error: "Nur bezahlte Bestellungen lassen sich versenden." };
+  refresh(id);
+  return {
+    message:
+      result === "shipped"
+        ? "Als versendet markiert – der Kunde bekommt eine Mail."
+        : "Sendungsnummer gespeichert.",
+  };
+}
+
+/**
+ * Storno. Bei bezahlter Mollie-Bestellung zuerst bei Mollie erstatten – lehnt Mollie ab, bleibt
+ * die Bestellung unverändert. Recht `orders:cancel`: Inhaber und Verwaltung (Len, 26.10.).
+ */
+export async function cancelAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:cancel");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Unbekannte Bestellung." };
+  const order = await withTenant(db, tenant.tenantId, (tx) => getOrder(tx, id.data));
+  if (!order || !["new", "paid"].includes(order.status)) {
+    return { error: "Diese Bestellung lässt sich nicht mehr stornieren." };
+  }
+  let refundRef: string | null = null;
+  if (order.status === "paid" && order.paymentProvider === "mollie" && order.paymentRef) {
+    try {
+      refundRef = await withTenant(db, tenant.tenantId, (tx) =>
+        refundMolliePayment(tx, {
+          ref: order.paymentRef!,
+          total: order.total,
+          number: order.number,
+          test: order.test,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof MollieRefundError) return { error: error.message };
+      throw error;
+    }
+  }
+  const done = await withTenant(db, tenant.tenantId, (tx) =>
+    cancelOrder(tx, tenant.tenantId, id.data, { refundRef, notifyCustomer: true }),
+  );
+  if (!done) {
+    // Sehr selten: Status hat sich parallel geändert, nachdem Mollie schon erstattet hat
+    console.error(`[bestellungen] Storno ${order.number} nach Erstattung ${refundRef} gescheitert`);
+    return { error: "Die Bestellung wurde inzwischen geändert. Bitte Seite neu laden." };
+  }
+  refresh(id.data);
+  return {
+    message: refundRef
+      ? "Storniert. Mollie erstattet den Betrag, der Bestand ist zurückgebucht."
+      : order.status === "paid"
+        ? "Storniert, Bestand zurückgebucht. Bitte den Betrag selbst zurücküberweisen."
+        : "Storniert, Bestand zurückgebucht.",
+  };
+}
+
+/** Rechnung nachholen, z. B. nachdem das Firmenprofil ergänzt wurde */
+export async function createInvoiceAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission(["orders:ship", "orders:pay"]);
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Unbekannte Bestellung." };
+  try {
+    const { invoice } = await issueInvoice(tenant.tenantId, id.data);
+    refresh(id.data);
+    return { message: `Rechnung ${invoice.displayNumber} erstellt.` };
+  } catch (error) {
+    if (error instanceof InvoiceError) return { error: error.message };
+    throw error;
+  }
+}

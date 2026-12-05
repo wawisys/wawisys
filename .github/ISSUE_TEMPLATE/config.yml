@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Frage oder Idee
+    url: https://github.com/wawisys/wawisys/discussions
+    about: Fragen, Ideen und Funktionswünsche, die noch nicht ausgereift sind, gehören in die Discussions.
+  - name: Sicherheitslücke melden
+    url: https://github.com/wawisys/wawisys/blob/main/SECURITY.md
+    about: Bitte nie als öffentliches Issue – Meldeweg steht in SECURITY.md.

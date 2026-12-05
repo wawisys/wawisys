@@ -1,0 +1,357 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import {
+  boxCandidates,
+  boxMonth,
+  describeMonth,
+  listBoxPlan,
+  describeDiscount,
+  describeSchedule,
+  formatPriceInput,
+  getProduct,
+  getSubscriptionSettings,
+  formatDeliveryDate,
+  listCategories,
+  listProductFiles,
+  listProductImages,
+  MAX_IMAGES_PER_PRODUCT,
+  plansForProduct,
+  schema,
+  stockForVariants,
+  listWarehouses,
+  warehouseStockFor,
+  variantLabel,
+  withTenant,
+} from "@wawisys/db";
+import { Alert, Button, Card } from "@wawisys/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import { allowed, requirePermission } from "@/lib/session";
+import { shopUrl } from "@/lib/urls";
+import { deleteProductAction, toggleProductActiveAction } from "../actions";
+import { ProductForm } from "../product-form";
+import { BoxForm } from "./box-form";
+import { CheckoutLink } from "./checkout-link";
+import { DeliveryForm } from "./delivery-form";
+import { FilesSection } from "./files-section";
+import { ImageManager } from "./image-manager";
+import Link from "next/link";
+import { StockButton } from "@/components/stock-sheet";
+import { stocksFor } from "@/lib/warehouses";
+
+export const metadata: Metadata = { title: "Artikel bearbeiten" };
+
+/** Vorschlag für die Box-Planung: der kommende Monat */
+function nextBoxMonth() {
+  return boxMonth(new Date(Date.now() + 31 * 24 * 60 * 60 * 1000));
+}
+
+export default async function EditProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ neu?: string; gespeichert?: string }>;
+}) {
+  const context = await requirePermission("products:read");
+  const { tenant } = context;
+  const mayWrite = allowed(context, "products:write");
+  const id = z.uuid().safeParse((await params).id);
+  if (!id.success) notFound();
+  const data = await withTenant(db, tenant.tenantId, async (tx) => {
+    const product = await getProduct(tx, id.data);
+    const images = product ? await listProductImages(tx, product.id) : [];
+    const variantIds = product?.variants.map((v) => v.id) ?? [];
+    const stock = await stockForVariants(tx, variantIds);
+    const perWarehouse = await warehouseStockFor(tx, variantIds);
+    const warehouses = await listWarehouses(tx, tenant.tenantId);
+    const [row] = await tx.select({ taxMode: schema.tenants.taxMode }).from(schema.tenants);
+    // Abschnitt „Abo“ nur, wenn der Händler Abos anbietet
+    const subscriptions = (await getSubscriptionSettings(tx)).enabled;
+    return {
+      plans: product && subscriptions ? await plansForProduct(tx, product.id) : null,
+      product,
+      images,
+      stock,
+      perWarehouse,
+      warehouses,
+      categories: await listCategories(tx),
+      // Downloads (S8 Schritt 3)
+      files: product ? await listProductFiles(tx, product.id) : [],
+      // Abo-Box (S7): Kandidaten und Monatsplan nur bei kuratierten Boxen
+      boxPlan: product?.box?.kind === "curated" ? await listBoxPlan(tx, product.id) : [],
+      candidates: product?.box?.kind === "curated" ? await boxCandidates(tx) : [],
+      smallBusiness: row?.taxMode === "small_business",
+      shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
+    };
+  });
+  const {
+    product,
+    images,
+    stock,
+    perWarehouse,
+    warehouses,
+    categories,
+    smallBusiness,
+    plans,
+    boxPlan,
+    candidates,
+    files,
+    shopSlug,
+  } = data;
+  const mayEditPlans = allowed(context, "subscriptions:write");
+  if (!product) notFound();
+  const flags = await searchParams;
+  const notice =
+    flags.neu === "1" ? "Artikel angelegt." : flags.gespeichert === "1" ? "Gespeichert." : null;
+
+  return (
+    <>
+      <PageHeader title={product.title} />
+      {notice ? (
+        <Alert tone="success" className="mb-4">
+          {notice}
+        </Alert>
+      ) : null}
+      {mayWrite ? null : (
+        <Alert className="mb-4">Nur ansehen – Artikel bearbeiten darf deine Rolle nicht.</Alert>
+      )}
+      {/* Ohne Schreibrecht ist alles gesperrt; die Aktionen prüfen das Recht ohnehin selbst */}
+      <fieldset disabled={!mayWrite} className="min-w-0">
+        <ProductForm
+          // Nach dem Speichern neu aufbauen, damit neue Varianten ihre IDs bekommen
+          key={product.updatedAt.toISOString()}
+          smallBusiness={smallBusiness}
+          categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+          initial={{
+            id: product.id,
+            title: product.title,
+            description: product.description,
+            categoryId: product.categoryId ?? "",
+            active: product.active,
+            options: product.options,
+            variants: product.variants.map((v) => ({
+              id: v.id,
+              optionValues: v.optionValues,
+              sku: v.sku,
+              ean: v.ean ?? "",
+              price: formatPriceInput(v.priceGross),
+              taxRate: v.taxRate,
+              weight: v.weight === null ? "" : String(v.weight),
+            })),
+          }}
+        />
+
+        <div className="mt-6">
+          <ImageManager
+            productId={product.id}
+            maxImages={MAX_IMAGES_PER_PRODUCT}
+            images={images.map((i) => ({
+              id: i.id,
+              basePath: i.basePath,
+              widths: i.widths,
+              alt: i.alt,
+              variantId: i.variantId,
+            }))}
+            variants={product.variants.map((v) => ({
+              id: v.id,
+              label: variantLabel(v.optionValues, product.options) || v.sku,
+            }))}
+          />
+        </div>
+      </fieldset>
+
+      {mayWrite ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Lieferung und Zugang</h2>
+          <DeliveryForm
+            productId={product.id}
+            delivery={product.delivery}
+            membersOnly={product.membersOnly}
+            categoryMembersOnly={
+              categories.find((c) => c.id === product.categoryId)?.membersOnly ?? false
+            }
+          />
+        </Card>
+      ) : null}
+
+      {product.delivery === "none" || files.length > 0 ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Downloads</h2>
+          <FilesSection
+            productId={product.id}
+            mayWrite={mayWrite}
+            files={files.map((f) => ({
+              id: f.id,
+              name: f.name,
+              fileName: f.fileName,
+              size: f.size,
+              releasedAt: f.releasedAt ? formatDeliveryDate(f.releasedAt) : null,
+            }))}
+          />
+        </Card>
+      ) : null}
+
+      {product.delivery === "none" ? null : (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Bestand</h2>
+          <ul className="divide-y divide-border">
+            {product.variants.map((v) => {
+              const label = variantLabel(v.optionValues, product.options);
+              const onHand = stock.get(v.id) ?? 0;
+              const low = v.minStock !== null && onHand <= v.minStock;
+              return (
+                <li key={v.id} className="flex items-center gap-3 py-2">
+                  <Link href={`/lager/${v.id}`} className="min-w-0 flex-1 hover:underline">
+                    <span className="block truncate text-sm">{label || "Bestand"}</span>
+                    <span className="block truncate font-mono text-xs text-muted">{v.sku}</span>
+                  </Link>
+                  <span
+                    className={`font-mono text-lg font-semibold ${onHand === 0 ? "text-danger" : low ? "text-warning" : ""}`}
+                  >
+                    {onHand}
+                  </span>
+                  <StockButton
+                    className="min-h-9"
+                    target={{
+                      variantId: v.id,
+                      title: product.title,
+                      label,
+                      sku: v.sku,
+                      onHand,
+                      stocks: stocksFor(warehouses, perWarehouse.get(v.id)),
+                    }}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-sm text-muted">
+            Klick auf eine Variante zeigt das Journal und den Mindestbestand.
+          </p>
+        </Card>
+      )}
+
+      {shopSlug && product.active && !product.box ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Direktlink zur Kasse</h2>
+          <CheckoutLink
+            shop={shopUrl(shopSlug)}
+            variants={product.variants.map((v) => ({
+              id: v.id,
+              sku: v.sku,
+              label: variantLabel(v.optionValues, product.options),
+            }))}
+            plans={(plans ?? []).map(({ plan, variantIds }) => ({
+              id: plan.id,
+              name: plan.name,
+              variantIds,
+            }))}
+            subscriptionOnly={product.subscriptionOnly}
+          />
+        </Card>
+      ) : null}
+
+      {plans ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Abo</h2>
+          {plans.length === 0 ? (
+            <p className="text-sm text-muted">
+              Kein Abo-Plan gilt für diesen Artikel – im Shop ist er nur einmalig kaufbar.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-border">
+                {plans.map(({ plan, variantIds }) => {
+                  const text = (
+                    <>
+                      <span className="block truncate text-sm font-medium">{plan.name}</span>
+                      <span className="block text-xs text-muted">
+                        {describeSchedule(plan)} · {describeDiscount(plan.discount)}
+                        {variantIds === null
+                          ? ""
+                          : ` · ${variantIds.length} von ${product.variants.length} Varianten`}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={plan.id}>
+                      {mayEditPlans ? (
+                        <Link
+                          href={`/einstellungen/abos/${plan.id}`}
+                          className="flex min-h-11 flex-col justify-center py-2 hover:underline"
+                        >
+                          {text}
+                        </Link>
+                      ) : (
+                        <div className="py-2">{text}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-sm text-muted">
+                {product.subscriptionOnly || product.box
+                  ? "Nur im Abo – einzeln ist der Artikel nicht kaufbar."
+                  : "Im Shop wählbar: einmalig oder im Abo."}
+              </p>
+            </>
+          )}
+          {mayEditPlans ? (
+            <p className="text-sm text-muted">
+              Zuordnen und „Nur im Abo“ unter{" "}
+              <Link href="/einstellungen/abos" className="font-medium text-brand hover:underline">
+                Einstellungen → Abos
+              </Link>{" "}
+              im jeweiligen Plan.
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {plans && mayWrite && product.delivery === "ship" ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Abo-Box</h2>
+          <BoxForm
+            productId={product.id}
+            kind={product.box?.kind ?? "none"}
+            categoryId={product.box?.kind === "pick" ? product.box.categoryId : ""}
+            count={product.box?.kind === "pick" ? product.box.count : 3}
+            categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+            candidates={candidates.map((c) => ({ variantId: c.variantId, title: c.title }))}
+            months={boxPlan.map((m) => ({ ...m, label: describeMonth(m.month) }))}
+            nextMonth={nextBoxMonth()}
+          />
+        </Card>
+      ) : null}
+
+      <Card className="mt-8 space-y-3">
+        <h2 className="font-medium">Verwalten</h2>
+        <div className="flex flex-wrap gap-2">
+          <form action={toggleProductActiveAction}>
+            <input type="hidden" name="id" value={product.id} />
+            <input type="hidden" name="active" value={String(!product.active)} />
+            <Button type="submit" variant="secondary">
+              {product.active ? "Deaktivieren" : "Aktivieren"}
+            </Button>
+          </form>
+          <form action={deleteProductAction}>
+            <input type="hidden" name="id" value={product.id} />
+            <ConfirmButton
+              variant="danger"
+              question={`„${product.title}“ mit allen Varianten endgültig löschen?`}
+            >
+              Artikel löschen
+            </ConfirmButton>
+          </form>
+        </div>
+        <p className="text-sm text-muted">
+          Löschen entfernt den Artikel mit allen Varianten endgültig. Später, mit Bestellungen,
+          bleibt nur noch Deaktivieren.
+        </p>
+      </Card>
+    </>
+  );
+}

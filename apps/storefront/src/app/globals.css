@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@import "@wawisys/ui/styles.css";
+@source "../../../../packages/ui/src";
+
+/*
+ * Shops sind immer hell: Händler wählen ihre Farben für einen hellen Hintergrund. Die Werte
+ * entsprechen den hellen Tokens aus @wawisys/ui; Marke, Fläche und Schriften setzt das Theme
+ * (site/[key]/layout.tsx) als Variablen auf .shop.
+ */
+.shop {
+  color-scheme: light;
+  --color-bg: oklch(100% 0 0);
+  --color-surface: oklch(100% 0 0);
+  --color-border: oklch(91% 0.006 250);
+  --color-text: oklch(22% 0.02 260);
+  --color-muted: oklch(48% 0.015 260);
+  --color-surface-2: oklch(97% 0.005 250);
+  --color-danger: oklch(55% 0.2 25);
+  --color-warning: oklch(75% 0.15 75);
+  --color-success: oklch(55% 0.14 155);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+/*
+ * Form aus dem Theme (Phase G, theme.ts: RADII, SPACINGS): themeStyle() setzt die Variablen auf
+ * .shop. Knöpfe nutzen rounded-button (Pille bei „Weich“ und „Rund“), Abschnitte --shop-gap.
+ */
+@utility rounded-button {
+  border-radius: var(--radius-button, 9999px);
+}
+
+/* Galerie: wischen mit Einrasten, ohne sichtbare Scrollleiste */
+.snap-gallery {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.snap-gallery::-webkit-scrollbar {
+  display: none;
+}
+.snap-gallery > * {
+  scroll-snap-align: start;
+}
+
+/*
+ * Theme v3 (Sprint G4, ENTSCHEIDUNGEN 43): themeStyle() setzt die Variablen, themeAttributes()
+ * die Merkmale. Ohne erweiterte Gestaltung (Tarif Start) stehen alle auf neutralen Werten, die das
+ * bisherige Aussehen ergeben. Bausteine nutzen dafür shop-button und shop-card.
+ */
+/* Nur wenn die Schrift-Einstellungen vom Standard abweichen – sonst gelten die Klassen der Bausteine */
+.shop[data-type] .font-display {
+  font-weight: var(--shop-heading-weight, 600);
+  letter-spacing: var(--shop-heading-tracking, -0.01em);
+  text-transform: var(--shop-heading-case, none);
+}
+
+/* Hauptknopf: gefüllt (Standard), Kontur oder nur Text */
+.shop-button {
+  background: var(--color-brand);
+  color: var(--color-brand-contrast);
+  border: 2px solid var(--color-brand);
+  box-shadow: var(--shop-button-shadow, none);
+  text-transform: var(--shop-button-case, none);
+}
+.shop[data-button="kontur"] .shop-button {
+  background: transparent;
+  color: var(--color-brand);
+}
+.shop[data-button="text"] .shop-button {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+/* Auf dem Bannerbild sind Kontur und Text weiß, sonst verschwinden sie im Bild */
+.shop[data-button="kontur"] .shop-hero-image .shop-button,
+.shop[data-button="text"] .shop-hero-image .shop-button {
+  color: white;
+  border-color: currentColor;
+}
+.shop[data-button="text"] .shop-hero-image .shop-button {
+  border-color: transparent;
+}
+
+/* Karten: Rahmen und Schatten aus dem Theme */
+.shop-card {
+  border: var(--shop-card-border, 0 solid transparent);
+  box-shadow: var(--shop-card-shadow, none);
+}
+
+/* Kopf- und Fußzeile in eigener Farbe; die Schrift ist automatisch hell oder dunkel */
+.shop[data-header-color] .shop-header {
+  background: var(--shop-header);
+  color: var(--shop-on-header);
+  --color-text: var(--shop-on-header);
+  --color-brand: var(--shop-on-header);
+}
+.shop[data-footer-color] .shop-footer {
+  background: var(--shop-footer);
+  color: var(--shop-on-footer);
+  --color-muted: var(--shop-on-footer);
+  --color-text: var(--shop-on-footer);
+  --color-brand: var(--shop-on-footer);
+}
+
+/* Logo mittig: Logo oben in der Mitte, Warenkorb rechts, das Menü zentriert in einer Zeile darunter */
+@media (min-width: 768px) {
+  .shop[data-logo="mitte"] .shop-header-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    height: auto;
+    row-gap: 0.25rem;
+    padding-block: 0.75rem 0.5rem;
+  }
+  .shop[data-logo="mitte"] .shop-logo {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .shop[data-logo="mitte"] .shop-cart {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .shop[data-logo="mitte"] .shop-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .shop[data-logo="mitte"] .shop-nav ul {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.25rem;
+  }
+}
+
+/* Banner: Höhe und Ausrichtung */
+.shop[data-hero-height="klein"] .shop-hero-image {
+  min-height: 34svh;
+}
+.shop[data-hero-height="gross"] .shop-hero-image {
+  min-height: 80svh;
+}
+.shop[data-hero-align="mitte"] .shop-hero-content {
+  align-items: center;
+  text-align: center;
+}
+.shop[data-hero-align="mitte"] .shop-hero-content > * {
+  margin-inline: auto;
+}
+
+/* Kopfzeile transparent über dem Bannerbild der Startseite (headerOverlay in lib/front.ts) */
+.shop .shop-header.shop-header-overlay {
+  background: transparent;
+  color: white;
+  --color-text: white;
+  --color-brand: white;
+  --color-border: rgb(255 255 255 / 0.5);
+}

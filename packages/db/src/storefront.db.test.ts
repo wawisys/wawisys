@@ -1,0 +1,116 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, withTenant } from "./client.js";
+import { runMigrations } from "./migrations.js";
+import { createCategory, getProduct, saveProduct } from "./queries/catalog.js";
+import { bookStock } from "./queries/stock.js";
+import {
+  getStorefrontProduct,
+  listStorefrontCategories,
+  listStorefrontProducts,
+  storefrontFacets,
+} from "./queries/storefront.js";
+import { createTenant } from "./queries/tenants.js";
+import { tenants, user } from "./schema/index.js";
+
+/* Storefront-Abfragen gegen wawisys_test, als App-Rolle. */
+const owner = createDb(
+  process.env.TEST_MIGRATION_DATABASE_URL ??
+    "postgres://wawisys_owner:wawisys_owner@localhost:5462/wawisys_test",
+  { max: 1 },
+);
+const app = createDb(
+  process.env.TEST_DATABASE_URL ?? "postgres://wawisys_app:wawisys_app@localhost:5462/wawisys_test",
+  { max: 4 },
+);
+const run = randomUUID().slice(0, 8);
+let tenant = "";
+let other = "";
+let categoryId = "";
+
+async function makeTenant(label: string) {
+  const id = randomUUID();
+  await app.insert(user).values({ id, name: label, email: `${label}-${run}@wawisys.test` });
+  return createTenant(app, { ownerUserId: id, companyName: label, slug: `${label}-${run}` });
+}
+
+beforeAll(async () => {
+  await runMigrations(owner);
+  tenant = await makeTenant("sf-a");
+  other = await makeTenant("sf-b");
+  await withTenant(app, tenant, async (tx) => {
+    categoryId = (await createCategory(tx, tenant, "Shirts")).id;
+    const shirt = await saveProduct(tx, tenant, {
+      title: "Shirt",
+      description: "",
+      categoryId,
+      active: true,
+      options: [{ name: "Größe", values: ["S", "M"] }],
+      variants: [
+        { optionValues: { Größe: "S" }, sku: `S-${run}`, ean: null, priceGross: 2000, taxRate: 19 },
+        { optionValues: { Größe: "M" }, sku: `M-${run}`, ean: null, priceGross: 2500, taxRate: 19 },
+      ],
+    });
+    const s = (await getProduct(tx, shirt))!.variants[0]!;
+    await bookStock(tx, tenant, { variantId: s.id, quantity: 3, reason: "receipt" }); // nur S verfügbar
+    await saveProduct(tx, tenant, {
+      title: "Mütze",
+      description: "",
+      categoryId: null,
+      active: true,
+      options: [],
+      variants: [{ optionValues: {}, sku: `MZ-${run}`, ean: null, priceGross: 900, taxRate: 19 }],
+    });
+    await saveProduct(tx, tenant, {
+      title: "Versteckt",
+      description: "",
+      categoryId,
+      active: false,
+      options: [],
+      variants: [{ optionValues: {}, sku: `X-${run}`, ean: null, priceGross: 1, taxRate: 19 }],
+    });
+  });
+});
+
+afterAll(async () => {
+  await owner.delete(tenants).where(sql`${tenants.id} in (${tenant}, ${other})`);
+  await owner.delete(user).where(sql`${user.email} like ${`%-${run}@wawisys.test`}`);
+  await owner.$client.end();
+  await app.$client.end();
+});
+
+const list = (f: Parameters<typeof listStorefrontProducts>[1]) =>
+  withTenant(app, tenant, (tx) => listStorefrontProducts(tx, f)).then((r) => r.map((p) => p.title));
+
+describe("Storefront", () => {
+  it("zeigt nur aktive Artikel, sortiert nach Preis", async () => {
+    expect(await list({ sort: "preis-auf" })).toEqual(["Mütze", "Shirt"]);
+    expect(await list({ categoryId })).toEqual(["Shirt"]);
+  });
+
+  it("Filter gelten je Variante: M ist nicht verfügbar, S schon", async () => {
+    expect(await list({ options: { Größe: ["M"] } })).toEqual(["Shirt"]);
+    expect(await list({ options: { Größe: ["M"] }, inStockOnly: true })).toEqual([]);
+    expect(await list({ options: { Größe: ["S"] }, inStockOnly: true })).toEqual(["Shirt"]);
+    expect(await list({ maxPrice: 2100, options: { Größe: ["M"] } })).toEqual([]);
+  });
+
+  it("Facetten, Kategorien und Produktseite", async () => {
+    const facets = await withTenant(app, tenant, (tx) => storefrontFacets(tx, categoryId));
+    expect(facets).toEqual({ options: [{ name: "Größe", values: ["S", "M"] }], maxPrice: 2500 });
+    const cats = await withTenant(app, tenant, (tx) => listStorefrontCategories(tx));
+    expect(cats.map((c) => [c.name, c.productCount])).toEqual([["Shirts", 1]]);
+    const product = await withTenant(app, tenant, (tx) => getStorefrontProduct(tx, "shirt"));
+    expect(product?.variants.map((v) => [v.sku, v.stock])).toEqual([
+      [`S-${run}`, 3],
+      [`M-${run}`, 0],
+    ]);
+    expect(await withTenant(app, tenant, (tx) => getStorefrontProduct(tx, "versteckt"))).toBeNull();
+  });
+
+  it("anderer Shop sieht nichts", async () => {
+    expect(await withTenant(app, other, (tx) => listStorefrontProducts(tx))).toEqual([]);
+    expect(await withTenant(app, other, (tx) => getStorefrontProduct(tx, "shirt"))).toBeNull();
+  });
+});

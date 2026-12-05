@@ -1,0 +1,106 @@
+# wawisys Cloud: Stack für mittwald Container-Hosting (mw stack deploy -c deploy/compose.mittwald.yml).
+# Images kommen aus GHCR (gebaut von .github/workflows/ci.yml); Secrets stehen in deploy/.env
+# (nicht eingecheckt, Vorlage deploy/.env.example). Anleitung: docs/DEPLOYMENT.md.
+services:
+  admin:
+    image: ghcr.io/wawisys/wawisys-admin:${IMAGE_TAG:-latest}
+    environment:
+      APP_URL: https://app.wawisys.com
+      # Shops liegen direkt unter wawisys.com: <slug>.wawisys.com (Entscheidung 25.10.)
+      SHOPS_BASE_URL: https://wawisys.com
+      DATABASE_URL: postgres://wawisys_app:${WAWISYS_APP_PASSWORD}@db:5432/wawisys
+      MIGRATION_DATABASE_URL: postgres://wawisys_owner:${WAWISYS_OWNER_PASSWORD}@db:5432/wawisys
+      AUTH_SECRET: ${AUTH_SECRET}
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
+      # Feldverschlüsselung (SECURITY.md); erzeugt von deploy/ensure-secrets.mjs, Pflicht
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      MAIL_FROM: "wawisys <no-reply@wawisys.com>"
+      # Shop-Subdomains <slug>.wawisys.com als Ingress bei mittwald anlegen (ohne Token aus)
+      MITTWALD_API_TOKEN: ${MITTWALD_API_TOKEN:-}
+      MITTWALD_PROJECT_ID: ${MITTWALD_PROJECT_ID:-}
+      MITTWALD_STOREFRONT_CONTAINER_ID: ${MITTWALD_STOREFRONT_CONTAINER_ID:-}
+      # Entwicklerschlüssel von Billbee für den Umzug (ohne Schlüssel ist Billbee aus)
+      BILLBEE_API_KEY: ${BILLBEE_API_KEY:-}
+      # PayPal – Abrechnung der Tarife (Phase T); ohne Zugang und Pläne bleibt Mehr → Tarif zu
+      PAYPAL_MODE: live
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_PLAN_MONTHLY: ${PAYPAL_PLAN_MONTHLY:-}
+      PAYPAL_PLAN_YEARLY: ${PAYPAL_PLAN_YEARLY:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      # Mollie Connect (ENTSCHEIDUNGEN.md, Punkt 44): OAuth-App im Partnerkonto der Studio Luy UG
+      MOLLIE_CLIENT_ID: ${MOLLIE_CLIENT_ID:-}
+      MOLLIE_CLIENT_SECRET: ${MOLLIE_CLIENT_SECRET:-}
+      # Betreiber-Bereich /betrieb (Sprint B): E-Mail-Adressen, mit Komma getrennt
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS:-}
+      # DHL direkt (P1b): App „wawisys“ auf developer.dhl.com; ohne Schlüssel ist DHL direkt aus
+      DHL_API_KEY: ${DHL_API_KEY:-}
+      DHL_API_SECRET: ${DHL_API_SECRET:-}
+    ports:
+      - "3000:3000"
+    volumes:
+      - storage:/data/storage
+
+  storefront:
+    image: ghcr.io/wawisys/wawisys-storefront:${IMAGE_TAG:-latest}
+    environment:
+      DATABASE_URL: postgres://wawisys_app:${WAWISYS_APP_PASSWORD}@db:5432/wawisys
+      SHOPS_BASE_DOMAIN: wawisys.com
+      # „Vorschau beenden“ führt zurück in den Admin
+      APP_URL: https://app.wawisys.com
+      # Zugriffs-Tokens der mit Mollie Connect verbundenen Händler erneuern
+      MOLLIE_CLIENT_ID: ${MOLLIE_CLIENT_ID:-}
+      MOLLIE_CLIENT_SECRET: ${MOLLIE_CLIENT_SECRET:-}
+      # Mollie-Schlüssel der Händler entschlüsseln (Kasse); AUTH_SECRET bekommt die Storefront nicht
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
+      # Zahlungszugänge entschlüsseln; gleicher Wert wie im Admin
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS}
+      STORAGE_DIR: /data/storage
+    # mittwald kann keine Ports umleiten; jeder Container hat eine eigene Adresse
+    ports:
+      - "3000:3000"
+    # Gleicher Speicher wie admin (Produktbilder, Logos); die Storefront schreibt nur Fotos zu
+    # Bewertungen (reviews/…, Phase R1)
+    volumes:
+      - storage:/data/storage
+
+  # Marketing-Seite wawisys.com (statisch, keine Datenbank, keine Secrets)
+  web:
+    image: ghcr.io/wawisys/wawisys-web:${IMAGE_TAG:-latest}
+    ports:
+      - "3000:3000"
+
+  db:
+    image: ghcr.io/wawisys/wawisys-db:${IMAGE_TAG:-latest}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      WAWISYS_OWNER_PASSWORD: ${WAWISYS_OWNER_PASSWORD}
+      WAWISYS_APP_PASSWORD: ${WAWISYS_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  # Täglicher Dump der Datenbank in das Volume `backups` (22:30 UTC, vor dem Projekt-Backup von
+  # mittwald um 00:15 Uhr). Eine Dateikopie der laufenden Datenbank ist nicht sicher konsistent,
+  # ein Dump schon. 14 Tage aufbewahrt; mittwald sichert das Volume jede Nacht mit.
+  backup:
+    image: ghcr.io/wawisys/wawisys-db:${IMAGE_TAG:-latest}
+    entrypoint: ["/bin/sh", "/usr/local/bin/wawisys-backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: wawisys
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: "14"
+    volumes:
+      - backups:/backups
+
+volumes:
+  pgdata:
+  storage:
+  backups:

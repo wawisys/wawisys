@@ -1,0 +1,28 @@
+# Updates der Abhängigkeiten als Pull Request (ENTWICKLERREGELN.md Abschnitt 5). Gruppiert, damit
+# nicht jede Kleinigkeit einen eigenen PR bekommt; Sicherheitsupdates kommen unabhängig davon sofort.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      klein:
+        update-types: [minor, patch]
+    # Node 24 bleibt (LTS bis 2028, Len 25.11.2026): keine Major-Sprünge der Node-Typen.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: [/apps/admin, /apps/storefront, /apps/web, /docker/postgres]
+    schedule: { interval: monthly }
+    # Node 24 bleibt (siehe oben); Patch- und Minor-Images der 24er-Reihe kommen weiter.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

@@ -1,0 +1,35 @@
+# Release-Notes entstehen automatisch aus den gemergten PRs (Workflow release-drafter.yml).
+# Gruppiert nach Labels wie bei twentyhq/twenty; Tags im Format wawisys/vX.Y.Z.
+name-template: "wawisys v$RESOLVED_VERSION"
+tag-template: "wawisys/v$RESOLVED_VERSION"
+tag-prefix: "wawisys/v"
+categories:
+  - title: "Highlights"
+    label: "highlight"
+  - title: "Neue Funktionen"
+    label: "type: feature"
+  - title: "Verbesserungen & UX"
+    label: "type: improvement"
+  - title: "Fehlerbehebungen"
+    label: "type: bug"
+  - title: "Performance"
+    label: "type: performance"
+  - title: "Breaking Changes"
+    label: "breaking change"
+  - title: "Technik & Abhängigkeiten"
+    labels: ["type: technical", "type: docs", "dependencies"]
+exclude-labels:
+  - "skip-changelog"
+change-template: "- $TITLE (#$NUMBER, @$AUTHOR)"
+change-title-escapes: '\<*_&'
+no-changes-template: "- Keine Änderungen"
+version-resolver:
+  major:
+    labels: ["breaking change"]
+  minor:
+    labels: ["type: feature", "highlight"]
+  default: patch
+template: |
+  $CHANGES
+
+  **Alle Änderungen:** https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...wawisys/v$RESOLVED_VERSION
