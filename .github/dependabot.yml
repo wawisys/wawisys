@@ -26,3 +26,7 @@ updates:
     ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+      # Postgres 18 bleibt: Ein neues Major öffnet bestehende Datenbanken nicht (Cloud und
+      # Selbst-Hoster). Der Wechsel kommt als geplante Migration mit Dump/Restore oder pg_upgrade.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
