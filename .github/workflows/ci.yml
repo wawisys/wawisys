@@ -32,6 +32,14 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Wie im Dockerfile: Lizenzhinweise je App (THIRD-PARTY-NOTICES.md)
+      - name: Lizenzhinweise (Probe)
+        run: |
+          for app in admin storefront web; do
+            pnpm --filter "@wawisys/$app" licenses list --prod --json > "/tmp/$app.json"
+            node scripts/drittlizenzen.mjs "/tmp/$app-notices.txt" --pnpm "/tmp/$app.json"
+            grep -q '^\[' "/tmp/$app-notices.txt"
+          done
       - run: pnpm build
       - name: Migrationen anwenden
         run: node packages/db/dist/migrate.js

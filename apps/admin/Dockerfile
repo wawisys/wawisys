@@ -17,6 +17,14 @@ COPY --from=pruner /repo/out/full/ .
 # turbo prune übernimmt keine Root-Konfiguration außerhalb der Pakete
 COPY tsconfig.base.json ./
 RUN turbo run build --filter=@wawisys/admin
+# Lizenzhinweise aller ausgelieferten npm-Pakete (THIRD-PARTY-NOTICES.md), Texte aus der vollen Installation
+COPY scripts/drittlizenzen.mjs scripts/drittlizenzen.mjs
+COPY scripts/lizenztexte scripts/lizenztexte
+# pnpm licenses liest die Metadaten aus dem Store – derselbe Cache wie bei pnpm install
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store mkdir -p /lizenzen \
+  && if ! pnpm --filter @wawisys/admin licenses list --prod --json > /tmp/pnpm-lizenzen.json; then \
+    cat /tmp/pnpm-lizenzen.json; exit 1; fi \
+  && node scripts/drittlizenzen.mjs /lizenzen/THIRD-PARTY-NOTICES.txt --pnpm /tmp/pnpm-lizenzen.json
 # Migrationsprogramm mit eigenen Produktionsabhängigkeiten (drizzle-orm, postgres)
 RUN pnpm --filter @wawisys/db deploy --prod --legacy /migrate
 
@@ -29,6 +37,17 @@ COPY --from=builder --chown=node:node /repo/apps/admin/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/admin/.next/static ./apps/admin/.next/static
 COPY --from=builder --chown=node:node /repo/apps/admin/public ./apps/admin/public
 COPY --from=builder --chown=node:node /migrate /migrate
+# Lizenzhinweise (THIRD-PARTY-NOTICES.md im Repo): App-Pakete aus der Build-Stufe, dazu npm und
+# corepack des Basis-Images, Node.js selbst und die Alpine-Pakete
+COPY LICENSE /app/LIZENZEN/LICENSE-wawisys.txt
+COPY --from=builder /lizenzen/ /app/LIZENZEN/
+COPY --from=builder /repo/scripts/ /tmp/lizenz-skript/
+RUN node /tmp/lizenz-skript/drittlizenzen.mjs /app/LIZENZEN/node-basis.txt /usr/local/lib/node_modules \
+  && echo "Node.js $(node -v) – MIT u. a.: https://github.com/nodejs/node/blob/$(node -v)/LICENSE" \
+    >> /app/LIZENZEN/node-basis.txt \
+  && awk 'BEGIN{print "Alpine-Pakete (Name Version, Quellpaket, Lizenz) – Quellcode: https://gitlab.alpinelinux.org/alpine/aports\n"} /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^o:/{o=substr($0,3)} /^L:/{l=substr($0,3)} /^$/{if(p)print p" "v", "o", "l; p=""} END{if(p)print p" "v", "o", "l}' \
+    /lib/apk/db/installed > /app/LIZENZEN/alpine-pakete.txt \
+  && rm -rf /tmp/lizenz-skript
 # Uploads (Volume `storage`). Leere Volumes übernehmen Besitzer und Rechte des Verzeichnisses im
 # Image – so kann der Nutzer `node` schreiben.
 RUN mkdir -p /data/storage && chown node:node /data/storage
