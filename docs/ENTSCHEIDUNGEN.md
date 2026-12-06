@@ -1139,7 +1139,21 @@ antwort=…`). Gestrichene Optionen zählen im Filter nicht mehr, gelöschte Fra
      verbraucht. Vorlage `deploy/selbst-hosten/` (Compose, Caddyfile, `.env.example`), Anleitung
      `docs/SELBST-HOSTEN.md`. Die Betreiberdaten in `@wawisys/legal` bleiben die von wawisys Cloud
      (öffentlich, nur in der Cloud angezeigt). mittwald-Kennungen stehen nicht mehr im Repo, sondern
-     in `deploy/.env`. Offen: Firma selbst gehostet löschen (interne Firmen sind gesperrt), Link
-     „Quellcode“ nach AGPL § 13. Verworfen: Betreiberdaten per Umgebungsvariablen (die
+     in `deploy/.env`. Offen: Firma selbst gehostet löschen (interne Firmen sind gesperrt). Link
+     „Quellcode“ nach AGPL § 13 erledigt (Punkt 105). Verworfen: Betreiberdaten per Umgebungsvariablen (die
      Marketing-Seite wird statisch gebaut, und selbst gehostet werden sie nicht gebraucht); eigener
      Lizenzserver (widerspricht Open Source).
+
+105. **Ein Code-Repo: wawisys/wawisys; das private Repo nur noch für den Cloud-Betrieb** (06.12., Len).
+     Produktcode entsteht ab jetzt nur im öffentlichen Repo `wawisys/wawisys` (Branch, PR, CI
+     grün, Squash-Merge; Merge-Commits und Rebase sind abgeschaltet, Branches werden nach dem Merge
+     gelöscht). Das private Repo `herrlen/wawisys` hält nur noch, was nicht öffentlich gehört:
+     mittwald-Vorlage und Deploy, Kundenprojekte, Notizen. wawisys Cloud zieht dieselben Images wie
+     Selbsthoster (`ghcr.io/wawisys/wawisys-*`) mit fester Version – so läuft in der Cloud genau der
+     öffentliche Code, und AGPL § 13 ist ohne Sonderstand erfüllt. Versionen: Release in GitHub
+     veröffentlichen legt den Tag `wawisys/vX.Y.Z` an, die CI baut dazu Images mit `vX.Y.Z`
+     (zusätzlich zu `latest` und `sha-…`). Link „Quellcode“ (§ 13) unten auf „Mehr“ in der
+     Verwaltung und in jedem Shop-Fuß, Ziel `SOURCE_URL` (Standard: dieses Repo; wer verändert
+     betreibt, trägt sein eigenes ein). Regelsätze für `main` folgen beim Umschalten auf öffentlich
+     (im privaten Repo nur mit GitHub Team). Verworfen: zwei Repos mit gleichem Code parallel
+     pflegen (laufen auseinander, Cloud wäre ein nicht veröffentlichter Stand).

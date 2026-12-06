@@ -276,6 +276,17 @@ export default async function MorePage() {
             </form>
           </div>
         </Card>
+
+        <p className="text-center text-sm text-muted">
+          wawisys ist Open Source unter der AGPL-3.0.{" "}
+          <a
+            href={env.SOURCE_URL}
+            className="inline-flex min-h-11 items-center underline hover:text-brand"
+            rel="noopener"
+          >
+            Quellcode
+          </a>
+        </p>
       </div>
     </>
   );

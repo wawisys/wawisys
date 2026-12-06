@@ -8,6 +8,8 @@ wawisys gibt es auf zwei Wegen:
 - **Selbst hosten:** Ein Unternehmen mit eigener IT betreibt wawisys auf dem eigenen Server. Das
   beschreibt diese Seite. Es gilt die [AGPL-3.0](../LICENSE): Wer wawisys verändert und anderen
   übers Netz anbietet, muss den geänderten Quellcode zugänglich machen.
+  Verwaltung und Shops zeigen dafür einen Link „Quellcode“; wer verändert, setzt `SOURCE_URL` in
+  `.env` auf sein eigenes Repo.
 
 ## Was sich beim Selbsthosten ändert
 
@@ -94,7 +96,10 @@ cd wawisys && git pull
 cd deploy/selbst-hosten && docker compose pull && docker compose up -d
 ```
 
-Wer einen festen Stand will, setzt `IMAGE_TAG` auf ein Release. Vor größeren Updates ein Backup
+Wer einen festen Stand will, setzt `IMAGE_TAG` auf ein Release, z. B. `IMAGE_TAG=v0.1.0` – zu
+jedem [Release](https://github.com/wawisys/wawisys/releases) gibt es Images mit dieser Nummer.
+Für ein Update dann die Nummer erhöhen und `docker compose pull && docker compose up -d`. Ohne
+`IMAGE_TAG` läuft `latest`, also jeder neue Stand von `main`. Vor größeren Updates ein Backup
 ziehen (siehe unten) und die [Releases](https://github.com/wawisys/wawisys/releases) lesen –
 „Breaking Changes“ stehen dort oben.
 

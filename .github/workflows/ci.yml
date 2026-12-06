@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # Release veröffentlichen legt den Tag wawisys/vX.Y.Z an → Images mit Versionsnummer
+    tags: ["wawisys/v*"]
   pull_request:
 
 concurrency:
@@ -92,6 +94,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
+            type=match,pattern=wawisys/(v\d+\.\d+\.\d+.*),group=1
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
