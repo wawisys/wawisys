@@ -4,7 +4,11 @@ name: wawisys
 
 services:
   db:
-    build: docker/postgres
+    build:
+      context: docker/postgres
+      # Lizenztexte für das Image (docker/postgres/Dockerfile)
+      additional_contexts:
+        lizenztexte: scripts/lizenztexte
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
