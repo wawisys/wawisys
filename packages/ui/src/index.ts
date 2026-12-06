@@ -11,3 +11,4 @@ export {
   PermissionList,
   type AppIconTone,
 } from "./components/apps";
+export { OFFICIAL_SOURCE_URL, sourceCodeUrl } from "./source-code";

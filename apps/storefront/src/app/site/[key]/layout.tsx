@@ -26,7 +26,7 @@ import { CartButton, CartProvider } from "@/components/cart";
 import { loadCartView } from "@/lib/cart";
 import { shopMember } from "@/lib/portal";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
+import { SOURCE_CODE_URL } from "@/lib/env";
 import {
   customCssFor,
   customFontCss,
@@ -293,24 +293,28 @@ export default async function SiteLayout({ children, params }: Params & { childr
               ) : null}
             </div>
           </div>
-          {/* AGPL-3.0 § 13: Link „Quellcode“ in jedem Shop, „Shop mit wawisys“ nur mit Badge */}
-          <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
-            {front.badge ? (
-              <a
-                href="https://wawisys.com"
-                className="inline-flex min-h-11 items-center hover:text-brand"
-              >
-                Shop mit wawisys
-              </a>
-            ) : null}
-            <a
-              href={env.SOURCE_URL}
-              className="inline-flex min-h-11 items-center hover:text-brand"
-              rel="noopener"
-            >
-              Quellcode
-            </a>
-          </p>
+          {/* AGPL-3.0 § 13: Link „Quellcode“ (ausgeblendet bei leerem SOURCE_URL), „Shop mit wawisys“ nur mit Badge */}
+          {front.badge || SOURCE_CODE_URL ? (
+            <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
+              {front.badge ? (
+                <a
+                  href="https://wawisys.com"
+                  className="inline-flex min-h-11 items-center hover:text-brand"
+                >
+                  Shop mit wawisys
+                </a>
+              ) : null}
+              {SOURCE_CODE_URL ? (
+                <a
+                  href={SOURCE_CODE_URL}
+                  className="inline-flex min-h-11 items-center hover:text-brand"
+                  rel="noopener"
+                >
+                  Quellcode
+                </a>
+              ) : null}
+            </p>
+          ) : null}
         </footer>
       </CartProvider>
     </div>
