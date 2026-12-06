@@ -32,6 +32,9 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ARG GIT_SHA=dev
 ENV GIT_SHA=$GIT_SHA
+# Release-Nummer (z. B. v0.1.3) – nur bei Images eines Release-Tags, angezeigt unter „Mehr“
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /repo/apps/admin/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/admin/.next/static ./apps/admin/.next/static

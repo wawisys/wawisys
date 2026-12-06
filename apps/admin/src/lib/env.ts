@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OFFICIAL_SOURCE_URL, sourceCodeUrl } from "@wawisys/ui/source-code";
+import { OFFICIAL_SOURCE_URL, sourceCodeUrl, versionLabel } from "@wawisys/ui/source-code";
 
 /*
  * Umgebungsvariablen der Admin-App, einmal beim Start geprüft. Vorlage: .env.example im Root.
@@ -134,6 +134,9 @@ export const env = schema.parse(process.env);
 
 /** Ziel des Links „Quellcode“ oder null (ausgeblendet); GIT_SHA setzt das Dockerfile */
 export const SOURCE_CODE_URL = sourceCodeUrl(env.SOURCE_URL, process.env.GIT_SHA);
+
+/** Laufender Stand für „Mehr“, z. B. „wawisys v0.1.3 (Commit 3b9abe2)“; APP_VERSION setzt die CI bei Releases */
+export const VERSION_LABEL = versionLabel(process.env.APP_VERSION, process.env.GIT_SHA);
 
 if (env.SELF_HOSTED && !process.env.SHOP_INGRESS_IP) {
   throw new Error(

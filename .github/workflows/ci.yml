@@ -110,7 +110,10 @@ jobs:
           file: ${{ matrix.file }}
           build-contexts: ${{ matrix.contexts }}
           push: ${{ github.event_name == 'push' }}
-          build-args: GIT_SHA=${{ github.sha }}
+          # APP_VERSION nur bei einem Release-Tag (wawisys/vX.Y.Z → vX.Y.Z), angezeigt unter „Mehr“
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            APP_VERSION=${{ startsWith(github.ref, 'refs/tags/wawisys/v') && steps.meta.outputs.version || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}

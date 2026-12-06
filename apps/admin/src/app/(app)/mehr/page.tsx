@@ -30,7 +30,7 @@ import { APPS } from "@wawisys/apps";
 import { ROLES, type Permission } from "@wawisys/db";
 import { AppIcon, Button, buttonClass, Card } from "@wawisys/ui";
 import { tenantApps } from "@/lib/apps";
-import { env, SOURCE_CODE_URL } from "@/lib/env";
+import { env, SOURCE_CODE_URL, VERSION_LABEL } from "@/lib/env";
 import { isOperator } from "@/lib/operator";
 import { allowed, requireTenant } from "@/lib/session";
 import { signOut } from "../../(auth)/actions";
@@ -277,18 +277,21 @@ export default async function MorePage() {
           </div>
         </Card>
 
-        {SOURCE_CODE_URL ? (
-          <p className="text-center text-sm text-muted">
-            wawisys ist Open Source unter der AGPL-3.0.{" "}
-            <a
-              href={SOURCE_CODE_URL}
-              className="inline-flex min-h-11 items-center underline hover:text-brand"
-              rel="noopener"
-            >
-              Quellcode
-            </a>
-          </p>
-        ) : null}
+        <div className="text-center text-sm text-muted">
+          <p>{VERSION_LABEL}</p>
+          {SOURCE_CODE_URL ? (
+            <p>
+              wawisys ist Open Source unter der AGPL-3.0.{" "}
+              <a
+                href={SOURCE_CODE_URL}
+                className="inline-flex min-h-11 items-center underline hover:text-brand"
+                rel="noopener"
+              >
+                Quellcode
+              </a>
+            </p>
+          ) : null}
+        </div>
       </div>
     </>
   );

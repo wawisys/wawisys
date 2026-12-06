@@ -14,3 +14,16 @@ export function sourceCodeUrl(sourceUrl: string, gitSha?: string): string | null
   }
   return base;
 }
+
+/**
+ * Laufender Stand für „Mehr“: Release-Nummer (APP_VERSION, nur in Images eines Release-Tags) und
+ * Commit (GIT_SHA). Beides setzt das Dockerfile über Build-Argumente der CI.
+ */
+export function versionLabel(appVersion?: string, gitSha?: string): string {
+  const version = appVersion && /^v\d+\.\d+\.\d+\S*$/.test(appVersion) ? appVersion : null;
+  const commit = gitSha && /^[0-9a-f]{7,40}$/.test(gitSha) ? gitSha.slice(0, 7) : null;
+  if (version && commit) return `wawisys ${version} (Commit ${commit})`;
+  if (version) return `wawisys ${version}`;
+  if (commit) return `wawisys, Stand ${commit}`;
+  return "wawisys, lokaler Entwicklungsstand";
+}
