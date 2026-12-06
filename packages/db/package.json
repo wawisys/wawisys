@@ -86,7 +86,7 @@
     "postgres": "3.4.9"
   },
   "devDependencies": {
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "drizzle-kit": "0.31.11"
   }
 }
