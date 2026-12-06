@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://wawisys.com">
-    <img src="./.github/assets/cover.svg" alt="wawisys – Titelbild" />
+    <img src="./.github/assets/cover.png" alt="wawisys – Dashboard und Shop" />
   </a>
 </p>
 
@@ -43,40 +43,40 @@ Anleitung: [docs/SELBST-HOSTEN.md](docs/SELBST-HOSTEN.md).
 
 # Alles, was ein Shop braucht
 
-<!-- Platzhalter: je Funktion einen Screenshot unter .github/assets/ ablegen und hier austauschen -->
+<!-- Illustrationen im Stil der Oberfläche (Beispielshop „nordfaden“); echte Screenshots können sie später ersetzen -->
 
 ### Artikel und Lager
 
 Artikel mit Varianten, mehrere Lager, Mindestbestände und Inventur – am Handy wie am Rechner.
 
-<p align="center"><img src="./.github/assets/screenshot-placeholder.svg" alt="Artikel und Lager" width="800" /></p>
+<p align="center"><img src="./.github/assets/feature-artikel.png" alt="Artikel und Lager" width="800" /></p>
 
 ### Shop auf eigener Domain
 
 Mobiler Shop unter `<name>.wawisys.com` oder der eigenen Domain, mit Logo, Markenfarbe und Schrift
 des Händlers.
 
-<p align="center"><img src="./.github/assets/screenshot-placeholder.svg" alt="Shop" width="800" /></p>
+<p align="center"><img src="./.github/assets/feature-shop.png" alt="Shop" width="800" /></p>
 
 ### Bestellungen, Rechnungen und Versand
 
 Bestellungen bearbeiten, Rechnungen als PDF, Rabattcodes und Zahlungsarten.
 
-<p align="center"><img src="./.github/assets/screenshot-placeholder.svg" alt="Bestellungen" width="800" /></p>
+<p align="center"><img src="./.github/assets/feature-bestellungen.png" alt="Bestellungen" width="800" /></p>
 
 ### Abos und Bewertungen
 
 Kundenabos mit Pausieren, Überspringen und Kündigen ([docs/ABOS.md](docs/ABOS.md)) und
 Produktbewertungen mit Bitte um Bewertung nach dem Versand ([docs/BEWERTUNGEN.md](docs/BEWERTUNGEN.md)).
 
-<p align="center"><img src="./.github/assets/screenshot-placeholder.svg" alt="Abos und Bewertungen" width="800" /></p>
+<p align="center"><img src="./.github/assets/feature-abos.png" alt="Abos und Bewertungen" width="800" /></p>
 
 ### Umzug und KI
 
 Umzugs-Assistent für bestehende Shops und eine Verbindung zu Claude (MCP) unter
 `app.wawisys.com/mcp`: Bestand, Bestellungen und Berichte per Chat.
 
-<p align="center"><img src="./.github/assets/screenshot-placeholder.svg" alt="Umzug und KI" width="800" /></p>
+<p align="center"><img src="./.github/assets/feature-umzug-ki.png" alt="Umzug und KI" width="800" /></p>
 
 # Stack
 
