@@ -39,7 +39,8 @@ Am schnellsten geht es mit der gehosteten Version: Konto auf
 
 Unternehmen mit eigener IT betreiben wawisys auf dem eigenen Server: Docker Compose mit
 Verwaltung, Shops, Postgres und Caddy (HTTPS auch für Händler-Domains), ohne Tarife und Grenzen.
-Anleitung: [docs/SELBST-HOSTEN.md](docs/SELBST-HOSTEN.md).
+Anleitung: [docs/SELBST-HOSTEN.md](docs/SELBST-HOSTEN.md). Eigenes Repo, eigene Änderungen und
+Updates übernehmen – auch ohne GitHub: [docs/EIGENE-VERSION.md](docs/EIGENE-VERSION.md).
 
 # Alles, was ein Shop braucht
 
