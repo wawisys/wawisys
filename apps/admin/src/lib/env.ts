@@ -119,6 +119,11 @@ const schema = z.object({
   SELF_HOSTED: z.stringbool().default(false),
   /** Neue Firmen dürfen sich registrieren. Selbst gehostet nach dem ersten Konto auf false. */
   SIGNUP_ENABLED: z.stringbool().default(true),
+  /**
+   * Quellcode dieser Installation (AGPL-3.0 § 13): Link „Quellcode“ in Verwaltung und Shops. Wer
+   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein.
+   */
+  SOURCE_URL: z.url().default("https://github.com/wawisys/wawisys"),
   /** Ablage für Uploads (Logos, später Produktbilder) */
   STORAGE_DIR: z.string().min(1).default("../../storage"),
 });
