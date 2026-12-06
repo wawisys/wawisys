@@ -83,7 +83,7 @@
   "dependencies": {
     "@noble/ciphers": "2.4.0",
     "drizzle-orm": "0.45.4",
-    "postgres": "3.4.9"
+    "postgres": "4.2.0"
   },
   "devDependencies": {
     "better-auth": "1.7.27",
