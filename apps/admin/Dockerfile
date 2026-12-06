@@ -20,8 +20,10 @@ RUN turbo run build --filter=@wawisys/admin
 # Lizenzhinweise aller ausgelieferten npm-Pakete (THIRD-PARTY-NOTICES.md), Texte aus der vollen Installation
 COPY scripts/drittlizenzen.mjs scripts/drittlizenzen.mjs
 COPY scripts/lizenztexte scripts/lizenztexte
-RUN mkdir -p /lizenzen \
-  && pnpm --filter @wawisys/admin licenses list --prod --json > /tmp/pnpm-lizenzen.json \
+# pnpm licenses liest die Metadaten aus dem Store – derselbe Cache wie bei pnpm install
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store mkdir -p /lizenzen \
+  && if ! pnpm --filter @wawisys/admin licenses list --prod --json > /tmp/pnpm-lizenzen.json; then \
+    cat /tmp/pnpm-lizenzen.json; exit 1; fi \
   && node scripts/drittlizenzen.mjs /lizenzen/THIRD-PARTY-NOTICES.txt --pnpm /tmp/pnpm-lizenzen.json
 # Migrationsprogramm mit eigenen Produktionsabhängigkeiten (drizzle-orm, postgres)
 RUN pnpm --filter @wawisys/db deploy --prod --legacy /migrate
