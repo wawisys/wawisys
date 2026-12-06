@@ -1,5 +1,5 @@
 # Release-Notes entstehen automatisch aus den gemergten PRs (Workflow release-drafter.yml).
-# Gruppiert nach Labels wie bei twentyhq/twenty; Tags im Format wawisys/vX.Y.Z.
+# Gruppiert nach Labels; Tags im Format wawisys/vX.Y.Z.
 name-template: "wawisys v$RESOLVED_VERSION"
 tag-template: "wawisys/v$RESOLVED_VERSION"
 tag-prefix: "wawisys/v"
