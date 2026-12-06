@@ -102,6 +102,7 @@ Umzugs-Assistent für bestehende Shops und eine Verbindung zu Claude (MCP) unter
 wawisys steht unter der [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Wer
 wawisys verändert und als Dienst im Netz anbietet, muss den geänderten Quellcode den Nutzern
 zugänglich machen. Name und Logo sind nicht mitlizenziert ([Markenrichtlinie](.github/TRADEMARK.md)).
+Software Dritter und ihre Lizenzen: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 # Entwickeln
 

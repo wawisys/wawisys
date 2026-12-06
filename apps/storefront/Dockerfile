@@ -16,6 +16,12 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install
 COPY --from=pruner /repo/out/full/ .
 COPY tsconfig.base.json ./
 RUN turbo run build --filter=@wawisys/storefront
+# Lizenzhinweise aller ausgelieferten npm-Pakete (THIRD-PARTY-NOTICES.md), Texte aus der vollen Installation
+COPY scripts/drittlizenzen.mjs scripts/drittlizenzen.mjs
+COPY scripts/lizenztexte scripts/lizenztexte
+RUN mkdir -p /lizenzen \
+  && pnpm --filter @wawisys/storefront licenses list --prod --json > /tmp/pnpm-lizenzen.json \
+  && node scripts/drittlizenzen.mjs /lizenzen/THIRD-PARTY-NOTICES.txt --pnpm /tmp/pnpm-lizenzen.json
 
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -24,6 +30,17 @@ ENV GIT_SHA=$GIT_SHA
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /repo/apps/storefront/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/storefront/.next/static ./apps/storefront/.next/static
+# Lizenzhinweise (THIRD-PARTY-NOTICES.md im Repo): App-Pakete aus der Build-Stufe, dazu npm und
+# corepack des Basis-Images, Node.js selbst und die Alpine-Pakete
+COPY LICENSE /app/LIZENZEN/LICENSE-wawisys.txt
+COPY --from=builder /lizenzen/ /app/LIZENZEN/
+COPY --from=builder /repo/scripts/ /tmp/lizenz-skript/
+RUN node /tmp/lizenz-skript/drittlizenzen.mjs /app/LIZENZEN/node-basis.txt /usr/local/lib/node_modules \
+  && echo "Node.js $(node -v) – MIT u. a.: https://github.com/nodejs/node/blob/$(node -v)/LICENSE" \
+    >> /app/LIZENZEN/node-basis.txt \
+  && awk 'BEGIN{print "Alpine-Pakete (Name Version, Quellpaket, Lizenz) – Quellcode: https://gitlab.alpinelinux.org/alpine/aports\n"} /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^o:/{o=substr($0,3)} /^L:/{l=substr($0,3)} /^$/{if(p)print p" "v", "o", "l; p=""} END{if(p)print p" "v", "o", "l}' \
+    /lib/apk/db/installed > /app/LIZENZEN/alpine-pakete.txt \
+  && rm -rf /tmp/lizenz-skript
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
