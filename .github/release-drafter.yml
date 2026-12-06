@@ -3,6 +3,8 @@
 name-template: "wawisys v$RESOLVED_VERSION"
 tag-template: "wawisys/v$RESOLVED_VERSION"
 tag-prefix: "wawisys/v"
+# Vorabversionen (0.x) zählen als vorige Version, sonst schlägt der Entwurf wieder v0.1.0 vor
+include-pre-releases: true
 categories:
   - title: "Highlights"
     label: "highlight"
