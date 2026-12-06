@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OFFICIAL_SOURCE_URL, sourceCodeUrl } from "@wawisys/ui/source-code";
 
 const isProduction =
   process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build";
@@ -36,9 +37,10 @@ const schema = z.object({
   APP_URL: z.url().default("http://localhost:3100"),
   /**
    * Quellcode dieser Installation (AGPL-3.0 § 13): Link „Quellcode“ in Verwaltung und Shops. Wer
-   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein.
+   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein. Leer blendet den Link aus
+   * (wawisys Cloud, solange das Repo privat ist – die Rechteinhaberin bindet § 13 nicht).
    */
-  SOURCE_URL: z.url().default("https://github.com/wawisys/wawisys"),
+  SOURCE_URL: z.union([z.literal(""), z.url()]).default(OFFICIAL_SOURCE_URL),
   /** Nur für Tests gegen einen nachgebauten Mollie-Server */
   MOLLIE_API_URL: z.url().default("https://api.mollie.com/v2"),
   /** Mollie Connect (Punkt 44): Zugriffs-Tokens der verbundenen Händler erneuern */
@@ -48,3 +50,6 @@ const schema = z.object({
 });
 
 export const env = schema.parse(process.env);
+
+/** Ziel des Links „Quellcode“ oder null (ausgeblendet); GIT_SHA setzt das Dockerfile */
+export const SOURCE_CODE_URL = sourceCodeUrl(env.SOURCE_URL, process.env.GIT_SHA);

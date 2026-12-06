@@ -1157,3 +1157,6 @@ antwort=…`). Gestrichene Optionen zählen im Filter nicht mehr, gelöschte Fra
      betreibt, trägt sein eigenes ein). Regelsätze für `main` folgen beim Umschalten auf öffentlich
      (im privaten Repo nur mit GitHub Team). Verworfen: zwei Repos mit gleichem Code parallel
      pflegen (laufen auseinander, Cloud wäre ein nicht veröffentlichter Stand).
+     Nachtrag 06.12.: Der Link zeigt beim offiziellen Repo auf den laufenden Commit (`GIT_SHA`).
+     Leeres `SOURCE_URL` blendet ihn aus – so in wawisys Cloud, solange das Repo privat ist
+     (sonst 404 für Besucher; die Rechteinhaberin bindet § 13 nicht, Vorabeinschätzung Anwalt).
