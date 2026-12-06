@@ -86,6 +86,7 @@ jobs:
           - image: db
             context: docker/postgres
             file: docker/postgres/Dockerfile
+            contexts: lizenztexte=scripts/lizenztexte
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -107,6 +108,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
+          build-contexts: ${{ matrix.contexts }}
           push: ${{ github.event_name == 'push' }}
           build-args: GIT_SHA=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}

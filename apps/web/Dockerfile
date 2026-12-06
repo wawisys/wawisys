@@ -40,8 +40,9 @@ COPY --from=builder /repo/scripts/ /tmp/lizenz-skript/
 RUN node /tmp/lizenz-skript/drittlizenzen.mjs /app/LIZENZEN/node-basis.txt /usr/local/lib/node_modules \
   && echo "Node.js $(node -v) – MIT u. a.: https://github.com/nodejs/node/blob/$(node -v)/LICENSE" \
     >> /app/LIZENZEN/node-basis.txt \
-  && awk 'BEGIN{print "Alpine-Pakete (Name Version, Quellpaket, Lizenz) – Quellcode: https://gitlab.alpinelinux.org/alpine/aports\n"} /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^o:/{o=substr($0,3)} /^L:/{l=substr($0,3)} /^$/{if(p)print p" "v", "o", "l; p=""} END{if(p)print p" "v", "o", "l}' \
+  && awk 'BEGIN{print "Alpine-Pakete (Name Version, Quellpaket, Lizenz) – Quellcode: https://gitlab.alpinelinux.org/alpine/aports, Lizenztexte: lizenztexte/\n"} /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^o:/{o=substr($0,3)} /^L:/{l=substr($0,3)} /^$/{if(p)print p" "v", "o", "l; p=""} END{if(p)print p" "v", "o", "l}' \
     /lib/apk/db/installed > /app/LIZENZEN/alpine-pakete.txt \
+  && cp -r /tmp/lizenz-skript/lizenztexte /app/LIZENZEN/lizenztexte \
   && rm -rf /tmp/lizenz-skript
 USER node
 EXPOSE 3000

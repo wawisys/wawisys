@@ -5,10 +5,10 @@ Software Dritter mit eigenen Lizenzen. Die vollständigen Hinweise mit allen Liz
 jedem Image und werden beim Bauen aus genau dem ausgelieferten Stand erzeugt
 ([scripts/drittlizenzen.mjs](scripts/drittlizenzen.mjs)).
 
-| Image                                  | Ordner                         | Inhalt                                                                                                                                                 |
-| -------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `wawisys-admin`, `-storefront`, `-web` | `/app/LIZENZEN/`               | `THIRD-PARTY-NOTICES.txt` (npm-Pakete der App mit Lizenztexten), `node-basis.txt` (Node.js, npm, corepack), `alpine-pakete.txt`, `LICENSE-wawisys.txt` |
-| `wawisys-db`                           | `/usr/share/wawisys-lizenzen/` | `postgresql.txt`, `alpine-pakete.txt`                                                                                                                  |
+| Image                                  | Ordner                         | Inhalt                                                                                                                                                                                          |
+| -------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wawisys-admin`, `-storefront`, `-web` | `/app/LIZENZEN/`               | `THIRD-PARTY-NOTICES.txt` (npm-Pakete der App mit Lizenztexten), `node-basis.txt` (Node.js, npm, corepack), `alpine-pakete.txt`, `lizenztexte/` (GPL, LGPL, MPL, Apache), `LICENSE-wawisys.txt` |
+| `wawisys-db`                           | `/usr/share/wawisys-lizenzen/` | `postgresql.txt`, `alpine-pakete.txt`, `lizenztexte/`                                                                                                                                           |
 
 Ansehen, z. B. für den Admin:
 
