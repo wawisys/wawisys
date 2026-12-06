@@ -24,6 +24,7 @@ Better Auth (Passwort + Magic Link) · Zod · Vitest · Docker Desktop für Post
 ## Befehle
 
 - `docker compose up -d` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm dev`
+- Claude Code im Browser (kein Docker): `bash scripts/cloud-session.sh` statt `docker compose up -d`
 - Nach jeder Aufgabe: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`
 
 ## Harte Regeln
