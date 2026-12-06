@@ -117,8 +117,9 @@ ziehen (siehe unten) und die [Releases](https://github.com/wawisys/wawisys/relea
 holt Zertifikate nur für bestehende Shops und verifizierte Domains. Prüfen: DNS zeigt auf
 `SHOP_INGRESS_IP`, der Shop existiert, Port 80 und 443 sind offen. Logs: `docker compose logs caddy`.
 
-**Eigene Images bauen?** Die Dockerfiles liegen unter `apps/*/Dockerfile` und
-`docker/postgres/Dockerfile`. Eigene Registry in `WAWISYS_REGISTRY` eintragen.
+**Eigene Änderungen, eigene Images, Updates übernehmen?** Eigenes Repo (GitHub, GitLab oder nur
+lokal), Images selbst bauen und neue Versionen von wawisys einspielen:
+[EIGENE-VERSION.md](EIGENE-VERSION.md).
 
 **Mehrere Firmen auf einer Installation?** Geht – jede Firma ist per Row Level Security von den
 anderen getrennt. Weitere Firmen legt man bei offener Registrierung an.
