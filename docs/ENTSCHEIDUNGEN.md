@@ -1160,3 +1160,19 @@ antwort=…`). Gestrichene Optionen zählen im Filter nicht mehr, gelöschte Fra
      Nachtrag 06.12.: Der Link zeigt beim offiziellen Repo auf den laufenden Commit (`GIT_SHA`).
      Leeres `SOURCE_URL` blendet ihn aus – so in wawisys Cloud, solange das Repo privat ist
      (sonst 404 für Besucher; die Rechteinhaberin bindet § 13 nicht, Vorabeinschätzung Anwalt).
+
+106. **Migrationen nach Zeitstempel-Abgleich statt „nur neuere“** (06.12., Len). Drizzles
+     `migrate()` führt nur Migrationen aus, deren `when` neuer ist als das der zuletzt
+     ausgeführten; eine ältere offene Migration überspringt es still. Das trifft jeden, der zwei
+     Entwicklungsstände zusammenführt – vor allem Unternehmen, die wawisys mit eigenen Migrationen
+     weiterentwickeln und ein Update von uns hineinmergen (docs/EIGENE-VERSION.md), aber auch uns
+     bei einem lange offenen Branch. `runMigrations` (`packages/db/src/migrations.ts`) liest die
+     Migrationen weiter mit Drizzles `readMigrationFiles`, prüft aber je Migration, ob ihr `when`
+     schon in `drizzle.__drizzle_migrations.created_at` steht. Offene ältere Migrationen werden
+     nachgeholt und beim Start gemeldet („Migration … nachgeholt“), schlägt eine fehl, nennt die
+     Meldung den Grund. Alles in einer Transaktion mit Advisory-Lock. Tabelle und Inhalt bleiben
+     die von Drizzle, bestehende Datenbanken laufen ohne Umstellung weiter (geprüft: In der ganzen
+     Historie wurde kein `when` einer Migration nachträglich geändert). Verworfen: Abgleich über
+     den Hash (eine nachträglich korrigierte SQL-Datei würde erneut ausgeführt) und Abbruch statt
+     Nachholen (der Kunde käme ohne Hilfe nicht weiter; ein echter Konflikt bricht ohnehin mit
+     Fehlermeldung ab).

@@ -31,8 +31,17 @@ async function waitForDatabase(timeoutMs = 90_000): Promise<void> {
 
 try {
   await waitForDatabase();
-  await runMigrations(db);
-  console.log("Migrationen angewendet");
+  const result = await runMigrations(db);
+  for (const tag of result.late) {
+    console.warn(
+      `Migration ${tag} nachgeholt: Sie ist älter als die zuletzt ausgeführte (z. B. nach dem Zusammenführen mit eigenen Migrationen, docs/EIGENE-VERSION.md).`,
+    );
+  }
+  console.log(
+    result.applied.length > 0
+      ? `Migrationen angewendet: ${result.applied.join(", ")}`
+      : "Migrationen: alles aktuell",
+  );
   // Geheimnisse gewechselt? Solange *_PREVIOUS gesetzt ist, verschlüsselte Werte auf den aktiven
   // Schlüssel von ENCRYPTION_KEYS bringen (rekey.ts, idempotent). Ohne Wechsel: upgrade-secrets.js.
   if (process.env.PAYMENT_SECRET_PREVIOUS || process.env.AUTH_SECRET_PREVIOUS) {
