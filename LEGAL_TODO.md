@@ -45,8 +45,9 @@ Von Len am 27.10.2026 abgenommen (die Punkte unten bleiben als Nachweis stehen).
   - Lizenzhinweise in den Images (06.12.): `/app/LIZENZEN/` bzw. `/usr/share/wawisys-lizenzen/`,
     schriftliches Angebot für GPL-/LGPL-Quellcode in `THIRD-PARTY-NOTICES.md` – Wortlaut und ob
     Verweise auf Upstream (Alpine aports, sharp-libvips) genügen, prüfen lassen
-  - Vor dem Umschalten Git-Historie neu beginnen (ein Commit): `99fa7bc` hat zwei interne PDFs
-    wieder aufgenommen (am 06.12. entfernt, aber noch im Verlauf und unter dem Tag `wawisys/v0.1.0`)
+  - Interne PDFs aus der Historie: am 06.12. mit `git filter-repo` entfernt (Force-Push von `main`
+    und allen Tags; das Repo war seit 05.12. öffentlich). Offen: GitHub-Support entfernt die alten
+    Commits aus den Pull-Request-Referenzen
 
 ## Fakten prüfen
 
