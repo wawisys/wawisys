@@ -37,7 +37,8 @@ Von Len am 27.10.2026 abgenommen (die Punkte unten bleiben als Nachweis stehen).
   - AGPL-3.0-only für das ganze Repo – passt das zum geplanten Geschäftsmodell?
   - `.github/CLA.md` (Rechteeinräumung inkl. kommerzieller Zweitlizenz) – wirksam per PR-Zustimmung?
   - `.github/TRADEMARK.md`; Wortmarke „wawisys“ anmelden?
-  - AGPL § 13: Link „Quellcode“ in Verwaltung und Shops (noch nicht umgesetzt)
+  - AGPL § 13: Link „Quellcode“ in Verwaltung (unten auf „Mehr“) und in jedem Shop-Fuß, Ziel
+    `SOURCE_URL` (06.12., Punkt 105) – genügt Ort und Form? Gelten Shop-Besucher als Nutzer?
   - ☑ Vor dem Umschalten auf öffentlich: Kundennamen, Konditionen und private Adressen entfernt,
     Kundenprojekte in eigenes privates Repo, öffentliches Repo startet ohne alte Historie (05.12.)
   - Offene Sicherheitspunkte vorher erledigen: 2FA für mStudio und GitHub (SECURITY_AUDIT F-14)

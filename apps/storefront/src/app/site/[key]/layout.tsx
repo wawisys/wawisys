@@ -26,6 +26,7 @@ import { CartButton, CartProvider } from "@/components/cart";
 import { loadCartView } from "@/lib/cart";
 import { shopMember } from "@/lib/portal";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import {
   customCssFor,
   customFontCss,
@@ -292,16 +293,24 @@ export default async function SiteLayout({ children, params }: Params & { childr
               ) : null}
             </div>
           </div>
-          {front.badge ? (
-            <p className="border-t border-border py-3 text-center text-xs text-muted">
+          {/* AGPL-3.0 § 13: Link „Quellcode“ in jedem Shop, „Shop mit wawisys“ nur mit Badge */}
+          <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
+            {front.badge ? (
               <a
                 href="https://wawisys.com"
                 className="inline-flex min-h-11 items-center hover:text-brand"
               >
                 Shop mit wawisys
               </a>
-            </p>
-          ) : null}
+            ) : null}
+            <a
+              href={env.SOURCE_URL}
+              className="inline-flex min-h-11 items-center hover:text-brand"
+              rel="noopener"
+            >
+              Quellcode
+            </a>
+          </p>
         </footer>
       </CartProvider>
     </div>

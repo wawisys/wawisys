@@ -34,6 +34,11 @@ const schema = z.object({
     : z.string().regex(ENCRYPTION_KEYS_FORMAT).optional(),
   /** Admin-App: „Vorschau beenden“ führt zurück zu Shop gestalten */
   APP_URL: z.url().default("http://localhost:3100"),
+  /**
+   * Quellcode dieser Installation (AGPL-3.0 § 13): Link „Quellcode“ in Verwaltung und Shops. Wer
+   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein.
+   */
+  SOURCE_URL: z.url().default("https://github.com/wawisys/wawisys"),
   /** Nur für Tests gegen einen nachgebauten Mollie-Server */
   MOLLIE_API_URL: z.url().default("https://api.mollie.com/v2"),
   /** Mollie Connect (Punkt 44): Zugriffs-Tokens der verbundenen Händler erneuern */

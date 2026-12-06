@@ -45,6 +45,7 @@ services:
       DHL_API_KEY: ${DHL_API_KEY:-}
       DHL_API_SECRET: ${DHL_API_SECRET:-}
       BILLBEE_API_KEY: ${BILLBEE_API_KEY:-}
+      SOURCE_URL: ${SOURCE_URL:-https://github.com/wawisys/wawisys}
     volumes:
       - storage:/data/storage
     depends_on:
@@ -63,6 +64,7 @@ services:
       MOLLIE_CLIENT_ID: ${MOLLIE_CLIENT_ID:-}
       MOLLIE_CLIENT_SECRET: ${MOLLIE_CLIENT_SECRET:-}
       STORAGE_DIR: /data/storage
+      SOURCE_URL: ${SOURCE_URL:-https://github.com/wawisys/wawisys}
     volumes:
       - storage:/data/storage
     depends_on:
