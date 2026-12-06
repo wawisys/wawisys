@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OFFICIAL_SOURCE_URL, sourceCodeUrl } from "@wawisys/ui/source-code";
 
 /*
  * Umgebungsvariablen der Admin-App, einmal beim Start geprüft. Vorlage: .env.example im Root.
@@ -121,14 +122,18 @@ const schema = z.object({
   SIGNUP_ENABLED: z.stringbool().default(true),
   /**
    * Quellcode dieser Installation (AGPL-3.0 § 13): Link „Quellcode“ in Verwaltung und Shops. Wer
-   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein.
+   * wawisys verändert und betreibt, trägt hier sein eigenes Repo ein. Leer blendet den Link aus
+   * (wawisys Cloud, solange das Repo privat ist – die Rechteinhaberin bindet § 13 nicht).
    */
-  SOURCE_URL: z.url().default("https://github.com/wawisys/wawisys"),
+  SOURCE_URL: z.union([z.literal(""), z.url()]).default(OFFICIAL_SOURCE_URL),
   /** Ablage für Uploads (Logos, später Produktbilder) */
   STORAGE_DIR: z.string().min(1).default("../../storage"),
 });
 
 export const env = schema.parse(process.env);
+
+/** Ziel des Links „Quellcode“ oder null (ausgeblendet); GIT_SHA setzt das Dockerfile */
+export const SOURCE_CODE_URL = sourceCodeUrl(env.SOURCE_URL, process.env.GIT_SHA);
 
 if (env.SELF_HOSTED && !process.env.SHOP_INGRESS_IP) {
   throw new Error(
