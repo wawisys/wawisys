@@ -277,6 +277,23 @@ nur `docker compose up -d` ausführen (ohne `pull` – die Images sind schon da)
 
 ## Updates übernehmen, wenn eigener Code geändert ist
 
+### Was dabei passiert
+
+Ein Update von wawisys **überschreibt den eigenen Stand nicht.** Niemand außer dem Unternehmen
+selbst schreibt in sein Repo; es holt unsere Änderungen und führt sie mit `git merge` mit den
+eigenen zusammen. Beide bleiben erhalten:
+
+```
+wawisys:          A ── B ── C ── D             (D = neues Update)
+                        \         \
+eigener Stand:           K1 ── K2 ── M         (M = Merge: K1, K2 und C, D zusammen)
+```
+
+Die Daten auf dem Server berührt ein Code-Update ohnehin nicht – Migrationen ergänzen oder ändern
+nur das Schema.
+
+### So geht es
+
 Am Entwickler-Rechner, eigener Stand auf `main` (B, C) bzw. `kunde` (D):
 
 ```sh
@@ -284,7 +301,7 @@ git switch main && git pull                  # bei D: git switch kunde
 git fetch upstream --no-tags
 git switch -c update-wawisys
 git merge upstream/main
-# Konflikte: Dateien bereinigen, git add …, git commit
+# Konflikte lösen (siehe unten), dann:
 pnpm install && pnpm db:migrate && pnpm test && pnpm test:db
 ```
 
@@ -293,10 +310,66 @@ ausrollen. Je weniger eigene Änderungen an denselben Stellen wie bei uns liegen
 gibt es Konflikte – eigene Funktionen am besten in eigenen Dateien bzw. als
 [App](../packages/apps/) bauen.
 
-Beim Aktualisieren gilt:
+### Konflikte lösen
+
+Haben beide dieselben Zeilen geändert, hält git an und meldet einen Konflikt – nichts wird
+stillschweigend ersetzt.
+
+1. `git status` listet die betroffenen Dateien („both modified“).
+2. In jeder Datei stehen beide Fassungen zwischen `<<<<<<<`, `=======` und `>>>>>>>`. Die richtige
+   Fassung herstellen – oft beide Änderungen kombiniert – und die Markierungen löschen. VS Code
+   zeigt dafür einen Merge-Editor mit „Accept Current“, „Accept Incoming“ und „Accept Both“
+   (Current = eigener Stand, Incoming = wawisys).
+3. `git add <datei>` je gelöster Datei, zum Schluss `git commit`.
+
+Wer mittendrin abbrechen will: `git merge --abort` stellt den Stand vor dem Merge wieder her.
+
+### Was den eigenen Stand doch überschreibt – nicht tun
+
+- `git reset --hard upstream/main` oder `git push --force` mit dem Stand von wawisys
+- bei einem GitHub-Fork der Knopf **Sync fork → Discard commits**
+- ein automatischer Spiegel (z. B. GitLab „Pull mirroring“), der direkt in den eigenen
+  Hauptbranch schreibt – immer in einen eigenen Branch `upstream` spiegeln
+- auf dem Server `WAWISYS_REGISTRY` auf `ghcr.io/wawisys` stellen: Dann laufen unsere Images
+  ohne die eigenen Änderungen (der eigene Code ist nicht weg, er läuft nur nicht)
+
+### Eigene Datenbank-Migrationen
+
+Wer eigene Tabellen oder Spalten braucht, legt sie wie wir mit `pnpm db:generate` an
+(`packages/db/drizzle/`). Beim nächsten Update kommen zwei Dinge zusammen:
+
+**Reihenfolge.** Jede Migration ist in der Datenbank an ihrem Zeitstempel (`when` im Journal)
+erkannt. Bringt ein Update eine Migration mit, die älter ist als die zuletzt ausgeführte eigene,
+holt die Verwaltung sie beim Start nach und meldet das im Log („Migration … nachgeholt“). Das gilt
+seit v0.1.3; ältere Stände haben solche Migrationen still übersprungen (Entscheidung 106).
+
+**Konflikt im Journal und in den Snapshots.** Beide Seiten haben die nächste Nummer vergeben, git
+meldet Konflikte in `packages/db/drizzle/meta/`. So lösen:
+
+1. **`_journal.json`:** die Fassung von wawisys nehmen
+   (`git checkout --theirs packages/db/drizzle/meta/_journal.json`) und die eigenen Einträge
+   dahinter wieder anhängen – mit fortlaufendem `idx` und passendem `tag`, **`when` unverändert**
+   (daran erkennt die Datenbank, dass die Migration schon lief). Die eigenen `.sql`-Dateien auf
+   den neuen `tag` umbenennen.
+2. **Snapshots:** für Nummern, die beide vergeben haben, die Fassung von wawisys nehmen
+   (`git checkout --theirs …/meta/<nr>_snapshot.json`); die eigenen Snapshot-Dateien löschen.
+3. **Snapshot auf den gemeinsamen Stand bringen:** `pnpm db:generate --name nach-update`. Das
+   erzeugt eine Migration mit den eigenen Änderungen, die in der Datenbank schon stehen – deren
+   `.sql`-Datei **leeren** (die Datei bleibt, der Snapshot dazu zeigt das gemeinsame Schema).
+4. Prüfen: Ein weiteres `pnpm db:generate` meldet „No schema changes“,
+   `pnpm --filter @wawisys/db exec drizzle-kit check` meldet keinen Fehler.
+5. Mit einer Kopie der echten Datenbank testen (Dump aus dem Backup einspielen,
+   `pnpm db:migrate`), bevor es auf den Server geht.
+
+Unsere Migrationen nie ändern oder löschen – auch nicht, um einen Konflikt zu lösen. Am wenigsten
+Arbeit machen eigene Erweiterungen in **eigenen Tabellen**, die unsere Tabellen nicht verändern.
+Für neue Tabellen mit `tenant_id` gilt dieselbe Regel wie bei uns: Row-Level-Security-Policy in
+der Migration ([DATENBANK.md](DATENBANK.md)).
+
+### Beim Aktualisieren gilt
 
 - **Versionen dürfen übersprungen werden.** Die Verwaltung wendet beim Start alle offenen
-  Datenbank-Migrationen der Reihe nach an.
+  Datenbank-Migrationen an.
 - **Vorher ein Backup** ziehen ([SELBST-HOSTEN.md](SELBST-HOSTEN.md), Abschnitt Backup) und die
   Release-Notes aller übersprungenen Versionen lesen.
 - **Zurück** geht es mit dem alten `IMAGE_TAG` – solange keine Migration gelaufen ist, die das
