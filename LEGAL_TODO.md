@@ -42,6 +42,8 @@ Von Len am 27.10.2026 abgenommen (die Punkte unten bleiben als Nachweis stehen).
   - ☑ Vor dem Umschalten auf öffentlich: Kundennamen, Konditionen und private Adressen entfernt,
     Kundenprojekte in eigenes privates Repo, öffentliches Repo startet ohne alte Historie (05.12.)
   - Offene Sicherheitspunkte vorher erledigen: 2FA für mStudio und GitHub (SECURITY_AUDIT F-14)
+  - Vor dem Umschalten Git-Historie neu beginnen (ein Commit): `99fa7bc` hat zwei interne PDFs
+    wieder aufgenommen (am 06.12. entfernt, aber noch im Verlauf und unter dem Tag `wawisys/v0.1.0`)
 
 ## Fakten prüfen
 

@@ -19,3 +19,8 @@ test-results/
 playwright-report/
 # Anmeldungen der Browsertests (storageState)
 .auth/
+
+# Interne Unterlagen (Konzepte, Angebote, Tabellen) gehören ins private Betriebs-Repo, nicht hierher
+*.pdf
+*.docx
+*.xlsx
