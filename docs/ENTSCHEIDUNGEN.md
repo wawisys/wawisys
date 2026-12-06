@@ -1113,22 +1113,22 @@ antwort=…`). Gestrichene Optionen zählen im Filter nicht mehr, gelöschte Fra
      einzelne Kunden (etwa eine eigene Shopify-App auf Basis der Abo-Logik) liegen in eigenen,
      privaten Repos. Wiederverwendbare Logik, die dabei entsteht, kommt als Paket hierher.
 
-103. **wawisys wird Open Source unter AGPL-3.0, GitHub nach dem Vorbild von Twenty** (05.12., Len).
+103. **wawisys wird Open Source unter AGPL-3.0, Auftritt auf GitHub wie bei üblichen Open-Source-Projekten** (05.12., Len).
      Das Repo wird öffentlich, Lizenz `AGPL-3.0-only` (`LICENSE`, `package.json`): Wer wawisys
      verändert und als Dienst betreibt, muss den Quellcode offenlegen – das schützt das gehostete
-     Angebot vor geschlossenen Kopien. Aufbau wie `twentyhq/twenty`: README mit Logo, Titelbild,
+     Angebot vor geschlossenen Kopien. Aufbau: README mit Logo, Titelbild,
      Funktionen und Community-Links; `.github/` mit CONTRIBUTING, Verhaltenskodex, CLA,
      Markenrichtlinie, drei Issue-Vorlagen, Labels (`.github/labels.json`,
      `scripts/github-labels.sh`) und Release-Notes per release-drafter (Tags `wawisys/vX.Y.Z`).
      Logo, Titelbild und Screenshots sind Platzhalter unter `.github/assets/`. Die CLA lässt eine
      spätere kommerzielle Zweitlizenz offen. CLA und Markenrichtlinie sind Entwürfe (`LEGAL_TODO.md`).
-     Bewusst anders als Twenty: Dependabot öffnet weiter gruppierte Minor-/Patch-Updates (Punkt 101,
+     Bewusst so: Dependabot öffnet weiter gruppierte Minor-/Patch-Updates (Punkt 101,
      ENTWICKLERREGELN Abschnitt 5) statt nur Sicherheitsupdates; eine CI statt Workflows je Paket.
      Folgt: AGPL § 13 – Verwaltung und Shops brauchen einen Link „Quellcode“ auf das Repo.
      Verworfen: MIT (erlaubt geschlossene gehostete Kopien), Business Source License (nicht
      Open Source im Sinne der OSI).
 
-104. **Selbst hosten neben wawisys Cloud** (05.12., Len). Zwei Wege wie bei Twenty: Kunden buchen
+104. **Selbst hosten neben wawisys Cloud** (05.12., Len). Zwei Wege: Kunden buchen
      wawisys Cloud auf wawisys.com, oder ein Unternehmen betreibt wawisys selbst. Schalter
      `SELF_HOSTED=true` im Admin: neue Firmen mit `plan = 'internal'` (kein Tarif, keine Grenzen),
      keine AGB/AVV-Bestätigung des Cloud-Betreibers, Menüpunkte „Abo-Tarif“ und „Rechtliches“
