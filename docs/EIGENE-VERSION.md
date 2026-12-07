@@ -162,8 +162,7 @@ git push -u origin meine-aenderung
 ```
 
 Auf GitHub einen Pull Request öffnen, CI abwarten, **Squash and merge**. Nach dem Merge baut die
-CI neue Images. Regeln für den Code: [CLAUDE.md](../CLAUDE.md) und
-[ENTWICKLERREGELN.md](ENTWICKLERREGELN.md).
+CI neue Images. Regeln für den Code: [CLAUDE.md](../CLAUDE.md).
 
 ### 9. Ausrollen und Updates von wawisys übernehmen
 

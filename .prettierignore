@@ -3,4 +3,3 @@ pnpm-lock.yaml
 **/.next/**
 **/dist/**
 docs/konzept-v1.pdf
-docs/KONZEPT.md

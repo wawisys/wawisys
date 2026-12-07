@@ -4,9 +4,8 @@ Kontextdatei für Claude Code. Liegt im Repo-Root und wird in jeder Session gele
 
 ## Was ist das?
 
-Schlanke Warenwirtschaft + Multi-Tenant-Shop („wawisys“). Konzept und Roadmap: `docs/KONZEPT.md` ·
-Datenbank/RLS: `docs/DATENBANK.md` · Entscheidungen: `docs/ENTSCHEIDUNGEN.md` ·
-Wie gearbeitet wird (Ergänzung zu den harten Regeln unten): `docs/ENTWICKLERREGELN.md` ·
+Schlanke Warenwirtschaft + Multi-Tenant-Shop („wawisys“). Sprints: `docs/SPRINTPLAN.md` ·
+Datenbank/RLS: `docs/DATENBANK.md` ·
 Abos für Händler (Phase S): `docs/ABOS.md` · Bewertungen (Phase R): `docs/BEWERTUNGEN.md` ·
 Selbst hosten: `docs/SELBST-HOSTEN.md`
 
@@ -40,4 +39,4 @@ Better Auth (Passwort + Magic Link) · Zod · Vitest · Docker Desktop für Post
 6. **Mobile first:** Touch-Ziele ≥ 44 px, Bottom-Navigation auf dem Handy.
 7. **Secrets** nur per Env, nie im Code. `.env.example` aktuell halten.
 8. `drizzle-orm` nur über `@wawisys/db` importieren (eine Instanz, sonst passen die Typen nicht).
-9. Vor Abweichungen vom Stack in `docs/KONZEPT.md` nachfragen und in `docs/ENTSCHEIDUNGEN.md` festhalten.
+9. Vor Abweichungen vom Stack nachfragen und die Entscheidung im Pull Request begründen.

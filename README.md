@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://wawisys.com">Website</a> ·
-  <a href="./docs/KONZEPT.md">Dokumentation</a> ·
+  <a href="./docs">Dokumentation</a> ·
   <a href="https://github.com/wawisys/wawisys/projects">Roadmap</a> ·
   <a href="https://github.com/wawisys/wawisys/discussions">Discussions</a> ·
   <a href="https://demo.wawisys.com">Demo</a>
@@ -26,7 +26,7 @@ Kleine Händler pflegen Artikel, Lager und Bestellungen oft in mehreren Systemen
 Warenwirtschaft, einem Shop und dazu Tabellen. wawisys bringt das zusammen. Firma registrieren,
 Artikel anlegen, mobilen Shop auf eigener Domain live schalten – Bestand, Bestellungen, Abos und
 Bewertungen laufen an einer Stelle. Jede Firma ist per Row Level Security sauber von den anderen
-getrennt. Mehr dazu im [Konzept](docs/KONZEPT.md).
+getrennt.
 
 # Installation
 
@@ -175,9 +175,8 @@ apps/storefront   Next.js 16 – Shops, Auflösung per Hostname (src/proxy.ts)
 packages/db       Drizzle-Schema, Migrationen inkl. RLS, Tenant-Kontext, Seed
 packages/ui       Design-Tokens (Tailwind 4) und Basis-Komponenten im shadcn-Stil
 docker/           Init-Skript für Postgres (Rollen)
-docs/             Konzept, Datenbank, Entscheidungen
+docs/             Datenbank, Sprints, Betrieb, Selbst hosten
 ```
 
 Mandantentrennung und Rollen: [docs/DATENBANK.md](docs/DATENBANK.md).
-Abweichungen vom Startprompt: [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md).
 Sprints: [docs/SPRINTPLAN.md](docs/SPRINTPLAN.md) · Betrieb: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

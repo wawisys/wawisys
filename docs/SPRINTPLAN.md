@@ -1,6 +1,6 @@
 # wawisys – Sprintplan
 
-Grundlage: Roadmap in [KONZEPT.md](KONZEPT.md) (Phasen A–F). Jede Phase ist hier in Sprints
+Grundlage: Roadmap in Phasen A–F. Jede Phase ist hier in Sprints
 geschnitten, die jeweils mit etwas Testbarem enden. Der erste echte Shop geht nach **Phase C**
 live, Wechsel-Kunden kommen ab **Phase E**.
 

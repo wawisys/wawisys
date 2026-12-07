@@ -6,9 +6,8 @@ Danke, dass du wawisys verbessern willst! Fragen und Ideen gehören in die
 
 ## Bevor du loslegst
 
-- Lies [docs/KONZEPT.md](../docs/KONZEPT.md) (was wawisys ist) und
-  [docs/ENTWICKLERREGELN.md](../docs/ENTWICKLERREGELN.md) (wie wir arbeiten). Die harten Regeln
-  stehen in [CLAUDE.md](../CLAUDE.md) – sie gelten für Menschen und KI-Assistenten gleich.
+- Lies die [README](../README.md) (was wawisys ist). Die harten Regeln stehen in
+  [CLAUDE.md](../CLAUDE.md) – sie gelten für Menschen und KI-Assistenten gleich.
 - Größere Änderungen erst in einem Issue oder einer Discussion abstimmen. Neue Abhängigkeiten und
   Abweichungen vom Stack nur nach Rückfrage.
 - Issues mit dem Label `good first issue` eignen sich für den Einstieg. Wer zuerst einen passenden
