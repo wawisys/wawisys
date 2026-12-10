@@ -1,0 +1,316 @@
+import {
+  accordionSection,
+  blocksOf,
+  imageTextSection,
+  logosSection,
+  promoSection,
+  settingsOf,
+  stepsSection,
+  testimonialsSection,
+  wordRotatorSection,
+} from "@wawisys/db/sections";
+import { parseContent, type Inline } from "@wawisys/db/content";
+import { ContentBody } from "@/components/content-body";
+import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
+import { JsonLd } from "@/components/json-ld";
+import { Picture } from "@/components/picture";
+import { WordRotator } from "@/components/word-rotator";
+import { shopHref } from "./data";
+import type { Renderer } from "./types";
+
+/*
+ * Abschnitte der ersten Liste aus SEITEN-BAUKASTEN.md (Phase W, W4). Die genaue Optik folgt mit Figma;
+ * Abstände, Ecken, Schriften und Farben kommen schon jetzt aus dem Theme.
+ */
+
+const href = (base: string, link: string) => (link ? shopHref(base, link) : null);
+
+export const renderPromo: Renderer<"promo"> = async (section, { base, priority }) => {
+  const s = settingsOf(promoSection, section);
+  if (!s.title.trim() && !s.text.trim() && !s.image) return null;
+  return (
+    <section
+      data-wws="aktionsbanner"
+      className="shop-card grid overflow-hidden rounded-card md:grid-cols-2"
+      style={surface(s.background, "brand")}
+    >
+      <div
+        className={`flex flex-col justify-center gap-4 p-6 md:p-10 ${s.imageSide === "links" ? "md:order-2" : ""}`}
+      >
+        <Badge text={s.badge} inverted />
+        {s.title ? (
+          <h2 className="font-display text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
+            {s.title}
+          </h2>
+        ) : null}
+        {s.text ? <p className="max-w-md text-lg opacity-90">{s.text}</p> : null}
+        <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+      </div>
+      {s.image ? (
+        <div className="aspect-[4/3] md:aspect-auto">
+          <Picture
+            image={s.image}
+            alt=""
+            sizes="(min-width: 768px) 576px, 100vw"
+            priority={priority}
+            className="size-full object-cover"
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+export const renderImageText: Renderer<"image-text"> = async (section, { base, priority }) => {
+  const s = settingsOf(imageTextSection, section);
+  if (!s.title.trim() && !s.text.trim() && !s.image) return null;
+  return (
+    <section data-wws="bild-text" className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
+      {s.image ? (
+        <div
+          className={`shop-card overflow-hidden rounded-card ${s.imageSide === "rechts" ? "md:order-2" : ""}`}
+        >
+          <Picture
+            image={s.image}
+            alt=""
+            sizes="(min-width: 768px) 576px, 100vw"
+            priority={priority}
+            className="h-auto w-full object-cover"
+          />
+        </div>
+      ) : null}
+      <div className="space-y-4">
+        {s.title ? <SectionTitle>{s.title}</SectionTitle> : null}
+        {s.text ? (
+          <div className="text-lg text-text/90">
+            <ContentBody source={s.text} base={base} />
+          </div>
+        ) : null}
+        <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+      </div>
+    </section>
+  );
+};
+
+/** Antwort als reiner Text für FAQPage (ohne Formatierung) */
+function plainText(source: string): string {
+  const inline = (parts: Inline[]) => parts.map((p) => p.text).join("");
+  return parseContent(source)
+    .map((block) => {
+      if (block.type === "h2" || block.type === "h3") return block.text;
+      if (block.type === "p") return block.lines.map(inline).join(" ");
+      if (block.type === "ul" || block.type === "ol") return block.items.map(inline).join(" ");
+      return "";
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+export const renderAccordion: Renderer<"accordion"> = async (section, { base }) => {
+  const s = settingsOf(accordionSection, section);
+  const items = blocksOf(accordionSection, section, "item").filter((b) =>
+    b.settings.question.trim(),
+  );
+  if (items.length === 0) return null;
+  return (
+    <section data-wws="akkordeon" className="mx-auto max-w-3xl space-y-4">
+      {s.title ? <SectionTitle center>{s.title}</SectionTitle> : null}
+      <div className="divide-y divide-border rounded-card border border-border bg-surface">
+        {items.map((item, i) => (
+          <details key={item.id} open={s.firstOpen && i === 0} className="group">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 font-medium [&::-webkit-details-marker]:hidden">
+              {item.settings.question}
+              <span
+                aria-hidden
+                className="text-xl leading-none text-muted transition-transform group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            {item.settings.answer.trim() ? (
+              <div className="px-5 pb-5 text-text/90">
+                <ContentBody source={item.settings.answer} base={base} />
+              </div>
+            ) : null}
+          </details>
+        ))}
+      </div>
+      {s.faq ? (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: items
+              .filter((item) => item.settings.answer.trim())
+              .map((item) => ({
+                "@type": "Question",
+                name: item.settings.question,
+                acceptedAnswer: { "@type": "Answer", text: plainText(item.settings.answer) },
+              })),
+          }}
+        />
+      ) : null}
+    </section>
+  );
+};
+
+export const renderSteps: Renderer<"steps"> = async (section, { priority }) => {
+  const s = settingsOf(stepsSection, section);
+  const steps = blocksOf(stepsSection, section, "step").filter(
+    (b) => b.settings.title.trim() || b.settings.text.trim(),
+  );
+  if (steps.length === 0) return null;
+  return (
+    <section data-wws="schritte" className="space-y-6">
+      {s.title ? <SectionTitle center>{s.title}</SectionTitle> : null}
+      <ol className="grid gap-6 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+        {steps.map((step, i) => (
+          <li key={step.id} className="flex flex-col items-center gap-3 text-center">
+            {step.settings.image ? (
+              <div className="shop-card size-28 overflow-hidden rounded-full">
+                <Picture
+                  image={step.settings.image}
+                  alt=""
+                  sizes="112px"
+                  priority={priority && i < 3}
+                  className="size-full object-cover"
+                />
+              </div>
+            ) : (
+              <span
+                aria-hidden
+                className="grid size-14 place-items-center rounded-full bg-brand font-display text-2xl font-semibold text-brand-contrast"
+              >
+                {i + 1}
+              </span>
+            )}
+            <h3 className="font-display text-lg font-semibold">
+              <span className="sr-only">Schritt {i + 1}: </span>
+              {step.settings.title}
+            </h3>
+            {step.settings.text ? (
+              <p className="max-w-xs text-muted">{step.settings.text}</p>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
+
+export const renderLogos: Renderer<"logos"> = async (section, { base }) => {
+  const s = settingsOf(logosSection, section);
+  const logos = blocksOf(logosSection, section, "logo").filter(
+    (b) => b.settings.image || b.settings.name.trim(),
+  );
+  if (logos.length === 0) return null;
+  const tone = s.muted ? "opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0" : "";
+  return (
+    <section data-wws="logos" className="space-y-4">
+      {s.title ? (
+        <p className="text-center text-sm font-medium uppercase tracking-widest text-muted">
+          {s.title}
+        </p>
+      ) : null}
+      <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
+        {logos.map((logo) => {
+          const content = logo.settings.image ? (
+            <Picture
+              image={logo.settings.image}
+              alt={logo.settings.name}
+              sizes="160px"
+              className={`h-10 w-auto max-w-40 object-contain ${tone}`}
+            />
+          ) : (
+            <span className={`font-display text-xl font-semibold ${tone}`}>
+              {logo.settings.name}
+            </span>
+          );
+          const target = href(base, logo.settings.link);
+          return (
+            <li key={logo.id}>
+              {target ? (
+                <a
+                  href={target}
+                  className="flex min-h-11 items-center"
+                  {...(target.startsWith("http")
+                    ? { rel: "noopener noreferrer", target: "_blank" }
+                    : {})}
+                >
+                  {content}
+                </a>
+              ) : (
+                content
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+};
+
+export const renderTestimonials: Renderer<"testimonials"> = async (section) => {
+  const s = settingsOf(testimonialsSection, section);
+  const quotes = blocksOf(testimonialsSection, section, "quote").filter((b) =>
+    b.settings.text.trim(),
+  );
+  if (quotes.length === 0) return null;
+  return (
+    <section data-wws="kundenstimmen" className="space-y-6">
+      {s.title ? <SectionTitle center>{s.title}</SectionTitle> : null}
+      <ul className="snap-gallery -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+        {quotes.map((q) => (
+          <li
+            key={q.id}
+            className="shop-card flex w-[80%] shrink-0 flex-col gap-4 rounded-card border border-border bg-surface p-6 md:w-auto"
+          >
+            <blockquote className="flex-1 text-lg">„{q.settings.text}“</blockquote>
+            {q.settings.name ? (
+              <figcaption className="flex items-center gap-3">
+                {q.settings.image ? (
+                  <Picture
+                    image={q.settings.image}
+                    alt=""
+                    sizes="48px"
+                    className="size-12 rounded-full object-cover"
+                  />
+                ) : null}
+                <span>
+                  <span className="block font-semibold">{q.settings.name}</span>
+                  {q.settings.detail ? (
+                    <span className="block text-sm text-muted">{q.settings.detail}</span>
+                  ) : null}
+                </span>
+              </figcaption>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {s.note ? <p className="text-center text-sm text-muted">{s.note}</p> : null}
+    </section>
+  );
+};
+
+export const renderWordRotator: Renderer<"word-rotator"> = async (section, { base }) => {
+  const s = settingsOf(wordRotatorSection, section);
+  const words = blocksOf(wordRotatorSection, section, "word")
+    .map((b) => b.settings.text.trim())
+    .filter(Boolean);
+  if (words.length === 0 && !s.before.trim()) return null;
+  return (
+    <section data-wws="wort-wechsler" className="flex flex-col items-center gap-6 py-6 text-center">
+      <p className="font-display text-4xl font-semibold leading-tight tracking-tight md:text-6xl">
+        {s.before}{" "}
+        {words.length > 0 ? (
+          <>
+            <span className="sr-only">{words.join(", ")}</span>
+            <WordRotator words={words} />
+          </>
+        ) : null}{" "}
+        {s.after}
+      </p>
+      <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+    </section>
+  );
+};

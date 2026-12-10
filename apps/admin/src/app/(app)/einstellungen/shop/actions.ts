@@ -12,15 +12,16 @@ import {
   publishDraft,
   restoreVersion,
   saveDraft,
+  themeImages,
   withTenant,
   type ShopTheme,
 } from "@wawisys/db";
-import { ImageError, removeImage, storeImage } from "@wawisys/media";
+import { removeImage } from "@wawisys/media";
 import type { FormState } from "../../../(auth)/actions";
 import { db } from "@/lib/db";
 import { FontError, removeFont, storeFont } from "@/lib/custom-font";
 import { importDesign, ImportError } from "@/lib/design-import-run";
-import { dropIfUnused, previewUrl, themeImageDir } from "@/lib/design";
+import { dropIfUnused, previewUrl } from "@/lib/design";
 import { limitsOf } from "@/lib/plan";
 import { requirePermission } from "@/lib/session";
 import { STORAGE_ROOT } from "@/lib/storage";
@@ -35,12 +36,7 @@ const PATH = "/einstellungen/shop";
 
 function formInput(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? "");
-  let sections: unknown;
-  try {
-    sections = JSON.parse(text("sections"));
-  } catch {
-    sections = undefined;
-  }
+  // Abschnitte, Banner, Vorteile und Textblock stehen im Seiten-Editor (seiten/, Phase W)
   return {
     brandColor: text("brandColor"),
     surfaceColor: text("surfaceColor"),
@@ -49,12 +45,6 @@ function formInput(form: FormData) {
     productLayout: text("productLayout"),
     radius: text("radius"),
     spacing: text("spacing"),
-    sections,
-    heroTitle: text("heroTitle"),
-    heroText: text("heroText"),
-    heroCta: text("heroCta"),
-    usps: [text("usp1"), text("usp2"), text("usp3")],
-    textBlock: { title: text("textTitle"), text: text("textBody") },
     // Theme v3 nur, wenn das Formular den Bereich zeigt (Tarif Shop und Team)
     ...(form.get("adv") === "1" ? { advanced: advancedInput(form) } : {}),
   };
@@ -163,35 +153,15 @@ export async function saveDraftAction(_prev: FormState, form: FormData): Promise
     return { fieldErrors, error: "Bitte die markierten Felder prüfen.", values };
   }
 
-  let heroImage: ShopTheme["heroImage"] = base.heroImage;
-  const upload = form.get("heroImage");
-  if (upload instanceof File && upload.size > 0) {
-    try {
-      heroImage = await storeImage(
-        STORAGE_ROOT,
-        themeImageDir(tenant.tenantId),
-        Buffer.from(await upload.arrayBuffer()),
-      );
-    } catch (error) {
-      if (error instanceof ImageError) return { fieldErrors: { heroImage: error.message }, values };
-      throw error;
-    }
-  } else if (form.get("removeHeroImage") === "on") {
-    heroImage = null;
-  }
-
   try {
     await withTenant(db, tenant.tenantId, (tx) =>
-      saveDraft(
-        tx,
-        design.shopId,
-        { ...applied.theme, heroImage },
-        { by: session.user.name, expected: draftStamp(form) },
-      ),
+      saveDraft(tx, design.shopId, applied.theme, {
+        by: session.user.name,
+        expected: draftStamp(form),
+      }),
     );
   } catch (error) {
     if (!(error instanceof DesignError)) throw error;
-    if (heroImage && heroImage !== base.heroImage) await removeImage(STORAGE_ROOT, heroImage);
     if (newFont) await removeFont(newFont.path);
     // Ohne revalidatePath: Das Formular behält den alten Stand und meldet beim nächsten Klick
     // wieder den Konflikt, bis die Person die Seite neu geladen hat
@@ -205,8 +175,6 @@ export async function saveDraftAction(_prev: FormState, form: FormData): Promise
     for (const problem of error.problems) fieldErrors[formField(problem.field)] ??= problem.message;
     return { fieldErrors, error: error.message, values };
   }
-  // Ein im Entwurf ersetztes Bild darf erst weg, wenn kein Design es mehr nutzt
-  await dropIfUnused(tenant.tenantId, design.shopId, base.heroImage);
   revalidatePath(PATH);
   return { notice: "Als Entwurf gespeichert – der Shop zeigt weiter das veröffentlichte Design." };
 }
@@ -241,7 +209,10 @@ export async function discardDraftAction(): Promise<void> {
   const design = await withTenant(db, tenant.tenantId, (tx) => getDesign(tx));
   if (design?.draft) {
     await withTenant(db, tenant.tenantId, (tx) => discardDraft(tx, design.shopId));
-    await dropIfUnused(tenant.tenantId, design.shopId, design.draft.heroImage);
+    // Bilder des Entwurfs (Banner und Vorlagen) nur, wenn kein anderes Design sie nutzt
+    for (const image of themeImages(design.draft)) {
+      await dropIfUnused(tenant.tenantId, design.shopId, image);
+    }
   }
   revalidatePath(PATH);
   redirect(`${PATH}?hinweis=verworfen`);

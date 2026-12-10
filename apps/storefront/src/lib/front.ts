@@ -24,6 +24,7 @@ import {
   CUSTOM_FONT,
   DEFAULT_ADVANCED,
   effectiveTheme,
+  homeSections,
   HEADING_WEIGHTS,
   TILE_ASPECTS,
   TRACKINGS,
@@ -32,6 +33,7 @@ import {
   type FontName,
 } from "@wawisys/db";
 import { db } from "./db";
+import { EDITOR_HEADER } from "./editor";
 import { getShop } from "./shop";
 
 /** Cookie der Entwurfs-Vorschau (Phase G) – je Shop, weil lokal alle Shops unter localhost liegen */
@@ -44,7 +46,9 @@ export const previewCookie = (shopId: string) => `wws_vorschau_${shopId.slice(0,
 export const getFront = cache(async (key: string) => {
   const shop = await getShop(key);
   if (!shop) return null;
-  const previewToken = (await cookies()).get(previewCookie(shop.shopId))?.value;
+  // Editor-Modus (Phase W): Token als Parameter (Proxy → Header), sonst das Cookie der Vorschau
+  const editorToken = (await headers()).get(EDITOR_HEADER);
+  const previewToken = editorToken ?? (await cookies()).get(previewCookie(shop.shopId))?.value;
   const data = await withTenant(db, shop.tenantId, async (tx) => {
     const front = await getShopFront(tx, shop.shopId);
     const [tenant] = await tx
@@ -74,6 +78,8 @@ export const getFront = cache(async (key: string) => {
     company: data.front.company,
     theme,
     preview: data.draft !== null,
+    /** Im Seiten-Editor des Admins eingebettet (gültiges Token als Parameter) */
+    editor: editorToken !== null && data.draft !== null,
     smallBusiness: data.smallBusiness,
     zones: data.zones,
     legal: data.legal,
@@ -134,10 +140,12 @@ export async function primaryRedirect(front: Front, key: string): Promise<string
  */
 export async function headerOverlay(front: Front): Promise<boolean> {
   const { theme } = front;
-  if (!theme.advanced.header.transparent || !theme.heroImage) return false;
+  if (!theme.advanced.header.transparent) return false;
   if (theme.homeLayout === "ruhig") return false;
-  const first = theme.sections.find((s) => s.visible);
-  if (first?.id !== "hero") return false;
+  // Über einem Laufband (Kopfbereich, Phase W) läge die Kopfzeile sonst darauf
+  if (theme.templates.header.some((s) => s.visible)) return false;
+  const first = homeSections(theme).find((s) => s.visible);
+  if (first?.type !== "hero" || !first.settings.image) return false;
   return ((await headers()).get("x-shop-path") ?? "/").split("?")[0] === "/";
 }
 

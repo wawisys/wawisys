@@ -32,6 +32,7 @@ const INSTRUCTIONS =
   "content_dryrun/content_import für Seiten und Blog). " +
   "Stornos und Erstattungen gehen nur im Admin. " +
   "Shop gestalten: wawisys_design_read, wawisys_design_images, wawisys_design_draft (nur Entwurf), " +
+  "wawisys_page_draft (Seiten aus Abschnitten, Landingpages; nur Entwurf), " +
   `wawisys_design_preview; erst den Leitfaden ${DESIGN_GUIDE_URI} lesen. Veröffentlichen ` +
   "kann nur die Person im Admin. Antworte in der Sprache der Person.";
 

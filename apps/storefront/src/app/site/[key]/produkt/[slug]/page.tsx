@@ -23,6 +23,7 @@ import { memberSession } from "@/lib/portal";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
+import { SectionList } from "@/sections/section-list";
 import { ProductView, type ProductBox } from "./product-view";
 
 type Props = {
@@ -189,100 +190,109 @@ export default async function ProductPage({ params, searchParams }: Props) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 md:pb-0">
-      <nav aria-label="Brotkrümel" className="mb-4 text-sm text-muted">
-        <Link href={base || "/"} className="hover:text-brand">
-          Start
-        </Link>
-        {product.categoryName ? (
-          <>
-            {" / "}
-            <Link href={`${base}/kategorie/${product.categorySlug}`} className="hover:text-brand">
-              {product.categoryName}
-            </Link>
-          </>
+    <>
+      <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 md:pb-0">
+        <nav aria-label="Brotkrümel" className="mb-4 text-sm text-muted">
+          <Link href={base || "/"} className="hover:text-brand">
+            Start
+          </Link>
+          {product.categoryName ? (
+            <>
+              {" / "}
+              <Link href={`${base}/kategorie/${product.categorySlug}`} className="hover:text-brand">
+                {product.categoryName}
+              </Link>
+            </>
+          ) : null}
+        </nav>
+        {member && !product.subscriptionOnly && !box ? (
+          <p className="mb-4 rounded-card bg-surface-2 p-3 text-sm">
+            Als Mitglied zahlst du beim Einzelkauf {member.percent} % weniger – der Rabatt steht im
+            Warenkorb.
+          </p>
         ) : null}
-      </nav>
-      {member && !product.subscriptionOnly && !box ? (
-        <p className="mb-4 rounded-card bg-surface-2 p-3 text-sm">
-          Als Mitglied zahlst du beim Einzelkauf {member.percent} % weniger – der Rabatt steht im
-          Warenkorb.
-        </p>
-      ) : null}
-      {product.variants[0] ? (
-        // Artikel angesehen (K3) – geht nur mit Einwilligung an die Dienste
-        <CommerceEvent
-          event={{
-            name: "view_item",
-            currency: "EUR",
-            items: [
-              {
-                id: product.variants[0].sku,
-                name: product.title,
-                price: product.variants[0].priceGross,
-                quantity: 1,
-              },
-            ],
-          }}
-        />
-      ) : null}
-      <ProductView
-        title={product.title}
-        options={product.options}
-        variants={product.variants.map((v) => ({
-          id: v.id,
-          sku: v.sku,
-          optionValues: v.optionValues,
-          priceGross: v.priceGross,
-          stock: v.stock,
-        }))}
-        images={product.images}
-        taxNote={taxNote}
-        layout={front.theme.productLayout}
-        plans={plans.map(({ plan, variantIds }) => ({
-          id: plan.id,
-          label: planLabel(plan),
-          variantIds,
-          terms: planTerms(plan),
-        }))}
-        // „Nur im Abo“ gilt nur, solange es ein Abo gibt – sonst wäre der Artikel unverkäuflich
-        // Boxen gibt es nur im Abo
-        subscriptionOnly={(product.subscriptionOnly || Boolean(box)) && plans.length > 0}
-        box={box}
-        base={base}
-        rating={reviews ? reviews.summary : null}
-      />
-      {product.description ? (
-        <section
-          className={`mt-12 max-w-2xl space-y-3 ${front.theme.productLayout === "galerie" ? "mx-auto" : ""}`}
-        >
-          <h2 className="font-display text-xl font-semibold">Beschreibung</h2>
-          <div className="whitespace-pre-line leading-relaxed text-text/90">
-            {product.description}
-          </div>
-        </section>
-      ) : null}
-      {reviews ? (
-        <ReviewSection
-          data={reviews}
-          path={`${base}/produkt/${product.slug}`}
-          productId={product.id}
-          productTitle={product.title}
-          variantLabels={variantLabels}
+        {product.variants[0] ? (
+          // Artikel angesehen (K3) – geht nur mit Einwilligung an die Dienste
+          <CommerceEvent
+            event={{
+              name: "view_item",
+              currency: "EUR",
+              items: [
+                {
+                  id: product.variants[0].sku,
+                  name: product.title,
+                  price: product.variants[0].priceGross,
+                  quantity: 1,
+                },
+              ],
+            }}
+          />
+        ) : null}
+        <ProductView
+          title={product.title}
+          options={product.options}
+          variants={product.variants.map((v) => ({
+            id: v.id,
+            sku: v.sku,
+            optionValues: v.optionValues,
+            priceGross: v.priceGross,
+            stock: v.stock,
+          }))}
+          images={product.images}
+          taxNote={taxNote}
+          layout={front.theme.productLayout}
+          plans={plans.map(({ plan, variantIds }) => ({
+            id: plan.id,
+            label: planLabel(plan),
+            variantIds,
+            terms: planTerms(plan),
+          }))}
+          // „Nur im Abo“ gilt nur, solange es ein Abo gibt – sonst wäre der Artikel unverkäuflich
+          // Boxen gibt es nur im Abo
+          subscriptionOnly={(product.subscriptionOnly || Boolean(box)) && plans.length > 0}
+          box={box}
           base={base}
-          shopName={front.shop.name}
+          rating={reviews ? reviews.summary : null}
         />
-      ) : null}
-      <JsonLd data={jsonLd} />
-      <JsonLd
-        data={breadcrumbs([
-          { name: front.shop.name, url: `${origin}/` },
-          ...(product.categoryName
-            ? [{ name: product.categoryName, url: `${origin}/kategorie/${product.categorySlug}` }]
-            : []),
-          { name: product.title, url: `${origin}/produkt/${product.slug}` },
-        ])}
+        {product.description ? (
+          <section
+            className={`mt-12 max-w-2xl space-y-3 ${front.theme.productLayout === "galerie" ? "mx-auto" : ""}`}
+          >
+            <h2 className="font-display text-xl font-semibold">Beschreibung</h2>
+            <div className="whitespace-pre-line leading-relaxed text-text/90">
+              {product.description}
+            </div>
+          </section>
+        ) : null}
+        {reviews ? (
+          <ReviewSection
+            data={reviews}
+            path={`${base}/produkt/${product.slug}`}
+            productId={product.id}
+            productTitle={product.title}
+            variantLabels={variantLabels}
+            base={base}
+            shopName={front.shop.name}
+          />
+        ) : null}
+        <JsonLd data={jsonLd} />
+        <JsonLd
+          data={breadcrumbs([
+            { name: front.shop.name, url: `${origin}/` },
+            ...(product.categoryName
+              ? [{ name: product.categoryName, url: `${origin}/kategorie/${product.categorySlug}` }]
+              : []),
+            { name: product.title, url: `${origin}/produkt/${product.slug}` },
+          ])}
+        />
+      </div>
+      {/* Abschnitte unter jeder Produktseite (Phase W), z. B. Empfehlungen */}
+      <SectionList
+        sections={front.theme.templates.product}
+        front={front}
+        base={base}
+        member={Boolean(member)}
       />
-    </div>
+    </>
   );
 }

@@ -1,0 +1,39 @@
+/*
+ * Alle Abschnitte, die es gibt. Neuer Abschnitt: Beschreibung anlegen, hier eintragen und in der
+ * Storefront einen Renderer ergänzen (RENDERERS ist über SectionType vollständig typisiert –
+ * fehlt einer, schlägt der Typcheck fehl).
+ */
+
+import { categoriesSection, heroSection, latestSection, textSection, uspsSection } from "./core.js";
+import { announcementSection } from "./announcement.js";
+import { boxTilesSection, productGridSection, showcaseSection } from "./products.js";
+import {
+  accordionSection,
+  imageTextSection,
+  logosSection,
+  promoSection,
+  stepsSection,
+  testimonialsSection,
+  wordRotatorSection,
+} from "./content.js";
+
+export const SECTION_TYPES = {
+  hero: heroSection,
+  usps: uspsSection,
+  categories: categoriesSection,
+  latest: latestSection,
+  text: textSection,
+  "product-grid": productGridSection,
+  announcement: announcementSection,
+  "box-tiles": boxTilesSection,
+  "product-showcase": showcaseSection,
+  promo: promoSection,
+  "word-rotator": wordRotatorSection,
+  "image-text": imageTextSection,
+  accordion: accordionSection,
+  steps: stepsSection,
+  logos: logosSection,
+  testimonials: testimonialsSection,
+} as const;
+
+export type SectionType = keyof typeof SECTION_TYPES;

@@ -23,7 +23,10 @@ import {
 } from "@wawisys/db";
 import type { MenuLink } from "@wawisys/db/menu";
 import { CartButton, CartProvider } from "@/components/cart";
+import { EditorBridge } from "@/components/editor-bridge";
+import { SectionList } from "@/sections/section-list";
 import { loadCartView } from "@/lib/cart";
+import { adminOrigin } from "@/lib/editor";
 import { shopMember } from "@/lib/portal";
 import { db } from "@/lib/db";
 import { SOURCE_CODE_URL } from "@/lib/env";
@@ -58,7 +61,8 @@ export default async function SiteLayout({ children, params }: Params & { childr
   const { key } = await params;
   const front = await getFront(key);
   if (!front) notFound();
-  const target = await primaryRedirect(front, key);
+  // Im Seiten-Editor bleibt der Rahmen auf der Adresse, die der Admin geladen hat
+  const target = front.editor ? null : await primaryRedirect(front, key);
   if (target) permanentRedirect(target);
   const base = await shopBase();
   // Mitglied (S8): sieht auch die Kategorien „nur für Mitglieder“ und bekommt seinen Rabatt
@@ -130,7 +134,8 @@ export default async function SiteLayout({ children, params }: Params & { childr
     >
       {pageCss ? <style>{pageCss}</style> : null}
       <CartProvider cart={cart} base={base} taxNote={taxNote}>
-        {front.preview ? (
+        {front.editor ? <EditorBridge adminOrigin={adminOrigin() ?? ""} /> : null}
+        {front.preview && !front.editor ? (
           <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
             <span>Vorschau des Entwurfs – Besucher sehen weiter das veröffentlichte Design.</span>
             <a
@@ -146,6 +151,13 @@ export default async function SiteLayout({ children, params }: Params & { childr
             Vorschau – dieser Shop ist noch nicht geöffnet. Bestellungen sind nur Testbestellungen.
           </p>
         ) : null}
+        {/* Kopfbereich (Phase W): Abschnitte über der Kopfzeile, auf allen Seiten */}
+        <SectionList
+          sections={front.theme.templates.header}
+          front={front}
+          base={base}
+          member={Boolean(member)}
+        />
         <header
           data-wws="kopfzeile"
           className={
@@ -242,6 +254,13 @@ export default async function SiteLayout({ children, params }: Params & { childr
         </header>
 
         <main className="flex-1">{children}</main>
+        {/* Fußbereich (Phase W): Abschnitte über der Fußzeile, auf allen Seiten */}
+        <SectionList
+          sections={front.theme.templates.footer}
+          front={front}
+          base={base}
+          member={Boolean(member)}
+        />
 
         <footer className="shop-footer mt-16 border-t border-border bg-surface-2">
           <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm sm:grid-cols-2">

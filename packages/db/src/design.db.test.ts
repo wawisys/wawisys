@@ -17,6 +17,7 @@ import {
   publishDraft,
   restoreVersion,
   saveDraft,
+  themeImageInUse,
 } from "./queries/design.js";
 import { createTenant } from "./queries/tenants.js";
 import { productImages, products, themeVersions, user } from "./schema/index.js";
@@ -206,6 +207,35 @@ describe("Shop-Design mit Entwurf", () => {
     expect(fromProducts[0]?.image.basePath).toMatch(/\/eins$/);
     expect(fromProducts[0]?.label).toContain("Leinenkleid");
     await withTenant(app, tenant, (tx) => discardDraft(tx, shopId));
+  });
+
+  it("Bilder in Vorlagen (Phase W) gelten als genutzt und werden nicht gelöscht", async () => {
+    const { shopId } = await design(tenant);
+    const image = (name: string) => ({
+      basePath: `tenants/${tenant}/theme/${name}`,
+      widths: [640],
+      width: 1600,
+      height: 600,
+    });
+    const page = (name: string) => ({
+      ...DEFAULT_THEME.templates,
+      home: [
+        { id: "b", type: "hero", visible: true, settings: { image: image(name) }, blocks: [] },
+      ],
+    });
+    await withTenant(app, tenant, async (tx) => {
+      await saveDraft(tx, shopId, theme({ templates: page("vorlage1") as ShopTheme["templates"] }));
+      expect(await themeImageInUse(tx, shopId, image("vorlage1").basePath)).toBe(true);
+      await publishDraft(tx, { tenantId: tenant, shopId, userId });
+      // Neues Bild im Entwurf: das alte steckt weiter in der Version, bleibt also
+      await saveDraft(tx, shopId, theme({ templates: page("vorlage2") as ShopTheme["templates"] }));
+      const { unusedImages } = await publishDraft(tx, { tenantId: tenant, shopId, userId });
+      expect(unusedImages).toEqual([]);
+      const images = await designImages(tx, shopId);
+      expect(images.map((i) => i.id)).toEqual(
+        expect.arrayContaining(["banner-vorlage1", "banner-vorlage2"]),
+      );
+    });
   });
 
   it("Verlauf: wer wann was geändert hat, Claude erkennbar", async () => {

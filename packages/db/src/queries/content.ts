@@ -149,11 +149,15 @@ export async function getPublishedContent(
   tx: Tx,
   kind: ContentKind,
   slug: string,
+  /** Auch Entwürfe – nur für den Seiten-Editor (Phase W), der eine neue Landingpage zeigt */
+  drafts = false,
 ): Promise<ContentPage | null> {
   const [row] = await tx
     .select()
     .from(contentPages)
-    .where(and(published(kind), eq(contentPages.slug, slug)));
+    .where(
+      and(drafts ? eq(contentPages.kind, kind) : published(kind), eq(contentPages.slug, slug)),
+    );
   return row ?? null;
 }
 

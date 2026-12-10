@@ -677,6 +677,68 @@ Schritt 1 ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 85) · Schritt 2 ☑ (01.11., Pun
 Nicht geplant (Len, 01.11.): KI-Funktionen (Zusammenfassung, Antwortvorschläge, Übersetzung), Video-Bewertungen, SMS, Import von Amazon/AliExpress/Etsy, Medaillen und
 Netzwerk-Siegel, Instagram-UGC, TikTok-Shop, Fremddienste wie Klaviyo.
 
+## Phase W – Seiten-Baukasten (Section-Editor) (Len, 08.12.; [SEITEN-BAUKASTEN.md](SEITEN-BAUKASTEN.md))
+
+Shops aus frei anordenbaren Abschnitten mit Blöcken, Editor mit Live-Vorschau, Landingpages.
+Abschnitte sind geprüfter Code aus einer Registry und stehen allen Händlern zur Verfügung; das
+Design kommt als Seitenlayout aus Figma (ENTSCHEIDUNGEN 108). Entwurf, Vorschau, Versionen aus
+Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
+
+### Sprint W1 – Registry, Seitenmodell, Darstellung (2 Tage)
+
+- ☑ Registry `@wawisys/db/sections`: `defineSection`, Feldtypen (text, textarea, richtext, image, product, products, category, link, select, range, toggle, color) mit Prüfung und Standardwerten
+- ☑ Seitenmodell `theme.templates.home` (Abschnitte mit Blöcken), Grenzen `TEMPLATE_LIMITS`, `resolveTemplate` wie `resolveTheme` (unbekannt fällt weg, fehlend → Standard)
+- ☑ Übergang: ohne `templates.home` wird die Startseite aus den alten Feldern abgeleitet – bestehende Shops unverändert
+- ☑ Die 5 Abschnitte (Banner, Vorteile, Kategorien, Neuheiten, Textblock) in der Registry; Storefront rendert über `SectionList` und `RENDERERS`, `data-section` an jedem Abschnitt
+- ☑ Tests: Prüfung aller Feldtypen, Vorlagen und Grenzen, Übergang alt → neu (`sections.test.ts`); Registry ↔ Renderer prüft der Typcheck (`RENDERERS` über `SectionType`)
+  **Done:** ☑ lokal: Demo-Shop ohne Vorlage unverändert (Banner, Neuheiten); mit gespeicherter Vorlage Textblock oben, Banner zweimal (eines mit eigenem Knopf-Ziel), Neuheiten mit eigener Überschrift.
+
+### Sprint W2 – Editor (3–4 Tage)
+
+- ☑ Seite „Shop gestalten → Seiten gestalten“ (`/einstellungen/shop/seiten`): Baum, Formular aus der Registry, Vorschau im `iframe` mit `postMessage`, Abschnitt in der Vorschau anklicken (markiert ihn im Baum, Baum markiert ihn in der Vorschau)
+- ☑ Editor-Modus der Storefront: Vorschau-Token als Parameter `wws_editor` (kein Drittanbieter-Cookie im iframe), nur gültiges Token zeigt den Entwurf, einbetten nur der Admin (`frame-ancestors`, sonst `X-Frame-Options: SAMEORIGIN`), Links und Formulare im Rahmen ohne Wirkung; Öffnen legt bei Bedarf einen Entwurf an
+- ☑ Hinzufügen (Auswahl mit Gruppen), Ziehen (Rechner) und Pfeile, Duplizieren, Ausblenden, Löschen; Blöcke ebenso
+- ☑ Rückgängig/Wiederholen (Knöpfe und Strg/Cmd+Z, 50 Schritte), automatisches Speichern in den Entwurf mit Konfliktprüfung, Desktop/Handy-Umschalter, Veröffentlichen aus dem Editor
+- ☑ Bildfeld: vorhandene Bilder (Designs, Artikel – werden kopiert) oder Upload; gespeichert werden nur Bilder aus dem Theme-Ordner der Firma. Bilder in Vorlagen zählen beim Aufräumen als genutzt (`themeImages`)
+- ☑ Alte Felder (Abschnitte, Banner-Texte und -Bild, Vorteile, Textblock) aus „Shop gestalten“ entfernt, dort ein Verweis auf den Editor
+- ☐ Bekannt: Hochgeladene, dann wieder entfernte Bilder bleiben im Speicher, bis eine Medienverwaltung aufräumt (W3)
+  **Done:** ☐ (Abnahme im Browser) Im Demo-Shop Banner duplizieren, Textblock nach oben ziehen, Vorschau zeigt es sofort; Veröffentlichen → live; Rolle Versand sieht die Seite nicht. Lokal geprüft ohne Browser: Seite rendert, Shop zeigt den Entwurf nur mit gültigem Token, falsches Token und gefälschter Header zeigen live, `X-Frame-Options` nur ohne Editor-Parameter.
+
+### Sprint W3 – Auswahlfelder, Gruppen, Seitentypen, Landingpages (2–3 Tage)
+
+- ☑ Felder Kategorie (Auswahl), Artikel und Artikel-Liste mit Suche (`pickProducts`, sortierbar), Link mit Vorschlägen (Startseite, Kategorien, Seiten, Blog, Artikel per Suche); Bild aus Medien mit Upload seit W2
+- ☑ Textblock im Format der Inhaltsseiten (Absätze, Listen, fett, Links; kein HTML), bis 5000 Zeichen
+- ☑ Neuer Abschnitt „Artikel-Auswahl“: neueste, aus einer Kategorie oder eigene Auswahl in fester Reihenfolge (`listStorefrontProducts` mit `ids`), Link „Alle ansehen“
+- ☑ Landingpages: Vorlage je Inhaltsseite in `theme.templates.pages` (ohne Migration, siehe ENTSCHEIDUNGEN 108), Seitenwahl im Editor, „Landingpage anlegen“ (Inhaltsseite als Entwurf + Banner + Textblock), Textseite umwandeln (Text wird erster Textblock) und zurück; im Editor-Modus auch unveröffentlichte Seiten
+- ☑ Kopf- und Fußbereich als Gruppen über Kopf- bzw. Fußzeile auf allen Seiten; Kopf- und Fußzeile selbst bleiben fest (Pflichtlinks, Warenkorb). Orte je Abschnitt (`places`: Seite, Kopf-, Fußbereich), geprüft beim Speichern und Lesen
+- ☑ Vorlagen „Produktseiten“ (unter dem Artikel) und „Kategorieseiten“ (unter der Liste), Vorschau mit einem Beispielartikel bzw. der ersten Kategorie
+- ☑ Neuer Abschnitt „Laufband“ (stehend oder laufend, steht bei „weniger Bewegung“ still, Schrift passend zum Hintergrund, Anker `laufband`); transparente Kopfzeile aus, sobald der Kopfbereich etwas zeigt
+- ☐ Medienverwaltung: hochgeladene, nicht mehr genutzte Bilder aufräumen
+  **Done:** ☑ lokal: Landingpage „Adventskalender“ mit Banner und Textblock angelegt – als Entwurf 404, im Editor sichtbar, nach Veröffentlichen von Seite und Design live. ☐ im Menü (Menü-Editor, Phase N) und Abnahme im Browser.
+
+### Sprint W4 – Abschnitte aus einem Shop-Layout (6–8 Tage)
+
+- ☑ Abschnitte nach der ersten Liste (SEITEN-BAUKASTEN.md): Banner mit Badge,
+  Logo-Leiste, Aktionsbanner, Akkordeon/FAQ, Schritte, Boxen-Kacheln, Artikel-Auswahl als Slider,
+  Produkt-Showcase, Bild mit Text, Wort-Wechsler, Kundenstimmen – je Registry, Renderer, Anker in
+  `CSS_ANCHORS`, Tests (09.12.)
+- ☐ Newsletter: erst mit einer Newsletter-Anmeldung (Double-Opt-in), eigene Funktion
+- ☐ Figma-Seitenlayout zerlegen, Optik der Abschnitte anpassen, fehlende Tokens über den G5-Import
+- ☐ 360/1280 px ohne Überlauf im Browser geprüft
+- ☐ Startseite des Vorbild-Shops im Editor nachgebaut
+  **Done:** Startseite des Vorbild-Shops im Editor gebaut, Lighthouse mobil ≥ 95, Barrierefreiheit 100; derselbe Abschnitt in einem anderen Shop mit dessen Farben.
+
+### Sprint W5 – Claude, Doku, Weitergabe (1–2 Tage)
+
+- ☑ `wawisys_design_read` kennt Registry, Seiten und Kategorien; neues Werkzeug
+  `wawisys_page_draft` (Vorlagen und neue Landingpages im Entwurf); Leitfaden ergänzt;
+  `wawisys_design_draft` sagt, wenn alte Startseiten-Felder nicht mehr wirken (09.12.)
+- ☑ Hilfe im Admin („Seiten gestalten“), Anleitung „Neuen Abschnitt bauen“ in SEITEN-BAUKASTEN.md
+- ☐ Pull Request an `wawisys/wawisys` (Text liegt bereit, braucht Zugriff aufs Repo)
+  **Done:** Claude baut über MCP eine Landingpage im Entwurf, der Inhaber veröffentlicht im Admin.
+  Lokal geprüft am 09.12. (Landingpage mit Banner, Boxen, FAQ über den MCP-Endpunkt; im Editor
+  sichtbar, live erst nach Veröffentlichen).
+
 ## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
 
 ### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)
@@ -710,4 +772,4 @@ Schritt 1 (01.11., ENTSCHEIDUNGEN.md Punkt 80): ein Code je Bestellung, zusätzl
 
 ### Danach
 
-DATEV-Export, E-Rechnung (ZUGFeRD/XRechnung), Section-Editor, Marktplätze.
+DATEV-Export, E-Rechnung (ZUGFeRD/XRechnung), Marktplätze. (Section-Editor → Phase W.)

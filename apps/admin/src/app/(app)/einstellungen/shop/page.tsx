@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ExternalLink } from "lucide-react";
 import { getDesign, withTenant } from "@wawisys/db";
-import { pickWidth } from "@wawisys/media/srcset";
 import { Alert, buttonClass } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
@@ -56,9 +55,6 @@ export default async function ShopDesignPage({
   const theme = design.draft ?? design.live;
   // Stand des Entwurfs, den diese Seite zeigt – Speichern und Veröffentlichen prüfen dagegen
   const stamp = design.draftUpdatedAt?.toISOString() ?? "";
-  const hero = theme.heroImage
-    ? `/media/${theme.heroImage.basePath}-${pickWidth(theme.heroImage, 960)}.webp`
-    : null;
   return (
     <>
       <PageHeader title="Shop gestalten">
@@ -75,14 +71,14 @@ export default async function ShopDesignPage({
       <div className="space-y-6">
         {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
         <p className="-mt-2 text-sm text-muted">
-          Ein Template für alle Shops – du wählst Farben, Schrift, Aufbau und Texte. Logo und
-          Firmenangaben im Fuß kommen aus dem Firmenprofil.
+          Farben, Schrift und Form gelten für den ganzen Shop; Abschnitte, Texte und Bilder
+          gestaltest du unter „Seiten gestalten“. Logo und Firmenangaben im Fuß kommen aus dem
+          Firmenprofil.
         </p>
         <DesignStatus design={design} stamp={stamp} />
         {limits.design ? <ImportCard /> : null}
         <ThemeForm
           theme={theme}
-          heroPreview={hero}
           stamp={stamp}
           designAllowed={limits.design}
           planHint={

@@ -30,7 +30,8 @@ const OPENAI: ServiceHosts = {
 
 const EMPTY: ServiceHosts = { script: [], connect: [], img: [], frame: [] };
 
-export function buildCsp(extra: ServiceHosts = EMPTY): string {
+/** frameAncestor: zusätzlich erlaubter Einbetter (nur der Admin im Editor-Modus, Phase W) */
+export function buildCsp(extra: ServiceHosts = EMPTY, frameAncestor: string | null = null): string {
   const list = (hosts: string[]) => (hosts.length > 0 ? ` ${[...new Set(hosts)].join(" ")}` : "");
   return [
     "default-src 'self'",
@@ -43,7 +44,7 @@ export function buildCsp(extra: ServiceHosts = EMPTY): string {
     `frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com${list(extra.frame)}`,
     "object-src 'none'",
     "base-uri 'self'",
-    "frame-ancestors 'self'",
+    `frame-ancestors 'self'${frameAncestor ? ` ${frameAncestor}` : ""}`,
   ].join("; ");
 }
 
@@ -84,17 +85,22 @@ const MAX_ENTRIES = 5_000;
 const cache = new Map<string, { csp: string; until: number }>();
 
 /** CSP für den Shop zum Schlüssel des Proxys – bei Fehlern die strenge Policy ohne fremde Hosts */
-export async function shopCsp(key: string, now = Date.now()): Promise<string> {
-  const hit = cache.get(key);
+export async function shopCsp(
+  key: string,
+  frameAncestor: string | null = null,
+  now = Date.now(),
+): Promise<string> {
+  const cacheKey = `${key} ${frameAncestor ?? ""}`;
+  const hit = cache.get(cacheKey);
   if (hit && hit.until > now) return hit.csp;
   let csp: string;
   try {
-    csp = buildCsp(await trackingHosts(key));
+    csp = buildCsp(await trackingHosts(key), frameAncestor);
   } catch (error) {
     console.error("[csp] Dienste nicht lesbar:", error instanceof Error ? error.message : error);
-    return buildCsp();
+    return buildCsp(EMPTY, frameAncestor);
   }
   if (cache.size >= MAX_ENTRIES) cache.clear();
-  cache.set(key, { csp, until: now + TTL_MS });
+  cache.set(cacheKey, { csp, until: now + TTL_MS });
   return csp;
 }

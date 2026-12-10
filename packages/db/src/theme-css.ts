@@ -31,6 +31,18 @@ export const CSS_ANCHORS = {
   "produktkachel-titel": "Name in einer Artikelkachel",
   "produkt-titel": "Artikelname auf der Produktseite",
   "kaufen-knopf": "„In den Warenkorb“ auf der Produktseite",
+  laufband: "Laufband (Abschnitt, Phase W)",
+  badge: "Badge in Banner und Kacheln",
+  aktionsbanner: "Aktionsbanner",
+  "bild-text": "Bild mit Text",
+  akkordeon: "Akkordeon / FAQ",
+  schritte: "Schritte",
+  logos: "Logo-Leiste",
+  kundenstimmen: "Kundenstimmen",
+  "wort-wechsler": "Wort-Wechsler",
+  boxen: "Boxen-Kacheln",
+  showcase: "Produkt-Showcase",
+  "produkt-slider": "Artikel-Auswahl als Slider",
 } as const;
 export type CssAnchor = keyof typeof CSS_ANCHORS;
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import {
   FONT_PAIRS,
   HOME_LAYOUTS,
@@ -11,24 +13,20 @@ import {
   themeProblems,
   type ShopTheme,
 } from "@wawisys/db/theme";
-import { Alert, Button, Card, Field } from "@wawisys/ui";
+import { Alert, Button, buttonClass, Card, Field } from "@wawisys/ui";
 import type { FormState } from "../../../(auth)/actions";
 import { saveDraftAction } from "./actions";
 import { AdvancedFields } from "./advanced-fields";
-import { ContentFields } from "./content-fields";
 import { OptionGroup } from "./option-group";
-import { SectionsEditor } from "./sections-editor";
 
 /** Shop gestalten: alle Felder des Designs, gespeichert wird immer in den Entwurf */
 export function ThemeForm({
   theme,
-  heroPreview,
   stamp,
   designAllowed,
   planHint,
 }: {
   theme: ShopTheme;
-  heroPreview: string | null;
   /** Stand des Entwurfs beim Laden (leer = keiner), siehe saveDraftAction */
   stamp: string;
   /** Erweiterte Gestaltung (Theme v3) – nur in den Tarifen Shop und Team */
@@ -117,7 +115,17 @@ export function ThemeForm({
             detail: l.description,
           }))}
         />
-        <SectionsEditor initial={theme.sections} />
+        {/* Abschnitte, Texte und Bilder der Seiten: im Seiten-Editor (Phase W) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border p-4">
+          <p className="text-sm">
+            Abschnitte, Texte und Bilder der Startseite gestaltest du im Seiten-Editor – mit
+            Vorschau.
+          </p>
+          <Link href="/einstellungen/shop/seiten" className={buttonClass("secondary")}>
+            Seiten gestalten
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </div>
       </Card>
 
       <Card className="space-y-5">
@@ -151,8 +159,6 @@ export function ThemeForm({
       </Card>
 
       {designAllowed ? <AdvancedFields advanced={theme.advanced} errors={errors} /> : planHint}
-
-      <ContentFields theme={theme} heroPreview={heroPreview} errors={errors} v={v} />
 
       <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
         <Button type="submit" disabled={pending} className="w-full shadow-sm sm:w-auto">

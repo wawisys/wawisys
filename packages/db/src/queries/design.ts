@@ -4,6 +4,7 @@ import type { Tx } from "../client.js";
 import { productImages, products, shops, themeVersions, user } from "../schema/index.js";
 import {
   resolveTheme,
+  themeImages,
   themeDiff,
   themeProblems,
   type ShopTheme,
@@ -289,15 +290,14 @@ export async function publishDraft(
     .from(themeVersions)
     .where(eq(themeVersions.shopId, shop.id));
   const used = new Set(
-    [theme, ...remaining.map((r) => resolveTheme(r.theme))]
-      .map((t) => t.heroImage?.basePath)
-      .filter((p): p is string => !!p),
+    [theme, ...remaining.map((r) => resolveTheme(r.theme))].flatMap((t) =>
+      themeImages(t).map((i) => i.basePath),
+    ),
   );
   const before = [resolveTheme(shop.themeSettings), ...dropped.map((d) => resolveTheme(d.theme))];
   const unused = new Map<string, HeroImage>();
-  for (const t of before) {
-    if (t.heroImage && !used.has(t.heroImage.basePath))
-      unused.set(t.heroImage.basePath, t.heroImage);
+  for (const image of before.flatMap(themeImages)) {
+    if (!used.has(image.basePath)) unused.set(image.basePath, image);
   }
   const unusedImages = [...unused.values()];
   return { theme, unusedImages };
@@ -394,7 +394,7 @@ export async function themeImageInUse(tx: Tx, shopId: string, basePath: string):
     .where(eq(themeVersions.shopId, shopId));
   return [shop?.live, shop?.draft, ...versions.map((v) => v.theme)]
     .filter(Boolean)
-    .some((t) => resolveTheme(t).heroImage?.basePath === basePath);
+    .some((t) => themeImages(resolveTheme(t)).some((i) => i.basePath === basePath));
 }
 
 export interface DesignImage {
@@ -426,10 +426,11 @@ export async function designImages(tx: Tx, shopId: string, limit = 60): Promise<
     ...versions.map((v): [unknown, string] => [v.theme, "Bannerbild einer früheren Version"]),
   ];
   for (const [raw, label] of sources) {
-    const image = raw ? resolveTheme(raw).heroImage : null;
-    if (!image || seen.has(image.basePath)) continue;
-    seen.add(image.basePath);
-    result.push({ id: `banner-${image.basePath.split("/").at(-1)}`, label, image });
+    for (const image of raw ? themeImages(resolveTheme(raw)) : []) {
+      if (seen.has(image.basePath)) continue;
+      seen.add(image.basePath);
+      result.push({ id: `banner-${image.basePath.split("/").at(-1)}`, label, image });
+    }
   }
   const rows = await tx
     .selectDistinctOn([productImages.productId], {

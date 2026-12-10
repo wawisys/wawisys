@@ -462,21 +462,43 @@ const SHOP: HelpSection = {
     {
       title: "Shop gestalten",
       // Korrigiert: Das Logo kommt aus dem Firmenprofil, hier nur seine Darstellung
-      text: "Farben, Schriften, Aufbau, Banner und Abschnitte der Startseite; Logo und Firmenangaben kommen aus dem Firmenprofil. Erst Entwurf mit Vorschau-Link, dann veröffentlichen; frühere Versionen lassen sich zurückholen.",
+      text: "Farben, Schriften und Aufbau des ganzen Shops; Logo und Firmenangaben kommen aus dem Firmenprofil. Erst Entwurf mit Vorschau-Link, dann veröffentlichen; frühere Versionen lassen sich zurückholen.",
       steps: [
-        "Unter Einstellungen → „Shop gestalten“ „Farben“, „Aufbau“, „Schrift und Form“, „Banner“ und die „Abschnitte der Startseite“ einstellen.",
+        "Unter Einstellungen → „Shop gestalten“ „Farben“, „Aufbau“ und „Schrift und Form“ einstellen.",
         "„Als Entwurf speichern“ tippen – der Shop bleibt noch unverändert.",
         "„Vorschau öffnen“ tippen und den Entwurf im Shop ansehen.",
         "Passt alles, „Veröffentlichen“ tippen, sonst „Verwerfen“.",
         "Unter „Frühere Versionen“ holt „In den Entwurf laden“ einen alten Stand zurück.",
       ],
       tips: [
+        "Startseite, Landingpages, Banner und Abschnitte baust du unter „Seiten gestalten“; veröffentlicht wird alles gemeinsam hier.",
         "Der Vorschau-Link gilt 24 Stunden und zeigt den Entwurf nur dir.",
         "Mehr Gestaltung – eigene Farben für Text, Kopf- und Fußzeile, eigene Schrift, Knopf- und Kartenstil, Banner-Höhe, Zusatz-CSS – und „Entwurf aus Figma oder Claude übernehmen“ gibt es ab dem Tarif Shop.",
         "Claude ändert nur den Entwurf; veröffentlicht wird hier.",
       ],
       href: "/einstellungen/shop",
-      keywords: "design theme farbe schrift logo banner vorschau entwurf version css figma",
+      keywords: "design theme farbe schrift logo vorschau entwurf version css figma",
+    },
+    {
+      title: "Seiten gestalten",
+      text: "Startseite, Landingpages, Kopf- und Fußbereich sowie die Bereiche unter Produkt- und Kategorieseiten aus Abschnitten bauen – Banner, Boxen-Kacheln, Artikel-Auswahl, FAQ, Kundenstimmen und mehr – mit Live-Vorschau.",
+      steps: [
+        "Unter Einstellungen → „Shop gestalten“ „Seiten gestalten“ tippen.",
+        "Oben die Seite wählen, z. B. „Startseite“ – oder „Landingpage anlegen“ für eine neue Seite.",
+        "„Abschnitt hinzufügen“ tippen und einen Abschnitt wählen; mit den Pfeilen oder durch Ziehen verschieben.",
+        "Einen Abschnitt oder Block antippen und rechts Texte, Bilder, Artikel und Farben einstellen – die Vorschau zeigt es sofort.",
+        "Alles wird automatisch als Entwurf gespeichert; „Veröffentlichen“ bringt es in den Shop.",
+      ],
+      tips: [
+        "Eine neue Landingpage ist erst online, wenn du auch die Seite unter „Content“ veröffentlichst.",
+        "Eine bestehende Textseite lässt sich mit „Mit Abschnitten gestalten“ umbauen – und wieder zurück.",
+        "Rückgängig und Wiederholen gehen auch mit Strg/Cmd+Z und Strg/Cmd+Umschalt+Z.",
+        "Kundenstimmen nur mit echten Zitaten und einem Hinweis, woher sie stammen.",
+        "Claude kann Seiten im Entwurf bauen („Bau mir eine Landingpage für den Adventskalender“); veröffentlichen kannst nur du.",
+      ],
+      href: "/einstellungen/shop/seiten",
+      keywords:
+        "seiten editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage",
     },
     {
       title: "Content",

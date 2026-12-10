@@ -7,7 +7,8 @@ import { MembersOnly } from "@/components/members-only";
 import { db } from "@/lib/db";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
-import { memberSession } from "@/lib/portal";
+import { memberSession, shopMember } from "@/lib/portal";
+import { SectionList } from "@/sections/section-list";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -69,6 +70,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         title={data.category.name}
         categoryId={data.category.id}
         params={await searchParams}
+      />
+      {/* Abschnitte unter jeder Kategorieseite (Phase W) */}
+      <SectionList
+        sections={data.front.theme.templates.category}
+        front={data.front}
+        base={base}
+        member={Boolean(await shopMember(data.front))}
       />
       <JsonLd
         data={breadcrumbs([

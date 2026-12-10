@@ -159,3 +159,36 @@
   --color-brand: white;
   --color-border: rgb(255 255 255 / 0.5);
 }
+
+/* Seiten-Editor (Phase W): Abschnitte beim Überfahren und den gewählten markieren */
+[data-editor] [data-section] {
+  cursor: pointer;
+  outline-offset: -2px;
+}
+[data-editor] [data-section]:hover {
+  outline: 2px dashed var(--color-focus);
+}
+[data-editor] [data-section][data-editor-active] {
+  outline: 2px solid var(--color-focus);
+}
+
+/* Laufband (Phase W): zwei gleiche Listen nebeneinander, um eine Breite verschoben */
+.shop-marquee {
+  animation: shop-marquee 30s linear infinite;
+}
+.shop-marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes shop-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-marquee {
+    animation: none;
+  }
+  .shop-marquee > [aria-hidden] {
+    display: none;
+  }
+}

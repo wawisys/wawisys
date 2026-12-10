@@ -17,6 +17,13 @@ describe("CSP je Shop (K1)", () => {
     );
   });
 
+  it("Einbetten nur durch sich selbst, im Editor-Modus zusätzlich durch den Admin", () => {
+    expect(buildCsp()).toMatch(/frame-ancestors 'self'$/);
+    expect(buildCsp(undefined, "https://app.wawisys.com")).toMatch(
+      /frame-ancestors 'self' https:\/\/app\.wawisys\.com$/,
+    );
+  });
+
   it("öffnet genau die Hosts der eingetragenen Dienste", () => {
     const csp = buildCsp(
       serviceHosts(

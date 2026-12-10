@@ -332,3 +332,40 @@ export async function findOrCreateCategory(
   if (existing) return existing.id;
   return (await createCategory(tx, tenantId, name)).id;
 }
+
+export interface ProductPick {
+  id: string;
+  title: string;
+  slug: string;
+  active: boolean;
+}
+
+/**
+ * Artikel für Auswahlfelder im Seiten-Editor (Phase W): Suche im Titel oder bestimmte IDs
+ * (für die Namen bereits gewählter Artikel, in deren Reihenfolge).
+ */
+export async function pickProducts(
+  tx: Tx,
+  query: { q?: string; ids?: string[]; limit?: number },
+): Promise<ProductPick[]> {
+  const columns = {
+    id: products.id,
+    title: products.title,
+    slug: products.slug,
+    active: products.active,
+  };
+  if (query.ids) {
+    if (query.ids.length === 0) return [];
+    const rows = await tx.select(columns).from(products).where(inArray(products.id, query.ids));
+    const position = new Map(query.ids.map((id, i) => [id, i]));
+    return rows.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
+  }
+  const q = query.q?.trim() ?? "";
+  const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return tx
+    .select(columns)
+    .from(products)
+    .where(q ? ilike(products.title, pattern) : undefined)
+    .orderBy(desc(products.active), asc(products.title))
+    .limit(query.limit ?? 20);
+}

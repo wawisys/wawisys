@@ -20,6 +20,10 @@
       "types": "./dist/theme.d.ts",
       "default": "./dist/theme.js"
     },
+    "./sections": {
+      "types": "./dist/sections/index.d.ts",
+      "default": "./dist/sections/index.js"
+    },
     "./theme-css": {
       "types": "./dist/theme-css.d.ts",
       "default": "./dist/theme-css.js"

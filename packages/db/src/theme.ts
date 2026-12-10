@@ -5,7 +5,10 @@
  * Punkt 37). Ohne Abhängigkeiten, läuft im Admin-Formular (Browser), in Server-Aktionen und in
  * der Storefront.
  */
+import { legacyHome } from "./sections/legacy.js";
+import { resolveTemplate, templateImages, type SectionInstance } from "./sections/template.js";
 import { sanitizeCustomCss } from "./theme-css.js";
+import { THEME_LIMITS } from "./theme-limits.js";
 
 /** Schriftpaare: Überschrift + Text. Die Storefront lädt alle per next/font, der Browser nur die genutzten. */
 export const FONT_PAIRS = {
@@ -222,6 +225,21 @@ export interface ShopTheme {
   textBlock: { title: string; text: string };
   /** Theme v3, nur in Shop und Team (Sprint G4) */
   advanced: AdvancedTheme;
+  /**
+   * Vorlagen aus Abschnitten (Phase W). home null = aus den Feldern oben abgeleitet (Übergang,
+   * homeSections); einmal gespeichert gilt nur noch die Vorlage.
+   */
+  templates: {
+    home: SectionInstance[] | null;
+    /** Landingpages (W3): Vorlage je Inhaltsseite (Schlüssel = ID der Seite) */
+    pages: Record<string, SectionInstance[]>;
+    /** Unter jeder Produktseite bzw. Kategorieseite (W3) */
+    product: SectionInstance[];
+    category: SectionInstance[];
+    /** Gruppen auf allen Seiten: über der Kopfzeile, über der Fußzeile (W3) */
+    header: SectionInstance[];
+    footer: SectionInstance[];
+  };
 }
 
 export const DEFAULT_SECTIONS: ShopTheme["sections"] = [
@@ -248,18 +266,11 @@ export const DEFAULT_THEME: ShopTheme = {
   usps: [],
   textBlock: { title: "", text: "" },
   advanced: DEFAULT_ADVANCED,
+  templates: { home: null, pages: {}, product: [], category: [], header: [], footer: [] },
 };
 
-/** Grenzen der Texte – Admin-Formular, Claude und resolveTheme nutzen dieselben */
-export const THEME_LIMITS = {
-  heroTitle: 80,
-  heroText: 200,
-  heroCta: 30,
-  usp: 40,
-  usps: 3,
-  textTitle: 60,
-  textBody: 600,
-} as const;
+/** Grenzen der Texte: theme-limits.ts */
+export { THEME_LIMITS };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -325,7 +336,60 @@ export function resolveTheme(raw: unknown): ShopTheme {
       text: str(text.text, "", THEME_LIMITS.textBody),
     },
     advanced: resolveAdvanced(t.advanced),
+    templates: resolveTemplates(t.templates),
   };
+}
+
+/** Höchstzahl Landingpages mit eigener Vorlage */
+export const MAX_PAGE_TEMPLATES = 30;
+const PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function resolveTemplates(raw: unknown): ShopTheme["templates"] {
+  const t = (raw && typeof raw === "object" ? raw : {}) as Partial<
+    Record<keyof ShopTheme["templates"], unknown>
+  >;
+  return {
+    home: resolveTemplate(t.home),
+    pages: resolvePageTemplates(t.pages),
+    product: resolveTemplate(t.product) ?? [],
+    category: resolveTemplate(t.category) ?? [],
+    header: resolveTemplate(t.header, "header") ?? [],
+    footer: resolveTemplate(t.footer, "footer") ?? [],
+  };
+}
+
+function resolvePageTemplates(raw: unknown): ShopTheme["templates"]["pages"] {
+  const out: ShopTheme["templates"]["pages"] = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw)) {
+    if (Object.keys(out).length >= MAX_PAGE_TEMPLATES) break;
+    const sections = PAGE_ID.test(id) ? resolveTemplate(value) : null;
+    if (sections) out[id] = sections;
+  }
+  return out;
+}
+
+/** Abschnitte der Startseite: die gespeicherte Vorlage oder – solange es keine gibt – die alten Felder */
+export const homeSections = (theme: ShopTheme): SectionInstance[] =>
+  theme.templates.home ?? legacyHome(theme);
+
+/**
+ * Alle Bilder eines Designs: Bannerbild der alten Felder und Bilder in Vorlagen. Bilder werden
+ * erst gelöscht, wenn kein Design (live, Entwurf, Version) sie mehr nutzt.
+ */
+export function themeImages(theme: ShopTheme): NonNullable<ShopTheme["heroImage"]>[] {
+  const all = [
+    ...(theme.heroImage ? [theme.heroImage] : []),
+    ...templateImages(theme.templates.home ?? []),
+    ...Object.values(theme.templates.pages).flatMap(templateImages),
+    ...[
+      theme.templates.product,
+      theme.templates.category,
+      theme.templates.header,
+      theme.templates.footer,
+    ].flatMap(templateImages),
+  ];
+  return [...new Map(all.map((i) => [i.basePath, i])).values()];
 }
 
 const FONT_PATH = /^tenants\/[0-9a-f-]{36}\/fonts\/[a-z0-9-]{1,80}\.woff2$/;
@@ -565,6 +629,7 @@ const FIELD_LABELS: Record<keyof ShopTheme, string> = {
   usps: "Vorteile",
   textBlock: "Textblock",
   advanced: "Erweiterte Gestaltung",
+  templates: "Seiten",
 };
 
 /** Was unterscheidet zwei Designs? Bezeichnungen für den Vergleich Live/Entwurf */

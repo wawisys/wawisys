@@ -19,6 +19,25 @@ wenn die Person ihn im Admin unter Einstellungen → Shop gestalten veröffentli
 4. \`wawisys_design_preview\`: Vorschau-Link (24 Stunden) an die Person geben.
 5. Kurz sagen, was du geändert hast und warum. Veröffentlichen kann nur die Person.
 
+## Seiten aus Abschnitten (wawisys_page_draft)
+Startseite, Landingpages, Kopf- und Fußbereich sowie die Bereiche unter Produkt- und
+Kategorieseiten bestehen aus **Abschnitten** (Banner, Boxen-Kacheln, FAQ …) mit **Blöcken**.
+1. \`wawisys_design_read\`: options.page_sections beschreibt jeden Abschnitt (Felder, Blöcke,
+   erlaubte Orte), pages nennt Seiten und Kategorien, draft.templates den aktuellen Aufbau.
+2. \`wawisys_page_draft\` mit target und der **ganzen** Abschnittsliste in Reihenfolge.
+   Bestehende Abschnitte mit ihrer id übernehmen und nur ändern, was die Person möchte.
+   Neue Landingpage: new_landing_page mit Titel statt target.
+3. Bilder: Kennung aus \`wawisys_design_images\`. Artikel: IDs aus wawisys_search_products.
+4. Hat die Startseite schon Abschnitte (draft.templates.home nicht null), ändern Banner-Texte,
+   Vorteile und Textblock in wawisys_design_draft nichts mehr – dann die Abschnitte ändern.
+5. Der Seiten-Editor (Link editor in der Antwort) zeigt den Entwurf; eine neue Landingpage geht
+   erst online, wenn die Person sie unter Content und das Design veröffentlicht.
+
+Aufbau einer guten Landingpage: Banner (Nutzen in sechs Wörtern) → Vorteile oder Logo-Leiste →
+Artikel (Boxen-Kacheln, Showcase oder Artikel-Auswahl) → Schritte oder Bild mit Text →
+Kundenstimmen nur mit echten Zitaten, die die Person dir gibt → FAQ. Fünf bis acht Abschnitte.
+Keine erfundenen Zitate, Logos von Presse oder Partnern, Preise oder Fristen.
+
 ## Farben
 - Hauptfarbe (brandColor) trägt Knöpfe, Preise und Links. Sie muss auf Weiß lesbar sein
   (Kontrast mindestens 4,5:1). Die Prüfung lehnt zu helle Hauptfarben ab.
@@ -44,7 +63,7 @@ wenn die Person ihn im Admin unter Einstellungen → Shop gestalten veröffentli
 - Textblock: zwei bis vier Sätze über die Firma, nur reiner Text.
 - Sprache der Kundschaft, Du oder Sie wie im bestehenden Shop.
 
-## Aufbau
+## Aufbau (Startseite ohne Abschnitte)
 - Banner zuerst, wenn es ein gutes Bild gibt; sonst Kategorien oder Neuheiten zuerst.
 - Leere Abschnitte ausblenden (keine Vorteile → Vorteile-Leiste aus).
 - Lieber wenige, klare Änderungen als alles auf einmal.

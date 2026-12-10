@@ -34,4 +34,18 @@ describe("Design-Werkzeuge für Claude", () => {
     for (const name of Object.keys(DESIGN_TOOLS)) expect(DESIGN_GUIDE).toContain(name);
     expect(DESIGN_GUIDE).toMatch(/veröffentlicht/);
   });
+
+  it("Seiten: target oder neue Landingpage, Abschnittsliste begrenzt", () => {
+    const input = z.object(DESIGN_TOOLS.wawisys_page_draft.input).strict();
+    expect(input.safeParse({ target: "home", sections: [] }).success).toBe(true);
+    expect(
+      input.safeParse({ new_landing_page: { title: "Advent" }, sections: [{ type: "hero" }] })
+        .success,
+    ).toBe(true);
+    expect(input.safeParse({ target: "kasse", sections: [] }).success).toBe(false);
+    expect(
+      input.safeParse({ target: "home", sections: Array(41).fill({ type: "text" }) }).success,
+    ).toBe(false);
+    expect(input.safeParse({ target: "home", sections: [{ html: "<b>" }] }).success).toBe(false);
+  });
 });

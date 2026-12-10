@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import type { StorefrontCategory, StorefrontProductCard } from "@wawisys/db";
-import type { HomeLayout, ShopTheme } from "@wawisys/db/theme";
+import type { HomeLayout } from "@wawisys/db/theme";
+import { ContentBody } from "@/components/content-body";
 import { Picture } from "@/components/picture";
 import { ProductGrid } from "@/components/product-card";
 
 /*
  * Abschnitte der Startseite (Phase G) außer dem Banner. Das Layout bestimmt, wie sie aussehen;
- * welche in welcher Reihenfolge erscheinen, bestimmt theme.sections (page.tsx).
+ * welche in welcher Reihenfolge erscheinen, bestimmt die Vorlage (sections/, Phase W).
  */
 
 export function Usps({ usps }: { usps: string[] }) {
@@ -48,11 +49,13 @@ const CATEGORY_GRID: Record<HomeLayout, { list: string; tile: string; sizes: str
 };
 
 export function Categories({
+  title,
   categories,
   layout,
   base,
   eager,
 }: {
+  title: string;
   categories: StorefrontCategory[];
   layout: HomeLayout;
   base: string;
@@ -63,9 +66,14 @@ export function Categories({
   const overlay = layout === "buehne";
   return (
     <section data-wws="kategorien" className="space-y-4">
-      <h2 data-wws="abschnitt-titel" className="font-display text-2xl font-semibold tracking-tight">
-        Kategorien
-      </h2>
+      {title ? (
+        <h2
+          data-wws="abschnitt-titel"
+          className="font-display text-2xl font-semibold tracking-tight"
+        >
+          {title}
+        </h2>
+      ) : null}
       <ul className={`grid ${grid.list}`}>
         {categories.map((c, i) => (
           <li key={c.id}>
@@ -111,11 +119,16 @@ const PRODUCT_GRID: Record<HomeLayout, string> = {
 };
 
 export function Latest({
+  title,
+  link = null,
   products,
   layout,
   base,
   eager,
 }: {
+  title: string;
+  /** „Alle ansehen“ rechts neben der Überschrift; null = keiner */
+  link?: { href: string; label: string } | null;
   products: StorefrontProductCard[];
   layout: HomeLayout;
   base: string;
@@ -128,11 +141,13 @@ export function Latest({
           data-wws="abschnitt-titel"
           className="font-display text-2xl font-semibold tracking-tight"
         >
-          Neu eingetroffen
+          {title}
         </h2>
-        <Link href={`${base}/alle`} className="text-sm font-medium text-brand hover:underline">
-          Alle Artikel
-        </Link>
+        {link ? (
+          <Link href={link.href} className="text-sm font-medium text-brand hover:underline">
+            {link.label}
+          </Link>
+        ) : null}
       </div>
       <ProductGrid
         products={products}
@@ -144,13 +159,15 @@ export function Latest({
   );
 }
 
-/** Freier Text des Händlers – nur Text, Zeilenumbrüche bleiben (kein HTML) */
+/** Text des Händlers im Format der Inhaltsseiten (kein HTML) */
 export function TextBlock({
   block,
   layout,
+  base,
 }: {
-  block: ShopTheme["textBlock"];
+  block: { title: string; text: string };
   layout: HomeLayout;
+  base: string;
 }) {
   return (
     <section
@@ -165,7 +182,10 @@ export function TextBlock({
           {block.title}
         </h2>
       ) : null}
-      <p className="whitespace-pre-line text-lg leading-relaxed text-text/90">{block.text}</p>
+      {/* Format der Inhaltsseiten (Phase W): Absätze, Listen, fett, Links – kein HTML */}
+      <div className="text-lg text-text/90">
+        <ContentBody source={block.text} base={base} />
+      </div>
     </section>
   );
 }

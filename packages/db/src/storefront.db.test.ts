@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
-import { createCategory, getProduct, saveProduct } from "./queries/catalog.js";
+import { createCategory, getProduct, pickProducts, saveProduct } from "./queries/catalog.js";
 import { bookStock } from "./queries/stock.js";
 import {
   getStorefrontProduct,
@@ -107,6 +107,29 @@ describe("Storefront", () => {
       [`M-${run}`, 0],
     ]);
     expect(await withTenant(app, tenant, (tx) => getStorefrontProduct(tx, "versteckt"))).toBeNull();
+  });
+
+  it("Artikel-Auswahl (Phase W): nur gewählte, in deren Reihenfolge, nur sichtbare", async () => {
+    const all = await withTenant(app, tenant, (tx) => pickProducts(tx, { q: "" }));
+    // Aktive zuerst, dann nach Titel
+    expect(all.map((p) => [p.title, p.active])).toEqual([
+      ["Mütze", true],
+      ["Shirt", true],
+      ["Versteckt", false],
+    ]);
+    const id = (title: string) => all.find((p) => p.title === title)!.id;
+    expect(
+      (await withTenant(app, tenant, (tx) => pickProducts(tx, { q: "müt" }))).map((p) => p.title),
+    ).toEqual(["Mütze"]);
+    const ids = [id("Shirt"), id("Versteckt"), id("Mütze")];
+    expect(
+      (await withTenant(app, tenant, (tx) => pickProducts(tx, { ids }))).map((p) => p.title),
+    ).toEqual(["Shirt", "Versteckt", "Mütze"]);
+    // Im Shop: inaktive fallen weg, Reihenfolge der Auswahl bleibt
+    expect(await list({ ids })).toEqual(["Shirt", "Mütze"]);
+    expect(await list({ ids: [] })).toEqual([]);
+    // Fremde Firma: RLS
+    expect(await withTenant(app, other, (tx) => pickProducts(tx, { ids }))).toEqual([]);
   });
 
   it("anderer Shop sieht nichts", async () => {

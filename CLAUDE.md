@@ -7,6 +7,7 @@ Kontextdatei für Claude Code. Liegt im Repo-Root und wird in jeder Session gele
 Schlanke Warenwirtschaft + Multi-Tenant-Shop („wawisys“). Sprints: `docs/SPRINTPLAN.md` ·
 Datenbank/RLS: `docs/DATENBANK.md` ·
 Abos für Händler (Phase S): `docs/ABOS.md` · Bewertungen (Phase R): `docs/BEWERTUNGEN.md` ·
+Seiten-Baukasten (Phase W): `docs/SEITEN-BAUKASTEN.md` ·
 Selbst hosten: `docs/SELBST-HOSTEN.md`
 
 ## Domains

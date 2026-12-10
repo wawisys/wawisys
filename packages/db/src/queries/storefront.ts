@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { UNLIMITED_STOCK, type OptionValues, type ProductOption } from "../catalog-rules.js";
 import {
@@ -111,6 +111,8 @@ export interface StorefrontFilter {
   limit?: number;
   /** Besucher ist Mitglied (S8): auch Artikel „nur für Mitglieder“ */
   member?: boolean;
+  /** Nur diese Artikel, in dieser Reihenfolge (Abschnitt „Artikel-Auswahl“, Phase W) */
+  ids?: string[];
 }
 
 export interface StorefrontProductCard {
@@ -152,6 +154,10 @@ export async function listStorefrontProducts(
 
   const conditions: SQL[] = [eq(products.active, true), matching];
   if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
+  if (filter.ids) {
+    if (filter.ids.length === 0) return [];
+    conditions.push(inArray(products.id, filter.ids));
+  }
   if (!filter.member) conditions.push(sql`not ${membersOnlyProduct}`);
 
   const minPrice = sql<number>`(select min(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`;
@@ -162,7 +168,7 @@ export async function listStorefrontProducts(
     name: [asc(products.title)],
   }[filter.sort ?? "neu"];
 
-  return tx
+  const rows = await tx
     .select({
       id: products.id,
       slug: products.slug,
@@ -183,6 +189,9 @@ export async function listStorefrontProducts(
     .where(and(...conditions))
     .orderBy(...order)
     .limit(filter.limit ?? 120);
+  if (!filter.ids) return rows;
+  const position = new Map(filter.ids.map((id, i) => [id, i]));
+  return rows.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
 }
 
 export interface Facets {

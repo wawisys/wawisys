@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { BLOCKED_HTML, shopBlocked } from "./lib/blocked";
 import { shopCsp } from "./lib/csp";
+import { adminOrigin, EDITOR_HEADER, EDITOR_PARAM, editorToken } from "./lib/editor";
 import { resolveRequest } from "./lib/host";
 
 const BASE_DOMAIN = process.env.SHOPS_BASE_DOMAIN ?? "localhost";
@@ -48,12 +49,20 @@ export async function proxy(request: NextRequest) {
     headers.set("x-rabatt-weiter", `${site.pathname}${query ? `?${query}` : ""}`);
   }
   headers.set("x-shop-base", site.base);
+  // Editor-Modus (Phase W): Token der Vorschau als Parameter; nie von außen als Header
+  const editor = editorToken(request.nextUrl.searchParams.get(EDITOR_PARAM));
+  headers.delete(EDITOR_HEADER);
+  if (editor) headers.set(EDITOR_HEADER, editor);
   // Für Server-Aktionen (Warenkorb): welcher Shop ist gemeint
   headers.set("x-shop-key", site.key);
   // Für die 301 von der Subdomain zur eigenen Domain (Layout): Pfad und Query wie aufgerufen
   headers.set("x-shop-path", `${site.pathname}${request.nextUrl.search}`);
   const response = NextResponse.rewrite(url, { request: { headers } });
-  if (PRODUCTION) response.headers.set("Content-Security-Policy", await shopCsp(site.key));
+  if (PRODUCTION)
+    response.headers.set(
+      "Content-Security-Policy",
+      await shopCsp(site.key, editor ? adminOrigin() : null),
+    );
   return response;
 }
 
