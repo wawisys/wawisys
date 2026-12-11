@@ -259,7 +259,11 @@ export const renderTestimonials: Renderer<"testimonials"> = async (section) => {
   return (
     <section data-wws="kundenstimmen" className="space-y-6">
       {s.title ? <SectionTitle center>{s.title}</SectionTitle> : null}
-      <ul className="snap-gallery -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+      <ul
+        tabIndex={0}
+        aria-label={s.title || "Kundenstimmen"}
+        className="snap-gallery -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0"
+      >
         {quotes.map((q) => (
           <li
             key={q.id}
@@ -300,7 +304,7 @@ export const renderWordRotator: Renderer<"word-rotator"> = async (section, { bas
   if (words.length === 0 && !s.before.trim()) return null;
   return (
     <section data-wws="wort-wechsler" className="flex flex-col items-center gap-6 py-6 text-center">
-      <p className="font-display text-4xl font-semibold leading-tight tracking-tight md:text-6xl">
+      <p className="max-w-full font-display text-3xl font-semibold leading-tight tracking-tight wrap-break-word hyphens-auto sm:text-4xl md:text-6xl">
         {s.before}{" "}
         {words.length > 0 ? (
           <>

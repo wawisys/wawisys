@@ -17,11 +17,11 @@ export function WordRotator({ words }: { words: string[] }) {
     return () => window.clearInterval(timer);
   }, [words.length]);
   return (
-    <span aria-hidden className="inline-grid text-brand">
+    <span aria-hidden className="inline-grid max-w-full text-brand">
       {words.map((word, i) => (
         <span
           key={`${i}-${word}`}
-          className={`col-start-1 row-start-1 transition-all duration-500 motion-reduce:transition-none ${
+          className={`col-start-1 row-start-1 min-w-0 wrap-break-word hyphens-auto transition-all duration-500 motion-reduce:transition-none ${
             i === index ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
           }`}
         >

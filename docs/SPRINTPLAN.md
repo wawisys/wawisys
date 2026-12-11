@@ -724,7 +724,7 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
   `CSS_ANCHORS`, Tests (09.12.)
 - ☐ Newsletter: erst mit einer Newsletter-Anmeldung (Double-Opt-in), eigene Funktion
 - ☐ Figma-Seitenlayout zerlegen, Optik der Abschnitte anpassen, fehlende Tokens über den G5-Import
-- ☐ 360/1280 px ohne Überlauf im Browser geprüft
+- ☑ 360/1280 px ohne Überlauf im Browser geprüft (11.12.): alle 16 Abschnitte mit langen Wörtern und vollen Blöcken; behoben: Wort-Wechsler trennt lange Wörter, „Alle ansehen“ bricht um und hat 44 px, waagerecht scrollende Listen ohne Links (Vorteile, Kundenstimmen) per Tastatur erreichbar; axe ohne Fund in den Abschnitten
 - ☐ Startseite des Vorbild-Shops im Editor nachgebaut
   **Done:** Startseite des Vorbild-Shops im Editor gebaut, Lighthouse mobil ≥ 95, Barrierefreiheit 100; derselbe Abschnitt in einem anderen Shop mit dessen Farben.
 
