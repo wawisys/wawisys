@@ -332,7 +332,7 @@ const WAWI: HelpSection = {
     },
     {
       title: "Newsletter",
-      text: "Anmeldung zum Newsletter im Shop mit Bestätigung per Mail (Double-Opt-in), Liste der Abonnenten und Export.",
+      text: "Anmeldung zum Newsletter im Shop mit Bestätigung per Mail (Double-Opt-in), Liste der Abonnenten, Export und Versand.",
       steps: [
         "Unter „Shop gestalten“ → „Seiten gestalten“ den Abschnitt „Newsletter“ auf der Startseite oder im Fußbereich einfügen und veröffentlichen.",
         "Wer sich im Shop anmeldet, bekommt eine Mail mit dem Knopf „Anmeldung bestätigen“. Erst danach steht die Adresse unter „Kunden“ → „Newsletter“ als „Angemeldet“.",
@@ -343,11 +343,12 @@ const WAWI: HelpSection = {
         "Unbestätigte Anmeldungen verschwinden nach 30 Tagen von selbst.",
         "Abgemeldete bleiben als Nachweis in der Liste. Schreib ihnen keinen Newsletter mehr.",
         "Zu jeder Anmeldung speichert wawisys Zeitpunkt, IP-Adresse und den Einwilligungstext als Nachweis.",
-        "Newsletter direkt aus wawisys verschicken geht noch nicht – das kommt in einem späteren Schritt.",
+        "„Newsletter versenden“: Betreff, Text und Knopf schreiben, „Speichern und Testmail an mich“, dann bestätigen und „Jetzt senden“. Der Versand läuft im Hintergrund; „Versand stoppen“ beendet ihn.",
+        "Jede Mail hat unten deine Firmenangaben und einen Abmelde-Link; Postfächer wie Gmail zeigen zusätzlich „Abbestellen“ an. Öffnungen und Klicks zählt wawisys nicht.",
       ],
       href: "/kunden/newsletter",
       keywords:
-        "newsletter abonnent abonnenten anmeldung double opt-in doi einwilligung abmelden e-mail marketing export csv",
+        "newsletter abonnent abonnenten anmeldung double opt-in doi einwilligung abmelden e-mail marketing export csv versenden aussendung kampagne testmail",
     },
     {
       title: "Abos",

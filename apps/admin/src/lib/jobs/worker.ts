@@ -6,6 +6,7 @@ import {
   deleteUnverifiedDomains,
   purgeConsentLog,
   deletePendingNewsletter,
+  NEWSLETTER_SEND_JOB,
   DOMAIN_JOB,
   finishJob,
   INVOICE_JOB,
@@ -32,6 +33,7 @@ import { runDomainCheck } from "./domain-check";
 import { runInvoiceJob } from "./invoice";
 import { runShopImport, SHOP_IMPORT_JOB } from "./shop-import";
 import { CONTENT_IMPORT_JOB, runContentImport } from "./content-import";
+import { sendNewsletterBatch } from "./newsletter-send";
 import { sendOrderMail } from "./order-mail";
 import { PRODUCT_IMPORT, runProductImport } from "./product-import";
 import { REVIEW_IMPORT, runReviewImport } from "./review-import";
@@ -56,6 +58,7 @@ const HANDLERS: Record<string, (job: ClaimedJob) => Promise<void>> = {
   [MANDATE_REFUND_JOB]: runMandateRefund,
   [SUBSCRIPTION_BULK_JOB]: runSubscriptionBulk,
   [CHATGPT_ADS_JOB]: sendChatgptAdsConversion,
+  [NEWSLETTER_SEND_JOB]: sendNewsletterBatch,
 };
 
 const IDLE_MS = 2_000;

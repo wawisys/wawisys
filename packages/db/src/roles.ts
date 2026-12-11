@@ -20,6 +20,7 @@ export const PERMISSIONS = {
   "subscriptions:read": "Kundenabos ansehen",
   "subscriptions:write": "Abo-Pläne und Kundenabos verwalten",
   "discounts:write": "Rabattcodes verwalten",
+  "newsletter:send": "Newsletter schreiben und versenden",
   "reviews:write": "Bewertungen verwalten",
   "reports:read": "Umsätze sehen",
   "settings:write": "Firma, Shop, Versand und Rechtstexte",

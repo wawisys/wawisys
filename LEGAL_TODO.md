@@ -144,6 +144,10 @@ Von Len am 27.10.2026 abgenommen (die Punkte unten bleiben als Nachweis stehen).
 - [ ] Baustein für die Datenschutzerklärung (`NEWSLETTER_PRIVACY_TEXT`), insbesondere die Rolle von
       wawisys als Auftragsverarbeiter
 - [ ] Bestätigungs-Mail: fester Text ohne Werbung, Abmelde-Link schon in dieser Mail
+- [ ] Newsletter-Mail (Schritt 2): reichen die Anbieterangaben im Fuß (Name, Anschrift, E-Mail aus
+      dem Firmenprofil) oder braucht es das volle Impressum bzw. einen Link darauf?
+- [ ] Rolle von wawisys beim Versand: Auftragsverarbeitung (AVV Anlage) – Newsletter-Versand und
+      Abonnentendaten in die Liste der Verarbeitungen aufnehmen
 
 ## Tracking auf wawisys.com einschalten
 

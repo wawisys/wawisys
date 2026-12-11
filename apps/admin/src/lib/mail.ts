@@ -4,14 +4,28 @@ import { isUndeliverable } from "./mail-rules";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "mailpit"];
 
-const transport = nodemailer.createTransport({
-  host: env.SMTP_HOST,
-  port: env.SMTP_PORT,
-  secure: env.SMTP_PORT === 465,
-  // Außer lokal immer verschlüsselt (STARTTLS), sonst gingen Zugangsdaten im Klartext raus.
-  requireTLS: env.SMTP_PORT !== 465 && !LOCAL_HOSTS.includes(env.SMTP_HOST),
-  auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
-});
+function createTransport(host: string, port: number, user?: string, pass?: string) {
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    // Außer lokal immer verschlüsselt (STARTTLS), sonst gingen Zugangsdaten im Klartext raus.
+    requireTLS: port !== 465 && !LOCAL_HOSTS.includes(host),
+    auth: user ? { user, pass } : undefined,
+  });
+}
+
+const transport = createTransport(env.SMTP_HOST, env.SMTP_PORT, env.SMTP_USER, env.SMTP_PASSWORD);
+
+/** Newsletter (W4): eigener Zugang, wenn gesetzt – Massenversand soll Bestellmails nicht gefährden */
+const newsletterTransport = env.NEWSLETTER_SMTP_HOST
+  ? createTransport(
+      env.NEWSLETTER_SMTP_HOST,
+      env.NEWSLETTER_SMTP_PORT ?? 587,
+      env.NEWSLETTER_SMTP_USER,
+      env.NEWSLETTER_SMTP_PASSWORD,
+    )
+  : transport;
 
 export interface Mail {
   to: string;
@@ -22,9 +36,13 @@ export interface Mail {
   fromName?: string;
   replyTo?: string;
   attachments?: { filename: string; content: Uint8Array; contentType: string }[];
+  /** Zusätzliche Kopfzeilen, z. B. List-Unsubscribe beim Newsletter */
+  headers?: Record<string, string>;
+  /** "newsletter" = über NEWSLETTER_SMTP_*, falls gesetzt */
+  channel?: "newsletter";
 }
 
-export async function sendMail({ fromName, attachments, ...mail }: Mail): Promise<void> {
+export async function sendMail({ fromName, attachments, channel, ...mail }: Mail): Promise<void> {
   // Adressen, die es nicht gibt, nicht anschreiben – lokal fängt Mailpit ohnehin alles ab
   if (!LOCAL_HOSTS.includes(env.SMTP_HOST) && isUndeliverable(mail.to)) {
     console.log(`[mail] übersprungen (Adresse gibt es nicht): ${mail.subject}`);
@@ -33,7 +51,7 @@ export async function sendMail({ fromName, attachments, ...mail }: Mail): Promis
   const address = /<([^>]+)>/.exec(env.MAIL_FROM)?.[1] ?? env.MAIL_FROM;
   const from = fromName ? { name: fromName, address } : env.MAIL_FROM;
   try {
-    await transport.sendMail({
+    await (channel === "newsletter" ? newsletterTransport : transport).sendMail({
       from,
       ...mail,
       attachments: attachments?.map((a) => ({ ...a, content: Buffer.from(a.content) })),

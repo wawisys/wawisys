@@ -1,7 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, desc, eq, gt, ilike, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
-import { jobs, newsletterSubscribers } from "../schema/index.js";
+import {
+  jobs,
+  newsletterCampaigns,
+  newsletterDeliveries,
+  newsletterSubscribers,
+} from "../schema/index.js";
 
 /*
  * Newsletter-Anmeldung mit Double-Opt-in (W4, docs/NEWSLETTER.md). Die Storefront legt die
@@ -281,3 +286,305 @@ Um nachweisen zu können, dass du eingewilligt hast, speichern wir den Zeitpunkt
 Du kannst die Einwilligung jederzeit widerrufen, z. B. über den Abmelde-Link in jeder E-Mail. Nach dem Widerruf schicken wir dir keinen Newsletter mehr. Die Angaben zur Einwilligung bewahren wir als Nachweis auf, solange Ansprüche daraus geltend gemacht werden können (in der Regel drei Jahre ab Ende des Jahres der Abmeldung).
 
 Die Anmeldung und der Versand laufen über wawisys, unseren Dienstleister für Shop und Warenwirtschaft, als Auftragsverarbeiter (Art. 28 DSGVO).`;
+
+/* ---------- Schritt 2: Aussendungen ---------- */
+
+export const NEWSLETTER_SEND_JOB = "newsletter_send";
+export const NEWSLETTER_LIMITS = {
+  subject: 150,
+  preheader: 150,
+  body: 20_000,
+  ctaLabel: 40,
+} as const;
+/** Versuche je Empfänger, bevor er als fehlgeschlagen gilt */
+export const NEWSLETTER_MAX_ATTEMPTS = 3;
+
+export const CAMPAIGN_STATUS = {
+  draft: "Entwurf",
+  sending: "Wird versendet",
+  sent: "Versendet",
+  cancelled: "Gestoppt",
+} as const;
+export type CampaignStatus = keyof typeof CAMPAIGN_STATUS;
+
+export class NewsletterError extends Error {}
+
+export type NewsletterCampaign = typeof newsletterCampaigns.$inferSelect;
+
+export interface CampaignInput {
+  subject: string;
+  preheader: string;
+  body: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
+
+export interface DeliveryStats {
+  queued: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
+const EMPTY_STATS: DeliveryStats = { queued: 0, sent: 0, failed: 0, skipped: 0 };
+
+async function deliveryStats(tx: Tx, campaignIds: string[]): Promise<Map<string, DeliveryStats>> {
+  const out = new Map<string, DeliveryStats>();
+  if (campaignIds.length === 0) return out;
+  const rows = await tx
+    .select({
+      campaignId: newsletterDeliveries.campaignId,
+      status: newsletterDeliveries.status,
+      n: count(),
+    })
+    .from(newsletterDeliveries)
+    .where(inArray(newsletterDeliveries.campaignId, campaignIds))
+    .groupBy(newsletterDeliveries.campaignId, newsletterDeliveries.status);
+  for (const r of rows) {
+    const stats = out.get(r.campaignId) ?? { ...EMPTY_STATS };
+    if (r.status in stats) stats[r.status as keyof DeliveryStats] = Number(r.n);
+    out.set(r.campaignId, stats);
+  }
+  return out;
+}
+
+export async function listNewsletterCampaigns(tx: Tx) {
+  const rows = await tx
+    .select()
+    .from(newsletterCampaigns)
+    .orderBy(desc(newsletterCampaigns.createdAt))
+    .limit(100);
+  const stats = await deliveryStats(
+    tx,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => ({ ...r, stats: stats.get(r.id) ?? { ...EMPTY_STATS } }));
+}
+
+export async function getNewsletterCampaign(tx: Tx, id: string) {
+  const [row] = await tx.select().from(newsletterCampaigns).where(eq(newsletterCampaigns.id, id));
+  if (!row) return null;
+  const stats = (await deliveryStats(tx, [id])).get(id) ?? { ...EMPTY_STATS };
+  return { ...row, stats };
+}
+
+export async function createNewsletterCampaign(
+  tx: Tx,
+  tenantId: string,
+  userId: string | null,
+): Promise<string> {
+  const [row] = await tx
+    .insert(newsletterCampaigns)
+    .values({ tenantId, createdBy: userId })
+    .returning({ id: newsletterCampaigns.id });
+  return row!.id;
+}
+
+async function draftOnly(tx: Tx, id: string): Promise<NewsletterCampaign> {
+  const [row] = await tx
+    .select()
+    .from(newsletterCampaigns)
+    .where(eq(newsletterCampaigns.id, id))
+    .for("update");
+  if (!row) throw new NewsletterError("Newsletter nicht gefunden.");
+  if (row.status !== "draft")
+    throw new NewsletterError(
+      "Dieser Newsletter ist schon verschickt und lässt sich nicht mehr ändern.",
+    );
+  return row;
+}
+
+export async function saveNewsletterCampaign(
+  tx: Tx,
+  id: string,
+  input: CampaignInput,
+  now = new Date(),
+): Promise<void> {
+  await draftOnly(tx, id);
+  await tx
+    .update(newsletterCampaigns)
+    .set({
+      subject: input.subject.slice(0, NEWSLETTER_LIMITS.subject),
+      preheader: input.preheader.slice(0, NEWSLETTER_LIMITS.preheader),
+      body: input.body.slice(0, NEWSLETTER_LIMITS.body),
+      ctaLabel: input.ctaLabel.slice(0, NEWSLETTER_LIMITS.ctaLabel),
+      ctaHref: input.ctaHref,
+      updatedAt: now,
+    })
+    .where(eq(newsletterCampaigns.id, id));
+}
+
+export async function deleteNewsletterCampaign(tx: Tx, id: string): Promise<void> {
+  await draftOnly(tx, id);
+  await tx.delete(newsletterCampaigns).where(eq(newsletterCampaigns.id, id));
+}
+
+/**
+ * Versand starten: Empfänger = alle in diesem Moment Angemeldeten. Danach ist der Newsletter fest.
+ * Gibt die Zahl der Empfänger zurück.
+ */
+export async function startNewsletterCampaign(
+  tx: Tx,
+  tenantId: string,
+  id: string,
+  userId: string | null,
+  now = new Date(),
+): Promise<number> {
+  const row = await draftOnly(tx, id);
+  if (!row.subject.trim()) throw new NewsletterError("Bitte gib einen Betreff ein.");
+  if (!row.body.trim()) throw new NewsletterError("Bitte schreib einen Text.");
+  const inserted = await tx.execute<{ id: string }>(sql`
+    insert into ${newsletterDeliveries} (tenant_id, campaign_id, subscriber_id, email)
+    select ${tenantId}, ${id}, s.id, s.email
+    from ${newsletterSubscribers} s
+    where s.status = 'subscribed'
+    on conflict do nothing
+    returning id`);
+  if (inserted.length === 0)
+    throw new NewsletterError("Es gibt noch keine angemeldeten Abonnenten.");
+  await tx
+    .update(newsletterCampaigns)
+    .set({ status: "sending", startedAt: now, startedBy: userId, updatedAt: now })
+    .where(eq(newsletterCampaigns.id, id));
+  await tx.insert(jobs).values({
+    tenantId,
+    type: NEWSLETTER_SEND_JOB,
+    status: "queued",
+    payload: { campaignId: id },
+    createdBy: userId,
+  });
+  return inserted.length;
+}
+
+/** Versand stoppen: offene Empfänger werden übersprungen */
+export async function cancelNewsletterCampaign(tx: Tx, id: string, now = new Date()) {
+  const [row] = await tx
+    .update(newsletterCampaigns)
+    .set({ status: "cancelled", finishedAt: now, updatedAt: now })
+    .where(and(eq(newsletterCampaigns.id, id), eq(newsletterCampaigns.status, "sending")))
+    .returning({ id: newsletterCampaigns.id });
+  if (!row) throw new NewsletterError("Dieser Newsletter wird gerade nicht versendet.");
+  await tx
+    .update(newsletterDeliveries)
+    .set({ status: "skipped", error: "gestoppt" })
+    .where(and(eq(newsletterDeliveries.campaignId, id), eq(newsletterDeliveries.status, "queued")));
+}
+
+export interface DeliveryToSend {
+  id: string;
+  email: string;
+  attempts: number;
+  /** null = inzwischen abgemeldet oder gelöscht → überspringen */
+  unsubscribeToken: string | null;
+}
+
+/** Worker: nächste offene Empfänger einer laufenden Aussendung (gesperrt bis Transaktionsende) */
+export async function nextNewsletterDeliveries(
+  tx: Tx,
+  campaignId: string,
+  limit: number,
+): Promise<{ campaign: NewsletterCampaign | null; deliveries: DeliveryToSend[] }> {
+  const [campaign] = await tx
+    .select()
+    .from(newsletterCampaigns)
+    .where(eq(newsletterCampaigns.id, campaignId));
+  if (!campaign || campaign.status !== "sending")
+    return { campaign: campaign ?? null, deliveries: [] };
+  const rows = await tx.execute<{
+    id: string;
+    email: string;
+    attempts: number;
+    unsubscribe_token: string | null;
+  }>(sql`
+    select d.id, d.email, d.attempts,
+      case when s.status = 'subscribed' then s.unsubscribe_token end as unsubscribe_token
+    from ${newsletterDeliveries} d
+    left join ${newsletterSubscribers} s on s.id = d.subscriber_id
+    where d.campaign_id = ${campaignId} and d.status = 'queued'
+    order by d.attempts, d.id
+    limit ${limit}
+    for update of d skip locked`);
+  return {
+    campaign,
+    deliveries: rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      attempts: Number(r.attempts),
+      unsubscribeToken: r.unsubscribe_token,
+    })),
+  };
+}
+
+/** Worker: Ergebnis je Empfänger festhalten */
+export async function markNewsletterDelivery(
+  tx: Tx,
+  delivery: DeliveryToSend,
+  result: { ok: true } | { ok: false; error: string } | { skipped: string },
+  now = new Date(),
+): Promise<void> {
+  if ("skipped" in result) {
+    await tx
+      .update(newsletterDeliveries)
+      .set({ status: "skipped", error: result.skipped })
+      .where(eq(newsletterDeliveries.id, delivery.id));
+    return;
+  }
+  if (result.ok) {
+    await tx
+      .update(newsletterDeliveries)
+      .set({ status: "sent", sentAt: now, attempts: delivery.attempts + 1, error: null })
+      .where(eq(newsletterDeliveries.id, delivery.id));
+    return;
+  }
+  const attempts = delivery.attempts + 1;
+  await tx
+    .update(newsletterDeliveries)
+    .set({
+      status: attempts >= NEWSLETTER_MAX_ATTEMPTS ? "failed" : "queued",
+      attempts,
+      error: result.error.slice(0, 300),
+    })
+    .where(eq(newsletterDeliveries.id, delivery.id));
+}
+
+/** Worker: noch offene Empfänger? Sonst die Aussendung abschließen. Gibt die Zahl der offenen zurück. */
+export async function finishNewsletterCampaignIfDone(
+  tx: Tx,
+  campaignId: string,
+  now = new Date(),
+): Promise<number> {
+  const [open] = await tx
+    .select({ n: count() })
+    .from(newsletterDeliveries)
+    .where(
+      and(
+        eq(newsletterDeliveries.campaignId, campaignId),
+        eq(newsletterDeliveries.status, "queued"),
+      ),
+    );
+  const remaining = Number(open?.n ?? 0);
+  if (remaining === 0)
+    await tx
+      .update(newsletterCampaigns)
+      .set({ status: "sent", finishedAt: now, updatedAt: now })
+      .where(
+        and(eq(newsletterCampaigns.id, campaignId), eq(newsletterCampaigns.status, "sending")),
+      );
+  return remaining;
+}
+
+/** Worker: nächste Portion einplanen */
+export async function scheduleNewsletterSend(
+  tx: Tx,
+  tenantId: string,
+  campaignId: string,
+  runAfter: Date,
+): Promise<void> {
+  await tx.insert(jobs).values({
+    tenantId,
+    type: NEWSLETTER_SEND_JOB,
+    status: "queued",
+    payload: { campaignId },
+    runAfter,
+  });
+}

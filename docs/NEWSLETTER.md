@@ -1,6 +1,6 @@
 # Newsletter (Phase W, Sprint W4)
 
-Stand 11.12.2026: Schritt 1 und der Abschnitt sind gebaut.
+Stand 11.12.2026: Schritt 1 und der Abschnitt sind live (v0.1.8), Schritt 2 ist gebaut.
 
 Entscheidung Len (11.12.2026): Die Abonnenten liegen in wawisys selbst, nicht in einem externen
 Werkzeug. Dieses Dokument beschreibt Schritt 1 (Anmeldung, Bestätigung, Abmelden, Liste) und den
@@ -75,8 +75,43 @@ Ein Baustein „Newsletter“ (`NEWSLETTER_PRIVACY_TEXT`) steht unter Kunden →
 Kopieren: Zweck, Rechtsgrundlage Art. 6 Abs. 1 a DSGVO, Double-Opt-in und Protokollierung
 (Art. 6 Abs. 1 c/f), Speicherdauer, Widerruf. Offene Fragen in LEGAL_TODO.md („Newsletter (W4)“).
 
-## Schritt 2 (später)
+## Schritt 2 – Newsletter schreiben und versenden
 
-Newsletter schreiben und an alle Angemeldeten senden (Warteschlange, Versandgrenzen, Kopfzeile
-`List-Unsubscribe` mit One-Click, RFC 8058), Statistik ohne Zählpixel. Anmeldung in der Kasse
-(Häkchen, nicht vorausgewählt).
+Unter **Kunden → Newsletter → Versand** (neues Recht `newsletter:send`, Inhaber und Verwaltung):
+
+1. **Schreiben:** Betreff, Vorschautext (optional, erscheint im Postfach hinter dem Betreff), Text im
+   Format der Inhaltsseiten (Überschriften, Absätze, Listen, fett, Links, Bilder aus dem eigenen
+   Speicher; Videos und Karten fallen weg) und ein optionaler Knopf mit Ziel. Eigene Pfade wie
+   `/produkt/…` werden zu vollen Adressen des Shops. Vorschau im Admin, so wie die Mail aussieht.
+2. **Testmail:** an die eigene Adresse der angemeldeten Person, beliebig oft.
+3. **Senden:** an alle zu diesem Zeitpunkt Angemeldeten, mit ausdrücklicher Bestätigung. Die
+   Empfänger werden beim Start festgehalten (Tabelle `newsletter_deliveries`); wer sich danach
+   abmeldet, bekommt die Mail nicht mehr. Danach ist der Newsletter nicht mehr änderbar.
+4. **Versand im Hintergrund:** Der Worker schickt in kleinen Portionen und plant sich selbst neu ein.
+   Fehlgeschlagene Empfänger versucht er bis zu dreimal. „Versand stoppen“ beendet den Rest.
+5. **Auswertung:** gesendet, fehlgeschlagen, übersprungen. Kein Zählpixel und keine Klickmessung.
+
+### Jede Newsletter-Mail
+
+- Kopfzeilen `List-Unsubscribe` (Link) und `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
+  (RFC 8058, von Gmail und Yahoo für Massenversand verlangt). Der Link nimmt `POST` ohne Rückfrage an
+  (`/newsletter/abmelden-sofort/[token]`), ein `GET` führt auf die Seite mit Knopf.
+- Fuß mit Anbieterangaben aus dem Firmenprofil (Name, Anschrift, E-Mail), dem Hinweis, warum die
+  Mail kommt, und dem Abmelde-Link.
+
+### Versandmenge
+
+Der gemeinsame SMTP-Zugang trägt auch Bestellbestätigungen und Passwort-Mails aller Shops. Darum:
+
+- **Drosselung** im Worker für alle Firmen zusammen: höchstens `NEWSLETTER_PER_MINUTE` Mails pro
+  Minute (Standard 20, also 1.200 pro Stunde).
+- **Eigener SMTP-Zugang** optional: Sind `NEWSLETTER_SMTP_HOST` usw. gesetzt, gehen Newsletter
+  darüber, sonst über den normalen Zugang. Für größere Mengen sollte ein eigener Versanddienst bzw.
+  eine eigene Absenderdomain her (Len, Betrieb).
+- Absender wie bei allen Mails: Anzeigename = Shop, Adresse = `MAIL_FROM`, Antwort an die
+  E-Mail-Adresse der Firma.
+
+## Später
+
+Bounces und Beschwerden auswerten, eigene Texte für Einwilligung und Bestätigungs-Mail, Anmeldung in
+der Kasse (Häkchen, nicht vorausgewählt), Zeitplan für den Versand, Zielgruppen.
