@@ -18,7 +18,11 @@ export function Usps({ usps }: { usps: string[] }) {
       className="border-b border-border"
       style={{ background: "var(--shop-surface)", color: "var(--shop-on-surface)" }}
     >
-      <ul className="snap-gallery mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4 py-3 text-sm sm:justify-center">
+      <ul
+        tabIndex={0}
+        aria-label="Vorteile"
+        className="snap-gallery mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4 py-3 text-sm sm:justify-center"
+      >
         {usps.map((usp) => (
           <li key={usp} className="flex shrink-0 items-center gap-2">
             <Check aria-hidden className="size-4" />
@@ -118,6 +122,21 @@ const PRODUCT_GRID: Record<HomeLayout, string> = {
   ruhig: "grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-3",
 };
 
+/** Kopf eines Abschnitts: Überschrift links, Link rechts – bricht auf schmalen Schirmen um */
+export const SECTION_HEAD = "flex flex-wrap items-baseline justify-between gap-x-4";
+
+/** „Alle ansehen“ neben der Überschrift, mit 44 px hoher Trefferfläche */
+export function MoreLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-brand hover:underline"
+    >
+      {label}
+    </Link>
+  );
+}
+
 export function Latest({
   title,
   link = null,
@@ -136,18 +155,14 @@ export function Latest({
 }) {
   return (
     <section data-wws="neuheiten" className="space-y-4">
-      <div className="flex items-baseline justify-between">
+      <div className={SECTION_HEAD}>
         <h2
           data-wws="abschnitt-titel"
           className="font-display text-2xl font-semibold tracking-tight"
         >
           {title}
         </h2>
-        {link ? (
-          <Link href={link.href} className="text-sm font-medium text-brand hover:underline">
-            {link.label}
-          </Link>
-        ) : null}
+        {link ? <MoreLink {...link} /> : null}
       </div>
       <ProductGrid
         products={products}

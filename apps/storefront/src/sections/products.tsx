@@ -8,7 +8,7 @@ import {
   showcaseSection,
 } from "@wawisys/db/sections";
 import { Badge, SectionTitle, surface } from "@/components/home/parts";
-import { Latest } from "@/components/home/sections";
+import { Latest, MoreLink, SECTION_HEAD } from "@/components/home/sections";
 import { Picture } from "@/components/picture";
 import { Price } from "@/components/price";
 import { ProductCard } from "@/components/product-card";
@@ -48,13 +48,9 @@ export const renderProductGrid: Renderer<"product-grid"> = async (
   if (s.display === "slider") {
     return (
       <section data-wws="produkt-slider" className="space-y-4">
-        <div className="flex items-baseline justify-between">
+        <div className={SECTION_HEAD}>
           {s.title ? <SectionTitle>{s.title}</SectionTitle> : <span />}
-          {s.showLink && link ? (
-            <Link href={link.href} className="text-sm font-medium text-brand hover:underline">
-              {link.label}
-            </Link>
-          ) : null}
+          {s.showLink && link ? <MoreLink {...link} /> : null}
         </div>
         <ul className="snap-gallery -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
           {products.map((p, i) => (
