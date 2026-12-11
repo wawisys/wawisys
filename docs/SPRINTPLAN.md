@@ -722,7 +722,7 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
   Logo-Leiste, Aktionsbanner, Akkordeon/FAQ, Schritte, Boxen-Kacheln, Artikel-Auswahl als Slider,
   Produkt-Showcase, Bild mit Text, Wort-Wechsler, Kundenstimmen – je Registry, Renderer, Anker in
   `CSS_ANCHORS`, Tests (09.12.)
-- ☐ Newsletter: erst mit einer Newsletter-Anmeldung (Double-Opt-in), eigene Funktion
+- ☑ Newsletter (11.12., [NEWSLETTER.md](NEWSLETTER.md); Len: Abonnenten in wawisys selbst): Anmeldung mit Double-Opt-in, Bestätigen und Abmelden per Knopf, Nachweis (Text, Zeitpunkte, IP), unbestätigte nach 30 Tagen gelöscht; Kunden → Newsletter mit Liste, Export und Baustein für die Datenschutzerklärung; Abschnitt `newsletter`. Versand aus wawisys folgt als Schritt 2
 - ☐ Figma-Seitenlayout zerlegen, Optik der Abschnitte anpassen, fehlende Tokens über den G5-Import
 - ☑ 360/1280 px ohne Überlauf im Browser geprüft (11.12.): alle 16 Abschnitte mit langen Wörtern und vollen Blöcken; behoben: Wort-Wechsler trennt lange Wörter, „Alle ansehen“ bricht um und hat 44 px, waagerecht scrollende Listen ohne Links (Vorteile, Kundenstimmen) per Tastatur erreichbar; axe ohne Fund in den Abschnitten
 - ☐ Startseite des Vorbild-Shops im Editor nachgebaut

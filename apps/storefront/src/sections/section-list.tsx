@@ -11,6 +11,7 @@ import {
   renderSteps,
   renderTestimonials,
   renderWordRotator,
+  renderNewsletter,
 } from "./content";
 import type { Renderer, SectionContext } from "./types";
 
@@ -30,6 +31,7 @@ const RENDERERS: { [K in SectionType]: Renderer<K> } = {
   "product-showcase": renderShowcase,
   promo: renderPromo,
   "word-rotator": renderWordRotator,
+  newsletter: renderNewsletter,
   "image-text": renderImageText,
   accordion: renderAccordion,
   steps: renderSteps,

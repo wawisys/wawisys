@@ -8,6 +8,7 @@ import {
   trackingUrl,
   withTenant,
   type ClaimedJob,
+  NEWSLETTER_MAIL_JOB_TEMPLATE,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { db } from "../db";
@@ -15,6 +16,7 @@ import { env } from "../env";
 import { escapeHtml, sendMail } from "../mail";
 import { shopUrl } from "../urls";
 import { sendCancellationMail } from "./cancellation-mail";
+import { sendNewsletterMail } from "./newsletter-mail";
 import { sendReviewMail } from "./review-mail";
 import { isSubscriptionMail, sendSubscriptionMail } from "./subscription-mail";
 import { sendWithdrawalMail } from "./withdrawal-mail";
@@ -320,6 +322,7 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if ("cancellationId" in job.payload) return sendCancellationMail(job);
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
+  if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
   const { template, orderId } = job.payload as { template: string; orderId: string };
   const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
   if (ctx) {

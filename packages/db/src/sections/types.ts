@@ -15,6 +15,7 @@ import {
   stepsSection,
   testimonialsSection,
   wordRotatorSection,
+  newsletterSection,
 } from "./content.js";
 
 export const SECTION_TYPES = {
@@ -34,6 +35,7 @@ export const SECTION_TYPES = {
   steps: stepsSection,
   logos: logosSection,
   testimonials: testimonialsSection,
+  newsletter: newsletterSection,
 } as const;
 
 export type SectionType = keyof typeof SECTION_TYPES;

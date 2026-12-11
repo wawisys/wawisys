@@ -331,6 +331,25 @@ const WAWI: HelpSection = {
         "rabatt rabattcode gutschein gutscheincode coupon aktion prozent gratisversand newsletter",
     },
     {
+      title: "Newsletter",
+      text: "Anmeldung zum Newsletter im Shop mit Bestätigung per Mail (Double-Opt-in), Liste der Abonnenten und Export.",
+      steps: [
+        "Unter „Shop gestalten“ → „Seiten gestalten“ den Abschnitt „Newsletter“ auf der Startseite oder im Fußbereich einfügen und veröffentlichen.",
+        "Wer sich im Shop anmeldet, bekommt eine Mail mit dem Knopf „Anmeldung bestätigen“. Erst danach steht die Adresse unter „Kunden“ → „Newsletter“ als „Angemeldet“.",
+        "„Angemeldete exportieren“ lädt eine CSV mit allen bestätigten Adressen – z. B. für dein Versandwerkzeug.",
+        "Den „Baustein für deine Datenschutzerklärung“ oben auf der Seite in die Datenschutzerklärung übernehmen.",
+      ],
+      tips: [
+        "Unbestätigte Anmeldungen verschwinden nach 30 Tagen von selbst.",
+        "Abgemeldete bleiben als Nachweis in der Liste. Schreib ihnen keinen Newsletter mehr.",
+        "Zu jeder Anmeldung speichert wawisys Zeitpunkt, IP-Adresse und den Einwilligungstext als Nachweis.",
+        "Newsletter direkt aus wawisys verschicken geht noch nicht – das kommt in einem späteren Schritt.",
+      ],
+      href: "/kunden/newsletter",
+      keywords:
+        "newsletter abonnent abonnenten anmeldung double opt-in doi einwilligung abmelden e-mail marketing export csv",
+    },
+    {
       title: "Abos",
       text: "Laufende Kundenabos, pausieren, kündigen und Massenaktionen. Dazu Zahlungskalender und Bestandsprognose.",
       steps: [

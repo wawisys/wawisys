@@ -7,6 +7,7 @@ export * from "./cart.js";
 export * from "./orders.js";
 export * from "./discounts.js";
 export * from "./reviews.js";
+export * from "./newsletter.js";
 export * from "./payments.js";
 export * from "./invoices.js";
 export * from "./legal.js";

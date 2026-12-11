@@ -223,3 +223,26 @@ export const wordRotatorSection = defineSection({
     { type: "word", settings: { text: "Entdecker" } },
   ],
 });
+
+/**
+ * Newsletter (W4, docs/NEWSLETTER.md): Anmeldung mit Double-Opt-in. Der Einwilligungstext unter
+ * dem Feld ist fest (Nachweis), Überschrift, Text und Knopf sind frei.
+ */
+export const newsletterSection = defineSection({
+  type: "newsletter",
+  label: "Newsletter",
+  group: "vertrauen",
+  description: "Anmeldung zum Newsletter mit Bestätigung per Mail (Double-Opt-in).",
+  wide: false,
+  media: false,
+  settings: {
+    title: title("Nichts mehr verpassen"),
+    text: textarea({
+      label: "Text",
+      max: 300,
+      default: "Neuheiten und Angebote als Erste erfahren – abmelden geht jederzeit.",
+    }),
+    cta: text({ label: "Knopf", max: CTA_MAX, default: "Anmelden" }),
+    background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
+  },
+});

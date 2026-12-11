@@ -135,6 +135,16 @@ Von Len am 27.10.2026 abgenommen (die Punkte unten bleiben als Nachweis stehen).
       Inhaber-Kontakt und Kennzahlen je Firma (berechtigtes Interesse, Vertragserfüllung);
       Betreiber-Protokoll mit Aufbewahrungsfrist festlegen.
 
+## Newsletter (W4) – vor dem ersten echten Einsatz prüfen lassen
+
+- [ ] Einwilligungstext am Formular (`defaultNewsletterConsent`, `NEWSLETTER_PRIVACY_NOTE`): reicht
+      „Absenden = Einwilligung“ ohne Häkchen, wenn der Text direkt am Knopf steht?
+- [ ] Nachweis: IP-Adresse bei Anmeldung und Bestätigung speichern – nötig und verhältnismäßig?
+      Wie lange nach der Abmeldung aufbewahren (Baustein nennt drei Jahre)?
+- [ ] Baustein für die Datenschutzerklärung (`NEWSLETTER_PRIVACY_TEXT`), insbesondere die Rolle von
+      wawisys als Auftragsverarbeiter
+- [ ] Bestätigungs-Mail: fester Text ohne Werbung, Abmelde-Link schon in dieser Mail
+
 ## Tracking auf wawisys.com einschalten
 
 1. Matomo betreiben (EU, IP-Anonymisierung auf 2 Bytes, Rohdaten nach 13 Monaten löschen) bzw.
