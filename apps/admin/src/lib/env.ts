@@ -100,6 +100,19 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().int().positive().default(1027),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
+  /** Eigener SMTP-Zugang nur für Newsletter (W4); leer = normaler Zugang */
+  NEWSLETTER_SMTP_HOST: z.string().optional(),
+  NEWSLETTER_SMTP_PORT: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  NEWSLETTER_SMTP_USER: z.string().optional(),
+  NEWSLETTER_SMTP_PASSWORD: z.string().optional(),
+  /** Höchstens so viele Newsletter-Mails pro Minute, für alle Firmen zusammen */
+  NEWSLETTER_PER_MINUTE: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.coerce.number().int().min(1).max(1000).default(20),
+  ),
   MAIL_FROM: z.string().min(1).default("wawisys <no-reply@wawisys.com>"),
   /**
    * Subdomains der Shops bei mittwald anlegen (src/lib/shop-domains.ts). Ohne Token aus – lokal

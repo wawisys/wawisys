@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Search, Trash2 } from "lucide-react";
+import { Download, Search, Send, Trash2 } from "lucide-react";
 import {
   listNewsletterSubscribers,
   NEWSLETTER_PENDING_DAYS,
@@ -11,6 +11,7 @@ import {
   type NewsletterStatus,
 } from "@wawisys/db";
 import { Badge, buttonClass, Card, Input, type BadgeTone } from "@wawisys/ui";
+import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs } from "@/components/section-tabs";
 import { db } from "@/lib/db";
@@ -52,12 +53,20 @@ export default async function NewsletterPage({
     <>
       <SectionTabs section="kunden" current="newsletter" />
       <PageHeader title="Newsletter">
-        {allowed(context, "customers:export") && counts.subscribed > 0 ? (
-          <a href="/kunden/newsletter/export" className={buttonClass("secondary")} download>
-            <Download aria-hidden className="size-4" />
-            Angemeldete exportieren
-          </a>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {allowed(context, "customers:export") && counts.subscribed > 0 ? (
+            <a href="/kunden/newsletter/export" className={buttonClass("secondary")} download>
+              <Download aria-hidden className="size-4" />
+              Angemeldete exportieren
+            </a>
+          ) : null}
+          {allowed(context, "newsletter:send") ? (
+            <Link href="/kunden/newsletter/versand" className={buttonClass("primary")}>
+              <Send aria-hidden className="size-4" />
+              Newsletter versenden
+            </Link>
+          ) : null}
+        </div>
       </PageHeader>
       <p className="mb-4 text-sm text-muted">
         Anmeldungen kommen über den Abschnitt „Newsletter“ im Shop (Shop gestalten → Seiten
@@ -154,14 +163,14 @@ export default async function NewsletterPage({
                   {canWrite ? (
                     <form action={deleteNewsletterAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <button
-                        type="submit"
-                        className={buttonClass("ghost")}
+                      <ConfirmButton
+                        variant="ghost"
                         aria-label={`${r.email} löschen`}
                         title="Löschen – die Adresse kann sich danach neu anmelden"
+                        question={`${r.email} löschen? Der Nachweis der Einwilligung geht damit verloren.`}
                       >
                         <Trash2 aria-hidden className="size-4" />
-                      </button>
+                      </ConfirmButton>
                     </form>
                   ) : null}
                 </li>

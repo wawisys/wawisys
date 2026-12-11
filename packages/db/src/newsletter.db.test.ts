@@ -4,7 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import {
+  cancelNewsletterCampaign,
   confirmNewsletter,
+  createNewsletterCampaign,
+  deleteNewsletterCampaign,
+  finishNewsletterCampaignIfDone,
+  getNewsletterCampaign,
+  markNewsletterDelivery,
+  nextNewsletterDeliveries,
+  NewsletterError,
+  saveNewsletterCampaign,
+  startNewsletterCampaign,
   deleteNewsletterSubscriber,
   deletePendingNewsletter,
   exportNewsletterSubscribers,
@@ -183,5 +193,104 @@ describe("Newsletter-Anmeldung", () => {
     expect(
       await inTenant((tx) => listNewsletterSubscribers(tx, { q: `erika-${run}` })),
     ).toHaveLength(0);
+  });
+});
+
+describe("Newsletter versenden (Schritt 2)", () => {
+  const input = {
+    subject: "Neu im Dezember",
+    preheader: "Drei neue Boxen",
+    body: "## Hallo\n\nWir haben **Neues**.",
+    ctaLabel: "Ansehen",
+    ctaHref: "/alle",
+  };
+
+  /** Angemeldete Adresse anlegen (Anmelden + Bestätigen) */
+  async function subscribed(email: string) {
+    await signup(email);
+    const token = await lastToken();
+    await inTenant((tx) => confirmNewsletter(tx, token, null));
+  }
+
+  it("Entwurf speichern, ohne Angemeldete nicht startbar, Pflichtfelder geprüft", async () => {
+    const id = await inTenant((tx) => createNewsletterCampaign(tx, tenant, null));
+    await expect(inTenant((tx) => startNewsletterCampaign(tx, tenant, id, null))).rejects.toThrow(
+      "Betreff",
+    );
+    await inTenant((tx) => saveNewsletterCampaign(tx, id, input));
+    await expect(inTenant((tx) => startNewsletterCampaign(tx, tenant, id, null))).rejects.toThrow(
+      NewsletterError,
+    );
+    await inTenant((tx) => deleteNewsletterCampaign(tx, id));
+    expect(await inTenant((tx) => getNewsletterCampaign(tx, id))).toBeNull();
+  });
+
+  it("hält Empfänger beim Start fest, überspringt später Abgemeldete, schließt ab", async () => {
+    await subscribed(`a-${run}@example.com`);
+    await subscribed(`b-${run}@example.com`);
+    await signup(`offen-${run}@example.com`); // unbestätigt: bekommt nichts
+    const id = await inTenant((tx) => createNewsletterCampaign(tx, tenant, null));
+    await inTenant((tx) => saveNewsletterCampaign(tx, id, input));
+    const n = await inTenant((tx) => startNewsletterCampaign(tx, tenant, id, null));
+    expect(n).toBe(2);
+    await expect(inTenant((tx) => saveNewsletterCampaign(tx, id, input))).rejects.toThrow(
+      "nicht mehr ändern",
+    );
+    const [job] = await owner
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.tenantId, tenant), eq(jobs.type, "newsletter_send")));
+    expect(job!.payload).toEqual({ campaignId: id });
+
+    // b meldet sich nach dem Start ab
+    const [b] = await inTenant((tx) => listNewsletterSubscribers(tx, { q: `b-${run}` }));
+    await inTenant((tx) => unsubscribeNewsletter(tx, b!.unsubscribeToken));
+
+    const { deliveries } = await inTenant((tx) => nextNewsletterDeliveries(tx, id, 10));
+    expect(deliveries).toHaveLength(2);
+    const byMail = Object.fromEntries(deliveries.map((d) => [d.email, d]));
+    expect(byMail[`a-${run}@example.com`]!.unsubscribeToken).toBeTruthy();
+    expect(byMail[`b-${run}@example.com`]!.unsubscribeToken).toBeNull();
+
+    await inTenant((tx) =>
+      markNewsletterDelivery(tx, byMail[`b-${run}@example.com`]!, { skipped: "abgemeldet" }),
+    );
+    // a: zweimal Fehler, dann Erfolg
+    let a = byMail[`a-${run}@example.com`]!;
+    await inTenant((tx) => markNewsletterDelivery(tx, a, { ok: false, error: "ETIMEDOUT" }));
+    a = (await inTenant((tx) => nextNewsletterDeliveries(tx, id, 10))).deliveries[0]!;
+    expect(a.attempts).toBe(1);
+    expect(await inTenant((tx) => finishNewsletterCampaignIfDone(tx, id))).toBe(1);
+    await inTenant((tx) => markNewsletterDelivery(tx, a, { ok: true }));
+    expect(await inTenant((tx) => finishNewsletterCampaignIfDone(tx, id))).toBe(0);
+    const done = await inTenant((tx) => getNewsletterCampaign(tx, id));
+    expect(done).toMatchObject({
+      status: "sent",
+      stats: { sent: 1, skipped: 1, queued: 0, failed: 0 },
+    });
+  });
+
+  it("nach drei Fehlversuchen gilt ein Empfänger als fehlgeschlagen; Stoppen überspringt den Rest", async () => {
+    const id = await inTenant((tx) => createNewsletterCampaign(tx, tenant, null));
+    await inTenant((tx) => saveNewsletterCampaign(tx, id, input));
+    await inTenant((tx) => startNewsletterCampaign(tx, tenant, id, null));
+    for (let i = 0; i < 3; i++) {
+      const [d] = (await inTenant((tx) => nextNewsletterDeliveries(tx, id, 1))).deliveries;
+      await inTenant((tx) => markNewsletterDelivery(tx, d!, { ok: false, error: "550" }));
+    }
+    let c = await inTenant((tx) => getNewsletterCampaign(tx, id));
+    expect(c!.stats.failed).toBe(1);
+    await inTenant((tx) => cancelNewsletterCampaign(tx, id));
+    c = await inTenant((tx) => getNewsletterCampaign(tx, id));
+    expect(c).toMatchObject({ status: "cancelled", stats: { queued: 0 } });
+    expect((await inTenant((tx) => nextNewsletterDeliveries(tx, id, 10))).deliveries).toEqual([]);
+    await expect(inTenant((tx) => cancelNewsletterCampaign(tx, id))).rejects.toThrow(
+      NewsletterError,
+    );
+  });
+
+  it("fremde Firmen sehen die Aussendung nicht (RLS)", async () => {
+    const id = await inTenant((tx) => createNewsletterCampaign(tx, tenant, null));
+    expect(await inTenant((tx) => getNewsletterCampaign(tx, id), other)).toBeNull();
   });
 });
