@@ -40,6 +40,7 @@ export const CSS_ANCHORS = {
   logos: "Logo-Leiste",
   kundenstimmen: "Kundenstimmen",
   "wort-wechsler": "Wort-Wechsler",
+  newsletter: "Newsletter",
   boxen: "Boxen-Kacheln",
   showcase: "Produkt-Showcase",
   "produkt-slider": "Artikel-Auswahl als Slider",

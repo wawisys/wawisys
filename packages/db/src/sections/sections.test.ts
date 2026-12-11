@@ -271,6 +271,7 @@ describe("Abschnitte der ersten Liste (W4)", () => {
       "steps",
       "logos",
       "testimonials",
+      "newsletter",
     ] as const) {
       const section = newSection(type, `s-${type}`);
       expect(resolveTemplate([section])).toEqual([section]);
@@ -327,5 +328,18 @@ describe("Registry als Daten (W5)", () => {
     const accordion = list.find((s) => s.type === "accordion")!;
     expect(accordion.blocks[0]!.settings.map((f) => f.key)).toEqual(["question", "answer"]);
     expect(JSON.parse(JSON.stringify(list))).toEqual(list);
+  });
+});
+
+describe("Newsletter-Abschnitt (W4)", () => {
+  it("hat keine Blöcke, Standardtexte und kürzt zu lange Eingaben", () => {
+    const section = newSection("newsletter", "n");
+    expect(section.blocks).toEqual([]);
+    expect(section.settings).toMatchObject({ title: "Nichts mehr verpassen", cta: "Anmelden" });
+    const [cut] = resolveTemplate([
+      { id: "n", type: "newsletter", settings: { text: "x".repeat(400), background: "blau" } },
+    ])!;
+    expect(String(cut!.settings.text).length).toBeLessThanOrEqual(300);
+    expect(cut!.settings.background).toBeNull();
   });
 });

@@ -175,23 +175,23 @@ Figma liefert Seitenlayouts. Daraus wird Code, nicht Laufzeit-Import:
 Aus dem Seitenlayout eines Abo-Box-Shops abgeleitet; die Optik wird mit dessen Figma-Datei
 verfeinert.
 
-| Im Vorbild-Layout | Abschnitt für alle                  | Typ                | Blöcke  | Stand                                 |
-| ----------------- | ----------------------------------- | ------------------ | ------- | ------------------------------------- |
-| Marquee           | Laufband                            | `announcement`     | Hinweis | ☑ W3                                  |
-| Header            | Kopfzeile (fest) + Kopfbereich      | –                  | –       | ☑ W3 (Kopfzeile bleibt fest)          |
-| Hero (Burst)      | Banner mit Badge                    | `hero`             | –       | ☑ W4                                  |
-| Press-Logos       | Logo-Leiste                         | `logos`            | Logo    | ☑ W4                                  |
-| Adventskalender   | Aktionsbanner                       | `promo`            | –       | ☑ W4                                  |
-| Akkordeon         | Akkordeon / FAQ                     | `accordion`        | Frage   | ☑ W4                                  |
-| How it works      | Schritte                            | `steps`            | Schritt | ☑ W4                                  |
-| Boxen             | Boxen-Kacheln                       | `box-tiles`        | Box     | ☑ W4                                  |
-| Box-Slider        | Artikel-Auswahl, Darstellung Slider | `product-grid`     | –       | ☑ W4                                  |
-| Product Showcase  | Produkt-Showcase                    | `product-showcase` | Artikel | ☑ W4                                  |
-| Community         | Bild mit Text                       | `image-text`       | –       | ☑ W4                                  |
-| FAQ Felder        | Akkordeon / FAQ                     | `accordion`        | Frage   | ☑ W4                                  |
-| Wort-Wechsler     | Wort-Wechsler                       | `word-rotator`     | Wort    | ☑ W4                                  |
-| Newsletter        | Newsletter                          | –                  | –       | ☐ braucht Anmeldung mit Double-Opt-in |
-| Testimonials      | Kundenstimmen                       | `testimonials`     | Stimme  | ☑ W4                                  |
+| Im Vorbild-Layout | Abschnitt für alle                  | Typ                | Blöcke  | Stand                        |
+| ----------------- | ----------------------------------- | ------------------ | ------- | ---------------------------- |
+| Marquee           | Laufband                            | `announcement`     | Hinweis | ☑ W3                         |
+| Header            | Kopfzeile (fest) + Kopfbereich      | –                  | –       | ☑ W3 (Kopfzeile bleibt fest) |
+| Hero (Burst)      | Banner mit Badge                    | `hero`             | –       | ☑ W4                         |
+| Press-Logos       | Logo-Leiste                         | `logos`            | Logo    | ☑ W4                         |
+| Adventskalender   | Aktionsbanner                       | `promo`            | –       | ☑ W4                         |
+| Akkordeon         | Akkordeon / FAQ                     | `accordion`        | Frage   | ☑ W4                         |
+| How it works      | Schritte                            | `steps`            | Schritt | ☑ W4                         |
+| Boxen             | Boxen-Kacheln                       | `box-tiles`        | Box     | ☑ W4                         |
+| Box-Slider        | Artikel-Auswahl, Darstellung Slider | `product-grid`     | –       | ☑ W4                         |
+| Product Showcase  | Produkt-Showcase                    | `product-showcase` | Artikel | ☑ W4                         |
+| Community         | Bild mit Text                       | `image-text`       | –       | ☑ W4                         |
+| FAQ Felder        | Akkordeon / FAQ                     | `accordion`        | Frage   | ☑ W4                         |
+| Wort-Wechsler     | Wort-Wechsler                       | `word-rotator`     | Wort    | ☑ W4                         |
+| Newsletter        | Newsletter                          | `newsletter`       | –       | ☑ W4 (NEWSLETTER.md)         |
+| Testimonials      | Kundenstimmen                       | `testimonials`     | Stimme  | ☑ W4                         |
 
 Abweichungen von der ersten Liste (W4, 09.12.):
 
@@ -202,8 +202,9 @@ Abweichungen von der ersten Liste (W4, 09.12.):
 - **Kundenstimmen** sind Zitate, die der Händler einträgt. Sie haben keine Sterne und keine
   Auszeichnung als Bewertung, dafür ein Feld „Hinweis zur Herkunft“ (UWG § 5b). Echte Bewertungen
   kommen aus Phase R.
-- **Newsletter** fehlt: wawisys hat noch keine Newsletter-Anmeldung (Double-Opt-in, Einwilligung
-  speichern, Abmelden). Das ist eine eigene Funktion; der Abschnitt folgt danach.
+- **Newsletter** meldet mit Double-Opt-in an (NEWSLETTER.md). Der Einwilligungstext unter dem Feld
+  ist fest; Überschrift, Text, Knopf und Hintergrund sind frei. Im Editor-Modus ist das Formular wie
+  alle Formulare ohne Wirkung.
 - Die Optik ist vorläufig: Alle Abschnitte lesen Farben, Ecken, Schriften und Abstände aus dem
   Theme. Mit der Figma-Datei werden Maße und Varianten angepasst; Einstellungen und gespeicherte
   Seiten bleiben dabei gültig.

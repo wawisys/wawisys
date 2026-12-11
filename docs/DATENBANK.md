@@ -46,6 +46,7 @@ Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
 | `subscription_tenant(paypal_id)`    | PayPal-Webhook: Firma zu einem Abo (Phase T)                                                       |
 | `delete_unverified_domains(hours)`  | Worker: Domains ohne Nachweis nach 24 h entfernen (gibt nur die Anzahl zurück)                     |
 | `purge_consent_log()`               | Worker: Cookie-Einwilligungen nach der Frist der Firma löschen (30 Tage bis 10 Jahre, Standard 3)  |
+| `delete_pending_newsletter(days)`   | Worker: unbestätigte Newsletter-Anmeldungen nach 30 Tagen löschen (W4, gibt nur die Anzahl zurück) |
 | `billing_tenants()`                 | Worker: Firmen mit Abo oder geöffnetem Shop (außer intern) für den Lauf der Abrechnung (T2)        |
 | `shop_slug_taken(slug)`             | Registrierung: Shop-Adresse noch frei?                                                             |
 | `api_key_by_hash(hash)`             | API: Schlüssel zum SHA-256-Hash mit der Rolle der anlegenden Person (nur, solange sie im Team ist) |

@@ -5,6 +5,7 @@ import {
   deleteStaleCarts,
   deleteUnverifiedDomains,
   purgeConsentLog,
+  deletePendingNewsletter,
   DOMAIN_JOB,
   finishJob,
   INVOICE_JOB,
@@ -64,7 +65,8 @@ let lastCleanup = 0;
 /**
  * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
  * Domains ohne Nachweis nach 24 Stunden – sonst blockierte ein Eintrag die Domain für andere –
- * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma. Dazu der Lauf der
+ * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma, unbestätigte
+ * Newsletter-Anmeldungen nach 30 Tagen (W4). Dazu der Lauf der
  * Abrechnung (T2): offene Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –
  * und der Planer der Kundenabos (S3): Erinnerungen, Verlängerungen, Abbuchungen. Die DHL-
  * Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen den Abfragen wartet.
@@ -80,6 +82,8 @@ async function cleanup(): Promise<void> {
     if (d > 0) console.log(`[jobs] ${d} unbestätigte Domains entfernt`);
     const c = await purgeConsentLog(db);
     if (c > 0) console.log(`[jobs] ${c} alte Cookie-Einwilligungen gelöscht`);
+    const nl = await deletePendingNewsletter(db);
+    if (nl > 0) console.log(`[jobs] ${nl} unbestätigte Newsletter-Anmeldungen gelöscht`);
     await runBillingChecks();
   } catch (error) {
     console.error(

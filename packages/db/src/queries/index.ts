@@ -17,6 +17,7 @@ export * from "./orders.js";
 export * from "./discounts.js";
 export * from "./reviews.js";
 export * from "./review-requests.js";
+export * from "./newsletter.js";
 export * from "./review-questions.js";
 export * from "./review-reports.js";
 export * from "./payments.js";

@@ -22,6 +22,12 @@ const SECTIONS = {
       label: "Rabattcodes",
       permission: "discounts:write",
     },
+    {
+      key: "newsletter",
+      href: "/kunden/newsletter",
+      label: "Newsletter",
+      permission: "customers:read",
+    },
   ],
 } as const satisfies Record<
   string,

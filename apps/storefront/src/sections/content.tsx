@@ -3,17 +3,20 @@ import {
   blocksOf,
   imageTextSection,
   logosSection,
+  newsletterSection,
   promoSection,
   settingsOf,
   stepsSection,
   testimonialsSection,
   wordRotatorSection,
 } from "@wawisys/db/sections";
+import { defaultNewsletterConsent } from "@wawisys/db";
 import { parseContent, type Inline } from "@wawisys/db/content";
 import { ContentBody } from "@/components/content-body";
 import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
 import { JsonLd } from "@/components/json-ld";
 import { Picture } from "@/components/picture";
+import { NewsletterForm } from "@/components/newsletter-form";
 import { WordRotator } from "@/components/word-rotator";
 import { shopHref } from "./data";
 import type { Renderer } from "./types";
@@ -315,6 +318,29 @@ export const renderWordRotator: Renderer<"word-rotator"> = async (section, { bas
         {s.after}
       </p>
       <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+    </section>
+  );
+};
+
+export const renderNewsletter: Renderer<"newsletter"> = async (section, { front, base }) => {
+  const s = settingsOf(newsletterSection, section);
+  return (
+    <section
+      data-wws="newsletter"
+      className="shop-card flex flex-col items-center gap-4 rounded-card px-6 py-10 text-center md:px-10"
+      style={surface(s.background, "surface")}
+    >
+      {s.title ? (
+        <h2 className="font-display text-2xl font-semibold tracking-tight wrap-break-word hyphens-auto md:text-3xl">
+          {s.title}
+        </h2>
+      ) : null}
+      {s.text ? <p className="max-w-lg opacity-90">{s.text}</p> : null}
+      <NewsletterForm
+        cta={s.cta}
+        consent={defaultNewsletterConsent(front.shop.name)}
+        privacyHref={`${base}/datenschutz`}
+      />
     </section>
   );
 };

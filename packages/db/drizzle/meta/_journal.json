@@ -659,6 +659,13 @@
       "when": 1793820608509,
       "tag": "0093_operator",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797016070759,
+      "tag": "0094_newsletter",
+      "breakpoints": true
     }
   ]
 }
