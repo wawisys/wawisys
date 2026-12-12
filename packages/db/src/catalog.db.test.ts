@@ -11,6 +11,7 @@ import {
   getProduct,
   listProducts,
   saveProduct,
+  setProductsActive,
   type ProductInput,
 } from "./queries/catalog.js";
 import {
@@ -192,6 +193,60 @@ describe("Artikel", () => {
     const product = await withTenant(app, tenantA, (tx) => getProduct(tx, id));
     expect(product?.categoryId).toBeNull();
     expect(product?.tenantId).toBe(tenantA);
+  });
+});
+
+describe("Artikel gesammelt aktivieren", () => {
+  it("setzt ausgewählte oder alle Treffer eines Filters, nur im eigenen Tenant", async () => {
+    const tenantC = await makeTenant("kat-c");
+    try {
+      const mk = (title: string, sku: string) =>
+        withTenant(app, tenantC, (tx) =>
+          saveProduct(
+            tx,
+            tenantC,
+            shirt({
+              title,
+              active: false,
+              options: [],
+              variants: [{ optionValues: {}, sku, ean: null, priceGross: 990, taxRate: 19 }],
+            }),
+          ),
+        );
+      const a = await mk("Kalender Classic", "K-1");
+      const b = await mk("Kalender Gourmet", "K-2");
+      const c = await mk("Tasse", "T-1");
+      const active = () =>
+        withTenant(app, tenantC, async (tx) =>
+          (await listProducts(tx, { status: "active" })).map((p) => p.title).sort(),
+        );
+
+      // Alle Treffer der Suche „Kalender“
+      expect(
+        await withTenant(app, tenantC, (tx) =>
+          setProductsActive(tx, { filter: { q: "kalender" } }, true),
+        ),
+      ).toBe(2);
+      expect(await active()).toEqual(["Kalender Classic", "Kalender Gourmet"]);
+      // Schon aktive zählen nicht noch einmal
+      expect(
+        await withTenant(app, tenantC, (tx) => setProductsActive(tx, { ids: [a, c] }, true)),
+      ).toBe(1);
+      expect(
+        await withTenant(app, tenantC, (tx) => setProductsActive(tx, { ids: [a, b] }, false)),
+      ).toBe(2);
+      expect(await active()).toEqual(["Tasse"]);
+      // Fremde IDs und leere Auswahl ändern nichts
+      expect(
+        await withTenant(app, tenantA, (tx) => setProductsActive(tx, { ids: [c] }, false)),
+      ).toBe(0);
+      expect(
+        await withTenant(app, tenantC, (tx) => setProductsActive(tx, { ids: [] }, false)),
+      ).toBe(0);
+      expect(await active()).toEqual(["Tasse"]);
+    } finally {
+      await owner.delete(tenants).where(eq(tenants.id, tenantC));
+    }
   });
 });
 

@@ -12,6 +12,7 @@ import {
   resetShopMenu,
   saveContentPage,
   saveShopMenu,
+  setContentStatus,
   shopMenuItems,
 } from "./queries/content.js";
 import { resolveMenu } from "./menu-rules.js";
@@ -214,5 +215,48 @@ describe("Inhaltsseiten und Blog", () => {
     expect(
       (await withTenant(app, a, async (tx) => shopMenuItems(tx, await sources(a)))).footer.custom,
     ).toBe(false);
+  });
+});
+
+describe("Seiten gesammelt veröffentlichen", () => {
+  it("veröffentlicht ausgewählte Entwürfe, überspringt Rechtsseiten aus dem Umzug", async () => {
+    const t = await tenant("sammel");
+    const other = await tenant("sammel-b");
+    const page = (title: string, note = "") =>
+      withTenant(app, t, (tx) =>
+        saveContentPage(tx, t, { kind: "page", title, body: "Text", status: "draft", note }),
+      );
+    const a = await page("Kalender Classic");
+    const b = await page("Kalender Gourmet");
+    const legal = await page(
+      "Impressum",
+      "Rechtsseite aus dem Umzug – nicht veröffentlichen. Rechtstexte gehören unter Rechtstexte.",
+    );
+    const when = new Date("2026-12-12T10:00:00Z");
+
+    const result = await withTenant(app, t, (tx) =>
+      setContentStatus(tx, [a.id, b.id, legal.id], "published", when),
+    );
+    expect(result).toEqual({ changed: 2, skipped: 1 });
+    const live = await withTenant(app, t, (tx) => getPublishedContent(tx, "page", a.slug));
+    expect(live?.publishedAt?.toISOString()).toBe(when.toISOString());
+    expect(
+      await withTenant(app, t, (tx) => getPublishedContent(tx, "page", legal.slug)),
+    ).toBeNull();
+
+    // Zurück in den Entwurf und wieder online: das erste Datum bleibt
+    expect(await withTenant(app, t, (tx) => setContentStatus(tx, [a.id], "draft"))).toEqual({
+      changed: 1,
+      skipped: 0,
+    });
+    await withTenant(app, t, (tx) => setContentStatus(tx, [a.id], "published"));
+    const again = await withTenant(app, t, (tx) => getPublishedContent(tx, "page", a.slug));
+    expect(again?.publishedAt?.toISOString()).toBe(when.toISOString());
+
+    // Fremder Tenant ändert nichts
+    expect(await withTenant(app, other, (tx) => setContentStatus(tx, [b.id], "draft"))).toEqual({
+      changed: 0,
+      skipped: 0,
+    });
   });
 });
