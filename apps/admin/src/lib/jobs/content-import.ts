@@ -10,6 +10,7 @@ import {
   withTenant,
   type ClaimedJob,
 } from "@wawisys/db";
+import { contentPath as shopPath } from "@wawisys/db/content";
 import {
   blogPath,
   contentPath,
@@ -22,6 +23,7 @@ import {
   wordpressContent,
 } from "@wawisys/import";
 import { ImageError, MAX_UPLOAD_BYTES, pickWidth, storeImage } from "@wawisys/media";
+import { keptSlug } from "../content-slug";
 import { db } from "../db";
 import { safeFetch } from "../safe-fetch";
 import { STORAGE_ROOT, tenantDir } from "../storage";
@@ -255,7 +257,7 @@ export async function runContentImport(job: ClaimedJob): Promise<void> {
           kind: item.kind,
           title: item.title.slice(0, 120),
           // Beim Abgleich die Adresse behalten, die der Händler vielleicht geändert hat
-          slug: existing?.slug ?? item.path.split("/").filter(Boolean).at(-1) ?? item.title,
+          slug: keptSlug(existing?.slug, item.path.split("/").filter(Boolean).at(-1) ?? item.title),
           body: body.replace(/\n{3,}/g, "\n\n").trim(),
           excerpt: item.excerpt,
           // Immer Entwurf: der Händler prüft und veröffentlicht; schon Veröffentlichtes bleibt online
@@ -282,7 +284,7 @@ export async function runContentImport(job: ClaimedJob): Promise<void> {
       if (!legal) {
         await saveRedirect(tx, tenantId, {
           fromPath: item.path,
-          toPath: `/${item.kind === "post" ? "blog" : "seite"}/${page.slug}`,
+          toPath: shopPath(item.kind, page.slug),
           source: PROVIDER,
         });
         report.redirects++;

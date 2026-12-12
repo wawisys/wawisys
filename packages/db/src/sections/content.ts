@@ -55,7 +55,7 @@ export const imageTextSection = defineSection({
     text: richtext({
       label: "Text",
       max: 2000,
-      help: "**fett**, [Linktext](/seite/…), „- “ für Listen",
+      help: "**fett**, [Linktext](/ueber-uns), „- “ für Listen",
     }),
     cta: text({ label: "Knopf", max: CTA_MAX }),
     ctaLink: link({ label: "Ziel des Knopfs", help: "Leer = kein Knopf" }),

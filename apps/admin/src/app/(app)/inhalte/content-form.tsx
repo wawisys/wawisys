@@ -18,7 +18,7 @@ const SELECT =
 
 const HELP = [
   ["# Überschrift", "## Zwischenüberschrift"],
-  ["**fett**", "[Linktext](https://… oder /seite/…)"],
+  ["**fett**", "[Linktext](https://… oder /ueber-uns)"],
   ["- Punkt", "1. Schritt"],
   ["@youtube(Video-ID)", "@vimeo(Video-ID)"],
   ["@maps(Adresse)", "Bild: Knopf „Bild hochladen“"],
@@ -89,9 +89,13 @@ export function ContentForm({
           <Field
             label="Adresse (optional)"
             htmlFor="slug"
-            hint={`Leer = aus dem Titel. Im Shop unter /${kind === "post" ? "blog" : "seite"}/…`}
+            hint={
+              kind === "post"
+                ? "Leer = aus dem Titel. Im Shop unter /blog/…"
+                : "Leer = aus dem Titel. Im Shop direkt hinter der Domain, z. B. /ueber-uns"
+            }
           >
-            <Input id="slug" name="slug" defaultValue={page?.slug ?? ""} maxLength={60} />
+            <Input id="slug" name="slug" defaultValue={page?.slug ?? ""} maxLength={80} />
           </Field>
           <Field label="Text" htmlFor="body">
             <Textarea

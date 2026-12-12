@@ -8,6 +8,7 @@ import {
   withTenant,
   type LegalPageKind,
 } from "@wawisys/db";
+import { contentPath } from "@wawisys/db/content";
 import { LEGAL_PAGES } from "@wawisys/db/legal";
 import { Badge, buttonClass, Card, type BadgeTone } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
@@ -43,7 +44,7 @@ export default async function ContentListPage() {
         key: p.id,
         href: `/inhalte/${p.id}`,
         title: p.title,
-        sub: `/${kind === "post" ? "blog" : "seite"}/${p.slug}${p.source ? ` · aus ${p.source}` : ""}`,
+        sub: `${contentPath(kind, p.slug)}${p.source ? ` · aus ${p.source}` : ""}`,
         badge:
           p.status === "published"
             ? { tone: "brand", label: "Online" }

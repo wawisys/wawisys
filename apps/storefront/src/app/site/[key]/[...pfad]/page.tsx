@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPrice } from "@wawisys/db/catalog";
+import { contentPath } from "@wawisys/db/content";
 import { imprintLines, LEGAL_PAGES, WITHDRAW_PATH } from "@wawisys/db/legal";
 import { SHIPPING_COUNTRIES } from "@wawisys/db/shipping";
+import { ContentPageView, contentPageMetadata, loadContentPage } from "@/components/content-page";
 import { LegalText } from "@/components/legal-text";
 import { getFront, shopBase, type Front } from "@/lib/front";
 import { paymentMethods } from "@/lib/payment";
@@ -11,8 +13,9 @@ import { redirectOrNotFound } from "@/lib/redirects";
 
 /*
  * Alles, was keine eigene Route hat: Rechtsseiten (/impressum, /agb, /widerruf, /datenschutz,
- * /versand-zahlung), sonst Weiterleitungen alter Adressen aus einem Umzug (z. B. Shopify
- * /products/… → /produkt/…), sonst 404.
+ * /versand-zahlung), dann Inhaltsseiten und Landingpages direkt hinter der Domain (/ueber-uns),
+ * sonst Weiterleitungen alter Adressen aus einem Umzug (z. B. Shopify /products/… → /produkt/…),
+ * sonst 404.
  */
 
 type Kind = keyof typeof LEGAL_PAGES;
@@ -24,9 +27,11 @@ function kindFor(path: string): Kind | null {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { pfad } = await params;
+  const { key, pfad } = await params;
   const kind = pfad.length === 1 ? kindFor(pfad[0]!) : null;
-  return kind ? { title: LEGAL_PAGES[kind].title } : {};
+  if (kind) return { title: LEGAL_PAGES[kind].title };
+  const page = pfad.length === 1 ? await loadContentPage(key, pfad[0]!) : null;
+  return page ? contentPageMetadata(page) : {};
 }
 
 const countryName = (code: string) =>
@@ -89,7 +94,12 @@ export default async function LegalPage({ params }: Params) {
   if (!front) notFound();
   const base = await shopBase();
   const kind = pfad.length === 1 ? kindFor(pfad[0]!) : null;
-  if (!kind) return redirectOrNotFound(key, `/${pfad.map((p) => decodeURIComponent(p)).join("/")}`);
+  if (!kind) {
+    const page = pfad.length === 1 ? await loadContentPage(key, pfad[0]!) : null;
+    if (page && contentPath("page", page.page.slug) === `/${page.page.slug}`)
+      return <ContentPageView data={page} />;
+    return redirectOrNotFound(key, `/${pfad.map((p) => decodeURIComponent(p)).join("/")}`);
+  }
   const company = front.company;
 
   let body;
