@@ -14,6 +14,12 @@ describe("slugify", () => {
     expect(slug.length).toBeLessThanOrEqual(40);
     expect(slug.endsWith("-")).toBe(false);
   });
+
+  it("kürzt Seitenadressen erst bei der angegebenen Länge", () => {
+    const long = "brandnooz-xxl-kindheitstraum-adventskalender-2026";
+    expect(slugify(long)).toBe("brandnooz-xxl-kindheitstraum-adventskale");
+    expect(slugify(long, 80)).toBe(long);
+  });
 });
 
 describe("isValidSlug", () => {

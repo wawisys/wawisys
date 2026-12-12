@@ -30,18 +30,15 @@ describe("defaultMenu", () => {
       "/kategorie/salz",
       "/kategorie/gewuerze",
       "/alle",
-      "/seite/ueber-uns",
+      "/ueber-uns",
     ]);
   });
 
   const LEGAL = ["/impressum", "/agb", "/widerruf", "/datenschutz", "/versand-zahlung"];
 
   it("Fußzeile 1: Seiten, Blog (sobald es Beiträge gibt) und alle Rechtsseiten", () => {
-    expect(hrefs(defaultMenu("footer", sources))).toEqual(["/seite/faq", "/blog", ...LEGAL]);
-    expect(hrefs(defaultMenu("footer", { ...sources, posts: [] }))).toEqual([
-      "/seite/faq",
-      ...LEGAL,
-    ]);
+    expect(hrefs(defaultMenu("footer", sources))).toEqual(["/faq", "/blog", ...LEGAL]);
+    expect(hrefs(defaultMenu("footer", { ...sources, posts: [] }))).toEqual(["/faq", ...LEGAL]);
   });
 
   it("Fußzeile 2: Widerruf immer, Kündigung und Mein Abo nur mit Abos", () => {

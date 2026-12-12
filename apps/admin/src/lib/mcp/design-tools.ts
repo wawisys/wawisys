@@ -35,6 +35,7 @@ import {
   THEME_LIMITS,
   themeDiff,
 } from "@wawisys/db/theme";
+import { contentPath } from "@wawisys/db/content";
 import { CSS_ANCHORS, CUSTOM_CSS_MAX } from "@wawisys/db/theme-css";
 import { removeImage } from "@wawisys/media";
 import { db } from "../db";
@@ -115,13 +116,13 @@ const FIELD_VALUES = {
   text: "Text bis max Zeichen",
   textarea: "Text bis max Zeichen, Zeilenumbrüche erlaubt",
   richtext:
-    "Format der Inhaltsseiten: **fett**, [Linktext](/seite/slug), Zeilen mit „- “ als Liste, „## “ Zwischenüberschrift – kein HTML",
+    "Format der Inhaltsseiten: **fett**, [Linktext](/seitenname), Zeilen mit „- “ als Liste, „## “ Zwischenüberschrift – kein HTML",
   image:
     "Kennung aus wawisys_design_images (Text) oder das vorhandene Bild-Objekt unverändert; null = kein Bild",
   product: "ID eines Artikels (wawisys_search_products) oder null",
   products: "Liste von Artikel-IDs in der gewünschten Reihenfolge",
   category: "ID aus pages.categories oder null",
-  link: "eigener Pfad (/alle, /kategorie/slug, /seite/slug, /produkt/slug, /blog), https://… oder mailto:; leer = kein Link",
+  link: "eigener Pfad (/alle, /kategorie/slug, /seitenname, /produkt/slug, /blog), https://… oder mailto:; leer = kein Link",
   select: "eine der Optionen (Schlüssel)",
   range: "Zahl zwischen min und max",
   toggle: "true oder false",
@@ -147,7 +148,7 @@ async function pageOverview(tenantId: string, theme: ShopTheme) {
     landing_pages: pages.map((p) => ({
       target: p.id,
       title: p.title,
-      path: `/seite/${p.slug}`,
+      path: contentPath("page", p.slug),
       status: p.status === "published" ? "online" : "Entwurf",
       has_sections: Object.hasOwn(theme.templates.pages, p.id),
     })),
@@ -498,7 +499,7 @@ export const DESIGN_TOOLS = {
               checked.sections,
               { byClaude: true },
             );
-            return { target: page.id, title: page.title, path: `/seite/${page.slug}` };
+            return { target: page.id, title: page.title, path: contentPath("page", page.slug) };
           }
           const target = args.target!;
           const saved = await saveTemplate(tx, target, checked.sections, { byClaude: true });

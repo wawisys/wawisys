@@ -93,7 +93,7 @@ export const textSection = defineSection({
     text: richtext({
       label: "Text",
       max: TEXT_SECTION_MAX,
-      help: "**fett**, [Linktext](/seite/…), „- “ für Listen, „## “ für Zwischenüberschriften",
+      help: "**fett**, [Linktext](/ueber-uns), „- “ für Listen, „## “ für Zwischenüberschriften",
     }),
   },
 });

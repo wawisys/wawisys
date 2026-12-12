@@ -482,7 +482,7 @@ HTML/CSS (ENTSCHEIDUNGEN 37, 47, 64). Reihenfolge: U vor S9.
 
 ### Sprint U3 – Inhaltsseiten und CMS-Umzug
 
-- ☑ U3a: Inhaltsseiten (/seite/…) und Blog (/blog, /blog/…) im Shop – eigenes Textformat ohne HTML (Überschriften, Absätze, fett, Links, Listen, Bilder aus dem eigenen Speicher, @youtube/@vimeo/@maps), Link in Kopf- oder Fußzeile, „Blog“ in der Fußzeile, Sitemap, BlogPosting-Daten; Admin „Seiten und Blog“ mit Bild-Upload, Entwurf/Veröffentlicht (31.10.)
+- ☑ U3a: Inhaltsseiten (/seite/…, seit 12.12. direkt hinter der Domain) und Blog (/blog, /blog/…) im Shop – eigenes Textformat ohne HTML (Überschriften, Absätze, fett, Links, Listen, Bilder aus dem eigenen Speicher, @youtube/@vimeo/@maps), Link in Kopf- oder Fußzeile, „Blog“ in der Fußzeile, Sitemap, BlogPosting-Daten; Admin „Seiten und Blog“ mit Bild-Upload, Entwurf/Veröffentlicht (31.10.)
 - ☑ Zwei-Klick-Einbettungen YouTube (nocookie), Vimeo (dnt), Google Maps – laden erst nach Klick; CSP frame-src nur für diese Hosts (31.10.)
 - ☑ U3b: Umzug Seiten und Blog – WordPress/WooCommerce über die öffentliche REST-API, Shopify, Shopware und jedes CMS über die Sitemap (Hauptinhalt herausgelöst, Inhalts-Sitemaps); HTML → Textformat (Shortcodes fallen weg, iframes → Zwei-Klick), Bilder in den eigenen Speicher, Weiterleitungen, Systemseiten (Warenkorb, Kasse, Konto) übersprungen; Probelauf und Abgleich; alles als Entwurf (31.10.)
 - ☑ Erkannte Rechtsseiten nur als Entwurf mit Hinweis (Rechtstexte bleiben unter Einstellungen → Rechtstexte), ohne Weiterleitung (31.10.)
@@ -723,6 +723,7 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
   Produkt-Showcase, Bild mit Text, Wort-Wechsler, Kundenstimmen – je Registry, Renderer, Anker in
   `CSS_ANCHORS`, Tests (09.12.)
 - ☑ Newsletter (11.12., [NEWSLETTER.md](NEWSLETTER.md); Len: Abonnenten in wawisys selbst): Anmeldung mit Double-Opt-in, Bestätigen und Abmelden per Knopf, Nachweis (Text, Zeitpunkte, IP), unbestätigte nach 30 Tagen gelöscht; Kunden → Newsletter mit Liste, Export und Baustein für die Datenschutzerklärung; Abschnitt `newsletter`. Schritt 2 (11.12.): Newsletter schreiben, Testmail, an alle Angemeldeten senden (Empfänger beim Start festgehalten, Worker in Portionen mit Drosselung `NEWSLETTER_PER_MINUTE` für alle Firmen, optional eigener SMTP `NEWSLETTER_SMTP_*`), Stoppen, Auswertung ohne Zählpixel; `List-Unsubscribe` mit One-Click (RFC 8058); Recht `newsletter:send`
+- ☑ Seiten direkt hinter der Domain (12.12., Len): Inhaltsseiten und Landingpages unter `/<slug>` statt `/seite/<slug>` (`contentPath`), damit Adressen aus einem Umzug gleich bleiben; `/seite/…` leitet dauerhaft weiter; Namen, die der Shop selbst braucht (`RESERVED_ROOT_PATHS`, Test gegen die Routen), bleiben unter `/seite/`; Seitenadressen bis 80 statt 40 Zeichen, der Abgleich ersetzt früher gekürzte Adressen
 - ☐ Figma-Seitenlayout zerlegen, Optik der Abschnitte anpassen, fehlende Tokens über den G5-Import
 - ☑ 360/1280 px ohne Überlauf im Browser geprüft (11.12.): alle 16 Abschnitte mit langen Wörtern und vollen Blöcken; behoben: Wort-Wechsler trennt lange Wörter, „Alle ansehen“ bricht um und hat 44 px, waagerecht scrollende Listen ohne Links (Vorteile, Kundenstimmen) per Tastatur erreichbar; axe ohne Fund in den Abschnitten
 - ☐ Startseite des Vorbild-Shops im Editor nachgebaut

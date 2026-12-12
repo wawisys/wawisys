@@ -61,7 +61,7 @@ export function isValidSlug(slug: string): boolean {
 }
 
 /** Vorschlag aus dem Firmennamen: „Müller & Söhne GmbH“ → „mueller-soehne-gmbh“. */
-export function slugify(name: string): string {
+export function slugify(name: string, max = 40): string {
   return name
     .toLowerCase()
     .replaceAll("ä", "ae")
@@ -72,6 +72,6 @@ export function slugify(name: string): string {
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
+    .slice(0, max)
     .replace(/-+$/g, "");
 }

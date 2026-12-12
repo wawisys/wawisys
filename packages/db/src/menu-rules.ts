@@ -1,4 +1,4 @@
-import { safeHref } from "./content-rules.js";
+import { contentPath, safeHref } from "./content-rules.js";
 import { LEGAL_PAGES, WITHDRAW_PATH } from "./legal-rules.js";
 
 /*
@@ -152,7 +152,9 @@ function resolveOne(item: MenuItem, sources: MenuSources): Omit<MenuLink, "child
     }
     case "page": {
       const p = sources.pages.find((x) => x.id === item.ref);
-      return p ? { label: own || p.title, href: `/seite/${p.slug}`, external: false } : null;
+      return p
+        ? { label: own || p.title, href: contentPath("page", p.slug), external: false }
+        : null;
     }
     case "post": {
       const p = sources.posts.find((x) => x.id === item.ref);

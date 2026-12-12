@@ -25,7 +25,7 @@ const schema = z.object({
   slug: z
     .string()
     .trim()
-    .max(60)
+    .max(80, "Adresse: höchstens 80 Zeichen.")
     .regex(/^[a-z0-9-]*$/, "Adresse: nur a–z, 0–9 und Bindestriche."),
   body: z.string().max(100_000, "Der Text ist zu lang."),
   excerpt: z.string().trim().max(300, "Kurzbeschreibung: höchstens 300 Zeichen."),

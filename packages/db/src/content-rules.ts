@@ -26,6 +26,58 @@ export type ContentBlock =
   | { type: "img"; src: string; alt: string }
   | { type: "embed"; kind: EmbedKind; id: string };
 
+/**
+ * Erste Pfadteile, die der Shop selbst belegt (Routen unter apps/storefront/src/app/site/[key],
+ * Rechtsseiten, Dateien). Eine Seite mit so einem Namen bleibt unter /seite/<slug>; ein Test im
+ * Shop prüft, dass jede Route hier steht.
+ */
+export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
+  "abo",
+  "alle",
+  "bestellung",
+  "bewerten",
+  "bewertung",
+  "bewertungen",
+  "blog",
+  "chatgpt-feed",
+  "download",
+  "einwilligung",
+  "kasse",
+  "kategorie",
+  "kaufen",
+  "kuendigen",
+  "newsletter",
+  "produkt",
+  "rabattlink",
+  "seite",
+  "vertrag-widerrufen",
+  "vorschau",
+  "zahlung",
+  // Rechtsseiten (LEGAL_PAGES)
+  "impressum",
+  "agb",
+  "widerruf",
+  "datenschutz",
+  "versand-zahlung",
+  // Dateien und Technik am Proxy vorbei
+  "media",
+  "health",
+  "tls-check",
+  "api",
+]);
+
+/**
+ * Adresse einer Inhaltsseite: direkt hinter der Domain (/ueber-uns), damit Adressen aus einem
+ * Umzug gleich bleiben; nur Namen, die der Shop selbst braucht, unter /seite/. Beiträge: /blog/.
+ */
+export function contentPath(kind: "page" | "post", slug: string): string {
+  if (kind === "post") return `/blog/${slug}`;
+  return RESERVED_ROOT_PATHS.has(slug) ? `/seite/${slug}` : `/${slug}`;
+}
+
+/** Längste Seitenadresse; ältere Importe kürzten auf 40 Zeichen */
+export const CONTENT_SLUG_MAX = 80;
+
 export const CONTENT_LIMITS = { title: 120, excerpt: 300, body: 100_000 } as const;
 
 /** Erlaubtes Linkziel: http(s), mailto oder eigener Pfad – sonst null */

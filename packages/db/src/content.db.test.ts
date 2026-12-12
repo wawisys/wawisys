@@ -108,7 +108,7 @@ describe("Inhaltsseiten und Blog", () => {
     expect(again.publishedAt).toEqual(at);
     expect(again.slug).toBe("ueber-uns");
     expect(await withTenant(app, t, (tx) => contentLinks(tx))).toEqual([
-      { title: "Über uns", path: "/seite/ueber-uns", menu: "footer" },
+      { title: "Über uns", path: "/ueber-uns", menu: "footer" },
     ]);
   });
 
@@ -178,7 +178,7 @@ describe("Inhaltsseiten und Blog", () => {
     const menus = await withTenant(app, a, async (tx) => shopMenuItems(tx, await sources(a)));
     expect(menus.footer.custom).toBe(false);
     expect(resolveMenu(menus.footer.items, await sources(a)).map((l) => l.href)).toEqual([
-      "/seite/faq",
+      "/faq",
       "/impressum",
       "/agb",
       "/widerruf",

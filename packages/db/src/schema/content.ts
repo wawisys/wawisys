@@ -17,7 +17,7 @@ import { tenantId } from "./tenant.js";
 
 /**
  * Inhaltsseiten und Blog (Phase U, U3). Text im eigenen, geprüften Format (content-rules.ts) –
- * kein HTML. Eine Seite liegt unter /seite/<slug>, ein Beitrag unter /blog/<slug>. RLS in
+ * kein HTML. Eine Seite liegt unter /<slug> (contentPath), ein Beitrag unter /blog/<slug>. RLS in
  * Migration 0074.
  */
 export const contentPages = pgTable(

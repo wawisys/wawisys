@@ -10,6 +10,7 @@ import {
   pickProducts,
   withTenant,
 } from "@wawisys/db";
+import { contentPath } from "@wawisys/db/content";
 import { pickWidth } from "@wawisys/media/srcset";
 import { Button, buttonClass, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
@@ -93,7 +94,10 @@ export default async function PagesEditorPage({
     { label: "Startseite", href: "/" },
     { label: "Alle Artikel", href: "/alle" },
     ...categories.map((c) => ({ label: `Kategorie: ${c.name}`, href: `/kategorie/${c.slug}` })),
-    ...content.pages.map((p) => ({ label: `Seite: ${p.title}`, href: `/seite/${p.slug}` })),
+    ...content.pages.map((p) => ({
+      label: `Seite: ${p.title}`,
+      href: contentPath("page", p.slug),
+    })),
     ...(content.posts.length > 0 ? [{ label: "Blog", href: "/blog" }] : []),
     ...content.posts.map((p) => ({ label: `Beitrag: ${p.title}`, href: `/blog/${p.slug}` })),
   ];
@@ -102,7 +106,7 @@ export default async function PagesEditorPage({
     ? {
         key: page.id,
         title: page.title,
-        path: `/seite/${page.slug}`,
+        path: contentPath("page", page.slug),
         place: "main",
         page: { id: page.id, draft: page.status === "draft" },
       }

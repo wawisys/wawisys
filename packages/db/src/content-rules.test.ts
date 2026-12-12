@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseContent, parseInline, plainText, safeHref, safeImage } from "./content-rules.js";
+import {
+  contentPath,
+  parseContent,
+  parseInline,
+  plainText,
+  safeHref,
+  safeImage,
+} from "./content-rules.js";
 
 describe("Textformat der Inhaltsseiten (U3)", () => {
   it("Überschriften, Absätze, Listen, Bilder, Einbettungen", () => {
@@ -49,5 +56,20 @@ describe("Textformat der Inhaltsseiten (U3)", () => {
   it("Kurztext ohne Auszeichnung", () => {
     expect(plainText("# Titel\n\nEin **fetter** [Link](/x).", 100)).toBe("Titel Ein fetter Link.");
     expect(plainText("a ".repeat(200), 20)).toHaveLength(20);
+  });
+});
+
+describe("contentPath", () => {
+  it("legt Seiten direkt hinter die Domain, Beiträge unter /blog", () => {
+    expect(contentPath("page", "ueber-uns")).toBe("/ueber-uns");
+    expect(contentPath("page", "brandnooz-xxl-classic-adventskalender-2026")).toBe(
+      "/brandnooz-xxl-classic-adventskalender-2026",
+    );
+    expect(contentPath("post", "ueber-uns")).toBe("/blog/ueber-uns");
+  });
+
+  it("lässt Namen, die der Shop selbst braucht, unter /seite", () => {
+    for (const slug of ["kasse", "impressum", "datenschutz", "produkt", "blog", "seite"])
+      expect(contentPath("page", slug)).toBe(`/seite/${slug}`);
   });
 });

@@ -1,6 +1,12 @@
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { CONTENT_LIMITS, parseContent, plainText } from "../content-rules.js";
+import {
+  CONTENT_LIMITS,
+  CONTENT_SLUG_MAX,
+  contentPath,
+  parseContent,
+  plainText,
+} from "../content-rules.js";
 import {
   defaultMenu,
   withRequired,
@@ -42,9 +48,9 @@ async function freeSlug(
   base: string,
   exceptId: string | null,
 ): Promise<string> {
-  const root = (slugify(base) || (kind === "post" ? "beitrag" : "seite")).slice(0, 60);
+  const root = slugify(base, CONTENT_SLUG_MAX) || (kind === "post" ? "beitrag" : "seite");
   for (let n = 1; ; n++) {
-    const slug = n === 1 ? root : `${root.slice(0, 56)}-${n}`;
+    const slug = n === 1 ? root : `${root.slice(0, CONTENT_SLUG_MAX - 4).replace(/-+$/, "")}-${n}`;
     const [hit] = await tx
       .select({ id: contentPages.id })
       .from(contentPages)
@@ -191,7 +197,7 @@ export async function contentLinks(tx: Tx): Promise<ContentLink[]> {
   return [
     ...pages.map((p) => ({
       title: p.title,
-      path: `/seite/${p.slug}`,
+      path: contentPath("page", p.slug),
       menu: p.menu as "header" | "footer",
     })),
     ...(post ? [{ title: "Blog", path: "/blog", menu: "footer" as const }] : []),
@@ -205,7 +211,7 @@ export async function listContentSitemap(tx: Tx): Promise<{ path: string; update
     .from(contentPages)
     .where(eq(contentPages.status, "published"));
   return rows.map((r) => ({
-    path: r.kind === "post" ? `/blog/${r.slug}` : `/seite/${r.slug}`,
+    path: contentPath(r.kind, r.slug),
     updatedAt: r.updatedAt,
   }));
 }
