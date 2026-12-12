@@ -11,14 +11,18 @@ import {
 import { contentPath } from "@wawisys/db/content";
 import { LEGAL_PAGES } from "@wawisys/db/legal";
 import { Badge, buttonClass, Card, type BadgeTone } from "@wawisys/ui";
+import { BulkBar, BulkCheckbox } from "@/components/bulk-bar";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
+import { bulkContentAction } from "./actions";
 
 export const metadata: Metadata = { title: "Content" };
 
 interface Row {
   key: string;
+  /** Eigene Seite oder Beitrag: auswählbar für Sammel-Aktionen */
+  select?: { group: "draft" | "published" };
   href: string;
   title: string;
   sub: string;
@@ -42,6 +46,7 @@ export default async function ContentListPage() {
       .filter((p) => p.kind === kind)
       .map((p) => ({
         key: p.id,
+        select: { group: p.status === "published" ? "published" : "draft" },
         href: `/inhalte/${p.id}`,
         title: p.title,
         sub: `${contentPath(kind, p.slug)}${p.source ? ` · aus ${p.source}` : ""}`,
@@ -73,6 +78,9 @@ export default async function ContentListPage() {
     };
   });
 
+  const FORM = "inhalte-sammel";
+  const draftCount = pages.filter((p) => p.status === "draft").length;
+
   const groups = [
     {
       title: "Seiten",
@@ -103,6 +111,32 @@ export default async function ContentListPage() {
           </Link>{" "}
           fest.
         </p>
+        {pages.length > 0 ? (
+          <BulkBar
+            formId={FORM}
+            action={bulkContentAction}
+            selectAll={[
+              ...(draftCount > 0
+                ? [{ label: `Alle Entwürfe (${draftCount})`, group: "draft" }]
+                : []),
+              { label: "Alle auswählen" },
+            ]}
+            actions={[
+              {
+                intent: "publish",
+                label: "Veröffentlichen",
+                variant: "primary",
+                confirm: "{n} Seiten und Beiträge im Shop veröffentlichen?",
+              },
+              { intent: "draft", label: "Zurück in den Entwurf" },
+            ]}
+          >
+            <p className="text-xs text-muted">
+              Rechtsseiten aus dem Umzug werden nicht veröffentlicht – die Texte gehören unter
+              Rechtstexte.
+            </p>
+          </BulkBar>
+        ) : null}
         {groups.map((g) => (
           <section key={g.title} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,10 +153,20 @@ export default async function ContentListPage() {
                 <Card className="p-0 sm:p-0">
                   <ul className="divide-y divide-border">
                     {g.rows.map((row) => (
-                      <li key={row.key}>
+                      <li key={row.key} className="flex items-center pl-1">
+                        {row.select ? (
+                          <BulkCheckbox
+                            formId={FORM}
+                            value={row.key}
+                            label={`${row.title} auswählen`}
+                            group={row.select.group}
+                          />
+                        ) : (
+                          <span aria-hidden className="size-11 shrink-0" />
+                        )}
                         <Link
                           href={row.href}
-                          className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-bg"
+                          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-4 hover:bg-bg"
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block truncate">{row.title}</span>

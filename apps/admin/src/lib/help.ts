@@ -177,9 +177,11 @@ const WAWI: HelpSection = {
         "Höchstens 3 Optionen und 100 Varianten je Artikel, 20 Bilder (JPG, PNG, WebP oder AVIF bis 10 MB) und Dateien bis 200 MB. Das erste Bild ist das Titelbild.",
         "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
+        "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
       ],
       href: "/artikel",
-      keywords: "produkt variante sku ean preis bild digital download option",
+      keywords:
+        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel",
     },
     {
       title: "Kategorien",
@@ -534,9 +536,12 @@ const SHOP: HelpSection = {
         "Die Rechtsseiten stehen unter „Seiten“ mit, bearbeitet werden sie unter Rechtstexte; löschen lassen sie sich nicht.",
         "„Blog“ erscheint im Shop, sobald ein Beitrag online ist. Bilder: JPG, PNG oder WebP bis 3 MB.",
         "Beim Umzug übernommene Seiten und Beiträge kommen als Entwurf hierher – prüfen und veröffentlichen.",
+        "Viele auf einmal: „Alle Entwürfe“ oder einzelne Häkchen wählen und „Veröffentlichen“ tippen. Rechtsseiten aus dem Umzug bleiben Entwurf.",
+        "Seiten liegen im Shop direkt hinter der Domain, z. B. /ueber-uns; nur Namen, die der Shop selbst braucht (z. B. kasse, impressum), unter /seite/….",
       ],
       href: "/inhalte",
-      keywords: "seite blog beitrag faq über uns video youtube vimeo karte bild",
+      keywords:
+        "seite blog beitrag faq über uns video youtube vimeo karte bild veröffentlichen alle mehrere sammel",
     },
     {
       title: "Menü",

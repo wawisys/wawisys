@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
   CONTENT_LIMITS,
@@ -118,6 +118,46 @@ export async function saveContentPage(
     .values({ tenantId, ...values })
     .returning();
   return row!;
+}
+
+/** Hinweis an Rechtsseiten aus dem Umzug – die gehören unter Rechtstexte, nicht online */
+export const LEGAL_IMPORT_NOTE = "Rechtsseite aus dem Umzug";
+
+/**
+ * Mehrere Seiten oder Beiträge auf einmal veröffentlichen oder zurück in den Entwurf. Rechtsseiten
+ * aus dem Umzug bleiben beim Veröffentlichen außen vor (skipped). Das erste Veröffentlichen setzt
+ * das Datum wie bei einer einzelnen Seite.
+ */
+export async function setContentStatus(
+  tx: Tx,
+  ids: string[],
+  status: "draft" | "published",
+  now = new Date(),
+): Promise<{ changed: number; skipped: number }> {
+  if (ids.length === 0) return { changed: 0, skipped: 0 };
+  const rows = await tx
+    .select({ id: contentPages.id, status: contentPages.status, note: contentPages.note })
+    .from(contentPages)
+    .where(inArray(contentPages.id, ids.slice(0, 1000)));
+  const legal = (note: string) => note.startsWith(LEGAL_IMPORT_NOTE);
+  const skipped = status === "published" ? rows.filter((r) => legal(r.note)).length : 0;
+  const change = rows
+    .filter((r) => r.status !== status && !(status === "published" && legal(r.note)))
+    .map((r) => r.id);
+  if (change.length === 0) return { changed: 0, skipped };
+  await tx
+    .update(contentPages)
+    .set({
+      status,
+      updatedAt: now,
+      ...(status === "published"
+        ? {
+            publishedAt: sql`coalesce(${contentPages.publishedAt}, ${now.toISOString()}::timestamptz)`,
+          }
+        : {}),
+    })
+    .where(inArray(contentPages.id, change));
+  return { changed: change.length, skipped };
 }
 
 export async function deleteContentPage(tx: Tx, id: string): Promise<boolean> {

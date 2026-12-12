@@ -4,8 +4,15 @@ import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ContentError, deleteContentPage, saveContentPage, withTenant } from "@wawisys/db";
+import {
+  ContentError,
+  deleteContentPage,
+  saveContentPage,
+  setContentStatus,
+  withTenant,
+} from "@wawisys/db";
 import { ImageError, pickWidth, storeImage } from "@wawisys/media";
+import type { BulkState } from "@/components/bulk-bar";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { STORAGE_ROOT, tenantDir } from "@/lib/storage";
@@ -95,4 +102,34 @@ export async function uploadContentImageAction(
     if (error instanceof ImageError) return { error: error.message };
     throw error;
   }
+}
+
+const bulkSchema = z.object({
+  intent: z.enum(["publish", "draft"], "Unbekannte Aktion."),
+  ids: z
+    .array(z.uuid())
+    .min(1, "Bitte zuerst Seiten auswählen.")
+    .max(1000, "Höchstens 1000 auf einmal."),
+});
+
+/** Mehrere Seiten oder Beiträge auf einmal veröffentlichen oder zurück in den Entwurf */
+export async function bulkContentAction(_prev: BulkState, form: FormData): Promise<BulkState> {
+  const { tenant } = await requirePermission("shop:design");
+  const parsed = bulkSchema.safeParse({ intent: form.get("intent"), ids: form.getAll("id") });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const status = parsed.data.intent === "publish" ? "published" : "draft";
+  const { changed, skipped } = await withTenant(db, tenant.tenantId, (tx) =>
+    setContentStatus(tx, parsed.data.ids, status),
+  );
+  revalidatePath("/inhalte");
+  const done =
+    status === "published"
+      ? `${changed} veröffentlicht.`
+      : `${changed} zurück in den Entwurf gesetzt.`;
+  return {
+    notice:
+      skipped > 0
+        ? `${done} ${skipped} Rechtsseite${skipped === 1 ? "" : "n"} aus dem Umzug übersprungen – Rechtstexte gehören unter Einstellungen → Rechtstexte.`
+        : done,
+  };
 }

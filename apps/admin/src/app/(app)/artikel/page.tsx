@@ -4,10 +4,12 @@ import { ImageIcon, Plus, Search } from "lucide-react";
 import { formatPrice, listCategories, listProducts, withTenant } from "@wawisys/db";
 import { pickWidth } from "@wawisys/media/srcset";
 import { Badge, buttonClass, Card, Input } from "@wawisys/ui";
+import { BulkBar, BulkCheckbox } from "@/components/bulk-bar";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs } from "@/components/section-tabs";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
+import { bulkProductsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Artikel" };
 
@@ -54,12 +56,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     categories: await listCategories(tx),
   }));
   const filtered = Boolean(params.q || params.status || params.kategorie);
+  const FORM = "artikel-sammel";
+  const scope = filtered ? "alle Treffer dieses Filters" : "alle Artikel";
 
   return (
     <>
       <SectionTabs section="artikel" current="artikel" />
       <PageHeader title="Artikel">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/lager" className={buttonClass("secondary")}>
             Lager
           </Link>
@@ -137,11 +141,53 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </Card>
       ) : (
         <>
+          {mayWrite ? (
+            <div className="mb-4">
+              <BulkBar
+                formId={FORM}
+                action={bulkProductsAction}
+                hidden={{
+                  q: params.q ?? "",
+                  status: params.status ?? "",
+                  kategorie: params.kategorie ?? "",
+                }}
+                selectAll={[{ label: "Alle auf dieser Seite" }]}
+                actions={[
+                  {
+                    intent: "activate",
+                    label: "Aktivieren",
+                    variant: "primary",
+                    confirm: "{n} Artikel aktivieren? Sie sind dann im Shop sichtbar.",
+                  },
+                  {
+                    intent: "deactivate",
+                    label: "Deaktivieren",
+                    confirm: "{n} Artikel deaktivieren? Sie verschwinden aus dem Shop.",
+                  },
+                  {
+                    intent: "activate-all",
+                    label: filtered ? "Alle Treffer aktivieren" : "Alle aktivieren",
+                    withoutSelection: true,
+                    confirm: `Wirklich ${scope} aktivieren – auch die, die hier nicht angezeigt werden? Sie sind dann im Shop sichtbar.`,
+                  },
+                  {
+                    intent: "deactivate-all",
+                    label: filtered ? "Alle Treffer deaktivieren" : "Alle deaktivieren",
+                    withoutSelection: true,
+                    confirm: `Wirklich ${scope} deaktivieren – auch die, die hier nicht angezeigt werden? Sie verschwinden aus dem Shop.`,
+                  },
+                ]}
+              />
+            </div>
+          ) : null}
           {/* Handy: Karten */}
           <ul className="space-y-2 md:hidden">
             {products.map((p) => (
-              <li key={p.id}>
-                <Link href={`/artikel/${p.id}`} className="block">
+              <li key={p.id} className="flex items-start gap-1">
+                {mayWrite ? (
+                  <BulkCheckbox formId={FORM} value={p.id} label={`${p.title} auswählen`} />
+                ) : null}
+                <Link href={`/artikel/${p.id}`} className="block min-w-0 flex-1">
                   <Card className="space-y-1 p-4">
                     <div className="flex items-start gap-3">
                       <Thumb image={p.coverImage} />
@@ -165,6 +211,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-left text-muted">
                 <tr>
+                  {mayWrite ? (
+                    <th className="w-12 pl-2">
+                      <span className="sr-only">Auswahl</span>
+                    </th>
+                  ) : null}
                   <th className="px-4 py-2 font-medium">Artikel</th>
                   <th className="px-4 py-2 font-medium">SKU</th>
                   <th className="px-4 py-2 font-medium">Kategorie</th>
@@ -176,6 +227,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <tbody className="divide-y divide-border">
                 {products.map((p) => (
                   <tr key={p.id} className="hover:bg-surface-2">
+                    {mayWrite ? (
+                      <td className="pl-2">
+                        <BulkCheckbox formId={FORM} value={p.id} label={`${p.title} auswählen`} />
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3">
                       <Link
                         href={`/artikel/${p.id}`}

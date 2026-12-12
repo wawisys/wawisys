@@ -6,6 +6,7 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   notInArray,
   or,
   sql,
@@ -103,12 +104,8 @@ export interface ProductListItem {
   updatedAt: Date;
 }
 
-/** Artikelliste mit Suche in Titel, SKU und EAN. */
-export async function listProducts(
-  tx: Tx,
-  filter: ProductFilter = {},
-  page: { limit?: number; offset?: number } = {},
-): Promise<ProductListItem[]> {
+/** Bedingungen der Artikelliste (Suche in Titel, SKU und EAN, Status, Kategorie). */
+function productConditions(filter: ProductFilter): SQL[] {
   const conditions: SQL[] = [];
   const q = filter.q?.trim();
   if (q) {
@@ -125,7 +122,16 @@ export async function listProducts(
   if (filter.status === "inactive") conditions.push(eq(products.active, false));
   if (filter.categoryId === "none") conditions.push(isNull(products.categoryId));
   else if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
+  return conditions;
+}
 
+/** Artikelliste mit Suche in Titel, SKU und EAN. */
+export async function listProducts(
+  tx: Tx,
+  filter: ProductFilter = {},
+  page: { limit?: number; offset?: number } = {},
+): Promise<ProductListItem[]> {
+  const conditions = productConditions(filter);
   const rows = await tx
     .select({
       id: products.id,
@@ -278,6 +284,33 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
 
 export async function setProductActive(tx: Tx, id: string, active: boolean): Promise<void> {
   await tx.update(products).set({ active }).where(eq(products.id, id));
+}
+
+/** Höchstens so viele Artikel je Auswahl (eine Liste zeigt bis zu 1000) */
+export const BULK_PRODUCT_IDS_MAX = 1000;
+
+/**
+ * Viele Artikel auf einmal aktiv oder inaktiv setzen: die ausgewählten (ids) oder alle Treffer
+ * eines Filters der Artikelliste. Gibt die Zahl der geänderten Artikel zurück.
+ */
+export async function setProductsActive(
+  tx: Tx,
+  target: { ids: string[] } | { filter: ProductFilter },
+  active: boolean,
+): Promise<number> {
+  const where =
+    "ids" in target
+      ? target.ids.length > 0
+        ? inArray(products.id, target.ids.slice(0, BULK_PRODUCT_IDS_MAX))
+        : null
+      : and(...productConditions(target.filter), sql`true`);
+  if (!where) return 0;
+  const rows = await tx
+    .update(products)
+    .set({ active })
+    .where(and(where, ne(products.active, active)))
+    .returning({ id: products.id });
+  return rows.length;
 }
 
 export async function deleteProduct(tx: Tx, id: string): Promise<void> {

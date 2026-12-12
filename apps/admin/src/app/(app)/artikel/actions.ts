@@ -12,11 +12,13 @@ import {
   saveProduct,
   schema,
   setProductActive,
+  setProductsActive,
   updateProductImage,
   withTenant,
   LimitError,
 } from "@wawisys/db";
 import { removeImage } from "@wawisys/media";
+import type { BulkState } from "@/components/bulk-bar";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { isUniqueViolation } from "@/lib/signup";
@@ -167,4 +169,56 @@ export async function deleteImageAction(productId: string, id: string): Promise<
   );
   if (removed) await removeImage(STORAGE_ROOT, removed);
   revalidatePath(`/artikel/${parsed.data.productId}`);
+}
+
+const bulkProductSchema = z.object({
+  intent: z.enum(
+    ["activate", "deactivate", "activate-all", "deactivate-all"],
+    "Unbekannte Aktion.",
+  ),
+  ids: z.array(z.uuid()).max(1000, "Höchstens 1000 auf einmal."),
+  q: z.string().trim().max(200).optional(),
+  status: z.enum(["", "aktiv", "inaktiv"]).optional(),
+  kategorie: z.union([z.literal(""), z.literal("none"), z.uuid()]).optional(),
+});
+
+/**
+ * Viele Artikel auf einmal aktiv oder inaktiv: die ausgewählten oder – mit „-all“ – alle Treffer
+ * des Filters, der gerade in der Liste gilt (auch über die 1000 angezeigten hinaus).
+ */
+export async function bulkProductsAction(_prev: BulkState, form: FormData): Promise<BulkState> {
+  const { tenant } = await requirePermission("products:write");
+  const parsed = bulkProductSchema.safeParse({
+    intent: form.get("intent"),
+    ids: form.getAll("id"),
+    q: form.get("q") ?? undefined,
+    status: form.get("status") ?? undefined,
+    kategorie: form.get("kategorie") ?? undefined,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const { intent, ids, q, status, kategorie } = parsed.data;
+  const all = intent.endsWith("-all");
+  if (!all && ids.length === 0) return { error: "Bitte zuerst Artikel auswählen." };
+  const active = intent.startsWith("activate");
+  const changed = await withTenant(db, tenant.tenantId, (tx) =>
+    setProductsActive(
+      tx,
+      all
+        ? {
+            filter: {
+              q: q || undefined,
+              status: status === "aktiv" ? "active" : status === "inaktiv" ? "inactive" : undefined,
+              categoryId: kategorie || undefined,
+            },
+          }
+        : { ids },
+      active,
+    ),
+  );
+  revalidatePath("/artikel");
+  return {
+    notice: active
+      ? `${changed} Artikel aktiviert – im Shop sichtbar.`
+      : `${changed} Artikel deaktiviert – im Shop ausgeblendet.`,
+  };
 }

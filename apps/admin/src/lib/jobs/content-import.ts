@@ -3,6 +3,7 @@ import {
   findImportRef,
   finishJob,
   getContentPage,
+  LEGAL_IMPORT_NOTE,
   saveContentPage,
   saveImportRef,
   saveRedirect,
@@ -267,7 +268,7 @@ export async function runContentImport(job: ClaimedJob): Promise<void> {
           publishedAt: item.date,
           source: via === "wordpress" ? "WordPress" : report.site,
           note: legal
-            ? "Rechtsseite aus dem Umzug – nicht veröffentlichen. Rechtstexte gehören unter Einstellungen → Rechtstexte; den Text dort prüfen und übernehmen."
+            ? `${LEGAL_IMPORT_NOTE} – nicht veröffentlichen. Rechtstexte gehören unter Einstellungen → Rechtstexte; den Text dort prüfen und übernehmen.`
             : "Aus dem Umzug übernommen – bitte prüfen und dann veröffentlichen.",
         },
         existing?.id ?? null,
