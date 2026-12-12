@@ -50,15 +50,12 @@ export function BulkBar({
 }) {
   const [count, setCount] = useState(0);
   // Nach dem Absenden ist die Liste neu geladen: Auswahl zurücksetzen
-  const [state, formAction, pending] = useActionState(
-    async (prev: BulkState, form: FormData) => {
-      const result = await action(prev, form);
-      for (const b of boxes(formId)) b.checked = false;
-      setCount(0);
-      return result;
-    },
-    {},
-  );
+  const [state, formAction, pending] = useActionState(async (prev: BulkState, form: FormData) => {
+    const result = await action(prev, form);
+    for (const b of boxes(formId)) b.checked = false;
+    setCount(0);
+    return result;
+  }, {});
 
   useEffect(() => {
     const update = () => setCount(boxes(formId).filter((b) => b.checked).length);
