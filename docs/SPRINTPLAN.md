@@ -762,6 +762,8 @@ Schritt 1 ☑ (04.11., ENTSCHEIDUNGEN.md Punkt 93): Zugang, Abrechnungsnummern, 
 sperren und entsperren (Shop 503, Admin-Hinweis, Schlüssel/Claude/Abo-Planer ruhen, Mail an den
 Inhaber) · ☑ B3 löschen nach den Aufbewahrungsregeln (04.11., ENTSCHEIDUNGEN.md Punkt 97)
 **Done:** Len sperrt und entsperrt unter app.wawisys.com/betrieb eine Testfirma.
+☑ B4 Firma als „intern“ führen (kostenlos, ohne Abo und Grenzen) und zurück, mit Grund im
+Protokoll; nicht bei laufendem Abo (Len, 12.12., für xxl-adventskalender; Migration 0096)
 
 ### Sprint P2 – Rabattcodes (Len, 26.10.; Plan freigegeben 01.11.)
 

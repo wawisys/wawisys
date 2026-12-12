@@ -8,6 +8,7 @@ import {
   blockUserAction,
   deleteTenantAction,
   deleteUserAction,
+  setTenantPlanAction,
   unblockTenantAction,
   unblockUserAction,
 } from "./actions";
@@ -76,6 +77,28 @@ export function UnblockTenantForm({ id, name }: { id: string; name: string }) {
       label="Sperre aufheben"
       ask={`Sperre von „${name}“ aufheben? Der Inhaber bekommt eine Mail.`}
     />
+  );
+}
+
+export function TenantPlanForm({ id, internal }: { id: string; internal: boolean }) {
+  return (
+    <ActionForm
+      action={setTenantPlanAction}
+      id={id}
+      label={internal ? "Wieder mit Abo führen" : "Als interne Firma führen"}
+    >
+      <input type="hidden" name="plan" value={internal ? "free" : "internal"} />
+      <Field label="Grund" htmlFor={`plan-reason-${id}`} hint="Steht im Protokoll.">
+        <Input
+          id={`plan-reason-${id}`}
+          name="reason"
+          required
+          minLength={3}
+          maxLength={500}
+          autoComplete="off"
+        />
+      </Field>
+    </ActionForm>
   );
 }
 

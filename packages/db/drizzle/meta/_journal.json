@@ -673,6 +673,13 @@
       "when": 1797019411670,
       "tag": "0095_newsletter_versand",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797111173757,
+      "tag": "0096_operator_tenant_plan",
+      "breakpoints": true
     }
   ]
 }

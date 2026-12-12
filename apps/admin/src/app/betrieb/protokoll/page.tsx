@@ -8,6 +8,7 @@ const ACTIONS: Record<string, string> = {
   tenant_blocked: "Firma gesperrt",
   tenant_unblocked: "Firma entsperrt",
   tenant_deleted: "Firma gelöscht",
+  tenant_plan: "Tarif geändert",
   user_blocked: "Person gesperrt",
   user_unblocked: "Person entsperrt",
   user_deleted: "Person gelöscht",
@@ -28,6 +29,9 @@ export default async function OperatorLogPage() {
               <p>
                 <span className="font-medium">{ACTIONS[e.action] ?? e.action}</span>:{" "}
                 {String(e.detail.name ?? e.detail.email ?? "")}
+                {e.action === "tenant_plan"
+                  ? ` (${e.detail.to === "internal" ? "jetzt intern" : "wieder mit Abo"})`
+                  : ""}
               </p>
               <p className="text-muted">
                 {dayTime(e.createdAt)} · {e.actorEmail}
