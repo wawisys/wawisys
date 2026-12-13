@@ -45,9 +45,12 @@ export async function request(config: Config, path: string, init: RequestInit, f
   });
 }
 
-/** Hostnamen aller Ingresses, die schon auf den Storefront-Container zeigen. */
-async function existingHostnames(config: Config, fetchImpl: Fetch): Promise<Set<string>> {
-  const hostnames = new Set<string>();
+/** Alle Ingresses, die schon auf den Storefront-Container zeigen. */
+async function existingIngresses(
+  config: Config,
+  fetchImpl: Fetch,
+): Promise<{ id: string; hostname: string }[]> {
+  const ingresses: { id: string; hostname: string }[] = [];
   const limit = 500;
   for (let page = 0; ; page++) {
     const query = new URLSearchParams({
@@ -58,10 +61,30 @@ async function existingHostnames(config: Config, fetchImpl: Fetch): Promise<Set<
     });
     const res = await request(config, `/ingresses?${query}`, { method: "GET" }, fetchImpl);
     if (!res.ok) throw new Error(`mittwald: Ingresses lesen fehlgeschlagen (${res.status})`);
-    const list = (await res.json()) as { hostname: string }[];
-    for (const ingress of list) hostnames.add(ingress.hostname.toLowerCase());
-    if (list.length < limit) return hostnames;
+    const list = (await res.json()) as { id: string; hostname: string }[];
+    ingresses.push(...list);
+    if (list.length < limit) return ingresses;
   }
+}
+
+async function existingHostnames(config: Config, fetchImpl: Fetch): Promise<Set<string>> {
+  const list = await existingIngresses(config, fetchImpl);
+  return new Set(list.map((ingress) => ingress.hostname.toLowerCase()));
+}
+
+/**
+ * ID des Ingress für diesen Hostnamen auf dem Storefront-Container, falls es ihn schon gibt –
+ * etwa von Hand angelegt, weil mittwald beim Umzug einer Domain die DNS-Zone erst mit einem
+ * Ingress wieder erzeugt.
+ */
+export async function findIngress(
+  config: Config,
+  hostname: string,
+  fetchImpl: Fetch = fetch,
+): Promise<string | null> {
+  const wanted = hostname.toLowerCase();
+  const list = await existingIngresses(config, fetchImpl);
+  return list.find((ingress) => ingress.hostname.toLowerCase() === wanted)?.id ?? null;
 }
 
 /** Ingress anlegen; gibt die ID zurück (null, wenn es ihn schon gab) */

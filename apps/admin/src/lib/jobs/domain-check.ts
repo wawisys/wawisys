@@ -19,7 +19,7 @@ import {
 } from "../custom-domains";
 import { db } from "../db";
 import { env } from "../env";
-import { createIngress } from "../shop-domains";
+import { createIngress, findIngress } from "../shop-domains";
 
 /*
  * Prüft eine Händler-Domain Schritt für Schritt und reiht sich neu ein, bis sie live ist:
@@ -70,7 +70,9 @@ async function step(
   }
   let ingressId = domain.ingressId;
   if (!ingressId) {
-    ingressId = await createIngress(config, domain.hostname);
+    ingressId =
+      (await findIngress(config, domain.hostname)) ??
+      (await createIngress(config, domain.hostname));
     if (!ingressId) {
       return { done: false, error: "Ingress bei mittwald existiert schon – bitte melden.", update };
     }
