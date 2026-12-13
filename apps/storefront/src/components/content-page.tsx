@@ -18,7 +18,7 @@ export const loadContentPage = cache(async (key: string, slug: string) => {
   const front = await getFront(key);
   if (!front) return null;
   const page = await withTenant(db, front.shop.tenantId, (tx) =>
-    getPublishedContent(tx, "page", decodeURIComponent(slug), front.editor),
+    getPublishedContent(tx, "page", decodeURIComponent(slug), front.editor || front.drafts),
   );
   return page ? { front, page } : null;
 });

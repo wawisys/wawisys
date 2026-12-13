@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { asc, listReviewQuestions, REVIEW_QUESTION_KINDS, schema, withTenant } from "@wawisys/db";
 import { Badge, buttonClass, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
@@ -23,12 +22,6 @@ export default async function ReviewQuestionsPage() {
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   return (
     <>
-      <Link
-        href="/einstellungen/bewertungen"
-        className="mb-2 inline-flex min-h-11 items-center text-sm text-muted"
-      >
-        ← Einstellungen der Bewertungen
-      </Link>
       <PageHeader title="Eigene Fragen" />
       <p className="mb-4 text-sm text-muted">
         Zusätzliche Fragen im Bewertungsformular, z. B. „Wie fällt die Größe aus?“. Die Antworten

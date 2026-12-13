@@ -21,12 +21,6 @@ export default async function ReviewMailsPage() {
   );
   return (
     <>
-      <Link
-        href="/einstellungen/bewertungen"
-        className="mb-2 inline-flex min-h-11 items-center text-sm text-muted"
-      >
-        ← Einstellungen der Bewertungen
-      </Link>
       <PageHeader title="Bewertungsmails" />
       <p className="mb-4 text-sm text-muted">
         Betreff, Überschrift und eigene Texte am Anfang und Ende. Artikelliste, Knopf und

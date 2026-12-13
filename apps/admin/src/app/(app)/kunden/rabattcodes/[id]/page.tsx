@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { berlinDay, getDiscountCode, withTenant } from "@wawisys/db";
 import { Card } from "@wawisys/ui";
@@ -19,12 +18,6 @@ export default async function DiscountCodePage({ params }: { params: Promise<{ i
   if (!code) notFound();
   return (
     <>
-      <Link
-        href="/kunden/rabattcodes"
-        className="mb-2 inline-flex min-h-11 items-center text-sm text-muted"
-      >
-        ← Rabattcodes
-      </Link>
       <PageHeader title={code.code} />
       <Card>
         <DiscountForm

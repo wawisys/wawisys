@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { missingAcceptances, subscriptionsInUse, withTenant } from "@wawisys/db";
 import { LEGAL_VERSIONS } from "@wawisys/legal";
+import { BackButton } from "@/components/back-button";
 import { BottomNav, SideNav } from "@/components/nav";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -55,6 +56,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               </Link>
             </p>
           ) : null}
+          <BackButton />
           {children}
         </main>
       </div>

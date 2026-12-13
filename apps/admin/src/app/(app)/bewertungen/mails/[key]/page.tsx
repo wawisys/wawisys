@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   getMailTemplate,
@@ -33,12 +32,6 @@ export default async function ReviewMailPage({ params }: Props) {
   const template = await withTenant(db, tenant.tenantId, (tx) => getMailTemplate(tx, key));
   return (
     <>
-      <Link
-        href="/bewertungen/mails"
-        className="mb-2 inline-flex min-h-11 items-center text-sm text-muted"
-      >
-        ← Bewertungsmails
-      </Link>
       <PageHeader title={REVIEW_MAIL_TEMPLATES[key].label} />
       <p className="mb-6 text-sm text-muted">{REVIEW_MAIL_TEMPLATES[key].when}</p>
       <MailTemplateEditor

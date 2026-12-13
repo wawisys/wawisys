@@ -51,9 +51,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     metadataBase: new URL(await shopOrigin()),
     title: { default: front.shop.name, template: `%s · ${front.shop.name}` },
     description: front.theme.heroText || undefined,
-    // Vor dem Livegang (Rechtstexte, Sprint C6) und in der Entwurfs-Vorschau nicht in Suchmaschinen
+    // Vor dem Livegang (Rechtstexte, Sprint C6) und in jeder Vorschau nicht in Suchmaschinen
     robots:
-      front.shop.status === "live" && !front.preview ? undefined : { index: false, follow: false },
+      front.shop.status === "live" && !front.preview && !front.drafts
+        ? undefined
+        : { index: false, follow: false },
   };
 }
 
@@ -143,6 +145,19 @@ export default async function SiteLayout({ children, params }: Params & { childr
               className="inline-flex min-h-11 items-center underline"
             >
               Vorschau beenden, zurück zu Shop gestalten
+            </a>
+          </p>
+        ) : null}
+        {front.drafts && !front.editor ? (
+          <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
+            <span>
+              Vorschau – du siehst auch Artikel und Seiten, die noch nicht veröffentlicht sind.
+            </span>
+            <a
+              href={`${base}/vorschau/inhalt?ende=1`}
+              className="inline-flex min-h-11 items-center underline"
+            >
+              Vorschau beenden
             </a>
           </p>
         ) : null}

@@ -38,7 +38,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
   const session = await memberSession(front);
   const member = session?.membership ?? null;
   return withTenant(db, front.shop.tenantId, async (tx) => {
-    const product = await getStorefrontProduct(tx, decodeURIComponent(slug));
+    const product = await getStorefrontProduct(tx, decodeURIComponent(slug), front.drafts);
     if (!product) return null;
     // Nur für Mitglieder (S8): ohne Mitgliedschaft nur der Hinweis, kein Preis, kein Bild
     if (product.membersOnly && !member)

@@ -242,7 +242,12 @@ export interface StorefrontVariant {
   stock: number;
 }
 
-export async function getStorefrontProduct(tx: Tx, slug: string) {
+export async function getStorefrontProduct(
+  tx: Tx,
+  slug: string,
+  /** Auch inaktive Artikel – nur für die Vorschau aus dem Admin */
+  inactive = false,
+) {
   const [product] = await tx
     .select({
       id: products.id,
@@ -261,7 +266,7 @@ export async function getStorefrontProduct(tx: Tx, slug: string) {
     })
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(and(eq(products.slug, slug), eq(products.active, true)));
+    .where(and(eq(products.slug, slug), inactive ? undefined : eq(products.active, true)));
   if (!product) return null;
   const variantRows: StorefrontVariant[] = await tx
     .select({

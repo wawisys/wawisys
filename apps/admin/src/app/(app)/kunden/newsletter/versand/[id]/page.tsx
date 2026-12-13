@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   CAMPAIGN_STATUS,
@@ -50,14 +49,6 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <p className="mb-2 text-sm">
-        <Link
-          href="/kunden/newsletter/versand"
-          className="inline-flex min-h-11 items-center underline"
-        >
-          ← Alle Newsletter
-        </Link>
-      </p>
       <PageHeader title={campaign.subject || "Neuer Newsletter"}>
         <Badge tone={CAMPAIGN_TONE[status]}>{CAMPAIGN_STATUS[status]}</Badge>
       </PageHeader>
