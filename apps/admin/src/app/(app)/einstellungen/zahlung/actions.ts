@@ -8,11 +8,19 @@ import { z } from "zod";
 import {
   deletePaymentAccount,
   getPaymentAccount,
+  onlinePaymentUrls,
+  OnlinePaymentAuthError,
+  OnlinePaymentError,
   savePaymentAccount,
+  sealOnlineCredentials,
+  stripeKeyMode,
+  verifyOnlineAccess,
   withTenant,
+  type OnlineAccess,
+  type OnlineProvider,
 } from "@wawisys/db";
 import { db } from "@/lib/db";
-import { open, seal } from "@/lib/secret-box";
+import { open, seal, secretKeys } from "@/lib/secret-box";
 import { env } from "@/lib/env";
 import {
   MOLLIE_REDIRECT_PATH,
@@ -118,6 +126,110 @@ export async function removeMollieAction(): Promise<void> {
   }
   await withTenant(db, tenant.tenantId, (tx) =>
     deletePaymentAccount(tx, tenant.tenantId, "mollie"),
+  );
+  revalidatePath("/einstellungen/zahlung");
+}
+
+/* ---------- PayPal und Stripe (eigene Zugangsdaten des Händlers) ---------- */
+
+export interface OnlineState {
+  error?: string;
+  saved?: string;
+}
+
+const paypalSchema = z.object({
+  mode: z.enum(["test", "live"], { error: "Bitte Sandbox oder Live wählen." }),
+  clientId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{20,128}$/, "Das ist keine PayPal-Client-ID."),
+  secret: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{20,128}$/, "Das ist kein PayPal-Secret."),
+});
+
+const stripeSchema = z
+  .string()
+  .trim()
+  .refine(
+    (key) => stripeKeyMode(key) !== null,
+    "Das ist kein Stripe-Secret-Key (sk_test_… oder sk_live_…).",
+  );
+
+async function verifyAndSave(tenantId: string, access: OnlineAccess): Promise<OnlineState> {
+  const label = access.provider === "paypal" ? "PayPal" : "Stripe";
+  try {
+    await verifyOnlineAccess(access);
+  } catch (error) {
+    if (error instanceof OnlinePaymentAuthError)
+      return {
+        error:
+          access.provider === "paypal"
+            ? `PayPal kennt diese Zugangsdaten in der Umgebung „${access.mode === "live" ? "Live" : "Sandbox"}“ nicht.`
+            : "Stripe kennt diesen Schlüssel nicht.",
+      };
+    if (error instanceof OnlinePaymentError)
+      return { error: `${error.message} Später erneut versuchen.` };
+    throw error;
+  }
+  const sealed = sealOnlineCredentials(
+    access.provider,
+    { key: access.key, secret: access.secret },
+    tenantId,
+    secretKeys(),
+  );
+  await withTenant(db, tenantId, (tx) =>
+    savePaymentAccount(tx, tenantId, { provider: access.provider, mode: access.mode, ...sealed }),
+  );
+  revalidatePath("/einstellungen/zahlung");
+  return {
+    saved:
+      access.mode === "live"
+        ? `Gespeichert. ${label} wird angeboten, sobald dein Shop geöffnet ist.`
+        : `Gespeichert. ${label} wird im Entwurf für Testbestellungen angeboten.`,
+  };
+}
+
+export async function savePaypalAction(_prev: OnlineState, form: FormData): Promise<OnlineState> {
+  const { tenant } = await requirePermission("payments:write");
+  const parsed = paypalSchema.safeParse({
+    mode: form.get("mode"),
+    clientId: form.get("clientId"),
+    secret: form.get("secret"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  return verifyAndSave(tenant.tenantId, {
+    provider: "paypal",
+    mode: parsed.data.mode,
+    key: parsed.data.clientId,
+    secret: parsed.data.secret,
+    urls: onlinePaymentUrls(env),
+  });
+}
+
+export async function saveStripeAction(_prev: OnlineState, form: FormData): Promise<OnlineState> {
+  const { tenant } = await requirePermission("payments:write");
+  const parsed = stripeSchema.safeParse(form.get("apiKey"));
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  return verifyAndSave(tenant.tenantId, {
+    provider: "stripe",
+    mode: stripeKeyMode(parsed.data)!,
+    key: parsed.data,
+    secret: null,
+    urls: onlinePaymentUrls(env),
+  });
+}
+
+const onlineProviderSchema = z.enum(["paypal", "stripe"]);
+
+/** PayPal oder Stripe trennen – offene Zahlungen storniert der Abgleich nach drei Stunden */
+export async function removeOnlineAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("payments:write");
+  const provider = onlineProviderSchema.safeParse(form.get("provider"));
+  if (!provider.success) return;
+  await withTenant(db, tenant.tenantId, (tx) =>
+    deletePaymentAccount(tx, tenant.tenantId, provider.data satisfies OnlineProvider),
   );
   revalidatePath("/einstellungen/zahlung");
 }

@@ -1,4 +1,10 @@
-import { getPaymentAccount, getSubscriptionSettings, mollieUsable, withTenant } from "@wawisys/db";
+import {
+  getPaymentAccount,
+  getSubscriptionSettings,
+  mollieUsable,
+  onlineUsable,
+  withTenant,
+} from "@wawisys/db";
 import { db } from "./db";
 import type { Front } from "./front";
 
@@ -7,10 +13,11 @@ import type { Front } from "./front";
  * Einstellungen → Zahlung. Shops im Entwurf nehmen nur Testbestellungen an – dazu passt nur ein
  * Mollie-Testschlüssel; geöffnete Shops nur ein Live-Schlüssel (kein „bezahlt“ ohne echtes Geld).
  * Mit Mollie Connect gilt eine Verbindung für beides: Testzahlungen immer, echte erst, wenn Mollie
- * das Konto freigeschaltet hat (mollieUsable).
+ * das Konto freigeschaltet hat (mollieUsable). PayPal und Stripe (eigene Zugangsdaten des Händlers)
+ * ebenso: Testzugang im Entwurf, Live-Zugang im geöffneten Shop – für Abos noch nicht.
  */
 
-export type PaymentMethodId = "mollie" | "prepayment";
+export type PaymentMethodId = "mollie" | "paypal" | "stripe" | "prepayment";
 
 export interface PaymentMethod {
   id: PaymentMethodId;
@@ -27,17 +34,39 @@ export async function paymentMethods(
   options: { subscription?: boolean } = {},
 ): Promise<PaymentMethod[]> {
   const methods: PaymentMethod[] = [];
-  const { mollie, settings } = await withTenant(db, front.shop.tenantId, async (tx) => ({
-    mollie: await getPaymentAccount(tx, "mollie"),
-    settings: await getSubscriptionSettings(tx),
-  }));
-  if (mollieUsable(mollie, front.shop.status === "live")) {
+  const { mollie, paypal, stripe, settings } = await withTenant(
+    db,
+    front.shop.tenantId,
+    async (tx) => ({
+      mollie: await getPaymentAccount(tx, "mollie"),
+      paypal: await getPaymentAccount(tx, "paypal"),
+      stripe: await getPaymentAccount(tx, "stripe"),
+      settings: await getSubscriptionSettings(tx),
+    }),
+  );
+  const live = front.shop.status === "live";
+  if (mollieUsable(mollie, live)) {
     methods.push({
       id: "mollie",
       label: "Online bezahlen",
       description: options.subscription
         ? "Kreditkarte, PayPal oder SEPA-Lastschrift über Mollie. Damit erlaubst du die Abbuchung der folgenden Lieferungen."
         : "Kreditkarte, PayPal, Apple Pay und mehr – du wirst sicher zu Mollie weitergeleitet.",
+    });
+  }
+  // Abos brauchen ein Mandat für Verlängerungen – das gibt es bisher nur über Mollie
+  if (!options.subscription && onlineUsable(paypal, live)) {
+    methods.push({
+      id: "paypal",
+      label: "PayPal",
+      description: "Mit deinem PayPal-Konto – du wirst sicher zu PayPal weitergeleitet.",
+    });
+  }
+  if (!options.subscription && onlineUsable(stripe, live)) {
+    methods.push({
+      id: "stripe",
+      label: "Kreditkarte",
+      description: "Karte, Apple Pay oder Google Pay – du wirst sicher zu Stripe weitergeleitet.",
     });
   }
   if (front.company?.iban && (!options.subscription || settings.invoiceMode)) {

@@ -8,6 +8,7 @@ import {
   getInvoiceForOrder,
   getPaymentAccount,
   lockRenewalPayment,
+  isOnlineProvider,
   mollieUsable,
   getOrderByToken,
   trackingUrl,
@@ -104,9 +105,10 @@ export default async function OrderStatusPage({ params }: Params) {
   if (!order) notFound();
   const base = await shopBase();
   const company = front.company;
-  // Mollie meldet „bezahlt“ meist sofort, manchmal erst Sekunden später per Webhook
-  const awaitingOnline =
-    order.paymentProvider === "mollie" && order.status === "new" && !renewal?.payable;
+  // Mollie meldet „bezahlt“ meist sofort, manchmal erst Sekunden später per Webhook; bei PayPal
+  // und Stripe holt der Abgleich im Hintergrund nach, was bei der Rückkehr noch offen war
+  const online = order.paymentProvider === "mollie" || isOnlineProvider(order.paymentProvider);
+  const awaitingOnline = online && order.status === "new" && !renewal?.payable;
   const payOnline = Boolean(renewal?.payable);
   // App „ChatGPT Ads“: Bestellung messen – nicht für Tests, Stornos und alte Links aus Mails
   const pixel = front.openaiPixel;
@@ -179,7 +181,7 @@ export default async function OrderStatusPage({ params }: Params) {
               ? "Der Betrag wird über deine Zahlart erstattet."
               : order.paidAt
                 ? "Bereits gezahltes Geld überweisen wir dir zurück."
-                : order.paymentProvider === "mollie"
+                : online
                   ? "Die Zahlung wurde nicht abgeschlossen; es wurde nichts berechnet."
                   : "Es wurde nichts berechnet."
             : awaitingOnline

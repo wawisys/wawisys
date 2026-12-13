@@ -11,6 +11,8 @@ export const ORDER_STATUS: Record<Order["status"], { label: string; tone: BadgeT
 export const PAYMENT_LABELS: Record<string, string> = {
   prepayment: "Vorkasse (Überweisung)",
   mollie: "Mollie",
+  paypal: "PayPal",
+  stripe: "Stripe (Karte)",
   prepaid: "Vorab bezahlt (Prepaid-Abo)",
 };
 

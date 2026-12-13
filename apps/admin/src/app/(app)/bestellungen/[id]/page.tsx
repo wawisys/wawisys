@@ -127,7 +127,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       }
     }
   }
-  const mollieRefund = order.paymentProvider === "mollie" && order.status === "paid";
+  // Bezahlt über einen Anbieter, der beim Storno selbst erstattet
+  const refunder =
+    order.status !== "paid"
+      ? null
+      : order.paymentProvider === "mollie"
+        ? "Mollie"
+        : order.paymentProvider === "paypal"
+          ? "PayPal"
+          : order.paymentProvider === "stripe"
+            ? "Stripe"
+            : null;
   const tracking = trackingUrl(order.carrier, order.trackingNumber);
   const steps: [string, Date | null][] = [
     ["Eingegangen", order.createdAt],
@@ -180,8 +190,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             {w.name} · {w.email} · „{w.contract}“{w.details ? ` · ${w.details}` : ""}
           </p>
           <p className="text-muted">
-            Bitte prüfen. Bei Rücksendung: erstatten (bei Mollie per Storno, solange nicht
-            versendet), Retouren mit Teilerstattung folgen später.
+            Bitte prüfen. Bei Rücksendung: erstatten (bei Mollie, PayPal und Stripe per Storno,
+            solange nicht versendet), Retouren mit Teilerstattung folgen später.
           </p>
         </div>
       ))}
@@ -239,7 +249,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </div>
           ) : null}
           {order.refundRef ? (
-            <p className="text-muted">Erstattet über Mollie ({order.refundRef})</p>
+            <p className="text-muted">
+              Erstattet über {PAYMENT_LABELS[order.paymentProvider] ?? order.paymentProvider} (
+              {order.refundRef})
+            </p>
           ) : null}
         </Card>
 
@@ -292,8 +305,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <CancelForm
                   id={order.id}
                   question={
-                    mollieRefund
-                      ? `Bestellung ${order.number} stornieren? Mollie erstattet ${formatPrice(order.total)}, der Bestand wird zurückgebucht.`
+                    refunder
+                      ? `Bestellung ${order.number} stornieren? ${refunder} erstattet ${formatPrice(order.total)}, der Bestand wird zurückgebucht.`
                       : order.status === "paid"
                         ? `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht; den Betrag überweist du selbst zurück.`
                         : `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht.`
