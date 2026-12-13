@@ -27,6 +27,8 @@ import {
 import { Alert, Button, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { PreviewButton } from "@/components/preview-button";
+import { previewLinkFor } from "@/lib/content-preview";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { shopUrl } from "@/lib/urls";
@@ -85,6 +87,7 @@ export default async function EditProductPage({
       candidates: product?.box?.kind === "curated" ? await boxCandidates(tx) : [],
       smallBusiness: row?.taxMode === "small_business",
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
+      preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
     };
   });
   const {
@@ -100,6 +103,7 @@ export default async function EditProductPage({
     candidates,
     files,
     shopSlug,
+    preview,
   } = data;
   const mayEditPlans = allowed(context, "subscriptions:write");
   if (!product) notFound();
@@ -109,7 +113,11 @@ export default async function EditProductPage({
 
   return (
     <>
-      <PageHeader title={product.title} />
+      <PageHeader title={product.title}>
+        {preview ? (
+          <PreviewButton href={preview} label={product.active ? "Im Shop ansehen" : "Vorschau"} />
+        ) : null}
+      </PageHeader>
       {notice ? (
         <Alert tone="success" className="mb-4">
           {notice}

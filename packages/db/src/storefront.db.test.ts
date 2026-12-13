@@ -107,6 +107,10 @@ describe("Storefront", () => {
       [`M-${run}`, 0],
     ]);
     expect(await withTenant(app, tenant, (tx) => getStorefrontProduct(tx, "versteckt"))).toBeNull();
+    // Vorschau aus dem Admin zeigt auch inaktive Artikel
+    expect(
+      (await withTenant(app, tenant, (tx) => getStorefrontProduct(tx, "versteckt", true)))?.slug,
+    ).toBe("versteckt");
   });
 
   it("Artikel-Auswahl (Phase W): nur gewählte, in deren Reihenfolge, nur sichtbare", async () => {

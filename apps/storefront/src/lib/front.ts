@@ -5,6 +5,7 @@ import { parseConsentConfig, type ConsentConfig } from "@wawisys/consent";
 import {
   activeChatgptAdsSettings,
   activeConsentSettings,
+  contentPreviewValid,
   getLegalPages,
   getShopFront,
   listShippingZones,
@@ -34,10 +35,14 @@ import {
 } from "@wawisys/db";
 import { db } from "./db";
 import { EDITOR_HEADER } from "./editor";
+import { secretKeys } from "./secret-keys";
 import { getShop } from "./shop";
 
 /** Cookie der Entwurfs-Vorschau (Phase G) – je Shop, weil lokal alle Shops unter localhost liegen */
 export const previewCookie = (shopId: string) => `wws_vorschau_${shopId.slice(0, 8)}`;
+
+/** Cookie der Inhalts-Vorschau: Artikel, Seiten und Beiträge auch vor dem Veröffentlichen */
+export const contentPreviewCookie = (shopId: string) => `wws_inhalte_${shopId.slice(0, 8)}`;
 
 /**
  * Shop, Firma und Theme zum internen Schlüssel – einmal pro Anfrage. Mit gültigem Vorschau-Cookie
@@ -48,7 +53,12 @@ export const getFront = cache(async (key: string) => {
   if (!shop) return null;
   // Editor-Modus (Phase W): Token als Parameter (Proxy → Header), sonst das Cookie der Vorschau
   const editorToken = (await headers()).get(EDITOR_HEADER);
-  const previewToken = editorToken ?? (await cookies()).get(previewCookie(shop.shopId))?.value;
+  const jar = await cookies();
+  const previewToken = editorToken ?? jar.get(previewCookie(shop.shopId))?.value;
+  const contentToken = jar.get(contentPreviewCookie(shop.shopId))?.value;
+  const drafts = contentToken
+    ? contentPreviewValid(contentToken, shop.shopId, secretKeys())
+    : false;
   const data = await withTenant(db, shop.tenantId, async (tx) => {
     const front = await getShopFront(tx, shop.shopId);
     const [tenant] = await tx
@@ -80,6 +90,8 @@ export const getFront = cache(async (key: string) => {
     preview: data.draft !== null,
     /** Im Seiten-Editor des Admins eingebettet (gültiges Token als Parameter) */
     editor: editorToken !== null && data.draft !== null,
+    /** Vorschau aus dem Admin: auch Entwürfe und inaktive Artikel zeigen (noindex, Hinweisbalken) */
+    drafts,
     smallBusiness: data.smallBusiness,
     zones: data.zones,
     legal: data.legal,

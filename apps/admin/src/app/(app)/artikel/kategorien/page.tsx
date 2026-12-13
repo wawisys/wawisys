@@ -3,6 +3,8 @@ import { listCategories, withTenant } from "@wawisys/db";
 import { Button, Card, Input } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { PreviewButton } from "@/components/preview-button";
+import { previewLinkFor } from "@/lib/content-preview";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { deleteCategoryAction, membersOnlyCategoryAction, renameCategoryAction } from "./actions";
@@ -12,7 +14,10 @@ export const metadata: Metadata = { title: "Kategorien" };
 
 export default async function CategoriesPage() {
   const { tenant } = await requirePermission("products:write");
-  const categories = await withTenant(db, tenant.tenantId, (tx) => listCategories(tx));
+  const { categories, preview } = await withTenant(db, tenant.tenantId, async (tx) => ({
+    categories: await listCategories(tx),
+    preview: await previewLinkFor(tx),
+  }));
   return (
     <>
       <PageHeader title="Kategorien" />
@@ -49,6 +54,9 @@ export default async function CategoriesPage() {
                       {c.membersOnly ? "Nur für Mitglieder ✓" : "Nur für Mitglieder"}
                     </Button>
                   </form>
+                  {preview ? (
+                    <PreviewButton href={preview(`/kategorie/${c.slug}`)} label="Ansehen" />
+                  ) : null}
                   <form action={deleteCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
                     <ConfirmButton
