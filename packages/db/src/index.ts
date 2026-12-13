@@ -3,6 +3,7 @@ export { runMigrations } from "./migrations.js";
 export * as schema from "./schema/index.js";
 export * from "./queries/index.js";
 export * from "./slug.js";
+export * from "./online-payment.js";
 export * from "./api-keys.js";
 export { hashPassword, needsRehash, upgradePasswordHash, verifyPassword } from "./passwords.js";
 export * from "./catalog-rules.js";

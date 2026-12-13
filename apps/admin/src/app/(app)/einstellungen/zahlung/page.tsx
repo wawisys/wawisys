@@ -18,8 +18,9 @@ import {
   mollieConnectConfigured,
 } from "@/lib/mollie";
 import { requirePermission } from "@/lib/session";
-import { connectMollieAction, removeMollieAction } from "./actions";
+import { connectMollieAction, removeMollieAction, removeOnlineAction } from "./actions";
 import { MollieForm } from "./mollie-form";
+import { PaypalForm, StripeForm } from "./online-forms";
 
 export const metadata: Metadata = { title: "Zahlung" };
 
@@ -51,17 +52,23 @@ export default async function PaymentPage({
   const { tenant } = await requirePermission("payments:write");
   const { hinweis } = await searchParams;
   const hint = hinweis ? HINTS[hinweis] : undefined;
-  const { mollie, hasIban, shopLive } = await withTenant(db, tenant.tenantId, async (tx) => {
-    const [company] = await tx
-      .select({ iban: schema.companyProfiles.iban })
-      .from(schema.companyProfiles);
-    const [shop] = await tx.select({ status: schema.shops.status }).from(schema.shops);
-    return {
-      mollie: await getPaymentAccount(tx, "mollie"),
-      hasIban: Boolean(company?.iban),
-      shopLive: shop?.status === "live",
-    };
-  });
+  const { mollie, paypal, stripe, hasIban, shopLive } = await withTenant(
+    db,
+    tenant.tenantId,
+    async (tx) => {
+      const [company] = await tx
+        .select({ iban: schema.companyProfiles.iban })
+        .from(schema.companyProfiles);
+      const [shop] = await tx.select({ status: schema.shops.status }).from(schema.shops);
+      return {
+        mollie: await getPaymentAccount(tx, "mollie"),
+        paypal: await getPaymentAccount(tx, "paypal"),
+        stripe: await getPaymentAccount(tx, "stripe"),
+        hasIban: Boolean(company?.iban),
+        shopLive: shop?.status === "live",
+      };
+    },
+  );
   const oauth = mollie?.auth === "oauth";
   // Mollie Connect: Freischaltung für echtes Geld bei jedem Aufruf nachfragen (Mollie prüft nach dem Verbinden)
   let liveReady = mollie?.liveReady ?? false;
@@ -164,6 +171,24 @@ export default async function PaymentPage({
           </p>
         </Card>
 
+        <OnlineCard
+          provider="paypal"
+          title="PayPal"
+          account={paypal}
+          shopLive={shopLive}
+          intro="Kunden bezahlen mit ihrem PayPal-Konto. Du brauchst ein PayPal-Geschäftskonto und eine REST-App im PayPal-Entwicklerbereich (kostenlos)."
+          form={<PaypalForm connected={Boolean(paypal)} />}
+        />
+
+        <OnlineCard
+          provider="stripe"
+          title="Stripe – Kreditkarte, Apple Pay, Google Pay"
+          account={stripe}
+          shopLive={shopLive}
+          intro="Kunden zahlen auf einer Bezahlseite von Stripe. Welche Zahlarten erscheinen, stellst du im Stripe-Dashboard ein."
+          form={<StripeForm connected={Boolean(stripe)} />}
+        />
+
         <Card className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-medium">Vorkasse per Überweisung</h2>
@@ -179,5 +204,64 @@ export default async function PaymentPage({
         </Card>
       </div>
     </>
+  );
+}
+
+/** Karte für PayPal bzw. Stripe: Stand, Hinweis bei falschem Modus, Formular, Trennen */
+function OnlineCard({
+  provider,
+  title,
+  account,
+  shopLive,
+  intro,
+  form,
+}: {
+  provider: "paypal" | "stripe";
+  title: string;
+  account: Awaited<ReturnType<typeof getPaymentAccount>>;
+  shopLive: boolean;
+  intro: string;
+  form: React.ReactNode;
+}) {
+  const label = provider === "paypal" ? "PayPal" : "Stripe";
+  const mismatch = account && account.mode !== (shopLive ? "live" : "test");
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-medium">{title}</h2>
+        {account ? (
+          <Badge tone={account.mode === "live" ? "brand" : "warning"}>
+            {account.mode === "live" ? "Live" : provider === "paypal" ? "Sandbox" : "Testmodus"} · …
+            {account.keyHint}
+          </Badge>
+        ) : (
+          <Badge>Nicht verbunden</Badge>
+        )}
+      </div>
+      <p className="text-sm text-muted">{intro}</p>
+      {mismatch ? (
+        <p className="text-sm text-danger">
+          {shopLive
+            ? `Dein Shop ist geöffnet, aber hier stehen Testzugangsdaten – ${label} wird in der Kasse nicht angeboten. Trage die Live-Zugangsdaten ein.`
+            : `Dein Shop ist noch im Entwurf und nimmt nur Testbestellungen an. Mit Live-Zugangsdaten wird ${label} erst nach der Eröffnung angeboten.`}
+        </p>
+      ) : null}
+      {form}
+      {account ? (
+        <form action={removeOnlineAction}>
+          <input type="hidden" name="provider" value={provider} />
+          <ConfirmButton
+            variant="secondary"
+            question={`${label} wirklich trennen? Die Kasse bietet ${label} dann nicht mehr an.`}
+          >
+            {label} trennen
+          </ConfirmButton>
+        </form>
+      ) : null}
+      <p className="text-xs text-muted">
+        Abos laufen vorerst nur über Mollie oder Vorkasse – {label} wird bei Abos im Warenkorb nicht
+        angeboten. Erstattet wird beim Storno einer bezahlten Bestellung automatisch.
+      </p>
+    </Card>
   );
 }

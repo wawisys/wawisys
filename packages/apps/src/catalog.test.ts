@@ -25,10 +25,11 @@ describe("Katalog", () => {
     for (const app of APPS.filter((a) => a.status !== "soon")) expect(app.ziel).toMatch(/^\//);
   });
 
-  it("nur Mollie ist als Zahlung eingebaut – Stripe und PayPal kommen erst", () => {
-    expect(findApp("mollie")?.status).toBe("builtin");
-    expect(findApp("stripe")?.status).toBe("soon");
-    expect(findApp("paypal")?.status).toBe("soon");
+  it("Mollie, Stripe und PayPal sind als Zahlung eingebaut (Einstellungen → Zahlung)", () => {
+    for (const id of ["mollie", "stripe", "paypal"]) {
+      expect(findApp(id)?.status).toBe("builtin");
+      expect(findApp(id)?.ziel).toBe("/einstellungen/zahlung");
+    }
   });
 
   it("jede Kategorie hat einen Namen", () => {

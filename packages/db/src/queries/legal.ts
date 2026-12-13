@@ -14,6 +14,7 @@ import {
   variants,
   withdrawals,
 } from "../schema/index.js";
+import { onlineUsable } from "../online-payment.js";
 import { PLANS } from "../plans.js";
 import { tenantBilling } from "./billing.js";
 import { getPaymentAccount, mollieUsable } from "./payments.js";
@@ -65,6 +66,8 @@ export async function shopReadiness(tx: Tx): Promise<ReadinessItem[]> {
   const pages = await getLegalPages(tx);
   const [zones] = await tx.select({ n: sql<number>`count(*)::int` }).from(shippingZones);
   const mollie = await getPaymentAccount(tx, "mollie");
+  const paypal = await getPaymentAccount(tx, "paypal");
+  const stripe = await getPaymentAccount(tx, "stripe");
   const [stocked] = await tx
     .select({ n: sql<number>`count(distinct ${products.id})::int` })
     .from(products)
@@ -137,10 +140,14 @@ export async function shopReadiness(tx: Tx): Promise<ReadinessItem[]> {
     },
     {
       key: "payment",
-      label: "Zahlart für echtes Geld (Vorkasse oder Mollie live)",
-      done: Boolean(company?.iban?.trim()) || mollieUsable(mollie, true),
+      label: "Zahlart für echtes Geld (Vorkasse, Mollie, PayPal oder Stripe live)",
+      done:
+        Boolean(company?.iban?.trim()) ||
+        mollieUsable(mollie, true) ||
+        onlineUsable(paypal, true) ||
+        onlineUsable(stripe, true),
       required: true,
-      hint: "Vorkasse braucht eine IBAN im Firmenprofil; Mollie ein für echtes Geld freigeschaltetes Konto (verbunden oder live_…-Schlüssel).",
+      hint: "Vorkasse braucht eine IBAN im Firmenprofil; Mollie ein für echtes Geld freigeschaltetes Konto; PayPal oder Stripe einen Live-Zugang.",
       href: "/einstellungen/zahlung",
     },
     {

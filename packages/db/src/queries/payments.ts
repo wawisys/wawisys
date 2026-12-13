@@ -1,12 +1,12 @@
-import { and, eq } from "drizzle-orm";
-import type { Tx } from "../client.js";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import type { Executor, Tx } from "../client.js";
 import { open, seal, sealContext, type SecretKeys } from "../secret-box.js";
-import { paymentAccounts } from "../schema/index.js";
+import { orders, paymentAccounts } from "../schema/index.js";
 
 /* Zugänge zu Zahlungsanbietern. Alle Funktionen erwarten withTenant. */
 
 export type PaymentAccount = typeof paymentAccounts.$inferSelect;
-export type PaymentProvider = "mollie";
+export type PaymentProvider = "mollie" | "paypal" | "stripe";
 
 export async function getPaymentAccount(
   tx: Tx,
@@ -235,4 +235,28 @@ export function missingMollieScopes(
   if (account?.auth !== "oauth") return [];
   const granted = new Set((account.oauthScopes ?? "").split(/\s+/).filter(Boolean));
   return wanted.filter((scope) => !granted.has(scope));
+}
+
+/* PayPal und Stripe: offene Zahlungen für den Abgleich im Worker (online-payment.ts) */
+
+/** Firmen mit offenen PayPal-/Stripe-Bestellungen (über Tenant-Grenzen, nur Kennungen) */
+export async function onlinePaymentTenants(db: Executor): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(sql`select online_payment_tenants() as id`);
+  return rows.map((r) => r.id);
+}
+
+/** Offene PayPal-/Stripe-Bestellungen dieser Firma, älteste zuerst (withTenant) */
+export async function openOnlinePaymentOrders(tx: Tx, limit = 100) {
+  return tx
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "new"),
+        inArray(orders.paymentProvider, ["paypal", "stripe"]),
+        isNotNull(orders.paymentRef),
+      ),
+    )
+    .orderBy(orders.createdAt)
+    .limit(limit);
 }

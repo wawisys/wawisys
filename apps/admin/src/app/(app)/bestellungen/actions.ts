@@ -7,7 +7,9 @@ import {
   CARRIERS,
   getOrder,
   InvoiceError,
+  isOnlineProvider,
   markOrderPaid,
+  OnlinePaymentError,
   shipOrder,
   withTenant,
   type Carrier,
@@ -15,6 +17,7 @@ import {
 import { db } from "@/lib/db";
 import { issueInvoice } from "@/lib/invoices";
 import { MollieRefundError, refundMolliePayment } from "@/lib/mollie";
+import { ONLINE_LABEL, refundOnlineOrder } from "@/lib/online-payment";
 import { requirePermission } from "@/lib/session";
 
 export interface OrderActionState {
@@ -76,8 +79,8 @@ export async function shipAction(
 }
 
 /**
- * Storno. Bei bezahlter Mollie-Bestellung zuerst bei Mollie erstatten – lehnt Mollie ab, bleibt
- * die Bestellung unverändert. Recht `orders:cancel`: Inhaber und Verwaltung (Len, 26.10.).
+ * Storno. Bei bezahlter Mollie-, PayPal- oder Stripe-Bestellung zuerst dort erstatten – lehnt der
+ * Anbieter ab, bleibt die Bestellung unverändert. Recht `orders:cancel`: Inhaber und Verwaltung (Len, 26.10.).
  */
 export async function cancelAction(
   _prev: OrderActionState,
@@ -106,6 +109,14 @@ export async function cancelAction(
       throw error;
     }
   }
+  if (order.status === "paid" && isOnlineProvider(order.paymentProvider) && order.paymentRef) {
+    try {
+      refundRef = await withTenant(db, tenant.tenantId, (tx) => refundOnlineOrder(tx, order));
+    } catch (error) {
+      if (error instanceof OnlinePaymentError) return { error: error.message };
+      throw error;
+    }
+  }
   const done = await withTenant(db, tenant.tenantId, (tx) =>
     cancelOrder(tx, tenant.tenantId, id.data, { refundRef, notifyCustomer: true }),
   );
@@ -117,7 +128,7 @@ export async function cancelAction(
   refresh(id.data);
   return {
     message: refundRef
-      ? "Storniert. Mollie erstattet den Betrag, der Bestand ist zurückgebucht."
+      ? `Storniert. ${isOnlineProvider(order.paymentProvider) ? ONLINE_LABEL[order.paymentProvider] : "Mollie"} erstattet den Betrag, der Bestand ist zurückgebucht.`
       : order.status === "paid"
         ? "Storniert, Bestand zurückgebucht. Bitte den Betrag selbst zurücküberweisen."
         : "Storniert, Bestand zurückgebucht.",

@@ -6,6 +6,8 @@ import { z } from "zod";
 import {
   applyPaymentStatus,
   clientIp,
+  createOnlineCheckout,
+  isOnlineProvider,
   getCart,
   MANDATE_AMOUNT,
   markOrderPaid,
@@ -27,6 +29,7 @@ import {
   mollieAccount,
   publicWebhookUrl,
 } from "@/lib/mollie";
+import { onlineAccount } from "@/lib/online-payment";
 import { paymentMethods } from "@/lib/payment";
 import { memberSession } from "@/lib/portal";
 
@@ -147,7 +150,7 @@ export async function placeOrderAction(
         from: billingAddress.name,
       }
     : null;
-  const online = data.payment === "mollie";
+  const online = data.payment === "mollie" || isOnlineProvider(data.payment!);
   // App „ChatGPT Ads“: Einwilligung und Klick-Referenz für die Conversions API (nur echte Bestellungen)
   const touch =
     front.shop.status === "live"
@@ -198,9 +201,43 @@ export async function placeOrderAction(
     redirect(`${basePath}/bestellung/${order.statusToken}`);
   }
 
+  const origin = await shopOrigin();
+  const payment = data.payment!;
+  // PayPal oder Stripe: Zahlung beim Anbieter anlegen, Kunde dorthin; scheitert das, wie bei Mollie
+  if (isOnlineProvider(payment)) {
+    let url: string | null = null;
+    try {
+      const access = await withTenant(db, tenantId, (tx) => onlineAccount(tx, payment));
+      if (!access) throw new Error(`${payment} nicht eingerichtet`);
+      const back = `${origin}/zahlung/zurueck/${order.statusToken}`;
+      const checkout = await createOnlineCheckout(access, {
+        orderId: order.id,
+        number: order.number,
+        total: order.total,
+        shopName: front.shop.name,
+        email: order.email,
+        returnUrl: back,
+        cancelUrl: `${back}?abbruch=1`,
+      });
+      await withTenant(db, tenantId, (tx) =>
+        setOrderPayment(tx, order.id, { ref: checkout.ref, status: checkout.status }),
+      );
+      url = checkout.url;
+    } catch (error) {
+      console.error(
+        `[kasse] ${payment}-Zahlung fehlgeschlagen:`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+    if (!url) {
+      await withTenant(db, tenantId, (tx) => applyPaymentStatus(tx, tenantId, order.id, "failed"));
+      redirect(`${basePath}/zahlung/zurueck/${order.statusToken}`);
+    }
+    redirect(url);
+  }
+
   // Zahlung bei Mollie anlegen und den Kunden hinschicken. Scheitert das, wird die Bestellung
   // storniert (Bestand frei) und der Korb wiederhergestellt – die Rückkehrseite erledigt beides.
-  const origin = await shopOrigin();
   let checkoutUrl: string | null = null;
   try {
     const account = await withTenant(db, tenantId, (tx) => mollieAccount(tx));

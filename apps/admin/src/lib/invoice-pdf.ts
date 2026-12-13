@@ -310,9 +310,11 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
     const via =
       data.payment.provider === "prepayment"
         ? "per Überweisung"
-        : data.payment.provider === "mollie"
-          ? "online"
-          : "";
+        : data.payment.provider === "paypal"
+          ? "per PayPal"
+          : data.payment.provider === "mollie" || data.payment.provider === "stripe"
+            ? "online"
+            : "";
     notes.push(
       `Der Betrag wurde am ${germanDate(data.payment.paidAt)} ${via} bezahlt.`.replace("  ", " "),
     );

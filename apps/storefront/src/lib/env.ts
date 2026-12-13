@@ -41,6 +41,10 @@ const schema = z.object({
    * (wawisys Cloud, solange das Repo privat ist – die Rechteinhaberin bindet § 13 nicht).
    */
   SOURCE_URL: z.union([z.literal(""), z.url()]).default(OFFICIAL_SOURCE_URL),
+  /** Nur für Tests gegen nachgebaute Server: Stripe und PayPal der Händler (Zahlarten im Shop) */
+  STRIPE_API_URL: z.url().default("https://api.stripe.com"),
+  PAYPAL_MERCHANT_LIVE_URL: z.url().default("https://api-m.paypal.com"),
+  PAYPAL_MERCHANT_SANDBOX_URL: z.url().default("https://api-m.sandbox.paypal.com"),
   /** Nur für Tests gegen einen nachgebauten Mollie-Server */
   MOLLIE_API_URL: z.url().default("https://api.mollie.com/v2"),
   /** Mollie Connect (Punkt 44): Zugriffs-Tokens der verbundenen Händler erneuern */

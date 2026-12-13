@@ -48,6 +48,33 @@ const CLAUDE_HELP: HowTo = {
   ],
 };
 
+/** PayPal und Stripe – eigene Zugangsdaten des Händlers (Einstellungen → Zahlung) */
+const PAYPAL_HELP: HowTo = {
+  steps: [
+    "Auf developer.paypal.com mit deinem PayPal-Geschäftskonto anmelden und unter „Apps & Credentials“ eine App anlegen (Sandbox und Live getrennt).",
+    "Unter Einstellungen → „Zahlung“ bei PayPal die Umgebung wählen, Client-ID und Secret eintragen und „Prüfen und speichern“ tippen.",
+    "Für den Entwurf die Sandbox eintragen, vor der Eröffnung die Live-Zugangsdaten.",
+  ],
+  tips: [
+    "Im Entwurf werden nur Sandbox-Zugangsdaten angeboten, im geöffneten Shop nur Live-Zugangsdaten.",
+    "Stornierst du eine mit PayPal bezahlte Bestellung vor dem Versand, erstattet PayPal den Betrag.",
+    "Für Abos im Warenkorb wird PayPal vorerst nicht angeboten – dafür Mollie oder Vorkasse.",
+  ],
+};
+
+const STRIPE_HELP: HowTo = {
+  steps: [
+    "Im Stripe-Dashboard unter Entwickler → „API-Schlüssel“ den Secret Key kopieren (sk_test_… für Tests, sk_live_… für echtes Geld).",
+    "Unter Einstellungen → „Zahlung“ bei Stripe einfügen und „Prüfen und speichern“ tippen.",
+    "Die Zahlarten (Karte, Apple Pay, Google Pay …) im Stripe-Dashboard unter Einstellungen → Zahlungsmethoden einschalten.",
+  ],
+  tips: [
+    "Im Entwurf wird nur ein Testschlüssel angeboten, im geöffneten Shop nur ein Live-Schlüssel.",
+    "Stornierst du eine mit Stripe bezahlte Bestellung vor dem Versand, erstattet Stripe den Betrag.",
+    "Kommt ein Kunde nach der Zahlung nicht zurück in den Shop, gleicht wawisys die Zahlung nach einigen Minuten selbst ab.",
+  ],
+};
+
 /** Mollie – unter Anbindungen und als App */
 const MOLLIE_HELP: HowTo = {
   steps: [
@@ -778,6 +805,20 @@ const LINKS: HelpSection = {
       href: "/einstellungen/zahlung",
       keywords: "zahlung lastschrift mandat",
     },
+    {
+      title: "PayPal",
+      text: "Zahlungen im Shop direkt über dein PayPal-Geschäftskonto.",
+      ...PAYPAL_HELP,
+      href: "/einstellungen/zahlung",
+      keywords: "zahlung paypal sandbox client-id",
+    },
+    {
+      title: "Stripe",
+      text: "Kreditkarte, Apple Pay und Google Pay über deinen Stripe-Account.",
+      ...STRIPE_HELP,
+      href: "/einstellungen/zahlung",
+      keywords: "zahlung kreditkarte karte apple pay google pay",
+    },
   ],
 };
 
@@ -806,6 +847,8 @@ const APP_HELP: Record<string, HowTo> = {
   billbee: IMPORTER_HELP,
   claude: CLAUDE_HELP,
   mollie: MOLLIE_HELP,
+  paypal: PAYPAL_HELP,
+  stripe: STRIPE_HELP,
   "cookie-banner": {
     steps: [
       "Unter „Apps“ „Cookie-Banner“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.",

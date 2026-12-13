@@ -1,13 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getCart, getOrderByToken, restoreCart, withTenant } from "@wawisys/db";
+import { getCart, getOrderByToken, isOnlineProvider, restoreCart, withTenant } from "@wawisys/db";
 import { CART_COOKIE_OPTIONS, cartCookieName } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { getFront, shopOrigin } from "@/lib/front";
 import { syncMolliePayment } from "@/lib/mollie-sync";
+import { syncOnlinePayment } from "@/lib/online-payment";
 
 /*
- * Rückkehr von Mollie (bezahlt oder abgebrochen). Holt den Status ab – lokal gibt es keinen
+ * Rückkehr von Mollie, PayPal oder Stripe (bezahlt oder abgebrochen; PayPal und Stripe hängen bei
+ * „Abbrechen“ `?abbruch=1` an, PayPal wird bei der Rückkehr eingezogen). Holt den Status ab – lokal gibt es keinen
  * Webhook, live ist er manchmal langsamer als der Kunde. Abgebrochen: Artikel zurück in den Korb
  * und zur Kasse; sonst zur Statusseite.
  */
@@ -16,7 +18,7 @@ const RESTORE_WINDOW_MS = 60 * 60 * 1000;
 
 type Params = { params: Promise<{ key: string; token: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { key, token } = await params;
   const front = await getFront(key);
   const origin = await shopOrigin();
@@ -28,14 +30,22 @@ export async function GET(_request: Request, { params }: Params) {
   let order = await load();
   if (!order) return NextResponse.redirect(`${origin}/`);
   try {
-    await syncMolliePayment(tenantId, order);
+    if (isOnlineProvider(order.paymentProvider)) {
+      const abandoned = new URL(request.url).searchParams.get("abbruch") === "1";
+      await syncOnlinePayment(tenantId, order, { abandoned });
+    } else {
+      await syncMolliePayment(tenantId, order);
+    }
     order = (await load())!;
   } catch (error) {
-    console.error("[mollie] Rückkehr:", error instanceof Error ? error.message : error);
+    console.error(
+      `[${order.paymentProvider}] Rückkehr:`,
+      error instanceof Error ? error.message : error,
+    );
   }
 
   const abandoned =
-    order.paymentProvider === "mollie" &&
+    (order.paymentProvider === "mollie" || isOnlineProvider(order.paymentProvider)) &&
     order.status === "cancelled" &&
     order.cancelledAt !== null &&
     Date.now() - order.cancelledAt.getTime() < RESTORE_WINDOW_MS;

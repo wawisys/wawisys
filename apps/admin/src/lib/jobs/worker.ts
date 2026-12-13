@@ -21,6 +21,7 @@ import {
 import { runBillingChecks } from "../billing";
 import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
+import { reconcileOnlinePayments } from "../online-payment";
 import {
   runMandateRefund,
   runSubscriptionBulk,
@@ -75,6 +76,7 @@ let lastCleanup = 0;
  * Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen den Abfragen wartet.
  */
 async function cleanup(): Promise<void> {
+  await reconcilePayments();
   if (Date.now() - lastCleanup < CLEANUP_MS) return;
   lastCleanup = Date.now();
   trackDhl();
@@ -111,6 +113,21 @@ async function cleanup(): Promise<void> {
       error instanceof Error ? error.message : error,
     );
   }
+}
+
+const RECONCILE_MS = 5 * 60 * 1000;
+let lastReconcile = 0;
+
+/** Alle fünf Minuten: offene PayPal-/Stripe-Zahlungen abgleichen (Kunde kam nicht zurück) */
+async function reconcilePayments(): Promise<void> {
+  if (Date.now() - lastReconcile < RECONCILE_MS) return;
+  lastReconcile = Date.now();
+  await reconcileOnlinePayments().catch((error) =>
+    console.error(
+      "[jobs] Abgleich PayPal/Stripe fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    ),
+  );
 }
 
 let trackingDhl = false;

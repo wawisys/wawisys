@@ -36,6 +36,10 @@ const schema = z.object({
   ENCRYPTION_KEYS: isProduction
     ? z.string().regex(ENCRYPTION_KEYS_FORMAT, "ENCRYPTION_KEYS: k1:<base64 32 Byte>[,k0:…]")
     : z.string().regex(ENCRYPTION_KEYS_FORMAT).optional(),
+  /** Nur für Tests gegen nachgebaute Server: Stripe und PayPal der Händler (Zahlarten im Shop) */
+  STRIPE_API_URL: z.url().default("https://api.stripe.com"),
+  PAYPAL_MERCHANT_LIVE_URL: z.url().default("https://api-m.paypal.com"),
+  PAYPAL_MERCHANT_SANDBOX_URL: z.url().default("https://api-m.sandbox.paypal.com"),
   /** Nur für Tests gegen einen nachgebauten Mollie-Server */
   MOLLIE_API_URL: z.url().default("https://api.mollie.com/v2"),
   /** Mollie Connect (ENTSCHEIDUNGEN.md, Punkt 44): OAuth-App „wawisys“ im Partnerkonto */
