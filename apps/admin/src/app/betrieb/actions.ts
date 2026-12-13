@@ -14,6 +14,7 @@ import {
   operatorTenants,
   operatorUsers,
   resumeAfterBlock,
+  setTenantPlan,
   unblockTenant,
   unblockUser,
   withTenant,
@@ -129,6 +130,28 @@ export async function deleteTenantAction(_prev: FormState, form: FormData): Prom
   }
   revalidatePath("/betrieb", "layout");
   redirect("/betrieb");
+}
+
+const planSchema = z.enum(["free", "internal"], { error: "Unbekannter Tarif." });
+
+/** Firma intern führen (kostenlos, ohne Abo) oder zurück – z. B. für eigene Shops von wawisys */
+export async function setTenantPlanAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const session = await requireOperator();
+  const id = idSchema.safeParse(form.get("id"));
+  const plan = planSchema.safeParse(form.get("plan"));
+  const reason = z
+    .string()
+    .trim()
+    .min(3, "Bitte einen Grund angeben (steht im Protokoll).")
+    .max(500, "Der Grund ist zu lang (höchstens 500 Zeichen).")
+    .safeParse(form.get("reason"));
+  if (!id.success) return { error: "Unbekannte Firma." };
+  if (!plan.success) return { error: plan.error.issues[0]!.message };
+  if (!reason.success) return { error: reason.error.issues[0]!.message };
+  const refusal = await setTenantPlan(db, session.user.id, id.data, plan.data, reason.data);
+  if (refusal) return { error: OPERATOR_REFUSALS[refusal] };
+  revalidatePath("/betrieb", "layout");
+  redirect(`/betrieb/firmen/${id.data}?hinweis=${plan.data === "internal" ? "intern" : "extern"}`);
 }
 
 const userIdSchema = z.string().min(1, "Unbekannte Person.").max(100);

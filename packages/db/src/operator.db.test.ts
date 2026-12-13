@@ -16,6 +16,7 @@ import {
   operatorTenants,
   operatorUsers,
   ownTenantBlock,
+  setTenantPlan,
   unblockTenant,
   unblockUser,
   userBlockReason,
@@ -154,6 +155,28 @@ describe("Betreiber-Bereich", () => {
     expect(await unblockTenant(app, operator, tenant)).toBe("not_blocked");
     expect(await findShopBySlug(app, `berg-${run}`)).not.toBeNull();
     expect(await findApiKeyByHash(app, key.hash)).not.toBeNull();
+  });
+
+  it("Firma intern führen und zurück, mit Protokoll", async () => {
+    const plan = async () =>
+      (await owner.select({ plan: tenants.plan }).from(tenants).where(eq(tenants.id, second)))[0]
+        ?.plan;
+    expect(await setTenantPlan(app, `fremd-${run}`, second, "internal", "x")).toBe("actor");
+    expect(await setTenantPlan(app, operator, randomUUID(), "internal", "x")).toBe("not_found");
+    expect(await setTenantPlan(app, operator, second, "free", "x")).toBe("unchanged");
+    expect(await setTenantPlan(app, operator, second, "internal", "Eigener Shop")).toBeNull();
+    expect(await plan()).toBe("internal");
+    expect((await operatorTenants(app, operator, { tenantId: second }))[0]?.plan).toBe("internal");
+    const [entry] = (await operatorLog(app, operator, 50)).filter(
+      (e) => e.action === "tenant_plan",
+    );
+    expect(entry).toMatchObject({
+      tenantId: second,
+      reason: "Eigener Shop",
+      detail: { from: "free", to: "internal" },
+    });
+    expect(await setTenantPlan(app, operator, second, "free", "zurück")).toBeNull();
+    expect(await plan()).toBe("free");
   });
 
   it("Person sperren beendet Sitzungen; sich selbst nicht", async () => {

@@ -5,7 +5,7 @@ import { operatorTenants, operatorUsers } from "@wawisys/db";
 import { Alert, Badge, Card } from "@wawisys/ui";
 import { db } from "@/lib/db";
 import { requireOperator } from "@/lib/operator";
-import { BlockTenantForm, DeleteTenantForm, UnblockTenantForm } from "../../forms";
+import { BlockTenantForm, DeleteTenantForm, TenantPlanForm, UnblockTenantForm } from "../../forms";
 import { day, dayTime, tarifText } from "../../format";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -32,7 +32,11 @@ export default async function OperatorTenantPage({
       ? "Firma gesperrt, der Inhaber hat eine Mail bekommen."
       : hinweis === "entsperrt"
         ? `Sperre aufgehoben, der Inhaber hat eine Mail bekommen.${resumed === 1 ? " 1 überfälliges Abo läuft ab heute weiter." : resumed > 1 ? ` ${resumed} überfällige Abos laufen ab heute weiter.` : ""}`
-        : null;
+        : hinweis === "intern"
+          ? "Die Firma ist jetzt intern: kein Abo nötig, keine Grenzen, „Shop eröffnen“ hakt den Tarif ab."
+          : hinweis === "extern"
+            ? "Die Firma braucht wieder ein Abo."
+            : null;
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const [[t], members] = await Promise.all([
@@ -95,6 +99,16 @@ export default async function OperatorTenantPage({
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <h2 className="font-medium">Interne Firma</h2>
+        <p className="text-sm text-muted">
+          {t.plan === "internal"
+            ? "Die Firma ist intern: kostenlos, ohne Abo und ohne Grenzen. Zurück auf „mit Abo“ greifen wieder Tarif und Grenzen – ohne Abo lässt sich der Shop dann nicht mehr neu eröffnen."
+            : "Für Shops, die wawisys selbst gehören: kostenlos, ohne Abo, ohne Grenzen. Nicht möglich, solange ein Abo läuft – erst bei PayPal kündigen."}
+        </p>
+        <TenantPlanForm id={t.tenantId} internal={t.plan === "internal"} />
       </Card>
 
       <Card className="space-y-3 p-4">

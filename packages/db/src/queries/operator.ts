@@ -203,6 +203,7 @@ export const OPERATOR_REFUSALS = {
     "Die Firma hat echte Rechnungen – die müssen 10 Jahre aufbewahrt werden. Bitte sperren statt löschen.",
   subscription: "Die Firma hat einen laufenden Tarif. Erst bei PayPal kündigen.",
   domains: "Die Firma hat eigene Domains. Erst die Domains entfernen (Ingress bei mittwald).",
+  unchanged: "Steht schon so.",
 } as const;
 export type OperatorRefusal = keyof typeof OPERATOR_REFUSALS;
 
@@ -219,6 +220,18 @@ export const blockUser = (db: Executor, actorId: string, userId: string, reason:
   call(db, sql`select operator_block_user(${actorId}, ${userId}, ${reason}) as refusal`);
 export const unblockUser = (db: Executor, actorId: string, userId: string) =>
   call(db, sql`select operator_unblock_user(${actorId}, ${userId}) as refusal`);
+/** Firma intern führen (kostenlos, ohne Abo) oder zurück auf „free“ – nicht bei laufendem Abo */
+export const setTenantPlan = (
+  db: Executor,
+  actorId: string,
+  tenantId: string,
+  plan: "free" | "internal",
+  reason: string,
+) =>
+  call(
+    db,
+    sql`select operator_set_tenant_plan(${actorId}, ${tenantId}::uuid, ${plan}, ${reason}) as refusal`,
+  );
 export const operatorDeleteTenant = (db: Executor, actorId: string, tenantId: string) =>
   call(db, sql`select operator_delete_tenant(${actorId}, ${tenantId}::uuid) as refusal`);
 export const operatorDeleteUser = (db: Executor, actorId: string, userId: string) =>
