@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ db: {} }));
-const { syncShopDomains } = await import("./shop-domains");
+const { findIngress, syncShopDomains } = await import("./shop-domains");
 
 const config = {
   token: "t",
@@ -16,7 +16,7 @@ function fakeApi(existing: string[], failFor: string[] = []) {
     const u = String(url);
     if (init?.method === "GET") {
       expect(u).toContain("containerId=c");
-      return Response.json(existing.map((hostname) => ({ hostname })));
+      return Response.json(existing.map((hostname, i) => ({ id: `id-${i}`, hostname })));
     }
     const body = JSON.parse(String(init?.body)) as { hostname: string; paths: unknown };
     if (failFor.includes(body.hostname))
@@ -44,5 +44,14 @@ describe("syncShopDomains", () => {
     const api = fakeApi([], ["a.wawisys.com"]);
     const result = await syncShopDomains(["a", "b"], config, api.fetchImpl);
     expect(result).toEqual({ created: ["b.wawisys.com"], failed: ["a.wawisys.com"] });
+  });
+});
+
+describe("findIngress", () => {
+  it("findet einen vorhandenen Ingress unabhängig von Groß- und Kleinschreibung", async () => {
+    const api = fakeApi(["demo.wawisys.com", "www.Beispiel.de"]);
+    expect(await findIngress(config, "www.beispiel.de", api.fetchImpl)).toBe("id-1");
+    expect(await findIngress(config, "beispiel.de", api.fetchImpl)).toBeNull();
+    expect(api.created).toEqual([]);
   });
 });
