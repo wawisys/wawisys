@@ -407,11 +407,21 @@ export async function fetchOnlinePayment(
   return { status: "open", raw, orderId };
 }
 
-/** Kunde hat abgebrochen: Stripe-Sitzung schließen, damit sie nicht später noch bezahlt wird */
-export async function abandonOnlineCheckout(access: OnlineAccess, ref: string): Promise<void> {
-  if (access.provider !== "stripe") return; // PayPal: ohne Zustimmung des Kunden fließt nichts
-  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(ref)) return;
-  await stripe(access, "POST", `/v1/checkout/sessions/${ref}/expire`, {}).catch(() => undefined);
+/**
+ * Kunde hat abgebrochen: Stripe-Sitzung schließen, damit sie nicht später noch bezahlt wird.
+ * true = darf storniert werden. Stripe schließt nur offene Sitzungen – eine abgeschlossene mit
+ * laufender Zahlung (z. B. SEPA-Lastschrift „processing“) lehnt es ab, dann bleibt die Bestellung
+ * offen, sonst ginge das Geld später an einer stornierten Bestellung vorbei.
+ */
+export async function abandonOnlineCheckout(access: OnlineAccess, ref: string): Promise<boolean> {
+  if (access.provider !== "stripe") return true; // PayPal: ohne Zustimmung fließt nichts
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(ref)) return false;
+  try {
+    const body = await stripe(access, "POST", `/v1/checkout/sessions/${ref}/expire`, {});
+    return body.status === "expired";
+  } catch {
+    return false;
+  }
 }
 
 /* ---------- Erstatten ---------- */

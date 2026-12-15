@@ -147,7 +147,12 @@ export const domains = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex().on(t.hostname),
+    // Eindeutig über alle Tenants erst mit Nachweis: Ein bloßer Eintrag blockiert eine fremde
+    // Domain nicht mehr – wer zuerst per DNS nachweist, bekommt sie (Sicherheitsprüfung 14.12.).
+    uniqueIndex("domains_verified_hostname_key")
+      .on(t.hostname)
+      .where(sql`${t.verifiedAt} IS NOT NULL`),
+    uniqueIndex("domains_tenant_hostname_key").on(t.tenantId, t.hostname),
     index().on(t.shopId),
     check("domains_hostname_lowercase", sql`${t.hostname} = lower(${t.hostname})`),
   ],

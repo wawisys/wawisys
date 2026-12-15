@@ -11,6 +11,7 @@ import {
   userBlockReason,
   verifyPassword,
 } from "@wawisys/db";
+import { checkAuthLimitFor } from "./auth-limit";
 import { db } from "./db";
 import { env } from "./env";
 import { hashOAuthToken, MCP_RESOURCE } from "./oauth-resource";
@@ -128,8 +129,22 @@ export const auth = betterAuth({
       signupSlug: { type: "string", required: false, input: true },
     },
   },
-  // Sonst ließen sich Name, Bild und die Registrierungsfelder nachträglich beliebig setzen.
-  disabledPaths: ["/update-user"],
+  // "/update-user": Sonst ließen sich Name, Bild und die Registrierungsfelder nachträglich setzen.
+  // Die übrigen laufen nur über unsere Server-Actions (auth.api.* direkt, am Router vorbei): dort
+  // zählt die Bremse je E-Mail-Adresse (auth-limit.ts) und die Registrierung speichert die
+  // Zustimmung zu AGB und AVV. Über HTTP gingen beide verloren.
+  disabledPaths: [
+    "/update-user",
+    "/sign-up/email",
+    "/sign-in/magic-link",
+    "/request-password-reset",
+    "/reset-password",
+    "/change-password",
+    "/send-verification-email",
+    "/change-email",
+    "/delete-user",
+    "/verify-password",
+  ],
   emailAndPassword: {
     enabled: true,
     // Erst nach Klick auf den Bestätigungslink anmelden – und erst dann entsteht der Tenant.
@@ -177,6 +192,19 @@ export const auth = betterAuth({
     },
   },
   hooks: {
+    // Anmeldung mit Passwort über HTTP (/api/auth/sign-in/email – braucht der e2e-Test) bekommt
+    // dieselbe Bremse je E-Mail-Adresse wie das Formular. Direkte auth.api-Aufrufe aus den
+    // Server-Actions haben kein ctx.request und sind dort schon gezählt.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email" || !ctx.request) return;
+      const email: unknown = (ctx.body as { email?: unknown } | undefined)?.email;
+      const limited = await checkAuthLimitFor(
+        "sign-in",
+        typeof email === "string" ? email.trim().toLowerCase() : "",
+        ctx.request.headers,
+      );
+      if (limited) throw new APIError("TOO_MANY_REQUESTS", { message: limited });
+    }),
     // Nach erfolgreicher Passwort-Anmeldung einen alten scrypt-Hash durch Argon2id ersetzen
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-in/email") return;

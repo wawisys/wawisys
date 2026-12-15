@@ -1,5 +1,6 @@
 import {
   choosePrimary,
+  domainHostnameTaken,
   finishJob,
   getDomain,
   listDomains,
@@ -108,6 +109,21 @@ export async function runDomainCheck(job: ClaimedJob): Promise<void> {
     await withTenant(db, job.tenantId, (tx) =>
       finishJob(tx, job.id, { status: "done", result: { skipped: "Domain gelöscht" } }),
     );
+    return;
+  }
+  // Eine andere Firma hat die Domain inzwischen nachgewiesen: nicht weiter prüfen und vor allem
+  // keinen Ingress bei mittwald anfassen
+  if (
+    !domain.verifiedAt &&
+    (await withTenant(db, job.tenantId, (tx) => domainHostnameTaken(tx, domain.hostname)))
+  ) {
+    await withTenant(db, job.tenantId, async (tx) => {
+      await updateDomainCheck(tx, domain.id, {
+        dnsStatus: "failed",
+        lastError: "Diese Domain ist bereits mit einem anderen Shop verbunden.",
+      });
+      await finishJob(tx, job.id, { status: "done", result: { skipped: "Domain vergeben" } });
+    });
     return;
   }
   const result = await step(domain);

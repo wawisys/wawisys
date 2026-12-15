@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { readSheet } from "read-excel-file/node";
+import { assertSafeZip, ZipGuardError } from "./zip-guard.js";
 
 /** Eingelesene Tabelle: Kopfzeile und Datenzeilen, alle Zellen als getrimmter Text. */
 export interface Table {
@@ -40,6 +41,12 @@ function finish(raw: unknown[][]): Table {
 export async function parseTable(buffer: Buffer, filename: string): Promise<Table> {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".xlsx")) {
+    try {
+      assertSafeZip(buffer);
+    } catch (error) {
+      if (error instanceof ZipGuardError) throw new ParseError(error.message);
+      throw error;
+    }
     try {
       // Erstes Tabellenblatt
       return finish((await readSheet(buffer, 1)) as unknown[][]);

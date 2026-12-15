@@ -48,8 +48,11 @@ export async function syncOnlinePayment(
   const state = await fetchOnlinePayment(access, order.paymentRef);
   if (state.orderId !== order.id) return;
   let status: string = state.status;
-  if (status === "open" && options.abandoned) {
-    await abandonOnlineCheckout(access, order.paymentRef);
+  if (
+    status === "open" &&
+    options.abandoned &&
+    (await abandonOnlineCheckout(access, order.paymentRef))
+  ) {
     status = "canceled";
   }
   await withTenant(db, tenantId, async (tx) => {

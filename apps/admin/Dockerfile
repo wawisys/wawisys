@@ -60,5 +60,6 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/health || exit 1
-# Erst offene Migrationen anwenden (als Besitzer-Rolle), dann den Server starten
-CMD ["sh", "-c", "node /migrate/dist/migrate.js && exec node apps/admin/server.js"]
+# Erst offene Migrationen anwenden (als Besitzer-Rolle), dann den Server starten – ohne den
+# Zugang der Besitzer-Rolle: Die App verbindet nur als wawisys_app (RLS).
+CMD ["sh", "-c", "node /migrate/dist/migrate.js && exec env -u MIGRATION_DATABASE_URL node apps/admin/server.js"]

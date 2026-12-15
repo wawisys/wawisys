@@ -122,6 +122,32 @@ describe("RLS", () => {
     expect(rows.filter((r) => !r.rls).map((r) => r.table_name)).toEqual([]);
   });
 
+  it("… und jede hat eine Policy, die genau auf den eigenen Tenant filtert", async () => {
+    // RLS an ohne Policy hieße „alles gesperrt“ – eine zu weite Policy aber „alles offen“.
+    // Darum: mindestens eine Policy, und jede filtert USING/WITH CHECK auf app_tenant_id().
+    const rows = await owner.execute<{
+      table_name: string;
+      policies: number;
+      loose: string[] | null;
+    }>(sql`
+      select c.table_name,
+             count(p.policyname)::int as policies,
+             array_agg(p.policyname) filter (
+               where p.permissive <> 'PERMISSIVE'
+                  or p.qual is distinct from '(tenant_id = app_tenant_id())'
+                  or (p.with_check is not null
+                      and p.with_check <> '(tenant_id = app_tenant_id())')
+             ) as loose
+      from information_schema.columns c
+      join pg_class cls on cls.relname = c.table_name and cls.relkind = 'r'
+      left join pg_policies p on p.schemaname = 'public' and p.tablename = c.table_name
+      where c.table_schema = 'public' and c.column_name = 'tenant_id'
+      group by c.table_name
+    `);
+    expect(rows.filter((r) => r.policies === 0).map((r) => r.table_name)).toEqual([]);
+    expect(rows.filter((r) => r.loose).map((r) => `${r.table_name}: ${r.loose}`)).toEqual([]);
+  });
+
   it("ohne Tenant-Kontext ist jede fachliche Tabelle leer", async () => {
     for (const table of Object.values(TENANT_TABLES)) {
       expect(await app.select().from(table)).toHaveLength(0);

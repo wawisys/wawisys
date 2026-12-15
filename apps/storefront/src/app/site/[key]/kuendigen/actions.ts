@@ -29,6 +29,9 @@ export interface CancelState {
 }
 
 const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+/** Versuche je E-Mail-Adresse und Tag, die sofort wirken dürfen; danach prüft der Händler */
+const DIRECT_PER_EMAIL = 3;
 
 const schema = z
   .object({
@@ -86,6 +89,16 @@ export async function cancelAction(_prev: CancelState, form: FormData): Promise<
     return { error: "Zu viele Versuche. Bitte versuche es später noch einmal.", values };
   }
   const data = parsed.data;
+  // Abo-Nummern sind fortlaufend: Wer die E-Mail-Adresse kennt, könnte Nummern durchprobieren.
+  // Ab dem vierten Versuch je Adresse und Tag geht die Kündigung trotzdem ein (§ 312k BGB), wirkt
+  // aber nicht mehr sofort – der Händler prüft sie.
+  const reviewOnly =
+    takeToken(
+      `cancel:${front.shop.shopId}:mail:${data.email.trim().toLowerCase()}`,
+      DIRECT_PER_EMAIL,
+      Date.now(),
+      DAY,
+    ) !== true;
   const { cancellation, endsAfterDelivery } = await withTenant(db, front.shop.tenantId, (tx) =>
     createSubscriptionCancellation(tx, front.shop.tenantId, {
       name: data.name,
@@ -94,6 +107,7 @@ export async function cancelAction(_prev: CancelState, form: FormData): Promise<
       kind: data.kind,
       reason: data.reason,
       effectiveDate: data.when === "date" ? data.date : null,
+      reviewOnly,
     }),
   );
   // Ob die Angaben zu einem Abo passen, verraten wir hier nicht – nur, ob sie sofort wirkt
