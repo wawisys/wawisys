@@ -351,6 +351,11 @@ export interface CancellationInput {
   reason: string;
   /** JJJJ-MM-TT oder null = zum nächstmöglichen Termin */
   effectiveDate: string | null;
+  /**
+   * Nicht sofort wirken lassen, sondern dem Händler zur Prüfung geben – etwa wenn für diese
+   * E-Mail-Adresse schon mehrere Versuche kamen (jemand probiert Abo-Nummern durch).
+   */
+  reviewOnly?: boolean;
 }
 
 export interface CancellationResult {
@@ -391,6 +396,7 @@ export async function createSubscriptionCancellation(
     : [];
   const apply =
     contract &&
+    !input.reviewOnly &&
     (contract.status === "active" || contract.status === "paused") &&
     input.kind === "ordinary" &&
     input.effectiveDate === null;

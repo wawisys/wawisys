@@ -28,8 +28,17 @@ export async function checkAuthLimit(
   email: string,
   now = Date.now(),
 ): Promise<string | null> {
+  return checkAuthLimitFor(action, email, await headers(), now);
+}
+
+/** Wie checkAuthLimit, mit den Headern der Anfrage (Better-Auth-Hook) */
+export function checkAuthLimitFor(
+  action: AuthAction,
+  email: string,
+  h: Pick<Headers, "get">,
+  now = Date.now(),
+): string | null {
   const rule = RULES[action];
-  const h = await headers();
   const ip = clientIp(h.get("x-real-ip"));
   const byEmail = takeToken(`auth:${action}:mail:${email}`, rule.perEmail, now, rule.windowMs);
   const byIp = ip ? takeToken(`auth:${action}:ip:${ip}`, rule.perIp, now, rule.windowMs) : true;

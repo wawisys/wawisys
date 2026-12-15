@@ -48,6 +48,14 @@ export async function queueDomainCheck(
   });
 }
 
+/** Schon nachgewiesen bei irgendeinem Shop (SECURITY DEFINER, verrät nur ja/nein) */
+export async function domainHostnameTaken(tx: Tx, hostname: string): Promise<boolean> {
+  const rows = await tx.execute<{ taken: boolean }>(
+    sql`select domain_hostname_taken(${hostname}) as taken`,
+  );
+  return Boolean(rows[0]?.taken);
+}
+
 export async function addDomain(
   tx: Tx,
   tenantId: string,
@@ -58,6 +66,10 @@ export async function addDomain(
   if (existing.length >= MAX_DOMAINS) {
     throw new DomainError(`Höchstens ${MAX_DOMAINS} Domains je Shop.`);
   }
+  // Nachgewiesen bei einem Shop (auch einem fremden, SECURITY DEFINER): vergeben. Ein bloßer
+  // Eintrag einer anderen Firma blockiert dagegen nicht – wer zuerst per DNS nachweist, gewinnt.
+  if (await domainHostnameTaken(tx, hostname))
+    throw new DomainError("Diese Domain ist bereits mit einem Shop verbunden.");
   const [row] = await tx
     .insert(domains)
     .values({
@@ -68,8 +80,8 @@ export async function addDomain(
     })
     .onConflictDoNothing()
     .returning();
-  // Eindeutig über alle Tenants: dann gehört sie schon einem anderen Shop (oder diesem)
-  if (!row) throw new DomainError("Diese Domain ist bereits mit einem Shop verbunden.");
+  // Eindeutig je Tenant: schon eingetragen
+  if (!row) throw new DomainError("Diese Domain ist bereits eingetragen.");
   await queueDomainCheck(tx, tenantId, row.id);
   return row;
 }

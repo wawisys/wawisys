@@ -146,8 +146,16 @@ describe("Stripe", () => {
 
   it("abgebrochene Sitzung wird geschlossen; falscher Schlüssel ist ein Zugangsfehler", async () => {
     const calls = mockFetch(() => ({ body: { id: "cs_test_abc123", status: "expired" } }));
-    await abandonOnlineCheckout(stripe, "cs_test_abc123");
+    expect(await abandonOnlineCheckout(stripe, "cs_test_abc123")).toBe(true);
     expect(calls[0]!.url).toContain("/v1/checkout/sessions/cs_test_abc123/expire");
+    // Abgeschlossene Sitzung (Lastschrift läuft noch): Stripe lehnt ab → nicht stornieren
+    mockFetch(() => ({
+      status: 400,
+      body: {
+        error: { message: 'Only Checkout Sessions with a status in ["open"] can be expired.' },
+      },
+    }));
+    expect(await abandonOnlineCheckout(stripe, "cs_test_abc123")).toBe(false);
     mockFetch(() => ({ status: 401, body: { error: { message: "Invalid API Key" } } }));
     await expect(verifyOnlineAccess(stripe)).rejects.toBeInstanceOf(OnlinePaymentAuthError);
   });

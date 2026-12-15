@@ -11,7 +11,11 @@
 
 {$ADMIN_HOST} {
 	encode zstd gzip
-	reverse_proxy admin:3000
+	# Die IP-Bremsen lesen X-Real-IP: immer die echte Absenderadresse setzen, nie einen vom
+	# Besucher mitgeschickten Wert durchreichen
+	reverse_proxy admin:3000 {
+		header_up X-Real-IP {remote_host}
+	}
 }
 
 https:// {
@@ -22,7 +26,9 @@ https:// {
 	# Die Prüfadresse ist nur für Caddy selbst gedacht
 	@tlscheck path /tls-check
 	respond @tlscheck 404
-	reverse_proxy storefront:3000
+	reverse_proxy storefront:3000 {
+		header_up X-Real-IP {remote_host}
+	}
 }
 
 http:// {

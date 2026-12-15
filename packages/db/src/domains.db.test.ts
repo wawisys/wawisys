@@ -5,8 +5,8 @@ import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import {
   addDomain,
+  deleteDomain,
   deleteUnverifiedDomains,
-  DomainError,
   listDomains,
   primaryDomain,
   setPrimaryDomain,
@@ -61,11 +61,14 @@ describe("Domains", () => {
     );
     expect(queued.map((j) => (j.payload as { domainId: string }).domainId)).toContain(domain.id);
 
-    const otherShop = await shopOf(other);
+    // Doppelt in derselben Firma: abgelehnt
     await expect(
-      withTenant(app, other, (tx) => addDomain(tx, other, otherShop.id, host)),
-    ).rejects.toBeInstanceOf(DomainError);
-    expect(await withTenant(app, other, (tx) => listDomains(tx))).toEqual([]);
+      withTenant(app, tenant, (tx) => addDomain(tx, tenant, shop.id, host)),
+    ).rejects.toThrow(/bereits eingetragen/);
+    // Noch ohne Nachweis blockiert der Eintrag keine andere Firma (sonst Domain-Squatting)
+    const otherShop = await shopOf(other);
+    const claim = await withTenant(app, other, (tx) => addDomain(tx, other, otherShop.id, host));
+    expect(claim.verifyToken).not.toBe(domain.verifyToken);
   });
 
   it("Shop erst nach Nachweis erreichbar, Hauptadresse erst mit Zertifikat", async () => {
@@ -76,6 +79,22 @@ describe("Domains", () => {
       updateDomainCheck(tx, domain!.id, { dnsStatus: "verified", verifiedAt: new Date() }),
     );
     expect((await findShopByHostname(app, domain!.hostname))?.shopId).toBe(shop.id);
+
+    // Nachgewiesen: Für andere Firmen ist sie jetzt vergeben, ihr alter Eintrag kann nicht mehr
+    // nachgewiesen werden
+    const otherShop = await shopOf(other);
+    const [claim] = (await withTenant(app, other, (tx) => listDomains(tx))).filter(
+      (d) => d.hostname === domain!.hostname,
+    );
+    await expect(
+      withTenant(app, other, (tx) =>
+        updateDomainCheck(tx, claim!.id, { dnsStatus: "verified", verifiedAt: new Date() }),
+      ),
+    ).rejects.toThrow();
+    await withTenant(app, other, (tx) => deleteDomain(tx, claim!.id));
+    await expect(
+      withTenant(app, other, (tx) => addDomain(tx, other, otherShop.id, domain!.hostname)),
+    ).rejects.toThrow(/bereits mit einem Shop verbunden/);
 
     expect(await withTenant(app, tenant, (tx) => setPrimaryDomain(tx, domain!.id))).toBe(false);
     await withTenant(app, tenant, (tx) =>

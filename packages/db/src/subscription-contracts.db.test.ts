@@ -385,6 +385,22 @@ describe("Kündigungsbutton", () => {
     expect(after!.status).toBe("active");
   });
 
+  it("nur zur Prüfung (zu viele Versuche): passt, wirkt aber nicht sofort", async () => {
+    const contract = await paidContract(fourWeeks);
+    const result = await inTenant((tx) =>
+      createSubscriptionCancellation(tx, tenant, {
+        ...input(String(contract.number), contract.email),
+        reviewOnly: true,
+      }),
+    );
+    expect(result.endsAfterDelivery).toBeNull();
+    expect(result.cancellation).toMatchObject({ applied: false, contractId: contract.id });
+    const [after] = await inTenant((tx) =>
+      tx.select().from(subscriptionContracts).where(eq(subscriptionContracts.id, contract.id)),
+    );
+    expect(after!.status).toBe("active");
+  });
+
   it("anderer Tenant: gleiche Nummer trifft nicht, Kündigungen bleiben getrennt", async () => {
     const contract = await paidContract(fourWeeks);
     const result = await withTenant(app, other, (tx) =>
