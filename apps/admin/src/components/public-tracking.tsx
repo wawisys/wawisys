@@ -7,7 +7,7 @@ import { SignupConversion } from "./signup-conversion";
 
 /**
  * Tracking auf Login und Registrieren (K4, ENTSCHEIDUNGEN 70): Banner und Dienste nur hier, nie im
- * eingeloggten Admin. Ohne Kennungen beim Bauen nur die Seite selbst. `conversion` = Seite nach
+ * eingeloggten Admin. Ohne Kennungen in der Umgebung nur die Seite selbst. `conversion` = Seite nach
  * der Registrierung (Google-Ads-Conversion „signup_completed“, Matomo-Ereignis).
  */
 export function PublicTracking({

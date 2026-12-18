@@ -22,10 +22,10 @@ const LINK = "text-brand-text underline underline-offset-2";
  * 27.10.2026 (Len): Betreiber Studio Luy UG; ergänzt um den Hinweis für Kunden der Shops, die
  * Verarbeitung in app.wawisys.com und den Verweis auf AVV und Unterauftragsverarbeiter. ENTWURF
  * dieser Ergänzungen – vor Livegang anwaltlich prüfen lassen (LEGAL_TODO.md). Wird Tracking
- * eingeschaltet (MATOMO_URL, GOOGLE_ADS_ID), erscheinen die Abschnitte dazu (lib/tracking.ts).
+ * eingeschaltet (MATOMO_URL, GOOGLE_ADS_ID, zur Laufzeit), erscheinen die Abschnitte dazu (lib/tracking.ts).
  */
 export default function Datenschutz() {
-  // Abschnitte zu Matomo und Google Ads nur, wenn sie beim Bauen eingeschaltet wurden
+  // Abschnitte zu Matomo und Google Ads nur, wenn sie eingeschaltet sind (Umgebung zur Laufzeit)
   const tracking = trackingSettings();
   return (
     <LegalPage title="Datenschutz">

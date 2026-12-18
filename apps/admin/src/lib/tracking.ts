@@ -22,9 +22,13 @@ export function trackingConsent(t: Tracking): ConsentConfig | null {
       gcmEnabled: Boolean(t.adsId),
       gtagIds: t.adsId ? [t.adsId] : [],
       gtagMode: "basic",
-      gtagCategory: "marketing",
+      // Die Prüfung verlangt bestehende Kategorien: ohne Google Ads gibt es „marketing“ nicht, dann
+      // zeigen die ungenutzten Dienste auf „statistics“ (sonst fiele alles auf die Vorgaben zurück)
+      gtagCategory: t.adsId ? "marketing" : "statistics",
+      metaCategory: t.adsId ? "marketing" : "statistics",
       matomoUrl: t.matomo?.url ?? "",
       matomoSiteId: t.matomo?.siteId ?? "",
+      matomoCookieDomain: t.matomo?.cookieDomain ?? "",
       matomoCategory: "statistics",
     },
     categories: [

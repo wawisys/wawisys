@@ -4,9 +4,9 @@ import { trackingActive, type Tracking } from "./tracking-env";
 export { trackingActive, trackingCsp, trackingSettings, type Tracking } from "./tracking-env";
 
 /*
- * Tracking auf wawisys.com (Len, 27.10.2026: vorbereitet, aus). Aktiv erst, wenn beim Bauen der
- * Website MATOMO_URL + MATOMO_SITE_ID bzw. GOOGLE_ADS_ID gesetzt sind – die Seite wird statisch
- * gebaut, ein neues Image ist nötig. Dann gibt es Cookie-Banner (@wawisys/consent), Dienste laden
+ * Tracking auf wawisys.com (Len, 27.10.2026: vorbereitet; 18.12.2026: Matomo an). Aktiv, wenn zur
+ * Laufzeit MATOMO_URL + MATOMO_SITE_ID bzw. GOOGLE_ADS_ID gesetzt sind (Umgebung des Containers) –
+ * die öffentlichen Images bleiben ohne Kennungen. Dann gibt es Cookie-Banner (@wawisys/consent), Dienste laden
  * erst nach Einwilligung, und Datenschutzerklärung und CSP nennen genau diese Dienste.
  * Nie in den Shops der Händler; im Admin nur auf Login und Registrieren (K4, ENTSCHEIDUNGEN 70).
  */
@@ -30,8 +30,10 @@ export function trackingConsent(t: Tracking): ConsentConfig | null {
       gcmEnabled: Boolean(t.adsId),
       gtagIds: t.adsId ? [t.adsId] : [],
       gtagMode: "basic",
-      gtagCategory: "marketing",
-      metaCategory: "marketing",
+      // Die Prüfung verlangt bestehende Kategorien: ohne Google Ads gibt es „marketing“ nicht, dann
+      // zeigen die ungenutzten Dienste auf „statistics“ (sonst fiele alles auf die Vorgaben zurück)
+      gtagCategory: t.adsId ? "marketing" : "statistics",
+      metaCategory: t.adsId ? "marketing" : "statistics",
     },
     categories: [
       {
@@ -96,5 +98,5 @@ export function trackingConsent(t: Tracking): ConsentConfig | null {
 /** Matomo-Snippet – nur mit geprüfter URL und Site-ID aus trackingSettings */
 export function matomoSnippet(m: NonNullable<Tracking["matomo"]>): string {
   const url = JSON.stringify(m.url);
-  return `var _paq=window._paq=window._paq||[];_paq.push(['trackPageView']);_paq.push(['enableLinkTracking']);(function(){var u=${url};_paq.push(['setTrackerUrl',u+'matomo.php']);_paq.push(['setSiteId',${JSON.stringify(m.siteId)}]);var d=document,g=d.createElement('script'),s=d.getElementsByTagName('script')[0];g.async=true;g.src=u+'matomo.js';s.parentNode.insertBefore(g,s);})();`;
+  return `var _paq=window._paq=window._paq||[];_paq.push(['trackPageView']);_paq.push(['enableLinkTracking']);(function(){var u=${url};_paq.push(['setTrackerUrl',u+'matomo.php']);_paq.push(['setSiteId',${JSON.stringify(m.siteId)}]);${m.cookieDomain ? `_paq.push(['setCookieDomain',${JSON.stringify(m.cookieDomain)}]);` : ""}var d=document,g=d.createElement('script'),s=d.getElementsByTagName('script')[0];g.async=true;g.src=u+'matomo.js';s.parentNode.insertBefore(g,s);})();`;
 }

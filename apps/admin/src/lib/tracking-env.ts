@@ -1,12 +1,12 @@
 /*
  * Tracking auf app.wawisys.com (Sprint K4, ENTSCHEIDUNGEN 41/70): nur auf Login und Registrieren,
- * nie im eingeloggten Admin. Kennungen aus der Umgebung beim Bauen – dieselben wie für
+ * nie im eingeloggten Admin. Kennungen aus der Umgebung zur Laufzeit – dieselben wie für
  * wawisys.com (apps/web/src/lib/tracking-env.ts), dazu das Conversion-Label der Registrierung.
- * Ohne Abhängigkeiten, damit next.config.ts (CSP) sie lesen kann. Ohne Kennungen: aus.
+ * Ohne Abhängigkeiten, damit next.config.ts und proxy.ts (CSP) sie lesen können. Ohne Kennungen: aus.
  */
 
 export interface Tracking {
-  matomo: { url: string; siteId: string } | null;
+  matomo: { url: string; siteId: string; cookieDomain: string | null } | null;
   /** Google Ads, AW-… */
   adsId: string | null;
   /** Conversion-Label „Registrierung abgeschlossen“ (send_to AW-…/<Label>) */
@@ -15,13 +15,23 @@ export interface Tracking {
 
 type Env = Partial<Record<string, string | undefined>>;
 
+/** Cookie-Domain für Matomo, z. B. *.wawisys.com (gleiche Besucher-ID auf Website und Login) */
+function cookieDomain(env: Env): string | null {
+  const v = env.MATOMO_COOKIE_DOMAIN?.trim().toLowerCase() ?? "";
+  return /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) ? v : null;
+}
+
 export function trackingSettings(env: Env = process.env): Tracking {
   let matomo: Tracking["matomo"] = null;
   const siteId = env.MATOMO_SITE_ID?.trim() ?? "";
   try {
     const url = new URL(env.MATOMO_URL ?? "");
     if (url.protocol === "https:" && /^\d+$/.test(siteId)) {
-      matomo = { url: `${url.origin}${url.pathname.replace(/\/?$/, "/")}`, siteId };
+      matomo = {
+        url: `${url.origin}${url.pathname.replace(/\/?$/, "/")}`,
+        siteId,
+        cookieDomain: cookieDomain(env),
+      };
     }
   } catch {
     matomo = null;
@@ -38,7 +48,7 @@ export function trackingSettings(env: Env = process.env): Tracking {
 
 export const trackingActive = (t: Tracking) => Boolean(t.matomo || t.adsId);
 
-/** Seiten mit Tracking – nur öffentliche, nie der eingeloggte Admin */
+/** Seiten mit Tracking – nur öffentliche, nie der eingeloggte Admin (wie der Matcher in proxy.ts) */
 export const TRACKED_PATHS = ["/login", "/registrieren", "/registrieren/:path*"];
 
 /** Hosts für die CSP dieser Seiten – leer, solange nichts eingeschaltet ist */
@@ -52,4 +62,34 @@ export function trackingCsp(t: Tracking): { script: string[]; connect: string[];
     connect: [...matomo, ...google],
     img: [...matomo, ...google],
   };
+}
+
+/*
+ * Content-Security-Policy (ENTWICKLERREGELN.md Abschnitt 5). Alles kommt vom eigenen Origin, auch
+ * Schriften und Bilder. Skripte brauchen 'unsafe-inline' (Next.js schreibt die RSC-Daten inline);
+ * die Policy schützt deshalb vor allem davor, dass eingeschleuster Code Daten an fremde Hosts
+ * schickt (connect-src, img-src) oder Plugins und fremde <base> lädt.
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** CSP für Login und Registrieren: die Basis plus die Hosts der eingeschalteten Dienste */
+export function trackingPageCsp(t: Tracking): string {
+  if (!trackingActive(t)) return CSP;
+  const hosts = trackingCsp(t);
+  return CSP.replace(
+    "script-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'unsafe-inline' ${hosts.script.join(" ")}`,
+  )
+    .replace("img-src 'self' data: blob:", `img-src 'self' data: blob: ${hosts.img.join(" ")}`)
+    .replace("connect-src 'self'", `connect-src 'self' ${hosts.connect.join(" ")}`);
 }

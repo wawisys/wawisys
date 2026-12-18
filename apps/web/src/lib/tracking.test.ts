@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matomoSnippet, trackingConsent, trackingCsp, trackingSettings } from "./tracking";
+import { contentSecurityPolicy } from "./tracking-env";
 
 describe("Tracking auf wawisys.com", () => {
   it("ohne Kennungen: aus – kein Banner, keine fremden Hosts", () => {
@@ -29,5 +30,29 @@ describe("Tracking auf wawisys.com", () => {
     expect(config.categories.map((c) => c.key)).toEqual(["necessary", "statistics", "marketing"]);
     expect(matomoSnippet(t.matomo!)).toContain('"https://stats.example.de/"');
     expect(trackingCsp(t).script).toContain("https://stats.example.de");
+  });
+
+  it("CSP zur Laufzeit: ohne Kennungen nur der eigene Origin, mit Matomo dessen Host", () => {
+    const off = contentSecurityPolicy(trackingSettings({}));
+    expect(off).toContain("script-src 'self' 'unsafe-inline';");
+    expect(off).not.toContain("https://");
+    const on = contentSecurityPolicy(
+      trackingSettings({ MATOMO_URL: "https://analytics.klatxt.de/", MATOMO_SITE_ID: "10" }),
+    );
+    expect(on).toContain("script-src 'self' 'unsafe-inline' https://analytics.klatxt.de;");
+    expect(on).toContain("connect-src 'self' https://analytics.klatxt.de;");
+    expect(on).toContain("frame-ancestors 'self'");
+  });
+
+  it("nur Matomo (wie in der Cloud): eigener Banner statt der Vorgaben, Cookie-Domain im Tag", () => {
+    const t = trackingSettings({
+      MATOMO_URL: "https://analytics.klatxt.de/",
+      MATOMO_SITE_ID: "10",
+      MATOMO_COOKIE_DOMAIN: "*.wawisys.com",
+    });
+    const config = trackingConsent(t)!;
+    expect(config.general.cookieName).toBe("wws_site_consent");
+    expect(config.categories.map((c) => c.key)).toEqual(["necessary", "statistics"]);
+    expect(matomoSnippet(t.matomo!)).toContain(`_paq.push(['setCookieDomain',"*.wawisys.com"]);`);
   });
 });
