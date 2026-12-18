@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { toPublicConfig } from "@wawisys/consent";
 import { ConsentHead, ConsentProvider, ConsentScript, ConsentUI } from "@wawisys/consent/react";
@@ -47,8 +48,10 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  // Tracking nur mit Kennungen beim Bauen (lib/tracking.ts) – sonst kein Banner, nichts von Dritten
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Tracking nur mit Kennungen zur Laufzeit (lib/tracking.ts) – sonst kein Banner, nichts von
+  // Dritten. Darum wird jede Seite beim Aufruf gerendert statt beim Bauen.
+  await connection();
   const tracking = trackingSettings();
   const consent = trackingConsent(tracking);
   return (

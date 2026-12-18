@@ -181,6 +181,9 @@ export function activeServices(cfg: ConsentConfig): ActiveService[] {
           inline:
             "var _paq=window._paq=window._paq||[];_paq.push(['trackPageView']);_paq.push(['enableLinkTracking']);" +
             `(function(){var u=${json(matomo.base)};_paq.push(['setTrackerUrl',u+'matomo.php']);_paq.push(['setSiteId',${json(i.matomoSiteId)}]);` +
+            (i.matomoCookieDomain
+              ? `_paq.push(['setCookieDomain',${json(i.matomoCookieDomain)}]);`
+              : "") +
             `var d=document,g=d.createElement('script'),s=d.getElementsByTagName('script')[0];g.async=true;g.src=${json(matomo.script)};s.parentNode.insertBefore(g,s);})();`,
         },
       ],

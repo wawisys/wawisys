@@ -177,6 +177,12 @@ export const IntegrationsSchema = z.object({
     .string()
     .regex(/^\d{0,6}$/, "Website-ID: nur Ziffern")
     .default(""),
+  /** Optional: Cookie-Domain, z. B. *.example.de (gleiche Besucher-ID über Subdomains) */
+  matomoCookieDomain: z
+    .string()
+    .trim()
+    .regex(/^((\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+)?$/, "Domain wie *.example.de")
+    .default(""),
   matomoCategory: z.string().default("statistics"),
   /** TikTok Pixel (K1): Pixel-ID aus dem TikTok Events Manager */
   tiktokPixelId: z
