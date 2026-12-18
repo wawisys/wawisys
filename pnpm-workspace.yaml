@@ -4,3 +4,5 @@ packages:
 
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  # GHSA-p4f5-76q4-ffq7 (Entwicklungsserver), kommt über vitest
+  vite: ^8.3.8
