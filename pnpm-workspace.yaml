@@ -6,3 +6,5 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   # GHSA-p4f5-76q4-ffq7 (Entwicklungsserver), kommt über vitest
   vite: ^8.3.8
+  # GHSA-67mh-4wv8-2f99 (esbuild ≤ 0.24.2), kommt über drizzle-kit > @esbuild-kit (nur Migrationswerkzeug)
+  "@esbuild-kit/core-utils>esbuild": ^0.25.4
