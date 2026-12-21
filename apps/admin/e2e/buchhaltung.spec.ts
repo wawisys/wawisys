@@ -88,5 +88,7 @@ test("Buchungsstapel und Belege für den Steuerberater", async ({ page }, info) 
 
   // Über das Wirtschaftsjahr hinaus: Hinweis auf der Seite
   await page.goto("/einstellungen/buchhaltung/export?von=2025-12-01&bis=2026-01-31&art=datev");
-  await expect(page.getByRole("alert")).toHaveText(/über das Wirtschaftsjahr hinaus/);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    /über das Wirtschaftsjahr hinaus/,
+  );
 });
