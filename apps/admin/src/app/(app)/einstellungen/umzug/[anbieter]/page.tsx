@@ -8,37 +8,49 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { billbeeAvailable, isProvider, PROVIDERS, type Provider } from "@/lib/importers";
+import { ARCHIVE_IMPORT_JOB } from "@/lib/jobs/archive-import";
 import { SHOP_IMPORT_JOB, type ImportReport } from "@/lib/jobs/shop-import";
 import { requirePermission } from "@/lib/session";
 import { disconnectSourceAction, startImportJobAction } from "../actions";
 import { ConnectForm, SettingsForm } from "./forms";
 import { Instructions, Report } from "../source-parts";
+import { ArchiveCard } from "../archive-card";
 
-type Params = { params: Promise<{ anbieter: string }> };
+type Params = {
+  params: Promise<{ anbieter: string }>;
+  searchParams?: Promise<{ archiv?: string }>;
+};
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { anbieter } = await params;
   return { title: isProvider(anbieter) ? `Umzug von ${PROVIDERS[anbieter].label}` : "Umzug" };
 }
 
-export default async function UmzugSourcePage({ params }: Params) {
+export default async function UmzugSourcePage({ params, searchParams }: Params) {
   const { tenant } = await requirePermission("import:run");
   const { anbieter } = await params;
   if (!isProvider(anbieter)) notFound();
   const provider: Provider = anbieter;
   const label = PROVIDERS[provider].label;
   const wawi = PROVIDERS[provider].kind === "wawi";
-  const { source, job, redirects, redirectCount } = await withTenant(
+  const { source, job, archiveJob, redirects, redirectCount } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => ({
       source: await getImportSource(tx, provider),
       job: (await listJobs(tx, SHOP_IMPORT_JOB, 1))[0] ?? null,
+      archiveJob: (await listJobs(tx, ARCHIVE_IMPORT_JOB, 1))[0] ?? null,
       redirects: await listRedirects(tx, 20),
       redirectCount: await countRedirects(tx),
     }),
   );
   const running = Boolean(job && (job.status === "queued" || job.status === "running"));
+  const archiveRunning = Boolean(
+    archiveJob && (archiveJob.status === "queued" || archiveJob.status === "running"),
+  );
+  const archiveProvider = provider === "weclapp" || provider === "plenty" ? provider : null;
+  const archiveError =
+    (await searchParams)?.archiv === "zeitraum" ? "Das Ende liegt vor dem Anfang." : null;
   const jobProvider = (job?.payload as { provider?: string } | undefined)?.provider;
   const report = source?.lastReport as ImportReport | null | undefined;
   const progress = job?.progress as { processed?: number; total?: number } | null;
@@ -46,11 +58,11 @@ export default async function UmzugSourcePage({ params }: Params) {
   return (
     <>
       <PageHeader title={`Umzug von ${label}`} />
-      {running ? <AutoRefresh intervalMs={3000} /> : null}
+      {running || archiveRunning ? <AutoRefresh intervalMs={3000} /> : null}
       <div className="space-y-6">
         <p className="text-sm text-muted">
           {wawi
-            ? `Übernimmt Artikel mit Varianten, Bildern und Bestand, Kategorien und Kunden aus ${label} – nur lesend, dort ändert sich nichts. Belege und Bestellungen bleiben in ${label}.${PROVIDERS[provider].redirects ? " Adressen eines bisherigen Shops leiten danach dauerhaft auf die neuen Seiten." : ""}`
+            ? `Übernimmt Artikel mit Varianten, Bildern und Bestand, Kategorien und Kunden aus ${label} – nur lesend, dort ändert sich nichts. ${archiveProvider ? "Aufträge und Rechnungen kommen auf Wunsch als Archiv mit." : `Belege und Bestellungen bleiben in ${label}.`}${PROVIDERS[provider].redirects ? " Adressen eines bisherigen Shops leiten danach dauerhaft auf die neuen Seiten." : ""}`
             : `Übernimmt Artikel mit Varianten, Bildern und Bestand, Kategorien und Kunden aus deinem ${label}-Shop – nur lesend, dort ändert sich nichts. Alte Adressen leiten danach dauerhaft auf die neuen Seiten. Bestellungen bleiben im alten System.`}
         </p>
 
@@ -141,6 +153,19 @@ export default async function UmzugSourcePage({ params }: Params) {
                 </div>
               ) : null}
             </Card>
+
+            {archiveProvider ? (
+              <ArchiveCard
+                provider={archiveProvider}
+                label={label}
+                job={
+                  (archiveJob?.payload as { provider?: string } | undefined)?.provider === provider
+                    ? archiveJob
+                    : null
+                }
+                error={archiveError}
+              />
+            ) : null}
 
             {!PROVIDERS[provider].redirects ? null : (
               <Card className="space-y-3">

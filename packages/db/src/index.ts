@@ -11,6 +11,7 @@ export * from "./catalog-rules.js";
 // Operatoren aus derselben drizzle-orm-Instanz wie das Schema (sonst passen die Typen nicht)
 export { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 export type { Address } from "./schema/customers.js";
+export type { ArchiveKind, ArchiveLine } from "./schema/archive.js";
 export * from "./theme.js";
 export * from "./theme-css.js";
 export * from "./shipping-rules.js";

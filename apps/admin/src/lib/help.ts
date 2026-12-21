@@ -277,6 +277,7 @@ const WAWI: HelpSection = {
         "Unter „Abwickeln“ den „Versanddienst“ wählen, optional die „Sendungsnummer“ eintragen und „Als versendet markieren“ tippen – der Kunde bekommt eine Mail.",
         "Die Rechnung entsteht beim Versand und steht dann als PDF in der Bestellung; fehlt sie, „Rechnung erstellen“ tippen.",
         "Die Rechnungs-PDF ist eine E-Rechnung (ZUGFeRD, Profil EN 16931) – Buchhaltungsprogramme lesen sie automatisch. Für Behörden „XRechnung (XML)“ laden; dafür brauchen Telefon und E-Mail im Firmenprofil.",
+        "Alte Aufträge und Rechnungen aus weclapp oder plentyONE stehen unter „Archiv“ oben in den Bestellungen und beim Kunden unter „Frühere Bestellungen“ – nur zum Nachschlagen, mit Original-PDF. Sie zählen nicht im Umsatz und nicht im DATEV-Export.",
         "Vor dem Versand storniert „Bestellung stornieren“: Der Bestand wird zurückgebucht, bei Mollie erstattet Mollie den Betrag, sonst überweist du ihn selbst zurück.",
       ],
       tips: [
@@ -712,9 +713,10 @@ const SHOP: HelpSection = {
         "Der Import ist wiederholbar: Gleiche SKU wird aktualisiert, nichts doppelt angelegt; Kunden mit gleicher E-Mail bleiben unverändert.",
         "Alte Adressen leiten auf die neuen weiter, damit Suchmaschinen-Platzierungen erhalten bleiben.",
         "Seiten und Blog sowie das Design übernimmst du in den Karten „Seiten und Blog“ und „Design“; das bisherige Design übernehmen gibt es ab dem Tarif Shop.",
+        "Aus weclapp und plentyONE kommen auf Wunsch auch Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv mit: in der Karte „Aufträge und Rechnungen als Archiv“ den Zeitraum wählen (vorgewählt die letzten acht Jahre) und „Archiv übernehmen“ tippen. Am besten nach dem Kunden-Import, dann sind die Belege den Kunden zugeordnet.",
       ],
       href: "/einstellungen/umzug",
-      keywords: "umzug wechsel migration import weiterleitung",
+      keywords: "umzug wechsel migration import weiterleitung archiv alte rechnungen aufträge",
     },
     {
       title: "Umzugs-Assistent",

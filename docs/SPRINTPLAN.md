@@ -824,10 +824,43 @@ Buchungen zeigen dieselben Beträge.
   (`e2e/buchhaltung.spec.ts`). Offen ist nur der Import in DATEV selbst (Steuerberater). Erstattungen
   und Stornos stehen nicht im Stapel; der Steuerberater bucht sie über die Zahlungen.
 
+## Phase I – Archiv aus weclapp und plentyONE (Len, 21.12.)
+
+Wer umzieht, braucht seine alten Aufträge und Rechnungen weiter: für Rückfragen und Reklamationen,
+die Kundenhistorie und die Aufbewahrung (Rechnungen 8 Jahre, § 147 AO). Das Archiv ist nur zum
+Lesen und getrennt vom laufenden Geschäft: Es zählt nicht in Umsatz, Bestand, Rechnungsnummern
+und DATEV-Export, die alten Rechnungen sind im alten System schon gebucht.
+
+### Sprint I1 – Archiv in wawisys (unabhängig von der Quelle)
+
+- ☑ Tabelle für archivierte Belege mit RLS: Auftrag, Rechnung, Gutschrift; Quelle und
+  Fremd-ID (erneuter Import aktualisiert statt doppelt), Nummer, Datum, Status, Käufer und
+  Adressen, Positionen, Beträge brutto/netto/Steuer je Satz, Original-PDF im Speicher
+- ☑ Zuordnung zu den beim Umzug übernommenen Kunden (Fremd-ID, sonst E-Mail)
+- ☑ Bestellungen → Reiter „Archiv“: Suche nach Nummer, Name, E-Mail; Detail mit Positionen und
+  Original-PDF; in der Kundenansicht „Frühere Bestellungen“ (`orders:read`)
+- ☑ Firma löschen: Hinweis, dass das Archiv mitgelöscht wird (Aufbewahrung liegt beim Händler)
+- ☑ Tests: RLS, Wiederholung ohne Dubletten, Zuordnung, Suche
+
+### Sprint I2 – weclapp
+
+- ☑ Aufträge (`salesOrder`) und Rechnungen/Gutschriften (`salesInvoice`) mit PDF über die
+  REST-API v2, Zeitraum wählbar; im Umzug als eigener Schritt „Aufträge und Rechnungen als
+  Archiv“ (Hintergrund-Job mit Fortschritt, Bericht)
+- ☐ **Beim ersten echten Umzug abgleichen:** Felder, Statuswerte und PDF-Endpunkt sind in der
+  öffentlichen Doku nicht lesbar (die Referenz wird erst im Browser erzeugt) – gebaut nach bestem
+  Wissen, getestet gegen einen Nachbau (Unit-Tests, `e2e/archiv.spec.ts`)
+
+### Sprint I3 – plentyONE
+
+- ☑ Aufträge (`/rest/orders` mit Positionen, Adressen, Beträgen), Rechnungen und Gutschriften
+  als Dokumente mit PDF; sonst wie I2
+- ☐ **Beim ersten echten Umzug abgleichen:** wie I2, die REST-Referenz ist ebenfalls nicht
+  abrufbar (Auftrags- und Dokumenttypen, Adressrollen, Download-Endpunkt)
+
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
-1. Aufträge und Rechnungen aus weclapp und plentyONE als Archiv übernehmen (Konzept, Importer)
-2. Sets und Stücklisten – beim Umzug nicht mehr überspringen
-3. Einkauf: Lieferanten, Bestellvorschlag ab Mindestbestand, Wareneingang gegen Bestellung
-4. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
-5. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze
+1. Sets und Stücklisten – beim Umzug nicht mehr überspringen
+2. Einkauf: Lieferanten, Bestellvorschlag ab Mindestbestand, Wareneingang gegen Bestellung
+3. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
+4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

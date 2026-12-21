@@ -136,8 +136,9 @@ export default async function OperatorTenantPage({
       <Card className="space-y-3 p-4">
         <h2 className="font-medium">Firma löschen</h2>
         <p className="text-sm text-muted">
-          Endgültig, mit allen Artikeln, Bestellungen, Kunden und Dateien. Nicht möglich bei echten
-          Rechnungen (10 Jahre Aufbewahrung – dann sperren), laufendem Tarif oder eigener Domain.
+          Endgültig, mit allen Artikeln, Bestellungen, Kunden, Dateien und dem Archiv aus
+          weclapp/plentyONE. Nicht möglich bei echten Rechnungen (10 Jahre Aufbewahrung – dann
+          sperren), laufendem Tarif oder eigener Domain.
         </p>
         <DeleteTenantForm id={t.tenantId} name={t.name} />
       </Card>

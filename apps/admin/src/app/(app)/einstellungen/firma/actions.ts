@@ -84,7 +84,11 @@ export async function deleteCompanyAction(_prev: FormState, form: FormData): Pro
   const refusal = await deleteTenant(db, tenant.tenantId, session.user.id);
   if (refusal) return { error: DELETE_TENANT_REFUSALS[refusal] };
   // Bilder, Schriften und Test-Rechnungen der Firma
-  for (const dir of [tenantDir(tenant.tenantId), path.posix.join("invoices", tenant.tenantId)]) {
+  for (const dir of [
+    tenantDir(tenant.tenantId),
+    path.posix.join("invoices", tenant.tenantId),
+    path.posix.join("archive", tenant.tenantId),
+  ]) {
     await rm(path.join(STORAGE_ROOT, dir), { recursive: true, force: true }).catch((error) =>
       console.error("Dateien der gelöschten Firma bleiben liegen", dir, error),
     );

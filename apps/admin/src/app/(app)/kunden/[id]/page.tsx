@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import Link from "next/link";
 import {
+  archivedOrdersForCustomer,
   formatDeliveryDate,
   getCustomer,
   listOrders,
@@ -15,6 +16,7 @@ import { formatDate, OrderBadges } from "@/components/order-badges";
 import { SUBSCRIPTION_STATUS } from "../../abos/labels";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
+import { formatDay } from "@/lib/archive-format";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { deleteCustomerAction } from "../actions";
@@ -44,10 +46,13 @@ export default async function CustomerPage({
       customer,
       subscriptions: mayAbos ? await subscriptionsForCustomer(tx, customer) : [],
       orders: mayOrders ? await listOrders(tx, { customerId: customer.id, limit: 20 }) : [],
+      archived: mayOrders
+        ? await archivedOrdersForCustomer(tx, customer.id)
+        : { items: [], total: 0 },
     };
   });
   if (!data) notFound();
-  const { customer, subscriptions, orders } = data;
+  const { customer, subscriptions, orders, archived } = data;
   // Bester Abo-Status für den Kopf: läuft vor gekündigt vor pausiert vor beendet
   const best = ["active", "cancelled", "paused", "failed", "ended"].find((status) =>
     subscriptions.some((s) => s.status === status),
@@ -151,6 +156,36 @@ export default async function CustomerPage({
               ))}
             </ul>
           )}
+        </Card>
+      ) : null}
+
+      {mayOrders && archived.total > 0 ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Frühere Bestellungen (Archiv)</h2>
+          <p className="text-sm text-muted">Aus dem alten System, nur zum Nachschlagen.</p>
+          <ul className="divide-y divide-border text-sm">
+            {archived.items.map((d) => (
+              <li key={d.id}>
+                <Link
+                  href={`/bestellungen/archiv/${d.id}`}
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 hover:underline"
+                >
+                  <span>
+                    <span className="font-mono font-medium">{d.number}</span> · {formatDay(d.date)}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {d.status ? <span className="text-muted">{d.status}</span> : null}
+                    <span className="tabular-nums">{formatPrice(d.totalGross)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {archived.total > archived.items.length ? (
+            <p className="text-sm text-muted">
+              {archived.items.length} von {archived.total} – alle unter Bestellungen → Archiv.
+            </p>
+          ) : null}
         </Card>
       ) : null}
 
