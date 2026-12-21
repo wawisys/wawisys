@@ -50,6 +50,7 @@ export const ROUTES = [
   "/einstellungen/rechtliches",
   "/einstellungen/rechtstexte",
   "/einstellungen/shop",
+  "/einstellungen/shop/medien",
   "/einstellungen/shop/seiten",
   "/einstellungen/tarif",
   "/einstellungen/team",

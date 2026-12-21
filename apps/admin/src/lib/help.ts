@@ -532,7 +532,7 @@ const SHOP: HelpSection = {
       title: "Seiten gestalten",
       text: "Startseite, Landingpages, Kopf- und Fußbereich sowie die Bereiche unter Produkt- und Kategorieseiten aus Abschnitten bauen – Banner, Boxen-Kacheln, Artikel-Auswahl, FAQ, Kundenstimmen und mehr – mit Live-Vorschau.",
       steps: [
-        "Unter Einstellungen → „Shop gestalten“ „Seiten gestalten“ tippen.",
+        "Links „Shop-Editor“ wählen – oder unter Einstellungen → „Shop gestalten“ ganz oben „Shop-Editor öffnen“ tippen.",
         "Oben die Seite wählen, z. B. „Startseite“ – oder „Landingpage anlegen“ für eine neue Seite.",
         "„Abschnitt hinzufügen“ tippen und einen Abschnitt wählen; mit den Pfeilen oder durch Ziehen verschieben.",
         "Einen Abschnitt oder Block antippen und rechts Texte, Bilder, Artikel und Farben einstellen – die Vorschau zeigt es sofort.",
@@ -547,7 +547,23 @@ const SHOP: HelpSection = {
       ],
       href: "/einstellungen/shop/seiten",
       keywords:
-        "seiten editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage",
+        "seiten editor shop-editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage",
+    },
+    {
+      title: "Medien",
+      text: "Alle Bilder, die du für Design, Shop-Editor, Seiten und Blog hochgeladen hast – mit der Angabe, wo sie verwendet werden. Ungenutzte Bilder räumst du hier auf.",
+      steps: [
+        "Unter Einstellungen → „Shop gestalten“ oben „Medien“ tippen.",
+        "Mit „Ungenutzt“ nur die Bilder zeigen, die nirgends mehr vorkommen.",
+        "Einzelne Bilder mit „Löschen“ entfernen – oder alle auf einmal mit „Ungenutzte löschen“.",
+      ],
+      tips: [
+        "Als verwendet zählt ein Bild im veröffentlichten Shop, im Entwurf, in einer früheren Version, in einer Seite, einem Beitrag oder einem Newsletter.",
+        "Gerade hochgeladene Bilder bleiben 24 Stunden stehen, damit nichts verschwindet, bevor der Editor speichert.",
+        "Produktbilder verwaltest du beim jeweiligen Artikel.",
+      ],
+      href: "/einstellungen/shop/medien",
+      keywords: "medien bilder mediathek aufräumen speicher löschen ungenutzt upload",
     },
     {
       title: "Content",

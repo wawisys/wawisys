@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Images } from "lucide-react";
 import { getDesign, withTenant } from "@wawisys/db";
 import { Alert, buttonClass } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
@@ -59,15 +60,21 @@ export default async function ShopDesignPage({
   return (
     <>
       <PageHeader title="Shop gestalten">
-        <a
-          href={shopUrl(design.slug)}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonClass("secondary")}
-        >
-          Shop ansehen
-          <ExternalLink aria-hidden className="size-4" />
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/einstellungen/shop/medien" className={buttonClass("secondary")}>
+            <Images aria-hidden className="size-4" />
+            Medien
+          </Link>
+          <a
+            href={shopUrl(design.slug)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass("secondary")}
+          >
+            Shop ansehen
+            <ExternalLink aria-hidden className="size-4" />
+          </a>
+        </div>
       </PageHeader>
       <div className="space-y-6">
         {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
