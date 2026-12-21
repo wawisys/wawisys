@@ -10,6 +10,7 @@ import {
   schema,
   trackingUrl,
   withTenant,
+  xrechnungMissing,
   type Address,
   getShippingAccount,
   listShippingLabels,
@@ -238,6 +239,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               >
                 Rechnung {invoice.displayNumber} (PDF)
               </a>
+              <span className="text-muted"> · </span>
+              <a
+                href={`/bestellungen/${order.id}/xrechnung`}
+                className="font-medium text-brand hover:underline"
+              >
+                XRechnung (XML)
+              </a>
+              {xrechnungMissing(invoice.data).length > 0 ? (
+                <span className="block text-sm text-muted">
+                  Für die XRechnung fehlt im Firmenprofil:{" "}
+                  {xrechnungMissing(invoice.data).join(", ")} – Behörden lehnen sie sonst ab.
+                </span>
+              ) : null}
             </p>
           ) : order.status === "shipped" ? (
             <div className="space-y-2">
