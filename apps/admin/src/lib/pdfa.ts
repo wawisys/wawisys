@@ -156,8 +156,5 @@ export async function finishPdfa(
 
   // Datei-ID (Pflicht in PDF/A): stabil aus Titel und Datum – gleiche Rechnung, gleiche ID
   const id = createHash("md5").update(`${meta.title}|${meta.date.toISOString()}`).digest("hex");
-  doc.context.trailerInfo.ID = doc.context.obj([
-    PDFHexString.of(id),
-    PDFHexString.of(id),
-  ]);
+  doc.context.trailerInfo.ID = doc.context.obj([PDFHexString.of(id), PDFHexString.of(id)]);
 }
