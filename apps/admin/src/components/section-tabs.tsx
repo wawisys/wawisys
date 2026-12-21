@@ -5,13 +5,14 @@ import { allowed, requireTenant } from "@/lib/session";
 
 /*
  * Handy: Reiter oben für Bereiche, die in der Leiste unten keinen Platz haben (Len, 02.11.) –
- * „Artikel | Lager“ und „Kunden | Bewertungen | Rabattcodes“. Am Rechner stehen sie in der
+ * „Artikel | Lager | Einkauf“ und „Kunden | Bewertungen | Rabattcodes“. Am Rechner stehen sie in der
  * Seitenleiste; die Reiter sind dort ausgeblendet. Reiter ohne Recht entfallen.
  */
 const SECTIONS = {
   artikel: [
     { key: "artikel", href: "/artikel", label: "Artikel", permission: "products:read" },
     { key: "lager", href: "/lager", label: "Lager", permission: "stock:read" },
+    { key: "einkauf", href: "/einkauf", label: "Einkauf", permission: "purchasing:read" },
   ],
   kunden: [
     { key: "kunden", href: "/kunden", label: "Kunden", permission: "customers:read" },

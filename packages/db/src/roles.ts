@@ -10,6 +10,8 @@ export const PERMISSIONS = {
   "products:write": "Artikel anlegen und ändern",
   "stock:read": "Bestand ansehen",
   "stock:write": "Bestand buchen",
+  "purchasing:read": "Einkauf ansehen",
+  "purchasing:write": "Lieferanten und Einkaufsbestellungen",
   "orders:read": "Bestellungen ansehen",
   "orders:pay": "Zahlungseingang bestätigen",
   "orders:ship": "Bestellungen versenden",
@@ -52,8 +54,8 @@ export const ROLES = {
   },
   warehouse: {
     label: "Lager",
-    description: "Artikel ansehen, Bestand buchen, Wareneingang",
-    permissions: ["products:read", "stock:read", "stock:write"],
+    description: "Artikel ansehen, Bestand buchen, Einkauf ansehen, Wareneingang",
+    permissions: ["products:read", "stock:read", "stock:write", "purchasing:read"],
   },
   shipping: {
     label: "Versand",
@@ -62,8 +64,8 @@ export const ROLES = {
   },
   accounting: {
     label: "Buchhaltung",
-    description: "Bestellungen, Rechnungen und Umsätze ansehen, Zahlung bestätigen",
-    permissions: ["orders:read", "orders:pay", "reports:read"],
+    description: "Bestellungen, Rechnungen, Umsätze und Einkauf ansehen, Zahlung bestätigen",
+    permissions: ["orders:read", "orders:pay", "reports:read", "purchasing:read"],
   },
   support: {
     label: "Kundenservice",

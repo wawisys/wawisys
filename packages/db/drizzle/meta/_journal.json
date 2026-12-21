@@ -715,6 +715,13 @@
       "when": 1797866818206,
       "tag": "0101_set_components",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797871753424,
+      "tag": "0102_purchasing",
+      "breakpoints": true
     }
   ]
 }

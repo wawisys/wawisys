@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const hidden: NavKey[] = [];
   if (!allowed(context, "products:read")) hidden.push("/artikel");
   if (!allowed(context, "stock:read")) hidden.push("/lager");
+  if (!allowed(context, "purchasing:read")) hidden.push("/einkauf");
   if (!allowed(context, "reviews:write")) hidden.push("/bewertungen");
   if (!allowed(context, "discounts:write")) hidden.push("/kunden/rabattcodes");
   if (!allowed(context, "orders:read")) hidden.push("/bestellungen");

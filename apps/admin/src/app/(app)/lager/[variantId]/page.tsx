@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import {
   getProduct,
+  isSetVariant,
   listMovements,
+  listSuppliers,
+  onOrderByVariant,
+  suppliersOfVariant,
   listWarehouses,
   warehouseStockFor,
   schema,
@@ -13,13 +17,16 @@ import {
   withTenant,
   eq,
 } from "@wawisys/db";
-import { Badge, Card } from "@wawisys/ui";
+import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
+import { Badge, Button, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { StockButton } from "@/components/stock-sheet";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/session";
+import { allowed, requirePermission } from "@/lib/session";
 import { stocksFor } from "@/lib/warehouses";
 import { STOCK_REASON_LABELS } from "../rules";
+import { removeSupplierItemAction } from "../../einkauf/actions";
+import { ItemForm, TargetStockInput } from "../../einkauf/forms";
 import { MinStockInput } from "./min-stock-input";
 
 export const metadata: Metadata = { title: "Lagerjournal" };
@@ -27,7 +34,10 @@ export const metadata: Metadata = { title: "Lagerjournal" };
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function JournalPage({ params }: { params: Promise<{ variantId: string }> }) {
-  const { tenant } = await requirePermission("stock:read");
+  const context = await requirePermission("stock:read");
+  const { tenant } = context;
+  const purchasing = allowed(context, "purchasing:read");
+  const purchasingWrite = allowed(context, "purchasing:write");
   const id = z.uuid().safeParse((await params).variantId);
   if (!id.success) notFound();
   const data = await withTenant(db, tenant.tenantId, async (tx) => {
@@ -44,6 +54,15 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
       perWarehouse: (await warehouseStockFor(tx, [variant.id])).get(variant.id),
       warehouses: await listWarehouses(tx, tenant.tenantId),
       movements: await listMovements(tx, variant.id, 200),
+      // Einkauf (Phase K): nicht für Sets und nicht versendete Artikel
+      purchase:
+        purchasing && product!.delivery === "ship" && !(await isSetVariant(tx, variant.id))
+          ? {
+              items: await suppliersOfVariant(tx, variant.id),
+              onOrder: (await onOrderByVariant(tx, [variant.id])).get(variant.id) ?? 0,
+              suppliers: purchasingWrite ? await listSuppliers(tx, { activeOnly: true }) : [],
+            }
+          : null,
     };
   });
   if (!data) notFound();
@@ -112,6 +131,15 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
           </Card>
         ) : null}
 
+        {data.purchase ? (
+          <PurchaseCard
+            variantId={variant.id}
+            targetStock={variant.targetStock}
+            write={purchasingWrite}
+            {...data.purchase}
+          />
+        ) : null}
+
         <Card className="p-0 sm:p-0">
           {movements.length === 0 ? (
             <p className="p-4 text-center text-muted">Noch keine Buchungen.</p>
@@ -144,5 +172,111 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
         </Card>
       </div>
     </>
+  );
+}
+
+function PurchaseCard({
+  variantId,
+  targetStock,
+  write,
+  items,
+  onOrder,
+  suppliers,
+}: {
+  variantId: string;
+  targetStock: number | null;
+  write: boolean;
+  items: Awaited<ReturnType<typeof suppliersOfVariant>>;
+  onOrder: number;
+  suppliers: { id: string; name: string }[];
+}) {
+  const assigned = new Set(items.map((i) => i.supplierId));
+  const candidates = suppliers.filter((s) => !assigned.has(s.id));
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Einkauf</h2>
+        {onOrder > 0 ? (
+          <Link href="/einkauf" className="text-sm text-brand hover:underline">
+            {onOrder} bestellt
+          </Link>
+        ) : null}
+      </div>
+      {write ? (
+        <TargetStockInput variantId={variantId} value={targetStock} />
+      ) : targetStock !== null ? (
+        <p className="text-sm">Auffüllen bis {targetStock}</p>
+      ) : null}
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">Noch kein Lieferant zugeordnet.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <Link
+                href={`/einkauf/lieferanten/${item.supplierId}`}
+                className="font-medium hover:underline"
+              >
+                {item.supplierName}
+              </Link>
+              {item.preferred ? <Badge tone="brand">Hauptlieferant</Badge> : null}
+              {item.supplierActive ? null : <Badge>inaktiv</Badge>}
+              <span className="min-w-0 flex-1 text-sm text-muted">
+                {[
+                  item.supplierSku ? `Art.-Nr. ${item.supplierSku}` : "",
+                  item.purchasePrice !== null ? `EK ${formatPrice(item.purchasePrice)} netto` : "",
+                  item.minQuantity > 1 ? `ab ${item.minQuantity} Stück` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {write ? (
+                <details className="w-full">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm text-brand">
+                    Bearbeiten
+                  </summary>
+                  <div className="space-y-3 pb-2">
+                    <ItemForm
+                      idPrefix={`item-${item.id}`}
+                      supplierId={item.supplierId}
+                      variantId={variantId}
+                      item={{
+                        supplierSku: item.supplierSku,
+                        purchasePrice:
+                          item.purchasePrice !== null ? formatPriceInput(item.purchasePrice) : "",
+                        minQuantity: item.minQuantity,
+                        preferred: item.preferred,
+                      }}
+                    />
+                    <form action={removeSupplierItemAction}>
+                      <input type="hidden" name="id" value={item.id} />
+                      <Button type="submit" variant="secondary">
+                        Zuordnung entfernen
+                      </Button>
+                    </form>
+                  </div>
+                </details>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {write && candidates.length > 0 ? (
+        <details className="border-t border-border pt-3">
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium text-brand">
+            Lieferant zuordnen
+          </summary>
+          <ItemForm
+            idPrefix="new-supplier"
+            variantId={variantId}
+            suppliers={candidates.map((s) => ({ id: s.id, name: s.name }))}
+          />
+        </details>
+      ) : write && suppliers.length === 0 && items.length === 0 ? (
+        <Link href="/einkauf/lieferanten/neu" className="text-sm text-brand hover:underline">
+          Lieferanten anlegen
+        </Link>
+      ) : null}
+    </Card>
   );
 }

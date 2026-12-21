@@ -18,6 +18,7 @@ import {
   E2E_PASSWORD,
   E2E_MEMBER_PRODUCT,
   E2E_PRODUCT,
+  E2E_PURCHASE,
   E2E_SET,
   E2E_SET_PARTS,
   type E2eProduct,
@@ -99,6 +100,10 @@ export async function cleanup(): Promise<void> {
       await sql`delete from discount_redemptions where discount_code_id in
         (select id from discount_codes where tenant_id = ${t} and code like 'E2E%')`;
       await sql`delete from discount_codes where tenant_id = ${t} and code like 'E2E%'`;
+      // Einkauf: Bestellungen vor ihren Lieferanten (kein Cascade)
+      const suppliers = sql`select id from suppliers where tenant_id = ${t} and name like 'E2E %'`;
+      await sql`delete from purchase_orders where supplier_id in (${suppliers})`;
+      await sql`delete from suppliers where id in (${suppliers})`;
       // Artikel zuletzt: Varianten, Bestand und Bewegungen hängen per Cascade daran
       await sql`delete from products where tenant_id = ${t} and slug like 'e2e-%'`;
       const stores = sql`select id from warehouses where tenant_id = ${t} and name like 'E2E %'`;
@@ -283,6 +288,7 @@ export default async function globalSetup() {
   await createProduct(E2E_PRODUCT);
   await createProduct(E2E_MEMBER_PRODUCT);
   for (const part of [...E2E_SET_PARTS, E2E_SET]) await createProduct(part);
+  await createProduct(E2E_PURCHASE);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

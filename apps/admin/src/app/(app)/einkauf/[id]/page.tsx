@@ -1,0 +1,408 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import {
+  getPurchaseOrder,
+  itemsOfSupplier,
+  listWarehouses,
+  PURCHASE_STATUS_LABELS,
+  purchasableVariants,
+  purchaseNumber,
+  withTenant,
+} from "@wawisys/db";
+import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
+import { Alert, Badge, Button, buttonClass, Card, Field, Input, Textarea } from "@wawisys/ui";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import { allowed, requirePermission } from "@/lib/session";
+import {
+  addPurchaseLineAction,
+  purchaseStepAction,
+  receivePurchaseAction,
+  removePurchaseLineAction,
+  savePurchaseDetailsAction,
+  updatePurchaseLineAction,
+} from "../actions";
+import { StateForm } from "../forms";
+import { orderMail } from "../mail";
+import { formatDay, selectClass, STATUS_TONES } from "../ui";
+
+export const metadata: Metadata = { title: "Bestellung beim Lieferanten" };
+
+const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
+
+export default async function PurchaseOrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ geliefert?: string }>;
+}) {
+  const context = await requirePermission("purchasing:read");
+  const id = z.uuid().safeParse((await params).id);
+  if (!id.success) notFound();
+  const write = allowed(context, "purchasing:write");
+  const receive = allowed(context, "stock:write");
+  const data = await withTenant(db, context.tenant.tenantId, async (tx) => {
+    const detail = await getPurchaseOrder(tx, id.data);
+    if (!detail) return null;
+    const draft = detail.order.status === "draft";
+    return {
+      detail,
+      warehouses: await listWarehouses(tx, context.tenant.tenantId),
+      supplierItems: draft && write ? await itemsOfSupplier(tx, detail.supplier.id) : [],
+      variants: draft && write ? await purchasableVariants(tx) : [],
+    };
+  });
+  if (!data) notFound();
+  const delivered = z.coerce
+    .number()
+    .int()
+    .positive()
+    .safeParse((await searchParams).geliefert);
+  const { detail, warehouses, supplierItems, variants } = data;
+  const { order, supplier, lines } = detail;
+  const draft = order.status === "draft";
+  const open = order.status === "ordered" || order.status === "partial";
+  const multi = warehouses.length > 1;
+  const fromSupplier = new Set(supplierItems.map((i) => i.variantId));
+  const others = variants.filter((v) => !fromSupplier.has(v.variantId));
+
+  return (
+    <>
+      <PageHeader title={purchaseNumber(order.number)}>
+        <Badge tone={STATUS_TONES[order.status]}>{PURCHASE_STATUS_LABELS[order.status]}</Badge>
+      </PageHeader>
+      <div className="space-y-4">
+        {delivered.success && order.status === "done" ? (
+          <Alert tone="success">
+            {delivered.data} Stück eingebucht – die Bestellung ist vollständig geliefert.
+          </Alert>
+        ) : null}
+        <Card className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <p className="text-muted">Lieferant</p>
+            <Link
+              href={`/einkauf/lieferanten/${supplier.id}`}
+              className="font-medium hover:underline"
+            >
+              {supplier.name}
+            </Link>
+            <p className="text-muted">
+              {[supplier.contactName, supplier.email, supplier.phone].filter(Boolean).join(" · ")}
+            </p>
+            {supplier.customerNumber ? (
+              <p className="text-muted">Kundennummer {supplier.customerNumber}</p>
+            ) : null}
+          </div>
+          <div className="space-y-1">
+            <p>
+              <span className="text-muted">Angelegt </span>
+              {dateFormat.format(order.createdAt)}
+            </p>
+            {order.orderedAt ? (
+              <p>
+                <span className="text-muted">Bestellt </span>
+                {dateFormat.format(order.orderedAt)}
+              </p>
+            ) : null}
+            <p>
+              <span className="text-muted">Erwartet </span>
+              {formatDay(order.expectedAt)}
+            </p>
+            {multi ? (
+              <p>
+                <span className="text-muted">Ziel-Lager </span>
+                {detail.warehouseName ?? "Standardlager"}
+              </p>
+            ) : null}
+            {detail.totalNet > 0 ? (
+              <p>
+                <span className="text-muted">Summe </span>
+                <span className="font-mono font-semibold">{formatPrice(detail.totalNet)}</span>{" "}
+                netto
+              </p>
+            ) : null}
+          </div>
+          {order.note ? <p className="whitespace-pre-line sm:col-span-2">{order.note}</p> : null}
+        </Card>
+
+        {open && receive ? (
+          <Card className="space-y-3">
+            <h2 className="font-semibold">Wareneingang</h2>
+            <p className="text-sm text-muted">
+              Trage ein, was angekommen ist – vorbelegt ist die offene Menge. Gebucht wird als
+              „Wareneingang“ ins Lager; mehr als bestellt geht auch.
+            </p>
+            <StateForm action={receivePurchaseAction} className="space-y-3">
+              <input type="hidden" name="orderId" value={order.id} />
+              <ul className="divide-y divide-border">
+                {lines.map((l) => {
+                  const rest = Math.max(l.quantity - l.received, 0);
+                  return (
+                    <li key={l.id} className="flex flex-wrap items-center gap-3 py-2">
+                      <label htmlFor={`recv-${l.id}`} className="min-w-0 flex-1">
+                        <span className="block font-medium">{l.title}</span>
+                        <span className="block text-sm text-muted">
+                          <span className="font-mono">{l.sku}</span> · bestellt {l.quantity} ·
+                          erhalten {l.received}
+                        </span>
+                      </label>
+                      <Input
+                        id={`recv-${l.id}`}
+                        name={`recv-${l.id}`}
+                        inputMode="numeric"
+                        defaultValue={rest}
+                        disabled={!l.variantId}
+                        className="w-24 text-right font-mono"
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+              {multi ? (
+                <Field label="Ins Lager" htmlFor="warehouseId" className="sm:w-72">
+                  <select
+                    id="warehouseId"
+                    name="warehouseId"
+                    defaultValue={
+                      order.warehouseId ?? warehouses.find((w) => w.isDefault)?.id ?? ""
+                    }
+                    className={selectClass}
+                  >
+                    {warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
+              <Button type="submit">Wareneingang buchen</Button>
+            </StateForm>
+          </Card>
+        ) : null}
+
+        <Card className="space-y-3">
+          <h2 className="font-semibold">Positionen ({lines.length})</h2>
+          {lines.length === 0 ? (
+            <p className="text-sm text-muted">Noch keine Positionen.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {lines.map((l) => (
+                <li key={l.id} className="space-y-2 py-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    {l.variantId ? (
+                      <Link href={`/lager/${l.variantId}`} className="font-medium hover:underline">
+                        {l.title}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{l.title}</span>
+                    )}
+                    <span className="text-sm text-muted">
+                      <span className="font-mono">{l.sku}</span>
+                      {l.supplierSku ? ` · dort ${l.supplierSku}` : ""}
+                      {l.onHand !== null ? ` · Bestand ${l.onHand}` : ""}
+                    </span>
+                  </div>
+                  {draft && write ? (
+                    <div className="flex flex-wrap items-end gap-2">
+                      <StateForm
+                        action={updatePurchaseLineAction}
+                        className="flex flex-wrap items-end gap-2"
+                      >
+                        <input type="hidden" name="orderId" value={order.id} />
+                        <input type="hidden" name="lineId" value={l.id} />
+                        <Field label="Menge" htmlFor={`qty-${l.id}`}>
+                          <Input
+                            id={`qty-${l.id}`}
+                            name="quantity"
+                            inputMode="numeric"
+                            defaultValue={l.quantity}
+                            className="w-24 text-right font-mono"
+                          />
+                        </Field>
+                        <Field label="EK netto (€)" htmlFor={`price-${l.id}`}>
+                          <Input
+                            id={`price-${l.id}`}
+                            name="price"
+                            inputMode="decimal"
+                            defaultValue={l.price !== null ? formatPriceInput(l.price) : ""}
+                            className="w-28 text-right font-mono"
+                          />
+                        </Field>
+                        <Button type="submit" variant="secondary">
+                          Speichern
+                        </Button>
+                      </StateForm>
+                      <form action={removePurchaseLineAction}>
+                        <input type="hidden" name="orderId" value={order.id} />
+                        <input type="hidden" name="lineId" value={l.id} />
+                        <Button type="submit" variant="ghost">
+                          Entfernen
+                        </Button>
+                      </form>
+                    </div>
+                  ) : (
+                    <p className="text-sm">
+                      <span className="font-mono">{l.quantity}</span> bestellt
+                      {draft ? null : (
+                        <>
+                          {" · "}
+                          <span className="font-mono">{l.received}</span> erhalten
+                          {l.received < l.quantity ? (
+                            <>
+                              {" · "}
+                              <span className="font-mono">{l.quantity - l.received}</span> offen
+                            </>
+                          ) : null}
+                        </>
+                      )}
+                      {l.price !== null
+                        ? ` · ${formatPrice(l.price)} je Stück, ${formatPrice(l.price * l.quantity)}`
+                        : ""}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {draft && write ? (
+            <StateForm
+              action={addPurchaseLineAction}
+              className="flex flex-wrap items-end gap-2 border-t border-border pt-3"
+            >
+              <input type="hidden" name="orderId" value={order.id} />
+              <Field label="Artikel" htmlFor="add-variant" className="min-w-0 flex-1 basis-64">
+                <select id="add-variant" name="variantId" className={selectClass} required>
+                  <option value="">Bitte wählen</option>
+                  {supplierItems.length > 0 ? (
+                    <optgroup label={`Von ${supplier.name}`}>
+                      {supplierItems.map((i) => (
+                        <option key={i.variantId} value={i.variantId}>
+                          {i.title} · {i.sku}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  <optgroup label={supplierItems.length > 0 ? "Weitere Artikel" : "Artikel"}>
+                    {others.map((v) => (
+                      <option key={v.variantId} value={v.variantId}>
+                        {v.title} · {v.sku}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </Field>
+              <Field label="Menge" htmlFor="add-quantity">
+                <Input
+                  id="add-quantity"
+                  name="quantity"
+                  inputMode="numeric"
+                  defaultValue={1}
+                  className="w-24 text-right font-mono"
+                />
+              </Field>
+              <Button type="submit">Hinzufügen</Button>
+            </StateForm>
+          ) : null}
+        </Card>
+
+        {write && (draft || open) ? (
+          <Card>
+            <StateForm action={savePurchaseDetailsAction} className="space-y-3">
+              <input type="hidden" name="orderId" value={order.id} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Erwartet am"
+                  htmlFor="expectedAt"
+                  hint={
+                    draft && supplier.leadTimeDays !== null
+                      ? `Leer = beim Bestellen in ${supplier.leadTimeDays} Tagen`
+                      : undefined
+                  }
+                >
+                  <Input
+                    id="expectedAt"
+                    name="expectedAt"
+                    type="date"
+                    defaultValue={order.expectedAt ?? ""}
+                  />
+                </Field>
+                {multi ? (
+                  <Field label="Ziel-Lager" htmlFor="detailWarehouse">
+                    <select
+                      id="detailWarehouse"
+                      name="warehouseId"
+                      defaultValue={order.warehouseId ?? ""}
+                      className={selectClass}
+                    >
+                      <option value="">Standardlager</option>
+                      {warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ) : (
+                  <input type="hidden" name="warehouseId" value={order.warehouseId ?? ""} />
+                )}
+              </div>
+              <Field label="Notiz" htmlFor="note" hint="Steht auch in der Bestell-Mail.">
+                <Textarea id="note" name="note" rows={2} defaultValue={order.note} />
+              </Field>
+              <Button type="submit" variant="secondary">
+                Speichern
+              </Button>
+            </StateForm>
+          </Card>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          {(draft || open) && supplier.email && lines.length > 0 ? (
+            <a href={orderMail(detail, context.tenant.name)} className={buttonClass("secondary")}>
+              Per E-Mail bestellen
+            </a>
+          ) : null}
+          {write && draft ? (
+            <>
+              <StateForm action={purchaseStepAction}>
+                <input type="hidden" name="orderId" value={order.id} />
+                <input type="hidden" name="step" value="ordered" />
+                <Button type="submit" disabled={lines.length === 0}>
+                  Als bestellt markieren
+                </Button>
+              </StateForm>
+              <StateForm action={purchaseStepAction} confirm="Entwurf löschen?">
+                <input type="hidden" name="orderId" value={order.id} />
+                <input type="hidden" name="step" value="delete" />
+                <Button type="submit" variant="secondary">
+                  Entwurf löschen
+                </Button>
+              </StateForm>
+            </>
+          ) : null}
+          {write && open ? (
+            <StateForm
+              action={purchaseStepAction}
+              confirm={
+                order.status === "ordered"
+                  ? "Bestellung stornieren? Es ist noch nichts geliefert."
+                  : "Den Rest nicht mehr erwarten und die Bestellung abschließen?"
+              }
+            >
+              <input type="hidden" name="orderId" value={order.id} />
+              <input type="hidden" name="step" value="close" />
+              <Button type="submit" variant="secondary">
+                {order.status === "ordered" ? "Bestellung stornieren" : "Rest nicht mehr erwarten"}
+              </Button>
+            </StateForm>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

@@ -98,6 +98,8 @@ export const variants = pgTable(
     taxRate: integer().notNull(),
     /** Mindestbestand: ab hier (≤) erscheint die Variante in der Warnliste. null = keine Warnung */
     minStock: integer(),
+    /** Zielbestand für den Bestellvorschlag (Phase K): bis hierhin auffüllen; null = 2 × Mindestbestand */
+    targetStock: integer(),
     /** Versandgewicht in Gramm (P1, Etiketten); null = Standardgewicht aus dem Versand-Zugang */
     weight: integer(),
     position: integer().notNull().default(0),
@@ -117,6 +119,7 @@ export const variants = pgTable(
     check("variants_tax_rate", sql`${t.taxRate} in (19, 7, 0)`),
     check("variants_weight", sql`${t.weight} is null or ${t.weight} between 0 and 1000000`),
     check("variants_min_stock", sql`${t.minStock} is null or ${t.minStock} >= 0`),
+    check("variants_target_stock", sql`${t.targetStock} is null or ${t.targetStock} >= 0`),
     check("variants_ean_digits", sql`${t.ean} is null or ${t.ean} ~ '^[0-9]{8}$|^[0-9]{12,14}$'`),
   ],
 );
