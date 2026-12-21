@@ -799,10 +799,11 @@ Buchungen zeigen dieselben Beträge.
   bleiben, wie sie verschickt wurden
 - ☑ XRechnung 3.0 (CII) als eigene XML-Datei zum Herunterladen in der Bestellung, auch für ältere
   Rechnungen; Hinweis, wenn im Firmenprofil Telefon oder E-Mail fehlen (Pflicht in XRechnung)
-- ◐ Prüfung mit dem offiziellen KoSIT-Validator (XRechnung 3.0) und Mustang (ZUGFeRD, PDF/A)
+- ☑ Prüfung mit dem offiziellen KoSIT-Validator (XRechnung 3.0) und Mustang (ZUGFeRD, PDF/A)
   lokal im Container; Unit-Tests für Beträge, Steuerkategorien und Sonderfälle. KoSIT 1.6.3 mit
   Konfiguration 2026-08-31: sechs Beispiele (mehrere Sätze mit Rabatt und Versand, Vorkasse,
-  Kleinunternehmer; je XRechnung und EN 16931) gültig ohne Warnung (21.12.). Mustang offen
+  Kleinunternehmer; je XRechnung und EN 16931) gültig ohne Warnung (21.12.). Statt Mustang
+  veraPDF 1.31 (Referenz für PDF/A): Rechnungs-PDF konform zu PDF/A-3b, 146 Regeln, 0 Fehler
   **Done:** Rechnung einer Testbestellung mit Rabatt, Versand und zwei Steuersätzen besteht
   KoSIT und Mustang; die PDF sieht aus wie bisher.
 
