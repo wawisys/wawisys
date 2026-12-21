@@ -48,7 +48,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-10 flex min-h-14 items-center border-b border-border bg-surface/90 px-4 backdrop-blur md:hidden">
           <p className="truncate font-semibold">{tenant.name}</p>
         </header>
-        <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-24 md:px-8 md:py-10 md:pb-10">
+        {/* Seiten mit data-wide (Shop-Editor) nutzen die ganze Breite */}
+        <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-24 has-[[data-wide]]:max-w-none md:px-8 md:py-10 md:pb-10">
           {legalOpen ? (
             <p className="mb-6 rounded-control border border-info/30 bg-info/10 px-4 py-3 text-sm">
               AGB und Auftragsverarbeitungsvertrag haben einen neuen Stand.{" "}
