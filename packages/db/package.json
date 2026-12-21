@@ -85,9 +85,9 @@
     "db:upgrade-secrets": "pnpm build && node dist/upgrade-secrets.js"
   },
   "dependencies": {
-    "@noble/ciphers": "2.4.0",
+    "@noble/ciphers": "2.5.0",
     "drizzle-orm": "0.45.4",
-    "postgres": "4.2.0"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "better-auth": "1.7.30",

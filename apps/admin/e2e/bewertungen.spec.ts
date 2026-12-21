@@ -143,8 +143,13 @@ test("R1/R2: kaufen, mit Foto bewerten, bestätigen, freigeben, verschlagworten,
   ).toHaveCount(1);
 
   // Öffentlich antworten
-  await card.getByRole("button", { name: "Öffentlich antworten" }).click();
-  await card.getByLabel("Antwort (im Shop sichtbar)").fill(`Danke für dein Lob! ${suffix}`);
+  // Nach dem Filtern lädt die Seite neu; ein Klick vor der Hydrierung verpufft
+  const answer = card.getByLabel("Antwort (im Shop sichtbar)");
+  await expect(async () => {
+    await card.getByRole("button", { name: "Öffentlich antworten" }).click();
+    await expect(answer).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await answer.fill(`Danke für dein Lob! ${suffix}`);
   await card.getByRole("button", { name: "Antwort speichern" }).click();
   await expect(card.getByText(`Danke für dein Lob! ${suffix}`)).toBeVisible();
 
