@@ -198,8 +198,10 @@ const WAWI: HelpSection = {
         "Je Variante „SKU“, „EAN (optional)“, „Preis brutto €“ und „USt.“ eintragen – „SKU-Basis“ mit „Leere füllen“ und „Preis für alle“ mit „Übernehmen“ füllen alle auf einmal.",
         "„Speichern“ tippen und danach mit „Bilder hinzufügen“ Fotos hochladen.",
         "Für Downloads oder Mitgliedschaften unter „Lieferung und Zugang“ „Ohne Versand“ wählen – dann erscheint „Downloads“ mit „Datei hochladen“.",
+        "Für ein Set (z. B. Geschenkset aus drei Artikeln) einen Artikel ohne Varianten anlegen, unter „Set (Stückliste)“ „Dieser Artikel ist ein Set“ anhaken, die Inhalte mit Menge wählen und „Set speichern“ tippen.",
       ],
       tips: [
+        "Ein Set hat seinen eigenen Preis, aber keinen eigenen Bestand: Es ist so oft lieferbar, wie alle Inhalte reichen, und beim Verkauf gehen die Inhalte vom Lager (beim Storno zurück). Ein Artikel, der in einem Set steckt, lässt sich erst löschen, wenn er dort herausgenommen ist.",
         "Unter „Direktlink zur Kasse“ auf der Artikelseite entsteht ein Link, der den Artikel – auch im Abo – in den Korb legt und die Kasse öffnet. Gut für Mails, Social Media und QR-Codes.",
         "Höchstens 3 Optionen und 100 Varianten je Artikel, 20 Bilder (JPG, PNG, WebP oder AVIF bis 10 MB) und Dateien bis 200 MB. Das erste Bild ist das Titelbild.",
         "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
@@ -208,7 +210,7 @@ const WAWI: HelpSection = {
       ],
       href: "/artikel",
       keywords:
-        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel",
+        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset",
     },
     {
       title: "Kategorien",
@@ -714,6 +716,7 @@ const SHOP: HelpSection = {
         "Alte Adressen leiten auf die neuen weiter, damit Suchmaschinen-Platzierungen erhalten bleiben.",
         "Seiten und Blog sowie das Design übernimmst du in den Karten „Seiten und Blog“ und „Design“; das bisherige Design übernehmen gibt es ab dem Tarif Shop.",
         "Aus weclapp und plentyONE kommen auf Wunsch auch Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv mit: in der Karte „Aufträge und Rechnungen als Archiv“ den Zeitraum wählen (vorgewählt die letzten acht Jahre) und „Archiv übernehmen“ tippen. Am besten nach dem Kunden-Import, dann sind die Belege den Kunden zugeordnet.",
+        "Stücklisten bzw. Bundles aus weclapp, plentyONE und Billbee werden Sets: Der Inhalt wird am Ende des Imports zugeordnet. Fehlt ein Inhalt (z. B. eine Dienstleistung), bleibt das Set leer und nicht bestellbar – der Bericht nennt es, den Inhalt ergänzt du am Artikel.",
       ],
       href: "/einstellungen/umzug",
       keywords: "umzug wechsel migration import weiterleitung archiv alte rechnungen aufträge",

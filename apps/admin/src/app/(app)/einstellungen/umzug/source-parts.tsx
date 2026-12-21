@@ -24,6 +24,13 @@ export function Report({ report }: { report: ImportReport }) {
           : `${report.customers.created} angelegt, ${report.customers.existing} schon vorhanden, ${report.customers.skipped} ohne E-Mail`),
     ],
   ];
+  if (report.sets?.total)
+    rows.splice(1, 0, [
+      "Sets",
+      dry
+        ? `${report.sets.total} (Inhalt wird am Ende zugeordnet)`
+        : `${report.sets.total} übernommen${report.sets.incomplete ? `, ${report.sets.incomplete} ohne vollständigen Inhalt` : ""}`,
+    ]);
   if (!dry) rows.push(["Weiterleitungen", String(report.redirects)]);
   return (
     <div className="space-y-3 text-sm">

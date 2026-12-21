@@ -5,7 +5,7 @@ import {
   listCategories,
   listProductImages,
   schema,
-  stockForVariants,
+  availableStock,
   withTenant,
   type Tx,
 } from "@wawisys/db";
@@ -19,7 +19,8 @@ export async function loadProductJson(tx: Tx, id: string, categoryNames?: Map<st
   const product = await getProduct(tx, id);
   if (!product) return null;
   const names = categoryNames ?? new Map((await listCategories(tx)).map((c) => [c.id, c.name]));
-  const stock = await stockForVariants(
+  // Sets (J): so oft, wie die Inhalte reichen
+  const stock = await availableStock(
     tx,
     product.variants.map((v) => v.id),
   );

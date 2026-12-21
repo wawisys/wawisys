@@ -42,7 +42,16 @@ const loadBySlug = cache(async (key: string, slug: string) => {
     if (!product) return null;
     // Nur für Mitglieder (S8): ohne Mitgliedschaft nur der Hinweis, kein Preis, kein Bild
     if (product.membersOnly && !member)
-      return { front, product, plans: [], box: null, member, locked: true, signedIn: !!session };
+      return {
+        front,
+        product,
+        plans: [],
+        box: null,
+        setItems: null,
+        member,
+        locked: true,
+        signedIn: !!session,
+      };
     // Abo-Widget nur, wenn Abos eingeschaltet sind (Einstellungen → Abos)
     const plans = (await getSubscriptionSettings(tx)).enabled
       ? await plansForProduct(tx, product.id)
@@ -60,7 +69,12 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       box = { kind: "curated", month: describeMonth(boxMonth(now)), items: packed.items ?? [] };
       product.variants = product.variants.map((v) => ({ ...v, stock: packed.stock ?? 0 }));
     }
-    return { front, product, plans, box, member, locked: false, signedIn: !!session };
+    // Set (J): Inhalt zeigen; der Bestand kommt schon aus den Inhalten
+    const setItems =
+      product.isSet && product.variants[0]
+        ? ((await packBox(tx, product.variants[0].id, null, new Date())).items ?? [])
+        : null;
+    return { front, product, plans, box, setItems, member, locked: false, signedIn: !!session };
   });
 });
 
@@ -107,7 +121,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, member } = data;
+  const { front, product, plans, box, setItems, member } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -251,6 +265,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           // Boxen gibt es nur im Abo
           subscriptionOnly={(product.subscriptionOnly || Boolean(box)) && plans.length > 0}
           box={box}
+          setItems={setItems}
           base={base}
           rating={reviews ? reviews.summary : null}
         />

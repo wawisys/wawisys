@@ -9,6 +9,7 @@ export * from "./webhooks.js";
 export * from "./api-keys.js";
 export * from "./storefront.js";
 export * from "./boxes.js";
+export * from "./sets.js";
 export * from "./content.js";
 export * from "./downloads.js";
 export * from "./membership.js";

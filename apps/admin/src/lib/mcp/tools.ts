@@ -19,6 +19,7 @@ import {
   listStockOverview,
   markOrderPaid,
   NegativeStockError,
+  SetStockError,
   salesReport,
   schema,
   shipOrder,
@@ -212,6 +213,7 @@ export const TOOLS = {
         } catch (error) {
           if (error instanceof NegativeStockError)
             throw new ToolError("Der Bestand würde negativ.");
+          if (error instanceof SetStockError) throw new ToolError(error.message);
           throw error;
         }
       });

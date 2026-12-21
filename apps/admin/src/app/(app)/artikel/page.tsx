@@ -192,6 +192,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     <div className="flex items-start gap-3">
                       <Thumb image={p.coverImage} />
                       <p className="flex-1 font-medium">{p.title}</p>
+                      {p.isSet ? <Badge>Set</Badge> : null}
                       {p.active ? null : <Badge>inaktiv</Badge>}
                     </div>
                     <p className="font-mono text-sm">{priceRange(p.minPrice, p.maxPrice)}</p>
@@ -239,6 +240,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       >
                         <Thumb image={p.coverImage} />
                         {p.title}
+                        {p.isSet ? <Badge>Set</Badge> : null}
                       </Link>
                     </td>
                     <td className="px-4 py-3 font-mono">{p.firstSku}</td>

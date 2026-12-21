@@ -47,8 +47,12 @@ export interface BillbeeProduct {
   Images:
     { Id: number; Url: string | null; Position: number | null; IsDefault: boolean | null }[] | null;
   Category1: { Id: number; Name: string | null } | null;
+  /** 1 = Artikel, 2 = Stückliste (Bundle) */
   Type: number | null;
   IsDeactivated: boolean | null;
+  /** Inhalt einer Stückliste: Billbee-Artikel-ID und Menge */
+  BillOfMaterial?:
+    { ArticleId: number | null; Amount: number | null; SKU?: string | null }[] | null;
 }
 
 export interface BillbeeCustomer {
@@ -181,9 +185,16 @@ export function mapBillbeeProduct(
   product: BillbeeProduct,
   defaultTaxRate: number,
 ): (MappedProduct & { oldPaths: string[]; categoryOldPaths: string[] }) | null {
-  // Stücklisten (Bundles) bestehen aus anderen Artikeln
-  if (product.Type === 2) return null;
   const warnings: string[] = [];
+  // Stückliste (Bundle) → Set (J): Inhalt sind andere Billbee-Artikel, Bestand kommt von dort
+  const isSet = product.Type === 2;
+  const setComponents = isSet
+    ? (product.BillOfMaterial ?? []).flatMap((b) =>
+        b.ArticleId !== null && (b.Amount ?? 0) > 0
+          ? [{ ref: String(b.ArticleId), quantity: Math.max(1, Math.round(b.Amount!)) }]
+          : [],
+      )
+    : [];
   const sku = product.SKU?.trim() || `BB-${product.Id}`;
   const title = pick(product.Title) || sku;
   const label = `„${title}“`;
@@ -205,6 +216,8 @@ export function mapBillbeeProduct(
   if (!product.SKU?.trim()) warnings.push(`${label}: keine SKU in Billbee, ${sku} vergeben.`);
   const priceGross = product.Price === null ? null : Math.round(product.Price * 100);
   if (priceGross === null) warnings.push(`${label}: kein Preis.`);
+  if (isSet && setComponents.length === 0)
+    warnings.push(`${label}: Stückliste ohne Inhalt – als leeres Set übernommen.`);
   const images = [...(product.Images ?? [])]
     .filter((i) => i.Url)
     .sort(
@@ -231,7 +244,7 @@ export function mapBillbeeProduct(
           priceGross,
           taxRate,
           optionValues: {},
-          stock: Math.max(0, Math.floor(product.StockCurrent ?? 0)),
+          stock: isSet ? null : Math.max(0, Math.floor(product.StockCurrent ?? 0)),
           minStock: null,
           weight: null,
         },
@@ -242,6 +255,8 @@ export function mapBillbeeProduct(
     warnings,
     oldPaths: [],
     categoryOldPaths: [],
+    variantRefs: { [String(product.Id)]: sku },
+    ...(isSet ? { setComponents } : {}),
   };
 }
 

@@ -16,6 +16,7 @@ import type { Tx } from "../client.js";
 import { assertCanAddProduct } from "./limits.js";
 import type { OptionValues, ProductOption } from "../catalog-rules.js";
 import { categories, productImages, products, variants } from "../schema/index.js";
+import { assertNotInSet, SetError } from "./sets.js";
 import { slugify } from "../slug.js";
 import { enqueueEvent } from "./webhooks.js";
 
@@ -93,6 +94,8 @@ export interface ProductListItem {
   active: boolean;
   /** Nur im Abo erhältlich (Sprint S1) */
   subscriptionOnly: boolean;
+  /** Set (Phase J): Bestand aus den Inhalten */
+  isSet: boolean;
   categoryName: string | null;
   variantCount: number;
   minPrice: number | null;
@@ -138,6 +141,7 @@ export async function listProducts(
       title: products.title,
       active: products.active,
       subscriptionOnly: products.subscriptionOnly,
+      isSet: products.isSet,
       categoryName: categories.name,
       updatedAt: products.updatedAt,
       variantCount: sql<number>`count(${variants.id})::int`,
@@ -214,6 +218,15 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
     options: input.options,
   };
   if (productId) {
+    const [current] = await tx
+      .select({ isSet: products.isSet })
+      .from(products)
+      .where(eq(products.id, productId));
+    // Set (J): genau eine Variante, an ihr hängt der Inhalt
+    if (current?.isSet && (input.options.length > 0 || input.variants.length !== 1))
+      throw new SetError(
+        "Ein Set hat keine Varianten – erst unter „Set“ zum normalen Artikel machen.",
+      );
     const updated = await tx
       .update(products)
       .set(fields)
@@ -236,6 +249,20 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
   }
 
   const keepIds = input.variants.flatMap((v) => (v.id ? [v.id] : []));
+  // Varianten, die in einem Set stecken, dürfen nicht wegfallen
+  const dropped = await tx
+    .select({ id: variants.id })
+    .from(variants)
+    .where(
+      keepIds.length
+        ? and(eq(variants.productId, productId), notInArray(variants.id, keepIds))
+        : eq(variants.productId, productId),
+    );
+  await assertNotInSet(
+    tx,
+    dropped.map((d) => d.id),
+    "Eine entfernte Variante",
+  );
   await tx
     .delete(variants)
     .where(
@@ -314,6 +341,12 @@ export async function setProductsActive(
 }
 
 export async function deleteProduct(tx: Tx, id: string): Promise<void> {
+  const own = await tx.select({ id: variants.id }).from(variants).where(eq(variants.productId, id));
+  await assertNotInSet(
+    tx,
+    own.map((v) => v.id),
+    "Der Artikel",
+  );
   const [deleted] = await tx
     .delete(products)
     .where(eq(products.id, id))

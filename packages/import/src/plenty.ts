@@ -25,6 +25,7 @@ const LANG = "de";
 /** Kontakttyp „Kunde“ (2 = Interessent, 4 = Lieferant …) */
 const CUSTOMER_TYPE = 1;
 const VARIATION_WITH = [
+  "variationBundles",
   "variationSalesPrices",
   "variationBarcodes",
   "variationAttributeValues",
@@ -53,7 +54,10 @@ export interface PlentyVariation {
   isActive: boolean;
   number: string;
   vatId?: number;
+  /** „bundle“ = Set (Phase J); „bundle_item“ = steckt in einem Bundle, ist aber normale Ware */
   bundleType?: string | null;
+  /** Inhalt eines Bundles: Bestandteil-Variation und Menge */
+  variationBundles?: { componentVariationId: number; componentQuantity: number | string }[];
   variationSalesPrices?: { salesPriceId: number; price: number | string }[];
   variationBarcodes?: { barcodeId: number; code: string }[];
   variationAttributeValues?: { attributeId: number; valueId: number }[];
@@ -395,7 +399,12 @@ export function mapPlentyProduct(
   defaultTaxRate: number,
 ): (MappedProduct & { oldPaths: string[]; categoryOldPaths: string[] }) | null {
   const warnings: string[] = [];
-  const usable = variations.filter((v) => !v.bundleType);
+  // Bundle → Set (J), wenn der Artikel nur aus der Bundle-Variation besteht; Bestandteile
+  // („bundle_item“) sind normale Ware
+  const bundles = variations.filter((v) => v.bundleType === "bundle");
+  let usable = variations.filter((v) => v.bundleType !== "bundle");
+  const isSet = usable.length === 0 && bundles.length > 0;
+  if (isSet) usable = [bundles.find((v) => v.isMain) ?? bundles[0]!];
   if (usable.length === 0) return null;
   const main = usable.find((v) => v.isMain) ?? usable[0]!;
   const title = text?.name?.trim() || main.number;
@@ -523,6 +532,21 @@ export function mapPlentyProduct(
   for (const v of variants) {
     if (v.priceGross === null) warnings.push(`${label} (${v.sku}): kein Standard-Verkaufspreis.`);
   }
+  if (!isSet && bundles.length > 0)
+    warnings.push(
+      `${label}: Bundle-Variationen neben normalen Variationen – nur diese übernommen.`,
+    );
+  const setComponents = isSet
+    ? (usable[0]!.variationBundles ?? []).flatMap((b) => {
+        const quantity = Math.round(Number(b.componentQuantity));
+        return quantity > 0 ? [{ ref: String(b.componentVariationId), quantity }] : [];
+      })
+    : [];
+  if (isSet) {
+    for (const v of variants) v.stock = null;
+    if (setComponents.length === 0)
+      warnings.push(`${label}: Bundle ohne Bestandteile – als leeres Set übernommen.`);
+  }
 
   const categoryId =
     main.variationDefaultCategory?.[0]?.branchId ??
@@ -556,6 +580,12 @@ export function mapPlentyProduct(
     warnings,
     oldPaths: [...new Set(oldPaths)],
     categoryOldPaths: category?.path ? [category.path] : [],
+    variantRefs: Object.fromEntries(
+      usable
+        .filter((v) => variants.some((x) => x.sku === v.number))
+        .map((v) => [String(v.id), v.number]),
+    ),
+    ...(isSet ? { setComponents } : {}),
   };
 }
 

@@ -24,7 +24,12 @@ test("Testfirma sperren, Sperre prüfen, entsperren, Protokoll", async ({ page, 
   await expect(page.getByRole("heading", { level: 1, name: TESTFIRMA.company })).toBeVisible();
 
   // Sperren mit Grund
-  await page.getByLabel("Grund").fill(reason);
+  // „Grund“ gibt es auch bei „Interne Firma“ – das Feld im Formular zum Sperren nehmen
+  await page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Firma sperren" }) })
+    .getByLabel("Grund")
+    .fill(reason);
   await page.getByRole("button", { name: "Firma sperren" }).click();
   await expect(page).toHaveURL(/hinweis=gesperrt/);
   await expect(page.getByRole("main").getByText("gesperrt", { exact: true }).first()).toBeVisible();

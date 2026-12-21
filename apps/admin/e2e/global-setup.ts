@@ -18,6 +18,8 @@ import {
   E2E_PASSWORD,
   E2E_MEMBER_PRODUCT,
   E2E_PRODUCT,
+  E2E_SET,
+  E2E_SET_PARTS,
   type E2eProduct,
   MAILPIT,
   OPERATOR,
@@ -184,13 +186,14 @@ async function createProduct(product: E2eProduct) {
       });
       const variant = (await getProduct(tx, id))?.variants[0];
       if (!variant) throw new Error("Variante fehlt");
-      await bookStock(tx, demo.id, {
-        variantId: variant.id,
-        quantity: product.stock,
-        reason: "receipt",
-        note: "E2E Startbestand",
-        warehouseId: await defaultWarehouseId(tx, demo.id),
-      });
+      if (product.stock > 0)
+        await bookStock(tx, demo.id, {
+          variantId: variant.id,
+          quantity: product.stock,
+          reason: "receipt",
+          note: "E2E Startbestand",
+          warehouseId: await defaultWarehouseId(tx, demo.id),
+        });
     });
     await withOwner(async (sql) => {
       // Testartikel auch im Abo (Plan „Jeden Monat“ aus den Demo-Daten), der andere nur für Mitglieder
@@ -279,6 +282,7 @@ export default async function globalSetup() {
   const restoreReviewSettings = await rememberReviewSettings();
   await createProduct(E2E_PRODUCT);
   await createProduct(E2E_MEMBER_PRODUCT);
+  for (const part of [...E2E_SET_PARTS, E2E_SET]) await createProduct(part);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

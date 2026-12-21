@@ -67,6 +67,11 @@ export const products = pgTable(
     delivery: text().$type<ProductDelivery>().notNull().default("ship"),
     /** Nur für Mitglieder (S8): im Shop gesperrt, nicht in der Sitemap; auch über die Kategorie */
     membersOnly: boolean().notNull().default(false),
+    /**
+     * Set (Phase J): ohne eigenen Bestand, lieferbar so oft wie seine Inhalte (set_components)
+     * reichen; verkauft werden die Inhalte. Nur ohne Varianten, nie Box oder ohne Versand.
+     */
+    isSet: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -314,6 +319,45 @@ export const boxContents = pgTable(
     check(
       "box_contents_values",
       sql`${t.quantity} between 1 and 99 and ${t.month} ~ '^[0-9]{4}-[0-9]{2}$'`,
+    ),
+  ],
+);
+
+/**
+ * Inhalt eines Sets (Phase J, Verkaufsstückliste): je Set-Variante die enthaltenen Varianten mit
+ * Menge. Das Set hat keinen eigenen Bestand; gebucht wird der der Inhalte. RLS in Migration 0101.
+ */
+export const setComponents = pgTable(
+  "set_components",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    setVariantId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    quantity: integer().notNull(),
+    position: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.setVariantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "set_components_set_same_tenant",
+    }).onDelete("cascade"),
+    // Cascade, damit Firma löschen (und Aufräumen) Set und Inhalt in einem Zug entfernt – ein
+    // Fremdschlüssel ohne Cascade scheitert dort an der Reihenfolge. Dass ein Inhalt nicht
+    // gelöscht wird, solange ein Set ihn enthält, prüft der Code (assertNotInSet).
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "set_components_variant_same_tenant",
+    }).onDelete("cascade"),
+    uniqueIndex().on(t.setVariantId, t.variantId),
+    index().on(t.variantId),
+    index().on(t.tenantId),
+    check(
+      "set_components_values",
+      sql`${t.quantity} between 1 and 999 and ${t.setVariantId} <> ${t.variantId}`,
     ),
   ],
 );

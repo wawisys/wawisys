@@ -43,6 +43,19 @@ export const E2E_MEMBER_PRODUCT = {
   membersOnly: true,
 } as const satisfies E2eProduct;
 
+/** Set (Phase J, sets.spec.ts): zwei Inhalte und der Artikel, der im Test zum Set wird */
+export const E2E_SET_PARTS = [
+  { slug: "e2e-set-zange", title: "E2E Grillzange", sku: "E2E-ZANGE", price: 1500, stock: 5 },
+  { slug: "e2e-set-gewuerz", title: "E2E Grillgewürz", sku: "E2E-GEWUERZ", price: 500, stock: 7 },
+] as const satisfies readonly E2eProduct[];
+export const E2E_SET = {
+  slug: "e2e-grillset",
+  title: "E2E Grillset",
+  sku: "E2E-GRILLSET",
+  price: 2290,
+  stock: 0,
+} as const satisfies E2eProduct;
+
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {
   email: "e2e-betreiber@wawisys.test",

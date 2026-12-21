@@ -16,6 +16,7 @@ import {
   updateProductImage,
   withTenant,
   LimitError,
+  SetError,
 } from "@wawisys/db";
 import { removeImage } from "@wawisys/media";
 import type { BulkState } from "@/components/bulk-bar";
@@ -77,6 +78,7 @@ export async function saveProductAction(
     }
     if (isUniqueViolation(error)) return { error: "Eine SKU ist schon vergeben." };
     if (error instanceof LimitError) return { error: error.message };
+    if (error instanceof SetError) return { error: error.message };
     if (error instanceof Error && error.message === "Artikel nicht gefunden") {
       return { error: "Diesen Artikel gibt es nicht mehr." };
     }
@@ -110,11 +112,18 @@ export async function deleteProductAction(form: FormData): Promise<void> {
   const { tenant } = await requirePermission("products:write");
   const id = idSchema.safeParse(form.get("id"));
   if (!id.success) return;
-  const images = await withTenant(db, tenant.tenantId, async (tx) => {
-    const list = await listProductImages(tx, id.data);
-    await deleteProduct(tx, id.data);
-    return list;
-  });
+  let images: Awaited<ReturnType<typeof listProductImages>>;
+  try {
+    images = await withTenant(db, tenant.tenantId, async (tx) => {
+      const list = await listProductImages(tx, id.data);
+      await deleteProduct(tx, id.data);
+      return list;
+    });
+  } catch (error) {
+    // Steckt in einem Set (J): die Seite erklärt es
+    if (error instanceof SetError) redirect(`/artikel/${id.data}?loeschen=set`);
+    throw error;
+  }
   // Dateien erst nach erfolgreichem Löschen in der DB entfernen
   await Promise.all(images.map((image) => removeImage(STORAGE_ROOT, image)));
   revalidatePath("/artikel");

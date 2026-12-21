@@ -16,6 +16,7 @@ import {
   stockLevels,
   variants,
 } from "../schema/index.js";
+import { setStockSql } from "./sets.js";
 
 /*
  * App „ChatGPT Ads“: Produktfeed für ChatGPT Ads und Conversions (Pixel + Conversions API).
@@ -369,7 +370,10 @@ export async function listFeedProducts(tx: Tx): Promise<FeedProduct[]> {
       ean: variants.ean,
       optionValues: variants.optionValues,
       priceGross: variants.priceGross,
-      stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+      // Sets (J): so oft, wie die Inhalte reichen
+      stock: sql<number>`case when exists (select 1 from ${products} p
+          where p.id = ${variants.productId} and p.is_set)
+        then ${setStockSql(sql`${variants.id}`)} else coalesce(${stockLevels.onHand}, 0) end`,
     })
     .from(variants)
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))

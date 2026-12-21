@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { bookStock, NegativeStockError, setMinStock, transferStock, withTenant } from "@wawisys/db";
+import {
+  bookStock,
+  NegativeStockError,
+  SetStockError,
+  setMinStock,
+  transferStock,
+  withTenant,
+} from "@wawisys/db";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { bookingSchema, transferSchema, type BookingInput, type TransferInput } from "./rules";
@@ -26,6 +33,7 @@ export async function bookStockAction(input: BookingInput): Promise<BookingResul
     if (error instanceof NegativeStockError) {
       return { ok: false, error: "So viel ist nicht auf Lager – der Bestand würde negativ." };
     }
+    if (error instanceof SetStockError) return { ok: false, error: error.message };
     throw error;
   }
 }

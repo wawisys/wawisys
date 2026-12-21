@@ -10,6 +10,7 @@ import {
   warehouses,
   warehouseStock,
 } from "../schema/index.js";
+import { isSetVariant } from "./sets.js";
 import { enqueueEvent } from "./webhooks.js";
 
 /*
@@ -23,6 +24,13 @@ export type StockReason = (typeof stockMovements.$inferInsert)["reason"];
 /** Gründe, die im Admin von Hand gebucht werden dürfen (Verkauf/Storno kommen aus Bestellungen). */
 export const MANUAL_STOCK_REASONS = ["receipt", "correction", "shrinkage"] as const;
 export type ManualStockReason = (typeof MANUAL_STOCK_REASONS)[number];
+
+/** Buchung auf ein Set: es hat keinen eigenen Bestand (Phase J) */
+export class SetStockError extends Error {
+  constructor() {
+    super("Ein Set hat keinen eigenen Bestand – gebucht wird der Bestand seiner Inhalte.");
+  }
+}
 
 export class NegativeStockError extends Error {
   constructor() {
@@ -135,6 +143,8 @@ async function partsFor(tx: Tx, tenantId: string, booking: Booking): Promise<Par
 
 /** Bucht eine Bewegung und gibt den neuen (verkaufbaren) Bestand zurück. Wirft NegativeStockError. */
 export async function bookStock(tx: Tx, tenantId: string, booking: Booking): Promise<number> {
+  // Sets (Phase J) haben keinen eigenen Bestand – gebucht werden ihre Inhalte
+  if (await isSetVariant(tx, booking.variantId)) throw new SetStockError();
   // Verkauf ohne festes Lager: Kam ein paralleler Kauf dazwischen, neu verteilen
   const attempts = booking.reason === "sale" && !booking.warehouseId ? 3 : 1;
   for (let attempt = 1; ; attempt++) {
@@ -311,14 +321,15 @@ const byWarehouse = sql<Record<string, number>>`coalesce((
 ), '{}'::jsonb)`;
 
 /**
- * Bestand aller Varianten; `lowOnly` = nur Mindestbestand erreicht oder unterschritten,
+ * Bestand aller Varianten außer Sets; `lowOnly` = nur Mindestbestand erreicht oder unterschritten,
  * `warehouseId` = nur, was in diesem Lager liegt.
  */
 export async function listStockOverview(
   tx: Tx,
   filter: { q?: string | undefined; lowOnly?: boolean; warehouseId?: string | undefined } = {},
 ): Promise<StockOverviewRow[]> {
-  const conditions: SQL[] = [];
+  // Sets (Phase J) haben keinen eigenen Bestand; im Lager stehen ihre Inhalte
+  const conditions: SQL[] = [eq(products.isSet, false)];
   if (filter.warehouseId)
     conditions.push(
       sql`exists (select 1 from ${warehouseStock} s where s.variant_id = ${variants.id} and s.warehouse_id = ${filter.warehouseId} and s.on_hand > 0)`,
@@ -359,7 +370,8 @@ export async function countLowStock(tx: Tx): Promise<number> {
   const [row] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
-    .where(isLow);
+    .where(and(isLow, eq(products.isSet, false)));
   return row?.n ?? 0;
 }

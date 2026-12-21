@@ -250,6 +250,7 @@ async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | nul
       active: products.active,
       subscriptionOnly: products.subscriptionOnly,
       box: products.box,
+      isSet: products.isSet,
       delivery: products.delivery,
       membersOnly: membersOnlyProduct,
     })
@@ -258,8 +259,8 @@ async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | nul
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
     .where(eq(variants.id, variantId));
   if (!row) return null;
-  // Abo-Box (S7): so oft, wie sich der Inhalt packen lässt; ohne Versand (S8) unbegrenzt
-  if (row.box || row.delivery === "none")
+  // Abo-Box (S7) und Set (J): so oft, wie sich der Inhalt packen lässt; ohne Versand (S8) unbegrenzt
+  if (row.box || row.isSet || row.delivery === "none")
     row.stock = (await packBox(tx, variantId, selection, new Date())).stock ?? 0;
   return row;
 }
