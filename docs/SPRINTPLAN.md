@@ -701,7 +701,7 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
 - ☑ Rückgängig/Wiederholen (Knöpfe und Strg/Cmd+Z, 50 Schritte), automatisches Speichern in den Entwurf mit Konfliktprüfung, Desktop/Handy-Umschalter, Veröffentlichen aus dem Editor
 - ☑ Bildfeld: vorhandene Bilder (Designs, Artikel – werden kopiert) oder Upload; gespeichert werden nur Bilder aus dem Theme-Ordner der Firma. Bilder in Vorlagen zählen beim Aufräumen als genutzt (`themeImages`)
 - ☑ Alte Felder (Abschnitte, Banner-Texte und -Bild, Vorteile, Textblock) aus „Shop gestalten“ entfernt, dort ein Verweis auf den Editor
-- ☐ Bekannt: Hochgeladene, dann wieder entfernte Bilder bleiben im Speicher, bis eine Medienverwaltung aufräumt (W3)
+- ☑ Bekannt: Hochgeladene, dann wieder entfernte Bilder bleiben im Speicher, bis eine Medienverwaltung aufräumt – erledigt mit der Medienverwaltung (21.12.)
   **Done:** ☐ (Abnahme im Browser) Im Demo-Shop Banner duplizieren, Textblock nach oben ziehen, Vorschau zeigt es sofort; Veröffentlichen → live; Rolle Versand sieht die Seite nicht. Lokal geprüft ohne Browser: Seite rendert, Shop zeigt den Entwurf nur mit gültigem Token, falsches Token und gefälschter Header zeigen live, `X-Frame-Options` nur ohne Editor-Parameter.
 
 ### Sprint W3 – Auswahlfelder, Gruppen, Seitentypen, Landingpages (2–3 Tage)
@@ -713,7 +713,7 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
 - ☑ Kopf- und Fußbereich als Gruppen über Kopf- bzw. Fußzeile auf allen Seiten; Kopf- und Fußzeile selbst bleiben fest (Pflichtlinks, Warenkorb). Orte je Abschnitt (`places`: Seite, Kopf-, Fußbereich), geprüft beim Speichern und Lesen
 - ☑ Vorlagen „Produktseiten“ (unter dem Artikel) und „Kategorieseiten“ (unter der Liste), Vorschau mit einem Beispielartikel bzw. der ersten Kategorie
 - ☑ Neuer Abschnitt „Laufband“ (stehend oder laufend, steht bei „weniger Bewegung“ still, Schrift passend zum Hintergrund, Anker `laufband`); transparente Kopfzeile aus, sobald der Kopfbereich etwas zeigt
-- ☐ Medienverwaltung: hochgeladene, nicht mehr genutzte Bilder aufräumen
+- ☑ Medienverwaltung (21.12.): Shop gestalten → Medien listet die Bilder aus `theme` und `content` mit Verwendung (veröffentlicht, Entwurf, Versionen, Seiten/Beiträge, Newsletter – `mediaUsage`, Suche nach dem Pfad), Filter Alle/Ungenutzt/Verwendet, einzeln oder alle ungenutzten löschen (im Server neu geprüft, Uploads jünger als 24 h bleiben)
   **Done:** ☑ lokal: Landingpage „Adventskalender“ mit Banner und Textblock angelegt – als Entwurf 404, im Editor sichtbar, nach Veröffentlichen von Seite und Design live. ☐ im Menü (Menü-Editor, Phase N) und Abnahme im Browser.
 
 ### Sprint W4 – Abschnitte aus einem Shop-Layout (6–8 Tage)

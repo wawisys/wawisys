@@ -33,6 +33,7 @@ export * from "./billing.js";
 export * from "./limits.js";
 export * from "./usage.js";
 export * from "./design.js";
+export * from "./media.js";
 export * from "./consent.js";
 export * from "./selling-plans.js";
 export * from "./subscription-contracts.js";
