@@ -69,9 +69,16 @@ export function trackingCsp(t: Tracking): { script: string[]; connect: string[];
  * Schriften und Bilder. Skripte brauchen 'unsafe-inline' (Next.js schreibt die RSC-Daten inline);
  * die Policy schützt deshalb vor allem davor, dass eingeschleuster Code Daten an fremde Hosts
  * schickt (connect-src, img-src) oder Plugins und fremde <base> lädt.
+ *
+ * frame-src: Der Seiten-Editor (Phase W) bettet den Shop als iframe ein. Das gilt für den ganzen
+ * Admin, nicht nur für /einstellungen/shop/seiten: Bei einem Klick innerhalb der App wechselt Next
+ * die Seite ohne neues Dokument, es bleibt die CSP der vorigen Seite – die Vorschau blieb dann
+ * leer (21.12.). Die Adressen der Shops stehen beim Bauen nicht fest (eigene Domains, selbst
+ * gehostete Images), darum jede https-Adresse; Daten nach außen sperrt weiter connect-src.
  */
 export const CSP = [
   "default-src 'self'",
+  "frame-src 'self' https:",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",

@@ -9,6 +9,7 @@ import { allowed, requirePermission } from "@/lib/session";
 import { PlanNotice } from "@/components/plan-notice";
 import { shopUrl } from "@/lib/urls";
 import { DesignStatus } from "./design-status";
+import { EditorBanner } from "./editor-banner";
 import { ThemeForm } from "./theme-form";
 import { ImportCard } from "./import-card";
 import { VersionsList } from "./versions-list";
@@ -70,9 +71,10 @@ export default async function ShopDesignPage({
       </PageHeader>
       <div className="space-y-6">
         {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
-        <p className="-mt-2 text-sm text-muted">
-          Farben, Schrift und Form gelten für den ganzen Shop; Abschnitte, Texte und Bilder
-          gestaltest du unter „Seiten gestalten“. Logo und Firmenangaben im Fuß kommen aus dem
+        <EditorBanner />
+        <p className="text-sm text-muted">
+          Unten stellst du Farben, Schrift und Form für den ganzen Shop ein; Abschnitte, Texte und
+          Bilder gestaltest du im Shop-Editor. Logo und Firmenangaben im Fuß kommen aus dem
           Firmenprofil.
         </p>
         <DesignStatus design={design} stamp={stamp} />

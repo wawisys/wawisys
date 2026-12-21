@@ -24,7 +24,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!allowed(context, "discounts:write")) hidden.push("/kunden/rabattcodes");
   if (!allowed(context, "orders:read")) hidden.push("/bestellungen");
   if (!allowed(context, "customers:read")) hidden.push("/kunden", "/kunden/newsletter");
-  if (!allowed(context, "shop:design")) hidden.push("/inhalte", "/menue");
+  if (!allowed(context, "shop:design"))
+    hidden.push("/einstellungen/shop/seiten", "/inhalte", "/menue");
   // „Abos“ erst, wenn es einen Abo-Plan oder ein Abo gibt (Sprint S5)
   if (
     !allowed(context, "subscriptions:read") ||
