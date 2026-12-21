@@ -33,6 +33,7 @@ export {
 } from "./secret-box.js";
 export * from "./invoice-rules.js";
 export * from "./e-invoice.js";
+export * from "./datev.js";
 export * from "./legal-rules.js";
 export * from "./content-rules.js";
 export * from "./menu-rules.js";

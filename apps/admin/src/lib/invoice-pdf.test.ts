@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { InvoiceData } from "@wawisys/db";
+import { pdfText } from "../../e2e/pdf-text";
 import { pdfSafe, renderInvoicePdf } from "./invoice-pdf";
 
 const data: InvoiceData = {
@@ -119,5 +120,30 @@ describe("Rechnungs-PDF", () => {
 
     // Keine Standardschrift mehr: alle Schriften eingebettet
     expect(Buffer.from(pdf).toString("latin1")).not.toContain("/BaseFont /Helvetica");
+  });
+
+  it("Text lässt sich trotz eingebetteter Schrift auslesen (Abnahmen, pdfText)", async () => {
+    const lines = [
+      {
+        sku: "P-1",
+        title: "Merino-Pullover",
+        label: "M",
+        quantity: 1,
+        unitPrice: 10900,
+        lineTotal: 10900,
+        taxRate: 19,
+      },
+    ];
+    const pdf = await renderInvoicePdf({
+      displayNumber: "RE-00003",
+      issuedAt: new Date("2026-10-26T10:00:00Z"),
+      test: false,
+      data: { ...data, lines },
+    });
+    const text = await pdfText(pdf);
+    expect(text).toContain("RE-00003");
+    expect(text).toContain("Jörg Müßig");
+    expect(text).toContain("Merino-Pullover");
+    expect(text).toMatch(/Gesamtbetrag \(brutto\)\n113,90\s€/);
   });
 });

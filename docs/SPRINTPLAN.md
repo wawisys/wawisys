@@ -809,17 +809,20 @@ Buchungen zeigen dieselben Beträge.
 
 ### Sprint H2 – DATEV-Export
 
-- ☐ Einstellungen → Buchhaltung (Recht `settings:write`): Berater- und Mandantennummer,
+- ☑ Einstellungen → Buchhaltung (Recht `settings:write`): Berater- und Mandantennummer,
   Kontenrahmen SKR03/SKR04, Sachkontenlänge, Beginn des Wirtschaftsjahres, Debitor
   (Sammeldebitor oder Kundennummer ab 10001), Erlöskonten je Steuersatz mit Vorschlag
   (SKR03 8400/8300, Kleinunternehmer 8195; SKR04 4400/4300/4185) – eigene Tabelle mit RLS
-- ☐ Export „DATEV-Buchungsstapel“ (EXTF, Version 700, Kategorie 21) für einen Zeitraum: je
+- ☑ Export „DATEV-Buchungsstapel“ (EXTF, Version 700, Kategorie 21) für einen Zeitraum: je
   Rechnung und Steuersatz eine Buchung Debitor an Erlöskonto, Belegfeld 1 = Rechnungsnummer,
   Belegdatum, Buchungstext; Windows-1252, Recht `reports:read`
-- ☐ Dazu alle Rechnungs-PDFs des Zeitraums als ZIP für den Steuerberater
-- ☐ Unit-Tests für Kopfzeile, Spalten, Beträge, Zeichensatz; DB-Test für RLS der Einstellungen
+- ☑ Dazu alle Rechnungs-PDFs des Zeitraums als ZIP für den Steuerberater
+- ☑ Unit-Tests für Kopfzeile, Spalten, Beträge, Zeichensatz; DB-Test für RLS der Einstellungen
   **Done:** Export eines Monats mit Rechnungen zu 19 % und 7 % lässt sich in DATEV
   Rechnungswesen (bzw. beim Steuerberater) ohne Fehler einlesen.
+  Stand 21.12.: umgesetzt unter Einstellungen → „Buchhaltung (DATEV)“, mit E2E-Abnahme
+  (`e2e/buchhaltung.spec.ts`). Offen ist nur der Import in DATEV selbst (Steuerberater). Erstattungen
+  und Stornos stehen nicht im Stapel; der Steuerberater bucht sie über die Zahlungen.
 
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 

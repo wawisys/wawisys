@@ -646,6 +646,25 @@ const SHOP: HelpSection = {
         "versandkosten zone land kostenlos lieferzeit etikett versandetikett sendcloud dhl dpd hermes gls ups gewicht geschäftskunden abrechnungsnummer ekp kleinpaket",
     },
     {
+      title: "Buchhaltung (DATEV)",
+      text: "Rechnungen als DATEV-Buchungsstapel für den Steuerberater herunterladen, auf Wunsch mit allen Rechnungs-PDFs als ZIP.",
+      steps: [
+        "Unter Einstellungen → „Buchhaltung (DATEV)“ Berater- und Mandantennummer vom Steuerberater eintragen.",
+        "Kontenrahmen (SKR03 oder SKR04) wählen – die Erlöskonten werden vorgeschlagen – und „Speichern“ tippen.",
+        "Zeitraum wählen (vorgewählt ist der Vormonat) und „DATEV-Buchungsstapel (CSV)“ oder „Mit Rechnungs-PDFs (ZIP)“ tippen.",
+        "Die Datei an den Steuerberater schicken oder in DATEV Rechnungswesen über „Buchungsstapel importieren“ einlesen.",
+      ],
+      tips: [
+        "Je Rechnung und Steuersatz entsteht eine Buchung brutto vom Debitor an das Erlöskonto; Belegfeld 1 ist die Rechnungsnummer. Die Erlöskonten sind Automatikkonten, DATEV rechnet die Umsatzsteuer selbst heraus.",
+        "Standard ist ein Sammeldebitor (10000). Mit „Kundennummer als Debitor“ bekommt jeder Kunde mit Kundenkonto sein eigenes Debitorenkonto.",
+        "Ein Stapel darf nicht über das Wirtschaftsjahr hinausgehen. Testrechnungen sind nie dabei.",
+        "Erstattungen und Stornos stehen nicht im Stapel – die bucht der Steuerberater über die Zahlungen.",
+      ],
+      href: "/einstellungen/buchhaltung",
+      keywords:
+        "datev steuerberater buchhaltung export buchungsstapel extf skr03 skr04 erlöskonto debitor beraternummer mandantennummer finanzamt belege zip",
+    },
+    {
       title: "Zahlung",
       text: "Zahlarten in der Kasse über Mollie verbinden, dazu Vorkasse per Überweisung; das Geld geht direkt an dich.",
       steps: [
