@@ -86,7 +86,7 @@ describe("Rechnungs-PDF", () => {
       {
         sku: "P-1",
         title: "Pullover",
-        label: null,
+        label: "M",
         quantity: 1,
         unitPrice: 10900,
         lineTotal: 10900,
