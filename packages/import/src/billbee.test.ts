@@ -51,9 +51,27 @@ describe("Billbee", () => {
     expect(mapped.images.map((i) => i.id)).toEqual(["1", "2"]);
   });
 
-  it("ohne SKU eine eigene, Bundles fallen weg", () => {
+  it("ohne SKU eine eigene; Stückliste wird Set ohne eigenen Bestand", () => {
     expect(mapBillbeeProduct({ ...product, SKU: "" }, 19)!.group.variants[0]!.sku).toBe("BB-42");
-    expect(mapBillbeeProduct({ ...product, Type: 2 }, 19)).toBeNull();
+    const set = mapBillbeeProduct(
+      {
+        ...product,
+        Type: 2,
+        BillOfMaterial: [
+          { ArticleId: 7, Amount: 2 },
+          { ArticleId: 8, Amount: 1 },
+          { ArticleId: null, Amount: 1 },
+        ],
+      },
+      19,
+    )!;
+    expect(set.setComponents).toEqual([
+      { ref: "7", quantity: 2 },
+      { ref: "8", quantity: 1 },
+    ]);
+    expect(set.group.variants[0]!.stock).toBeNull();
+    expect(set.variantRefs).toEqual({ "42": set.group.variants[0]!.sku });
+    expect(mapBillbeeProduct(product, 19)!.setComponents).toBeUndefined();
   });
 
   it("Kunde mit Adressen", () => {

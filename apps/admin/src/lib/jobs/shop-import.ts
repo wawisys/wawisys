@@ -11,7 +11,9 @@ import {
   MAX_IMAGES_PER_PRODUCT,
   saveImportRef,
   saveRedirect,
+  saveSetBySkus,
   schema,
+  SetError,
   sql,
   updateImportSource,
   updateJobProgress,
@@ -45,6 +47,8 @@ export interface ImportReport {
   startedAt: string;
   finishedAt?: string;
   products: { total: number; created: number; updated: number; failed: number };
+  /** Sets (Phase J); fehlt bei Berichten von vor den Sets */
+  sets?: { total: number; incomplete: number };
   images: { added: number; skipped: number; failed: number };
   customers: { created: number; existing: number; skipped: number; error?: string };
   redirects: number;
@@ -84,6 +88,7 @@ export async function runShopImport(job: ClaimedJob): Promise<void> {
     shop: source.shopDomain,
     startedAt: new Date().toISOString(),
     products: { total: 0, created: 0, updated: 0, failed: 0 },
+    sets: { total: 0, incomplete: 0 },
     images: { added: 0, skipped: 0, failed: 0 },
     customers: { created: 0, existing: 0, skipped: 0 },
     redirects: 0,
@@ -140,6 +145,13 @@ export async function runShopImport(job: ClaimedJob): Promise<void> {
 
   // ------------------------------------------------------------ Artikel
   const seenSkus = new Set<string>();
+  // Sets (J): Quell-ID → SKU aller Varianten, Sets erst am Ende auflösen
+  const refToSku = new Map<string, string>();
+  const pendingSets: {
+    productId: string;
+    title: string;
+    components: { ref: string; quantity: number }[];
+  }[] = [];
   try {
     for await (const page of session.products(settings)) {
       for (const item of page) {
@@ -153,9 +165,18 @@ export async function runShopImport(job: ClaimedJob): Promise<void> {
             for (const image of item.images) {
               if (image.variantSku === v.sku) image.variantSku = renamed;
             }
+            for (const [ref, sku] of Object.entries(item.variantRefs ?? {}))
+              if (sku === v.sku) item.variantRefs![ref] = renamed;
             v.sku = renamed;
           }
           seenSkus.add(v.sku);
+        }
+        for (const [ref, sku] of Object.entries(item.variantRefs ?? {})) refToSku.set(ref, sku);
+        const isSet = (item.setComponents?.length ?? 0) > 0;
+        if (isSet) {
+          report.sets!.total++;
+          // Ein Set hat keinen eigenen Bestand
+          for (const v of group.variants) v.stock = null;
         }
         if (group.variants.length === 0) {
           report.products.failed++;
@@ -220,6 +241,12 @@ export async function runShopImport(job: ClaimedJob): Promise<void> {
           });
           productId = result.productId;
           report.products[result.outcome]++;
+          if (isSet)
+            pendingSets.push({
+              productId,
+              title: group.title ?? "",
+              components: item.setComponents!,
+            });
         } catch (error) {
           report.products.failed++;
           fail(`„${group.title}“: ${error instanceof Error ? error.message : String(error)}`);
@@ -283,6 +310,34 @@ export async function runShopImport(job: ClaimedJob): Promise<void> {
   }
 
   session.notices.forEach(warn);
+
+  // ------------------------------------------------------------ Sets (J)
+  // Jetzt sind alle Artikel da; fehlt ein Inhalt, bleibt das Set leer (nicht bestellbar)
+  for (const set of pendingSets) {
+    const missingRefs = set.components.filter((c) => !refToSku.has(c.ref));
+    try {
+      const { missing } = await withTenant(db, tenantId, (tx) =>
+        saveSetBySkus(
+          tx,
+          tenantId,
+          set.productId,
+          missingRefs.length
+            ? []
+            : set.components.map((c) => ({ sku: refToSku.get(c.ref)!, quantity: c.quantity })),
+        ),
+      );
+      if (missingRefs.length || missing.length) {
+        report.sets!.incomplete++;
+        warn(
+          `Set „${set.title}“: ${missingRefs.length + missing.length} Inhalt(e) nicht übernommen – Set ohne Inhalt, bitte im Artikel ergänzen.`,
+        );
+      }
+    } catch (error) {
+      report.sets!.incomplete++;
+      if (!(error instanceof SetError)) throw error;
+      warn(`Set „${set.title}“: ${error.message}`);
+    }
+  }
 
   // ------------------------------------------------------------ Kunden
   if (settings.importCustomers) {

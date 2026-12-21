@@ -290,6 +290,13 @@ export interface MappedProduct {
   images: { id: string; url: string; alt: string; variantSku?: string }[];
   collection: { handle: string; title: string } | null;
   warnings: string[];
+  /**
+   * Set (Phase J): Inhalt als Verweise auf Varianten der Quelle mit Menge. Aufgelöst wird am Ende
+   * des Imports über `variantRefs` aller Artikel (der Inhalt kann später kommen als das Set).
+   */
+  setComponents?: { ref: string; quantity: number }[];
+  /** Quell-ID je Variante dieses Artikels → SKU; nur Quellen mit Sets liefern das */
+  variantRefs?: Record<string, string>;
 }
 
 /** „Default Title“ ist Shopifys Platzhalter für Artikel ohne Varianten */

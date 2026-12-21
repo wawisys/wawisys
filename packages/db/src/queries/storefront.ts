@@ -10,6 +10,7 @@ import {
   stockLevels,
   variants,
 } from "../schema/index.js";
+import { setStockSql } from "./sets.js";
 
 /*
  * Lesen für die Storefront (Sprint C1). Läuft im Tenant-Kontext des Shops (withTenant mit der
@@ -52,8 +53,12 @@ const coverImage = (offset = 0) => sql<StoredImageRef | null>`(
   from ${productImages} i where i.product_id = ${PRODUCT_ID}
   order by i.position, i.created_at limit 1 offset ${offset})`;
 
-/** Bestand der Variante v; Artikel ohne Versand (S8) haben kein Lager und sind immer lieferbar */
+/**
+ * Bestand der Variante v; Artikel ohne Versand (S8) haben kein Lager und sind immer lieferbar,
+ * Sets (J) so oft, wie ihre Inhalte reichen
+ */
 const variantStock = sql`case when ${sql.raw('"products"."delivery"')} = 'none' then ${UNLIMITED_STOCK}
+  when ${sql.raw('"products"."is_set"')} then ${setStockSql(sql`v.id`)}
   else coalesce((select s.on_hand from ${stockLevels} s where s.variant_id = v.id), 0) end`;
 
 export interface StorefrontCategory {
@@ -259,6 +264,8 @@ export async function getStorefrontProduct(
       categorySlug: categories.slug,
       subscriptionOnly: products.subscriptionOnly,
       box: products.box,
+      /** Set (J): Bestand aus den Inhalten, die Seite zeigt sie */
+      isSet: products.isSet,
       delivery: products.delivery,
       /** Nur für Mitglieder (S8) – die Seite sperrt dann für andere */
       membersOnly: membersOnlyProduct,
@@ -276,7 +283,9 @@ export async function getStorefrontProduct(
       optionValues: variants.optionValues,
       priceGross: variants.priceGross,
       taxRate: variants.taxRate,
-      stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+      stock: product.isSet
+        ? setStockSql(sql`${variants.id}`)
+        : sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
     .from(variants)
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))

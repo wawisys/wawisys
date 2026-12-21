@@ -20,8 +20,18 @@ export class WeclappError extends Error {}
 type Fetch = typeof fetch;
 
 const PAGE_SIZE = 100;
-/** Lagerartikel und einfache Artikel; Dienstleistungen, Stücklisten usw. sind keine Ware */
-const PRODUCT_TYPES = ["STORABLE", "BASIC"];
+/**
+ * Lagerartikel, einfache Artikel und Verkaufsstücklisten (→ Set, Phase J); Dienstleistungen,
+ * Versandkosten und Fertigungsstücklisten sind keine Ware im Shop
+ */
+const SALES_BOM = "SALES_BILL_OF_MATERIAL";
+const PRODUCT_TYPES = ["STORABLE", "BASIC", SALES_BOM];
+
+/** Position einer Stückliste – Feldname in der Doku nicht prüfbar, daher beide Varianten */
+interface WeclappBomItem {
+  articleId?: string;
+  quantity?: string | number;
+}
 
 export interface WeclappArticle {
   id: string;
@@ -44,6 +54,9 @@ export interface WeclappArticle {
     endDate?: number;
   }[];
   articleImages?: { id: string; fileName?: string; mainImage?: boolean }[];
+  /** Verkaufsstückliste: enthaltene Artikel mit Menge */
+  salesBillOfMaterialItems?: WeclappBomItem[];
+  billOfMaterialItems?: WeclappBomItem[];
 }
 
 export interface WeclappVariantArticle {
@@ -450,6 +463,19 @@ export function mapWeclappProducts(
   for (const v of variants) {
     if (v.priceGross === null) warnings.push(`${label} (${v.sku}): kein Verkaufspreis gefunden.`);
   }
+  // Verkaufsstückliste → Set (J): kein eigener Bestand, Inhalt sind andere weclapp-Artikel
+  const isSet = !variant && first.articleType === SALES_BOM;
+  const setComponents = isSet
+    ? (first.salesBillOfMaterialItems ?? first.billOfMaterialItems ?? []).flatMap((b) => {
+        const quantity = Math.round(Number(b.quantity ?? 1));
+        return b.articleId && quantity > 0 ? [{ ref: b.articleId, quantity }] : [];
+      })
+    : [];
+  if (isSet) {
+    for (const v of variants) v.stock = null;
+    if (setComponents.length === 0)
+      warnings.push(`${label}: Stückliste ohne lesbaren Inhalt – als leeres Set übernommen.`);
+  }
   const main = variant ? (articles.find((a) => a.id === variant.primaryArticleId) ?? first) : first;
   return {
     group: {
@@ -468,6 +494,12 @@ export function mapWeclappProducts(
     warnings,
     oldPaths: [],
     categoryOldPaths: [],
+    variantRefs: Object.fromEntries(
+      (variant ? articles : [first])
+        .filter((a) => variants.some((v) => v.sku === a.articleNumber))
+        .map((a) => [a.id, a.articleNumber]),
+    ),
+    ...(isSet ? { setComponents } : {}),
   };
 }
 

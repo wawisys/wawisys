@@ -69,6 +69,8 @@ interface Props {
   /** Pfad-Präfix des Shops (lokal /site/…), für „Jetzt abonnieren“ → Kasse */
   base?: string;
   box?: ProductBox | null;
+  /** Set (Phase J): fester Inhalt, einzeln kaufbar */
+  setItems?: { title: string; quantity: number }[] | null;
   /** Bewertungen (Phase R1); null = im Shop aus */
   rating?: { average: number | null; count: number } | null;
 }
@@ -91,6 +93,7 @@ export function ProductView({
   subscriptionOnly = false,
   base = "",
   box = null,
+  setItems = null,
   rating = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
@@ -503,6 +506,17 @@ export function ProductView({
               ? box.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")
               : "steht noch nicht fest"}
           </p>
+        ) : setItems && setItems.length > 0 ? (
+          <div className="rounded-control border border-border px-4 py-3 text-sm">
+            <p className="font-medium">Im Set enthalten:</p>
+            <ul className="mt-1 list-inside list-disc">
+              {setItems.map((i) => (
+                <li key={i.title}>
+                  {i.quantity} × {i.title}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
 
         {message ? (

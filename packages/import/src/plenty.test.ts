@@ -118,7 +118,7 @@ describe("plentyONE", () => {
     expect(mapped.categoryOldPaths).toEqual(["/salz/meersalz"]);
   });
 
-  it("Artikel ohne Attribute ist ein einfacher Artikel; reine Sets fallen weg", () => {
+  it("Artikel ohne Attribute ist ein einfacher Artikel; ein reines Bundle wird Set", () => {
     const single = mapPlentyProduct(
       { ...article, variations: [article.variations[0]!] },
       context,
@@ -126,13 +126,37 @@ describe("plentyONE", () => {
     )!;
     expect(single.group.options).toEqual([]);
     expect(single.group.variants[0]).toMatchObject({ sku: "FDS", priceGross: 890, stock: 0 });
-    expect(
-      mapPlentyProduct(
-        { ...article, variations: [{ ...article.variations[0]!, bundleType: "bundle" }] },
-        context,
-        19,
-      ),
-    ).toBeNull();
+    expect(single.variantRefs).toEqual({ [String(article.variations[0]!.id)]: "FDS" });
+    expect(single.setComponents).toBeUndefined();
+    const set = mapPlentyProduct(
+      {
+        ...article,
+        variations: [
+          {
+            ...article.variations[0]!,
+            bundleType: "bundle",
+            variationBundles: [
+              { componentVariationId: 501, componentQuantity: 2 },
+              { componentVariationId: 502, componentQuantity: "1" },
+            ],
+          },
+        ],
+      },
+      context,
+      19,
+    )!;
+    expect(set.setComponents).toEqual([
+      { ref: "501", quantity: 2 },
+      { ref: "502", quantity: 1 },
+    ]);
+    expect(set.group.variants[0]!.stock).toBeNull();
+    // Bestandteil eines Bundles ist normale Ware
+    const part = mapPlentyProduct(
+      { ...article, variations: [{ ...article.variations[0]!, bundleType: "bundle_item" }] },
+      context,
+      19,
+    )!;
+    expect(part.group.variants[0]!.sku).toBe("FDS");
   });
 
   it("Kontakt mit Rechnungs- und Lieferadresse", () => {

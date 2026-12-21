@@ -564,10 +564,7 @@ async function openBillbee(credentials: BillbeeCredentials): Promise<SourceSessi
           for (const product of page) {
             const mapped = mapBillbeeProduct(product, settings.defaultTaxRate);
             if (mapped) items.push(mapped);
-            else
-              notices.push(
-                `Artikel ${product.SKU || product.Id}: Stücklisten werden nicht übernommen.`,
-              );
+            else notices.push(`Artikel ${product.SKU || product.Id}: nicht übernehmbar.`);
           }
           yield items;
         }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import {
+  availableStock,
   boxCandidates,
   boxMonth,
   describeMonth,
@@ -16,7 +17,11 @@ import {
   listProductFiles,
   listProductImages,
   MAX_IMAGES_PER_PRODUCT,
+  MAX_SET_COMPONENTS,
   plansForProduct,
+  setCandidates,
+  setComponentsWithStock,
+  setsContaining,
   schema,
   stockForVariants,
   listWarehouses,
@@ -35,6 +40,7 @@ import { shopUrl } from "@/lib/urls";
 import { deleteProductAction, toggleProductActiveAction } from "../actions";
 import { ProductForm } from "../product-form";
 import { BoxForm } from "./box-form";
+import { SetForm } from "./set-form";
 import { CheckoutLink } from "./checkout-link";
 import { DeliveryForm } from "./delivery-form";
 import { FilesSection } from "./files-section";
@@ -44,6 +50,21 @@ import { StockButton } from "@/components/stock-sheet";
 import { stocksFor } from "@/lib/warehouses";
 
 export const metadata: Metadata = { title: "Artikel bearbeiten" };
+
+/** Set (J) geht nur ohne Varianten, mit Versand und nicht als Abo-Box */
+function canBecomeSet(product: { options: unknown[]; box: unknown; delivery: string }) {
+  return product.options.length === 0 && !product.box && product.delivery === "ship";
+}
+
+/** Sets, in denen der Artikel steckt (für den Hinweis nach gescheitertem Löschen) */
+async function setsWith(tenantId: string, product: { variants: { id: string }[] }) {
+  return withTenant(db, tenantId, (tx) =>
+    setsContaining(
+      tx,
+      product.variants.map((v) => v.id),
+    ),
+  );
+}
 
 /** Vorschlag für die Box-Planung: der kommende Monat */
 function nextBoxMonth() {
@@ -55,7 +76,7 @@ export default async function EditProductPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ neu?: string; gespeichert?: string }>;
+  searchParams: Promise<{ neu?: string; gespeichert?: string; loeschen?: string }>;
 }) {
   const context = await requirePermission("products:read");
   const { tenant } = context;
@@ -84,6 +105,13 @@ export default async function EditProductPage({
       files: product ? await listProductFiles(tx, product.id) : [],
       // Abo-Box (S7): Kandidaten und Monatsplan nur bei kuratierten Boxen
       boxPlan: product?.box?.kind === "curated" ? await listBoxPlan(tx, product.id) : [],
+      // Set (J): Inhalt mit Bestand, lieferbare Menge und wählbare Artikel
+      setItems: product?.isSet ? await setComponentsWithStock(tx, product.variants[0]!.id) : [],
+      setStock: product?.isSet ? await availableStock(tx, variantIds) : null,
+      setCandidates:
+        product && mayWrite && (product.isSet || canBecomeSet(product))
+          ? await setCandidates(tx, product.id)
+          : [],
       candidates: product?.box?.kind === "curated" ? await boxCandidates(tx) : [],
       smallBusiness: row?.taxMode === "small_business",
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
@@ -101,6 +129,9 @@ export default async function EditProductPage({
     plans,
     boxPlan,
     candidates,
+    setItems,
+    setStock,
+    setCandidates: setOptions,
     files,
     shopSlug,
     preview,
@@ -110,6 +141,8 @@ export default async function EditProductPage({
   const flags = await searchParams;
   const notice =
     flags.neu === "1" ? "Artikel angelegt." : flags.gespeichert === "1" ? "Gespeichert." : null;
+  // Löschen scheiterte: der Artikel steckt in einem Set (J)
+  const inSets = flags.loeschen === "set" ? await setsWith(tenant.tenantId, product) : [];
 
   return (
     <>
@@ -121,6 +154,12 @@ export default async function EditProductPage({
       {notice ? (
         <Alert tone="success" className="mb-4">
           {notice}
+        </Alert>
+      ) : null}
+      {inSets.length > 0 ? (
+        <Alert tone="danger" className="mb-4">
+          Löschen geht nicht: Der Artikel steckt in {inSets.length === 1 ? "dem Set" : "den Sets"}{" "}
+          {inSets.map((t) => `„${t}“`).join(", ")}. Erst dort herausnehmen – oder deaktivieren.
         </Alert>
       ) : null}
       {mayWrite ? null : (
@@ -202,7 +241,51 @@ export default async function EditProductPage({
         </Card>
       ) : null}
 
-      {product.delivery === "none" ? null : (
+      {product.isSet ? (
+        <Card className="mt-6 space-y-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-medium">Set-Inhalt</h2>
+            <span className="text-sm text-muted">
+              lieferbar:{" "}
+              <span
+                className={`font-mono text-lg font-semibold ${(setStock?.get(product.variants[0]!.id) ?? 0) === 0 ? "text-danger" : "text-text"}`}
+              >
+                {setStock?.get(product.variants[0]!.id) ?? 0}
+              </span>
+            </span>
+          </div>
+          {setItems.length === 0 ? (
+            <p className="text-sm text-danger">
+              Noch kein Inhalt – ohne Inhalt ist das Set nicht bestellbar.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {setItems.map((item) => (
+                <li key={item.variantId} className="flex items-center gap-3 py-2">
+                  <Link
+                    href={`/artikel/${item.productId}`}
+                    className="min-w-0 flex-1 hover:underline"
+                  >
+                    <span className="block truncate text-sm">
+                      {item.quantity} × {item.title}
+                    </span>
+                    <span className="block truncate font-mono text-xs text-muted">{item.sku}</span>
+                  </Link>
+                  <span
+                    className={`font-mono text-sm ${item.stock < item.quantity ? "text-danger" : "text-muted"}`}
+                  >
+                    {item.stock} auf Lager
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-sm text-muted">
+            Ein Set hat keinen eigenen Bestand. Es ist so oft lieferbar, wie alle Inhalte reichen;
+            beim Verkauf gehen die Inhalte vom Lager.
+          </p>
+        </Card>
+      ) : product.delivery === "none" ? null : (
         <Card className="mt-6 space-y-3">
           <h2 className="font-medium">Bestand</h2>
           <ul className="divide-y divide-border">
@@ -319,7 +402,24 @@ export default async function EditProductPage({
         </Card>
       ) : null}
 
-      {plans && mayWrite && product.delivery === "ship" ? (
+      {mayWrite && (product.isSet || canBecomeSet(product)) ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Set (Stückliste)</h2>
+          <SetForm
+            productId={product.id}
+            isSet={product.isSet}
+            items={setItems.map((i) => ({ variantId: i.variantId, quantity: i.quantity }))}
+            candidates={setOptions.map((c) => ({
+              variantId: c.variantId,
+              title: c.title,
+              sku: c.sku,
+            }))}
+            maxRows={MAX_SET_COMPONENTS}
+          />
+        </Card>
+      ) : null}
+
+      {plans && mayWrite && product.delivery === "ship" && !product.isSet ? (
         <Card className="mt-6 space-y-3">
           <h2 className="font-medium">Abo-Box</h2>
           <BoxForm

@@ -102,6 +102,40 @@ describe("weclapp", () => {
     expect(mapped.group.variants[0]!.priceGross).toBe(499);
   });
 
+  it("Verkaufsstückliste wird Set ohne eigenen Bestand", () => {
+    const set: WeclappArticle = {
+      ...salt("a1", "SET-1", "9.00"),
+      articleType: "SALES_BILL_OF_MATERIAL",
+      salesBillOfMaterialItems: [
+        { articleId: "a7", quantity: "2" },
+        { articleId: "a8", quantity: 1 },
+        { quantity: 1 },
+      ],
+    };
+    const mapped = mapWeclappProducts(
+      [set],
+      context,
+      { defaultTaxRate: 19, imageUrl },
+      undefined,
+      NOW,
+    );
+    expect(mapped.setComponents).toEqual([
+      { ref: "a7", quantity: 2 },
+      { ref: "a8", quantity: 1 },
+    ]);
+    expect(mapped.group.variants[0]!.stock).toBeNull();
+    expect(mapped.variantRefs).toEqual({ a1: "SET-1" });
+    const plain = mapWeclappProducts(
+      [salt("a2", "S-2", "1.00")],
+      context,
+      { defaultTaxRate: 19, imageUrl },
+      undefined,
+      NOW,
+    );
+    expect(plain.setComponents).toBeUndefined();
+    expect(plain.variantRefs).toEqual({ a2: "S-2" });
+  });
+
   it("Variantenartikel wird ein Artikel mit Merkmal", () => {
     const mapped = mapWeclappProducts(
       [salt("a1", "S-250", "3.00"), salt("a2", "S-500", "5.00")],

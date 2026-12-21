@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { deleteProduct, listProductImages, withTenant } from "@wawisys/db";
+import { deleteProduct, listProductImages, SetError, withTenant } from "@wawisys/db";
 import { removeImage } from "@wawisys/media";
 import { apiError, apiJson, authenticate } from "@/lib/api/context";
 import { loadProductJson } from "@/lib/api/products";
@@ -26,13 +26,19 @@ export async function DELETE(request: Request, { params }: Params) {
   if (ctx instanceof Response) return ctx;
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) return apiError(404, "not_found", "Artikel nicht gefunden.");
-  const images = await withTenant(db, ctx.tenantId, async (tx) => {
-    const product = await loadProductJson(tx, id.data);
-    if (!product) return null;
-    const list = await listProductImages(tx, id.data);
-    await deleteProduct(tx, id.data);
-    return list;
-  });
+  let images: Awaited<ReturnType<typeof listProductImages>> | null;
+  try {
+    images = await withTenant(db, ctx.tenantId, async (tx) => {
+      const product = await loadProductJson(tx, id.data);
+      if (!product) return null;
+      const list = await listProductImages(tx, id.data);
+      await deleteProduct(tx, id.data);
+      return list;
+    });
+  } catch (error) {
+    if (error instanceof SetError) return apiError(409, "in_set", error.message);
+    throw error;
+  }
   if (!images) return apiError(404, "not_found", "Artikel nicht gefunden.");
   await Promise.all(images.map((i) => removeImage(STORAGE_ROOT, i)));
   return new Response(null, { status: 204 });

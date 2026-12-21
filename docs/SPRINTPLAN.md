@@ -858,9 +858,41 @@ und DATEV-Export, die alten Rechnungen sind im alten System schon gebucht.
 - ☐ **Beim ersten echten Umzug abgleichen:** wie I2, die REST-Referenz ist ebenfalls nicht
   abrufbar (Auftrags- und Dokumenttypen, Adressrollen, Download-Endpunkt)
 
+## Phase J – Sets und Stücklisten (Len, 21.12.)
+
+Ein Set (Verkaufsstückliste) ist ein Artikel mit eigenem Preis, aber ohne eigenen Bestand: Es ist
+so oft lieferbar, wie alle Inhalte reichen, und verkauft werden die Inhalte. Technisch wie die
+Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
+
+### Sprint J1 – Sets
+
+- ☑ Tabelle `set_components` (Inhalt je Set-Variante mit Menge) mit RLS, `products.is_set`
+- ☑ Bestand aus den Inhalten in Shop, Warenkorb, Kasse, Feed, REST-API und Claude; Verkauf,
+  Storno und Abo-Lieferungen buchen die Inhalte; keine Buchung auf das Set selbst
+- ☑ Regeln: Set ohne Varianten, mit Versand, keine Box; keine Sets oder Boxen im Set; ein Inhalt
+  lässt sich nicht löschen, solange ein Set ihn enthält; Sets nicht in Lagerliste und Warnliste
+- ☑ Artikel → „Set (Stückliste)“: Schalter und Inhalt; Bestandskarte zeigt Inhalt und lieferbare
+  Menge; „Set“ in der Artikelliste; im Shop „Im Set enthalten“
+- ☑ Tests: DB (Bestand, Kauf/Storno, Regeln, Umzug per SKU), Browsertest `e2e/sets.spec.ts`
+
+### Sprint J2 – Sets beim Umzug
+
+- ☑ Billbee (Typ Stückliste mit `BillOfMaterial`), plentyONE (Bundle-Variation mit
+  `variationBundles`; Bundle-Bestandteile sind normale Ware), weclapp (`SALES_BILL_OF_MATERIAL`)
+  werden Sets; Inhalt am Ende des Imports über die Quell-IDs zugeordnet, Bericht nennt Sets
+- ☐ **Beim ersten echten Umzug abgleichen:** Feldnamen der weclapp-Stückliste
+  (`salesBillOfMaterialItems`, sonst `billOfMaterialItems`) und plentyONE `variationBundles`
+  sind nicht gegen die echte API geprüft
+
+### Später
+
+- Fertigung (Stückliste mit eigenem Bestand): Inhalte zu fertigen Sets zusammenbauen und
+  einbuchen – erst, wenn ein Händler vorproduziert
+- Sets mit Varianten (z. B. Set in Größe S/M/L)
+
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
-1. Sets und Stücklisten – beim Umzug nicht mehr überspringen
+1. ~~Sets und Stücklisten~~ – Phase J
 2. Einkauf: Lieferanten, Bestellvorschlag ab Mindestbestand, Wareneingang gegen Bestellung
 3. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

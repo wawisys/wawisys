@@ -3,6 +3,7 @@ import {
   findVariantsBySkus,
   findWarehouse,
   NegativeStockError,
+  SetStockError,
   schema,
   withTenant,
   eq,
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof NegativeStockError)
       return apiError(409, "insufficient_stock", "Der Bestand würde negativ.");
+    if (error instanceof SetStockError) return apiError(409, "set_without_stock", error.message);
     throw error;
   }
 }

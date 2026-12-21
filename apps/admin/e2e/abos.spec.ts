@@ -30,7 +30,8 @@ async function portalAction(page: Page, button: string, fill: () => Promise<void
   await fill();
   await sheet.getByRole("button", { name: submit, exact: true }).click();
   await expect(sheet).toBeHidden();
-  return page.getByRole("status");
+  // Nur die Meldung der Seite – nicht die „Rendering …“-Anzeige von Next im Entwicklungsmodus
+  return page.locator("main").getByRole("status");
 }
 
 /** „JJJJ-MM-TT“ in n Tagen (Berliner Zeit genügt für ein Datumsfeld) */
@@ -102,7 +103,7 @@ test("Abo kaufen; unter „Mein Abo“ überspringen, pausieren, Rückhalteangeb
   await expect(cancel).toContainText("15");
   await cancel.getByRole("button", { name: "Angebot annehmen" }).click();
   await expect(cancel).toBeHidden();
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator("main").getByRole("status")).toBeVisible();
   await expect(page.getByText(/^Abo \d+ · (läuft|pausiert)/)).toBeVisible();
 
   // Doch kündigen: Grund ohne Angebot

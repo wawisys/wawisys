@@ -4,6 +4,7 @@ import {
   findVariantsBySkus,
   getProduct,
   saveProduct,
+  SetError,
   setMinStock,
   defaultWarehouseId,
   warehouseStockFor,
@@ -138,10 +139,19 @@ export async function applyGroup(
   if (input.variants.length > MAX_VARIANTS)
     throw new ImportGroupError(`Mehr als ${MAX_VARIANTS} Varianten.`);
 
-  const productId = await saveProduct(tx, ctx.tenantId, input);
+  let productId: string;
+  try {
+    productId = await saveProduct(tx, ctx.tenantId, input);
+  } catch (error) {
+    // Set (J): keine Varianten, Inhalte nicht löschbar – als Fehler der Gruppe melden
+    if (error instanceof SetError) throw new ImportGroupError(error.message);
+    throw error;
+  }
 
   // Bestand und Mindestbestand
   const saved = (await getProduct(tx, productId))!;
+  // Sets haben keinen eigenen Bestand (er ergibt sich aus den Inhalten) – Bestandsspalte übergehen
+  if (saved.isSet) return { outcome, productId };
   const idBySku = new Map(saved.variants.map((v) => [v.sku, v.id]));
   const withStock = group.variants.filter((v) => v.stock !== null);
   // Bestand aus der Datei = Bestand im Standard-Lager (weitere Lager bleiben unberührt)
