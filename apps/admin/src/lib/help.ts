@@ -271,6 +271,29 @@ const WAWI: HelpSection = {
         "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort umbuchen umbuchung standardlager",
     },
     {
+      title: "Einkauf",
+      text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag ab Mindestbestand, Bestellungen beim Lieferanten und Wareneingang gegen die Bestellung.",
+      steps: [
+        "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer und Lieferzeit eintragen.",
+        "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“.",
+        "Im Lager beim Artikel den „Mindestbestand“ und optional „Auffüllen bis“ setzen.",
+        "Unter „Einkauf“ → „Bestellvorschlag“ die Mengen prüfen und je Lieferant „Bestellung anlegen“ tippen – es entsteht ein Entwurf.",
+        "Im Entwurf Positionen ändern oder ergänzen, mit „Per E-Mail bestellen“ die fertige Mail öffnen und „Als bestellt markieren“ tippen.",
+        "Kommt die Ware, bei der Bestellung unter „Wareneingang“ die gelieferten Mengen eintragen und „Wareneingang buchen“ tippen.",
+      ],
+      tips: [
+        "Vorgeschlagen wird, was am oder unter dem Mindestbestand liegt – bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Schon Bestelltes (auch Entwürfe) wird abgezogen, die Mindestmenge des Lieferanten aufgerundet.",
+        "Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet.",
+        "Teillieferungen gehen: Die Bestellung steht dann auf „Teilweise geliefert“. Kommt der Rest nicht mehr, „Rest nicht mehr erwarten“ tippen. Mehr als bestellt einzubuchen geht auch.",
+        "Der Wareneingang erscheint im Lagerjournal als „Wareneingang EK-…“. Bei mehreren Lagern wählst du das Ziel-Lager.",
+        "Sets werden nicht eingekauft – nur ihre Inhalte.",
+        "Ansehen dürfen die Rollen Lager und Buchhaltung; Wareneingang buchen darf, wer Bestand buchen darf. Lieferanten und Bestellungen anlegen dürfen Inhaber und Verwaltung.",
+      ],
+      href: "/einkauf",
+      keywords:
+        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition",
+    },
+    {
       title: "Bestellungen",
       text: "Bestellungen nach Status abwickeln: Zahlung bestätigen, versenden, Rechnung als PDF, stornieren und erstatten.",
       steps: [

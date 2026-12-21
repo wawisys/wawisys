@@ -1,0 +1,851 @@
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import type { Tx } from "../client.js";
+import { variantLabel, type OptionValues, type ProductOption } from "../catalog-rules.js";
+import {
+  products,
+  purchaseOrderLines,
+  purchaseOrders,
+  stockLevels,
+  supplierItems,
+  suppliers,
+  variants,
+  warehouses,
+  type PurchaseStatus,
+} from "../schema/index.js";
+import { bookStock } from "./stock.js";
+
+/*
+ * Einkauf (Phase K): Lieferanten, Einkaufsdaten je Variante, Bestellungen beim Lieferanten,
+ * Wareneingang und Bestellvorschlag. Alle Funktionen erwarten withTenant. Fehler mit deutscher
+ * Meldung als PurchaseError.
+ */
+
+export class PurchaseError extends Error {}
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderLine = typeof purchaseOrderLines.$inferSelect;
+
+export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
+  draft: "Entwurf",
+  ordered: "Bestellt",
+  partial: "Teilweise geliefert",
+  done: "Erledigt",
+  cancelled: "Storniert",
+};
+
+/** Noch offen: zählt im Bestellvorschlag als „schon bestellt“ */
+const OPEN_STATUSES: PurchaseStatus[] = ["draft", "ordered", "partial"];
+
+/** „EK-1001“ */
+export const purchaseNumber = (number: number) => `EK-${number}`;
+const FIRST_PURCHASE_NUMBER = 1001;
+
+const escapeLike = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+const variantTitle = (title: string, optionValues: OptionValues, options: ProductOption[]) => {
+  const label = variantLabel(optionValues, options);
+  return label ? `${title} (${label})` : title;
+};
+
+// ------------------------------------------------------------------ Lieferanten
+
+export interface SupplierInput {
+  id?: string | undefined;
+  name: string;
+  contactName: string;
+  email: string | null;
+  phone: string;
+  customerNumber: string;
+  leadTimeDays: number | null;
+  notes: string;
+  active: boolean;
+}
+
+export interface SupplierListItem extends Supplier {
+  itemCount: number;
+  openOrders: number;
+}
+
+export async function listSuppliers(
+  tx: Tx,
+  filter: { q?: string | undefined; activeOnly?: boolean } = {},
+): Promise<SupplierListItem[]> {
+  const conditions: SQL[] = [];
+  if (filter.activeOnly) conditions.push(eq(suppliers.active, true));
+  const q = filter.q?.trim();
+  if (q) {
+    const pattern = escapeLike(q);
+    conditions.push(
+      or(
+        ilike(suppliers.name, pattern),
+        ilike(suppliers.email, pattern),
+        ilike(suppliers.customerNumber, pattern),
+      )!,
+    );
+  }
+  const rows = await tx
+    .select({
+      supplier: suppliers,
+      itemCount: sql<number>`(select count(*)::int from ${supplierItems} i where i.supplier_id = ${suppliers.id})`,
+      openOrders: sql<number>`(select count(*)::int from ${purchaseOrders} o
+        where o.supplier_id = ${suppliers.id} and o.status in ('draft', 'ordered', 'partial'))`,
+    })
+    .from(suppliers)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(suppliers.active), asc(sql`lower(${suppliers.name})`));
+  return rows.map((r) => ({ ...r.supplier, itemCount: r.itemCount, openOrders: r.openOrders }));
+}
+
+export async function getSupplier(tx: Tx, id: string): Promise<Supplier | null> {
+  const [row] = await tx.select().from(suppliers).where(eq(suppliers.id, id));
+  return row ?? null;
+}
+
+/** Anlegen oder ändern; gibt die ID zurück. Name je Firma eindeutig (ohne Groß/klein). */
+export async function saveSupplier(
+  tx: Tx,
+  tenantId: string,
+  input: SupplierInput,
+): Promise<string> {
+  const values = {
+    name: input.name.trim(),
+    contactName: input.contactName.trim(),
+    email: input.email?.trim().toLowerCase() || null,
+    phone: input.phone.trim(),
+    customerNumber: input.customerNumber.trim(),
+    leadTimeDays: input.leadTimeDays,
+    notes: input.notes.trim(),
+    active: input.active,
+  };
+  const [taken] = await tx
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(
+      and(
+        sql`lower(${suppliers.name}) = lower(${values.name})`,
+        input.id ? ne(suppliers.id, input.id) : undefined,
+      ),
+    );
+  if (taken) throw new PurchaseError("Einen Lieferanten mit diesem Namen gibt es schon.");
+  if (input.id) {
+    const rows = await tx
+      .update(suppliers)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(suppliers.id, input.id))
+      .returning({ id: suppliers.id });
+    if (rows.length === 0) throw new PurchaseError("Lieferant nicht gefunden.");
+    return input.id;
+  }
+  const [row] = await tx
+    .insert(suppliers)
+    .values({ tenantId, ...values })
+    .returning({ id: suppliers.id });
+  return row!.id;
+}
+
+/** Löschen geht nur ohne Bestellungen – sonst deaktivieren (die Bestellungen bleiben lesbar) */
+export async function deleteSupplier(tx: Tx, id: string): Promise<void> {
+  const [used] = await tx
+    .select({ id: purchaseOrders.id })
+    .from(purchaseOrders)
+    .where(eq(purchaseOrders.supplierId, id))
+    .limit(1);
+  if (used)
+    throw new PurchaseError(
+      "Für diesen Lieferanten gibt es Bestellungen – statt zu löschen bitte deaktivieren.",
+    );
+  await tx.delete(suppliers).where(eq(suppliers.id, id));
+}
+
+// ------------------------------------------------------------------ Einkaufsdaten je Variante
+
+export interface SupplierItemInput {
+  supplierId: string;
+  variantId: string;
+  supplierSku: string;
+  purchasePrice: number | null;
+  minQuantity: number;
+  preferred: boolean;
+}
+
+export interface SupplierItemView {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  supplierActive: boolean;
+  variantId: string;
+  productId: string;
+  title: string;
+  sku: string;
+  supplierSku: string;
+  purchasePrice: number | null;
+  minQuantity: number;
+  preferred: boolean;
+  onHand: number;
+}
+
+function supplierItemQuery(tx: Tx) {
+  return tx
+    .select({
+      id: supplierItems.id,
+      supplierId: supplierItems.supplierId,
+      supplierName: suppliers.name,
+      supplierActive: suppliers.active,
+      variantId: supplierItems.variantId,
+      productId: products.id,
+      productTitle: products.title,
+      options: products.options,
+      optionValues: variants.optionValues,
+      sku: variants.sku,
+      supplierSku: supplierItems.supplierSku,
+      purchasePrice: supplierItems.purchasePrice,
+      minQuantity: supplierItems.minQuantity,
+      preferred: supplierItems.preferred,
+      onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+    })
+    .from(supplierItems)
+    .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
+    .innerJoin(variants, eq(variants.id, supplierItems.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, supplierItems.variantId));
+}
+
+type SupplierItemRow = Awaited<ReturnType<ReturnType<typeof supplierItemQuery>["execute"]>>[number];
+
+const toItemView = ({
+  productTitle,
+  options,
+  optionValues,
+  ...r
+}: SupplierItemRow): SupplierItemView => ({
+  ...r,
+  title: variantTitle(productTitle, optionValues, options),
+  onHand: Number(r.onHand),
+});
+
+/** Artikel eines Lieferanten */
+export async function itemsOfSupplier(tx: Tx, supplierId: string): Promise<SupplierItemView[]> {
+  const rows = await supplierItemQuery(tx)
+    .where(eq(supplierItems.supplierId, supplierId))
+    .orderBy(asc(products.title), asc(variants.position));
+  return rows.map(toItemView);
+}
+
+/** Lieferanten einer Variante, Hauptlieferant zuerst */
+export async function suppliersOfVariant(tx: Tx, variantId: string): Promise<SupplierItemView[]> {
+  const rows = await supplierItemQuery(tx)
+    .where(eq(supplierItems.variantId, variantId))
+    .orderBy(desc(supplierItems.preferred), asc(suppliers.name));
+  return rows.map(toItemView);
+}
+
+/** Einkaufsdaten speichern (je Lieferant und Variante einmal); Hauptlieferant ist höchstens einer */
+export async function saveSupplierItem(
+  tx: Tx,
+  tenantId: string,
+  input: SupplierItemInput,
+): Promise<void> {
+  const [variant] = await tx
+    .select({ isSet: products.isSet, delivery: products.delivery })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(eq(variants.id, input.variantId));
+  if (!variant) throw new PurchaseError("Artikel nicht gefunden.");
+  if (variant.isSet)
+    throw new PurchaseError("Ein Set wird nicht eingekauft – bitte seine Inhalte zuordnen.");
+  if (variant.delivery === "none")
+    throw new PurchaseError("Artikel ohne Versand haben kein Lager und werden nicht eingekauft.");
+  if (!(await getSupplier(tx, input.supplierId)))
+    throw new PurchaseError("Lieferant nicht gefunden.");
+  // Der einzige Lieferant ist automatisch der Hauptlieferant
+  const others = await tx
+    .select({ id: supplierItems.id })
+    .from(supplierItems)
+    .where(
+      and(
+        eq(supplierItems.variantId, input.variantId),
+        ne(supplierItems.supplierId, input.supplierId),
+      ),
+    );
+  const preferred = input.preferred || others.length === 0;
+  if (preferred)
+    await tx
+      .update(supplierItems)
+      .set({ preferred: false })
+      .where(eq(supplierItems.variantId, input.variantId));
+  const values = {
+    supplierSku: input.supplierSku.trim(),
+    purchasePrice: input.purchasePrice,
+    minQuantity: input.minQuantity,
+    preferred,
+    updatedAt: new Date(),
+  };
+  await tx
+    .insert(supplierItems)
+    .values({ tenantId, supplierId: input.supplierId, variantId: input.variantId, ...values })
+    .onConflictDoUpdate({
+      target: [supplierItems.supplierId, supplierItems.variantId],
+      set: values,
+    });
+}
+
+export async function removeSupplierItem(tx: Tx, id: string): Promise<void> {
+  const [removed] = await tx
+    .delete(supplierItems)
+    .where(eq(supplierItems.id, id))
+    .returning({ variantId: supplierItems.variantId, preferred: supplierItems.preferred });
+  // War es der Hauptlieferant und bleibt genau einer übrig, wird der es
+  if (removed?.preferred) {
+    const rest = await tx
+      .select({ id: supplierItems.id })
+      .from(supplierItems)
+      .where(eq(supplierItems.variantId, removed.variantId));
+    if (rest.length === 1)
+      await tx
+        .update(supplierItems)
+        .set({ preferred: true })
+        .where(eq(supplierItems.id, rest[0]!.id));
+  }
+}
+
+export async function setTargetStock(tx: Tx, variantId: string, targetStock: number | null) {
+  await tx.update(variants).set({ targetStock }).where(eq(variants.id, variantId));
+}
+
+/** Varianten zum Zuordnen (keine Sets, nur versendete Artikel) */
+export async function purchasableVariants(tx: Tx, q?: string) {
+  const conditions: SQL[] = [eq(products.isSet, false), eq(products.delivery, "ship")];
+  if (q?.trim()) {
+    const pattern = escapeLike(q.trim());
+    conditions.push(or(ilike(products.title, pattern), ilike(variants.sku, pattern))!);
+  }
+  const rows = await tx
+    .select({
+      variantId: variants.id,
+      sku: variants.sku,
+      title: products.title,
+      options: products.options,
+      optionValues: variants.optionValues,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(...conditions))
+    .orderBy(asc(products.title), asc(variants.position))
+    .limit(500);
+  return rows.map(({ options, optionValues, ...r }) => ({
+    ...r,
+    title: variantTitle(r.title, optionValues, options),
+  }));
+}
+
+// ------------------------------------------------------------------ Bestellungen
+
+export interface PurchaseOrderListItem {
+  id: string;
+  number: number;
+  status: PurchaseStatus;
+  supplierId: string;
+  supplierName: string;
+  expectedAt: string | null;
+  orderedAt: Date | null;
+  createdAt: Date;
+  lineCount: number;
+  /** Summe netto in Cent (Positionen ohne Preis zählen 0) */
+  totalNet: number;
+  openQuantity: number;
+}
+
+export async function listPurchaseOrders(
+  tx: Tx,
+  filter: { status?: PurchaseStatus | "open" | undefined; supplierId?: string | undefined } = {},
+): Promise<PurchaseOrderListItem[]> {
+  const conditions: SQL[] = [];
+  if (filter.status === "open") conditions.push(inArray(purchaseOrders.status, OPEN_STATUSES));
+  else if (filter.status) conditions.push(eq(purchaseOrders.status, filter.status));
+  if (filter.supplierId) conditions.push(eq(purchaseOrders.supplierId, filter.supplierId));
+  const rows = await tx
+    .select({
+      id: purchaseOrders.id,
+      number: purchaseOrders.number,
+      status: purchaseOrders.status,
+      supplierId: purchaseOrders.supplierId,
+      supplierName: suppliers.name,
+      expectedAt: purchaseOrders.expectedAt,
+      orderedAt: purchaseOrders.orderedAt,
+      createdAt: purchaseOrders.createdAt,
+      lineCount: sql<number>`(select count(*)::int from ${purchaseOrderLines} l where l.purchase_order_id = ${purchaseOrders.id})`,
+      totalNet: sql<number>`(select coalesce(sum(l.quantity * coalesce(l.price, 0)), 0)::int from ${purchaseOrderLines} l where l.purchase_order_id = ${purchaseOrders.id})`,
+      openQuantity: sql<number>`(select coalesce(sum(greatest(l.quantity - l.received, 0)), 0)::int from ${purchaseOrderLines} l where l.purchase_order_id = ${purchaseOrders.id})`,
+    })
+    .from(purchaseOrders)
+    .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(purchaseOrders.number))
+    .limit(200);
+  return rows;
+}
+
+export interface PurchaseOrderDetail {
+  order: PurchaseOrder;
+  supplier: Supplier;
+  warehouseName: string | null;
+  lines: (PurchaseOrderLine & { productId: string | null; onHand: number | null })[];
+  totalNet: number;
+}
+
+export async function getPurchaseOrder(tx: Tx, id: string): Promise<PurchaseOrderDetail | null> {
+  const [row] = await tx
+    .select({ order: purchaseOrders, supplier: suppliers, warehouseName: warehouses.name })
+    .from(purchaseOrders)
+    .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+    .leftJoin(warehouses, eq(warehouses.id, purchaseOrders.warehouseId))
+    .where(eq(purchaseOrders.id, id));
+  if (!row) return null;
+  const lines = await tx
+    .select({
+      line: purchaseOrderLines,
+      productId: variants.productId,
+      onHand: stockLevels.onHand,
+    })
+    .from(purchaseOrderLines)
+    .leftJoin(variants, eq(variants.id, purchaseOrderLines.variantId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, purchaseOrderLines.variantId))
+    .where(eq(purchaseOrderLines.purchaseOrderId, id))
+    .orderBy(asc(purchaseOrderLines.position), asc(purchaseOrderLines.createdAt));
+  const mapped = lines.map((l) => ({
+    ...l.line,
+    productId: l.productId,
+    onHand: l.line.variantId ? (l.onHand ?? 0) : null,
+  }));
+  return {
+    order: row.order,
+    supplier: row.supplier,
+    warehouseName: row.warehouseName,
+    lines: mapped,
+    totalNet: mapped.reduce((sum, l) => sum + l.quantity * (l.price ?? 0), 0),
+  };
+}
+
+async function lockedOrder(tx: Tx, id: string): Promise<PurchaseOrder> {
+  const [order] = await tx
+    .select()
+    .from(purchaseOrders)
+    .where(eq(purchaseOrders.id, id))
+    .for("update");
+  if (!order) throw new PurchaseError("Bestellung nicht gefunden.");
+  return order;
+}
+
+/** Snapshot einer Position: SKU, Titel, Lieferanten-Artikelnummer und EK aus den Einkaufsdaten */
+async function lineValues(tx: Tx, supplierId: string, variantId: string) {
+  const [row] = await tx
+    .select({
+      sku: variants.sku,
+      title: products.title,
+      options: products.options,
+      optionValues: variants.optionValues,
+      isSet: products.isSet,
+      delivery: products.delivery,
+      supplierSku: supplierItems.supplierSku,
+      price: supplierItems.purchasePrice,
+      minQuantity: supplierItems.minQuantity,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(
+      supplierItems,
+      and(eq(supplierItems.variantId, variants.id), eq(supplierItems.supplierId, supplierId)),
+    )
+    .where(eq(variants.id, variantId));
+  if (!row) throw new PurchaseError("Artikel nicht gefunden.");
+  if (row.isSet)
+    throw new PurchaseError("Ein Set wird nicht eingekauft – bitte seine Inhalte bestellen.");
+  if (row.delivery === "none")
+    throw new PurchaseError("Artikel ohne Versand werden nicht eingekauft.");
+  return {
+    sku: row.sku,
+    title: variantTitle(row.title, row.optionValues, row.options),
+    supplierSku: row.supplierSku ?? "",
+    price: row.price ?? null,
+    minQuantity: row.minQuantity ?? 1,
+  };
+}
+
+/** Neue Bestellung als Entwurf; Positionen gleicher Variante werden zusammengefasst */
+export async function createPurchaseOrder(
+  tx: Tx,
+  tenantId: string,
+  input: {
+    supplierId: string;
+    lines: { variantId: string; quantity: number }[];
+    userId?: string | null;
+  },
+): Promise<{ id: string; number: number }> {
+  const supplier = await getSupplier(tx, input.supplierId);
+  if (!supplier) throw new PurchaseError("Lieferant nicht gefunden.");
+  if (!supplier.active) throw new PurchaseError("Der Lieferant ist deaktiviert.");
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`purchase_number:${tenantId}`}))`);
+  const [max] = await tx
+    .select({ n: sql<number | null>`max(${purchaseOrders.number})` })
+    .from(purchaseOrders);
+  const number = Math.max((max?.n ?? 0) + 1, FIRST_PURCHASE_NUMBER);
+  const [order] = await tx
+    .insert(purchaseOrders)
+    .values({ tenantId, number, supplierId: supplier.id, createdBy: input.userId ?? null })
+    .returning({ id: purchaseOrders.id });
+  for (const line of input.lines) await addPurchaseLine(tx, tenantId, order!.id, line);
+  return { id: order!.id, number };
+}
+
+function assertQuantity(quantity: number) {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000)
+    throw new PurchaseError("Menge 1 bis 1.000.000.");
+}
+
+/** Position hinzufügen (nur im Entwurf); gibt es die Variante schon, wird die Menge erhöht */
+export async function addPurchaseLine(
+  tx: Tx,
+  tenantId: string,
+  orderId: string,
+  line: { variantId: string; quantity: number },
+): Promise<void> {
+  assertQuantity(line.quantity);
+  const order = await lockedOrder(tx, orderId);
+  if (order.status !== "draft") throw new PurchaseError("Nur Entwürfe lassen sich ändern.");
+  const [existing] = await tx
+    .select({ id: purchaseOrderLines.id, quantity: purchaseOrderLines.quantity })
+    .from(purchaseOrderLines)
+    .where(
+      and(
+        eq(purchaseOrderLines.purchaseOrderId, orderId),
+        eq(purchaseOrderLines.variantId, line.variantId),
+      ),
+    );
+  if (existing) {
+    await tx
+      .update(purchaseOrderLines)
+      .set({ quantity: existing.quantity + line.quantity })
+      .where(eq(purchaseOrderLines.id, existing.id));
+    return;
+  }
+  const values = await lineValues(tx, order.supplierId, line.variantId);
+  const [count] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(purchaseOrderLines)
+    .where(eq(purchaseOrderLines.purchaseOrderId, orderId));
+  if ((count?.n ?? 0) >= 500) throw new PurchaseError("Höchstens 500 Positionen je Bestellung.");
+  await tx.insert(purchaseOrderLines).values({
+    tenantId,
+    purchaseOrderId: orderId,
+    variantId: line.variantId,
+    sku: values.sku,
+    title: values.title,
+    supplierSku: values.supplierSku,
+    quantity: line.quantity,
+    price: values.price,
+    position: count?.n ?? 0,
+  });
+}
+
+/** Menge und EK einer Position ändern (nur im Entwurf) */
+export async function updatePurchaseLine(
+  tx: Tx,
+  lineId: string,
+  values: { quantity: number; price: number | null },
+): Promise<void> {
+  assertQuantity(values.quantity);
+  if (values.price !== null && (!Number.isInteger(values.price) || values.price < 0))
+    throw new PurchaseError("Bitte einen gültigen Preis angeben.");
+  const [line] = await tx
+    .select({ orderId: purchaseOrderLines.purchaseOrderId })
+    .from(purchaseOrderLines)
+    .where(eq(purchaseOrderLines.id, lineId));
+  if (!line) throw new PurchaseError("Position nicht gefunden.");
+  const order = await lockedOrder(tx, line.orderId);
+  if (order.status !== "draft") throw new PurchaseError("Nur Entwürfe lassen sich ändern.");
+  await tx.update(purchaseOrderLines).set(values).where(eq(purchaseOrderLines.id, lineId));
+}
+
+export async function removePurchaseLine(tx: Tx, lineId: string): Promise<void> {
+  const [line] = await tx
+    .select({ orderId: purchaseOrderLines.purchaseOrderId })
+    .from(purchaseOrderLines)
+    .where(eq(purchaseOrderLines.id, lineId));
+  if (!line) return;
+  const order = await lockedOrder(tx, line.orderId);
+  if (order.status !== "draft") throw new PurchaseError("Nur Entwürfe lassen sich ändern.");
+  await tx.delete(purchaseOrderLines).where(eq(purchaseOrderLines.id, lineId));
+}
+
+/** Notiz, erwartetes Lieferdatum und Ziel-Lager (bis zum ersten Wareneingang) */
+export async function setPurchaseOrderDetails(
+  tx: Tx,
+  id: string,
+  values: { note: string; expectedAt: string | null; warehouseId: string | null },
+): Promise<void> {
+  const order = await lockedOrder(tx, id);
+  if (order.status === "done" || order.status === "cancelled")
+    throw new PurchaseError("Die Bestellung ist abgeschlossen.");
+  if (values.warehouseId) {
+    const [warehouse] = await tx
+      .select({ id: warehouses.id })
+      .from(warehouses)
+      .where(eq(warehouses.id, values.warehouseId));
+    if (!warehouse) throw new PurchaseError("Lager nicht gefunden.");
+  }
+  await tx
+    .update(purchaseOrders)
+    .set({ ...values, note: values.note.trim(), updatedAt: new Date() })
+    .where(eq(purchaseOrders.id, id));
+}
+
+/** Entwurf → bestellt; erwartetes Datum aus der Lieferzeit, wenn keins gesetzt ist */
+export async function markPurchaseOrdered(tx: Tx, id: string, now = new Date()): Promise<void> {
+  const order = await lockedOrder(tx, id);
+  if (order.status !== "draft") throw new PurchaseError("Die Bestellung ist schon bestellt.");
+  const [lines] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(purchaseOrderLines)
+    .where(eq(purchaseOrderLines.purchaseOrderId, id));
+  if (!lines?.n) throw new PurchaseError("Die Bestellung hat noch keine Positionen.");
+  const supplier = await getSupplier(tx, order.supplierId);
+  const expectedAt =
+    order.expectedAt ??
+    (supplier?.leadTimeDays != null
+      ? new Date(now.getTime() + supplier.leadTimeDays * 86_400_000).toLocaleDateString("sv-SE", {
+          timeZone: "Europe/Berlin",
+        })
+      : null);
+  await tx
+    .update(purchaseOrders)
+    .set({ status: "ordered", orderedAt: now, expectedAt, updatedAt: now })
+    .where(eq(purchaseOrders.id, id));
+}
+
+/** Entwurf löschen */
+export async function deletePurchaseOrder(tx: Tx, id: string): Promise<void> {
+  const order = await lockedOrder(tx, id);
+  if (order.status !== "draft")
+    throw new PurchaseError("Nur Entwürfe lassen sich löschen – sonst stornieren.");
+  await tx.delete(purchaseOrders).where(eq(purchaseOrders.id, id));
+}
+
+/** Bestellt, aber nichts geliefert → storniert; teilweise geliefert → erledigt (Rest kommt nicht) */
+export async function closePurchaseOrder(
+  tx: Tx,
+  id: string,
+  now = new Date(),
+): Promise<PurchaseStatus> {
+  const order = await lockedOrder(tx, id);
+  if (order.status !== "ordered" && order.status !== "partial")
+    throw new PurchaseError("Nur offene Bestellungen lassen sich abschließen.");
+  const status: PurchaseStatus = order.status === "ordered" ? "cancelled" : "done";
+  await tx
+    .update(purchaseOrders)
+    .set({ status, closedAt: now, updatedAt: now })
+    .where(eq(purchaseOrders.id, id));
+  return status;
+}
+
+/**
+ * Wareneingang: Mengen je Position einbuchen (Grund „Wareneingang“, im Ziel-Lager der Bestellung
+ * bzw. dem gewählten). Mehr als bestellt geht (Überlieferung). Sind alle Positionen voll da, ist die
+ * Bestellung erledigt, sonst teilweise geliefert. Gibt den neuen Status zurück.
+ */
+export async function receivePurchaseOrder(
+  tx: Tx,
+  tenantId: string,
+  id: string,
+  input: {
+    lines: { lineId: string; quantity: number }[];
+    warehouseId?: string | null;
+    userId?: string | null;
+  },
+  now = new Date(),
+): Promise<PurchaseStatus> {
+  const order = await lockedOrder(tx, id);
+  if (order.status !== "ordered" && order.status !== "partial")
+    throw new PurchaseError(
+      order.status === "draft"
+        ? "Erst als bestellt markieren, dann den Wareneingang buchen."
+        : "Die Bestellung ist abgeschlossen.",
+    );
+  const lines = await tx
+    .select()
+    .from(purchaseOrderLines)
+    .where(eq(purchaseOrderLines.purchaseOrderId, id));
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const booked = input.lines.filter((l) => l.quantity !== 0);
+  if (booked.length === 0) throw new PurchaseError("Bitte mindestens eine Menge eintragen.");
+  const warehouseId = input.warehouseId ?? order.warehouseId ?? null;
+  for (const entry of booked) {
+    const line = byId.get(entry.lineId);
+    if (!line) throw new PurchaseError("Position gehört nicht zu dieser Bestellung.");
+    if (!Number.isInteger(entry.quantity) || entry.quantity < 0 || entry.quantity > 1_000_000)
+      throw new PurchaseError("Bitte nur ganze Mengen ab 0.");
+    if (!line.variantId)
+      throw new PurchaseError(`${line.sku}: Den Artikel gibt es nicht mehr – nicht einbuchbar.`);
+    await bookStock(tx, tenantId, {
+      variantId: line.variantId,
+      quantity: entry.quantity,
+      reason: "receipt",
+      warehouseId,
+      note: `Wareneingang ${purchaseNumber(order.number)}`,
+      userId: input.userId ?? null,
+    });
+    await tx
+      .update(purchaseOrderLines)
+      .set({ received: line.received + entry.quantity })
+      .where(eq(purchaseOrderLines.id, line.id));
+    line.received += entry.quantity;
+  }
+  const complete = lines.every((l) => l.received >= l.quantity);
+  const status: PurchaseStatus = complete ? "done" : "partial";
+  await tx
+    .update(purchaseOrders)
+    .set({
+      status,
+      warehouseId,
+      closedAt: complete ? now : null,
+      updatedAt: now,
+    })
+    .where(eq(purchaseOrders.id, id));
+  return status;
+}
+
+// ------------------------------------------------------------------ Bestellvorschlag
+
+/** Offene Menge je Variante aus Entwürfen und offenen Bestellungen */
+export async function onOrderByVariant(
+  tx: Tx,
+  variantIds?: string[],
+): Promise<Map<string, number>> {
+  if (variantIds && variantIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      variantId: purchaseOrderLines.variantId,
+      open: sql<number>`sum(greatest(${purchaseOrderLines.quantity} - ${purchaseOrderLines.received}, 0))::int`,
+    })
+    .from(purchaseOrderLines)
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderLines.purchaseOrderId))
+    .where(
+      and(
+        inArray(purchaseOrders.status, OPEN_STATUSES),
+        variantIds ? inArray(purchaseOrderLines.variantId, variantIds) : undefined,
+      ),
+    )
+    .groupBy(purchaseOrderLines.variantId);
+  return new Map(
+    rows.flatMap((r) => (r.variantId ? [[r.variantId, Number(r.open)] as const] : [])),
+  );
+}
+
+/**
+ * Wie viel nachbestellen: bis zum Zielbestand (sonst 2 × Mindestbestand, mindestens Mindestbestand
+ * + 1), abzüglich Bestand und schon Bestelltem, mindestens die Mindestbestellmenge. 0 = nichts.
+ */
+export function reorderQuantity(input: {
+  onHand: number;
+  onOrder: number;
+  minStock: number;
+  targetStock: number | null;
+  minQuantity: number;
+}): number {
+  const available = Math.max(0, input.onHand) + input.onOrder;
+  if (available > input.minStock) return 0;
+  const target = input.targetStock ?? Math.max(input.minStock * 2, input.minStock + 1);
+  const needed = Math.max(target - available, 1);
+  return Math.max(needed, input.minQuantity);
+}
+
+export interface ReorderSuggestion {
+  variantId: string;
+  productId: string;
+  title: string;
+  sku: string;
+  onHand: number;
+  onOrder: number;
+  minStock: number;
+  targetStock: number | null;
+  quantity: number;
+  supplier: { id: string; name: string } | null;
+  supplierSku: string;
+  purchasePrice: number | null;
+}
+
+/**
+ * Varianten am oder unter dem Mindestbestand (inkl. schon Bestelltem), mit Vorschlagsmenge und
+ * Hauptlieferant (oder dem einzigen). Sets und Artikel ohne Versand zählen nicht.
+ */
+export async function reorderSuggestions(tx: Tx): Promise<ReorderSuggestion[]> {
+  const rows = await tx
+    .select({
+      variantId: variants.id,
+      productId: products.id,
+      productTitle: products.title,
+      options: products.options,
+      optionValues: variants.optionValues,
+      sku: variants.sku,
+      minStock: variants.minStock,
+      targetStock: variants.targetStock,
+      onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(
+      and(
+        sql`${variants.minStock} is not null`,
+        eq(products.isSet, false),
+        eq(products.delivery, "ship"),
+      ),
+    )
+    .orderBy(asc(products.title), asc(variants.position));
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.variantId);
+  const onOrder = await onOrderByVariant(tx, ids);
+  const items = await tx
+    .select({
+      variantId: supplierItems.variantId,
+      supplierId: suppliers.id,
+      supplierName: suppliers.name,
+      supplierSku: supplierItems.supplierSku,
+      purchasePrice: supplierItems.purchasePrice,
+      minQuantity: supplierItems.minQuantity,
+      preferred: supplierItems.preferred,
+    })
+    .from(supplierItems)
+    .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
+    .where(and(inArray(supplierItems.variantId, ids), eq(suppliers.active, true)))
+    .orderBy(desc(supplierItems.preferred), asc(suppliers.name));
+  const itemOf = new Map<string, (typeof items)[number]>();
+  for (const item of items) if (!itemOf.has(item.variantId)) itemOf.set(item.variantId, item);
+  const result: ReorderSuggestion[] = [];
+  for (const r of rows) {
+    const item = itemOf.get(r.variantId);
+    const quantity = reorderQuantity({
+      onHand: Number(r.onHand),
+      onOrder: onOrder.get(r.variantId) ?? 0,
+      minStock: r.minStock!,
+      targetStock: r.targetStock,
+      minQuantity: item?.minQuantity ?? 1,
+    });
+    if (quantity === 0) continue;
+    result.push({
+      variantId: r.variantId,
+      productId: r.productId,
+      title: variantTitle(r.productTitle, r.optionValues, r.options),
+      sku: r.sku,
+      onHand: Number(r.onHand),
+      onOrder: onOrder.get(r.variantId) ?? 0,
+      minStock: r.minStock!,
+      targetStock: r.targetStock,
+      quantity,
+      supplier: item ? { id: item.supplierId, name: item.supplierName } : null,
+      supplierSku: item?.supplierSku ?? "",
+      purchasePrice: item?.purchasePrice ?? null,
+    });
+  }
+  return result;
+}

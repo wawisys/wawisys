@@ -890,9 +890,39 @@ Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
   einbuchen – erst, wenn ein Händler vorproduziert
 - Sets mit Varianten (z. B. Set in Größe S/M/L)
 
+## Phase K – Einkauf (21.12.)
+
+Ware beim Lieferanten nachbestellen und den Wareneingang gegen die Bestellung buchen. Bestellt
+wird aus dem eigenen Postfach (mailto mit fertigem Text) – wawisys schickt nichts selbst an
+Lieferanten.
+
+### Sprint K1 – Lieferanten, Bestellvorschlag, Bestellung, Wareneingang
+
+- ☑ Tabellen `suppliers`, `supplier_items` (Artikelnummer und EK netto je Lieferant, Mindestmenge,
+  ein Hauptlieferant je Variante), `purchase_orders` (EK-1001 …, Entwurf → bestellt → teilweise
+  geliefert → erledigt bzw. storniert), `purchase_order_lines`, alle mit RLS;
+  `variants.target_stock` („Auffüllen bis“)
+- ☑ Bestellvorschlag: am oder unter dem Mindestbestand, Menge bis zum Zielbestand (sonst doppelter
+  Mindestbestand) abzüglich schon bestellter Ware, mindestens die Mindestmenge; je
+  Hauptlieferant ein Entwurf mit einem Klick; Sets und nicht versendete Artikel nie
+- ☑ Bestellung: Positionen mit Artikelnummer und EK als Schnappschuss, im Entwurf änderbar;
+  „Per E-Mail bestellen“, erwartetes Datum aus der Lieferzeit; stornieren bzw. Rest abschreiben
+- ☑ Wareneingang je Position (Teil- und Überlieferung) bucht „Wareneingang EK-…“ ins gewählte Lager
+- ☑ Rechte `purchasing:read` (Lager, Buchhaltung) und `purchasing:write` (Inhaber, Verwaltung);
+  Wareneingang mit „Bestand buchen“. Menü „Einkauf“, auf dem Handy Reiter unter Artikel;
+  Lagerseite des Artikels mit Karte „Einkauf“
+- ☑ Tests: DB (Vorschlagsmenge, Ablauf bis Wareneingang, Regeln, RLS), Browsertest
+  `e2e/einkauf.spec.ts`
+
+### Später
+
+- Bestellung als PDF und Versand direkt aus wawisys; Lieferanten-Import beim Umzug
+- Einkaufspreis in Auswertungen (Marge) und im DATEV-Export (Wareneingangsbuchungen)
+- Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand
+
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
 1. ~~Sets und Stücklisten~~ – Phase J
-2. Einkauf: Lieferanten, Bestellvorschlag ab Mindestbestand, Wareneingang gegen Bestellung
+2. ~~Einkauf~~ – Phase K
 3. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

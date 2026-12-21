@@ -15,6 +15,7 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Truck,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import { cn } from "@wawisys/ui";
 
 /**
  * `mobile: false` = nicht in der Leiste unten (dort sind fünf Plätze); „Abos“ erreicht man auf dem
- * Handy als Reiter unter „Bestellungen“ (Sprint S5), „Lager“ unter „Artikel“, „Bewertungen“ und
+ * Handy als Reiter unter „Bestellungen“ (Sprint S5), „Lager“ und „Einkauf“ unter „Artikel“, „Bewertungen“ und
  * „Rabattcodes“ unter „Kunden“ (Len, 02.11.), Content, Menü und Hilfe über „Einstellungen“
  * (Phase N).
  */
@@ -30,6 +31,7 @@ const ITEMS = [
   { href: "/", label: "Dashboard", icon: House, mobile: true },
   { href: "/artikel", label: "Artikel", icon: Package, mobile: true },
   { href: "/lager", label: "Lager", icon: Warehouse, mobile: false },
+  { href: "/einkauf", label: "Einkauf", icon: Truck, mobile: false },
   { href: "/bestellungen", label: "Bestellungen", icon: ShoppingBag, mobile: true },
   { href: "/abos", label: "Abos", icon: Repeat, mobile: false },
   { href: "/kunden", label: "Kunden", icon: Users, mobile: true },
@@ -57,6 +59,7 @@ function visible(hidden: readonly NavKey[]) {
 const MOBILE_PARENT: Record<string, string> = {
   "/abos": "/bestellungen",
   "/lager": "/artikel",
+  "/einkauf": "/artikel",
   "/bewertungen": "/kunden",
 };
 

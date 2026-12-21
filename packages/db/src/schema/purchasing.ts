@@ -1,0 +1,181 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth.js";
+import { variants, warehouses } from "./catalog.js";
+import { createdAt, updatedAt } from "./columns.js";
+import { tenantId } from "./tenant.js";
+
+/*
+ * Einkauf (Phase K): Lieferanten, Einkaufsdaten je Variante, Bestellungen beim Lieferanten mit
+ * Wareneingang. Alles mit tenant_id und RLS (Migration 0102); zusammengesetzte Fremdschlüssel
+ * halten Lieferant, Variante und Bestellung in derselben Firma.
+ */
+
+export const PURCHASE_STATUSES = ["draft", "ordered", "partial", "done", "cancelled"] as const;
+export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    name: text().notNull(),
+    contactName: text().notNull().default(""),
+    email: text(),
+    phone: text().notNull().default(""),
+    /** Unsere Kundennummer beim Lieferanten – steht in der Bestellung */
+    customerNumber: text().notNull().default(""),
+    /** Lieferzeit in Tagen (für das erwartete Lieferdatum) */
+    leadTimeDays: integer(),
+    notes: text().notNull().default(""),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("suppliers_id_tenant").on(t.id, t.tenantId),
+    uniqueIndex("suppliers_name").on(t.tenantId, sql`lower(${t.name})`),
+    check(
+      "suppliers_values",
+      sql`length(${t.name}) between 1 and 200 and (${t.leadTimeDays} is null or ${t.leadTimeDays} between 0 and 365)
+        and (${t.email} is null or ${t.email} = lower(${t.email}))`,
+    ),
+  ],
+);
+
+/** Was ein Lieferant von einer Variante liefert: seine Artikelnummer, EK netto, Mindestmenge */
+export const supplierItems = pgTable(
+  "supplier_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    supplierId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    supplierSku: text().notNull().default(""),
+    /** Einkaufspreis netto in Cent je Stück; null = unbekannt */
+    purchasePrice: integer(),
+    /** Mindestbestellmenge bzw. Packungsgröße */
+    minQuantity: integer().notNull().default(1),
+    /** Hauptlieferant der Variante – der Bestellvorschlag nimmt ihn */
+    preferred: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.supplierId, t.tenantId],
+      foreignColumns: [suppliers.id, suppliers.tenantId],
+      name: "supplier_items_supplier_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "supplier_items_variant_same_tenant",
+    }).onDelete("cascade"),
+    uniqueIndex().on(t.supplierId, t.variantId),
+    uniqueIndex("supplier_items_one_preferred")
+      .on(t.variantId)
+      .where(sql`${t.preferred}`),
+    index().on(t.variantId),
+    index().on(t.tenantId),
+    check(
+      "supplier_items_values",
+      sql`(${t.purchasePrice} is null or ${t.purchasePrice} >= 0) and ${t.minQuantity} between 1 and 100000`,
+    ),
+  ],
+);
+
+/** Bestellung beim Lieferanten; Nummer je Firma fortlaufend (angezeigt als „EK-1001“) */
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: integer().notNull(),
+    supplierId: uuid().notNull(),
+    status: text().$type<PurchaseStatus>().notNull().default("draft"),
+    /** Ziel-Lager für den Wareneingang; null = Standard-Lager */
+    warehouseId: uuid(),
+    note: text().notNull().default(""),
+    expectedAt: date({ mode: "string" }),
+    orderedAt: timestamp({ withTimezone: true }),
+    closedAt: timestamp({ withTimezone: true }),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("purchase_orders_id_tenant").on(t.id, t.tenantId),
+    uniqueIndex().on(t.tenantId, t.number),
+    // Ein Lieferant mit Bestellungen lässt sich nicht löschen (nur deaktivieren)
+    foreignKey({
+      columns: [t.supplierId, t.tenantId],
+      foreignColumns: [suppliers.id, suppliers.tenantId],
+      name: "purchase_orders_supplier_same_tenant",
+    }),
+    foreignKey({
+      columns: [t.warehouseId],
+      foreignColumns: [warehouses.id],
+      name: "purchase_orders_warehouse",
+    }).onDelete("set null"),
+    index().on(t.tenantId, t.status),
+    index().on(t.supplierId),
+    check(
+      "purchase_orders_status",
+      sql`${t.status} in ('draft', 'ordered', 'partial', 'done', 'cancelled') and ${t.number} > 0`,
+    ),
+  ],
+);
+
+export const purchaseOrderLines = pgTable(
+  "purchase_order_lines",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    purchaseOrderId: uuid().notNull(),
+    /** null, wenn die Variante später gelöscht wurde – SKU und Titel bleiben */
+    variantId: uuid(),
+    sku: text().notNull(),
+    title: text().notNull(),
+    supplierSku: text().notNull().default(""),
+    quantity: integer().notNull(),
+    received: integer().notNull().default(0),
+    /** EK netto je Stück in Cent; null = unbekannt */
+    price: integer(),
+    position: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.purchaseOrderId, t.tenantId],
+      foreignColumns: [purchaseOrders.id, purchaseOrders.tenantId],
+      name: "purchase_order_lines_order_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.variantId],
+      foreignColumns: [variants.id],
+      name: "purchase_order_lines_variant",
+    }).onDelete("set null"),
+    index().on(t.purchaseOrderId),
+    index().on(t.variantId),
+    index().on(t.tenantId),
+    check(
+      "purchase_order_lines_values",
+      sql`${t.quantity} between 1 and 1000000 and ${t.received} between 0 and 10000000
+        and (${t.price} is null or ${t.price} >= 0)`,
+    ),
+  ],
+);

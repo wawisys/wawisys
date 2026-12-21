@@ -56,6 +56,16 @@ export const E2E_SET = {
   stock: 0,
 } as const satisfies E2eProduct;
 
+/** Einkauf (Phase K, einkauf.spec.ts): 2 Stück da, im Test Mindestbestand 5 → Vorschlag 8 */
+export const E2E_PURCHASE = {
+  slug: "e2e-einkauf-kaffee",
+  title: "E2E Einkaufskaffee",
+  sku: "E2E-EK-KAFFEE",
+  price: 900,
+  stock: 2,
+} as const satisfies E2eProduct;
+export const E2E_SUPPLIER = "E2E Rösterei";
+
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {
   email: "e2e-betreiber@wawisys.test",
