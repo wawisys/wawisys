@@ -276,6 +276,7 @@ const WAWI: HelpSection = {
         "Bei Vorkasse „Zahlung eingegangen“ tippen, sobald das Geld da ist.",
         "Unter „Abwickeln“ den „Versanddienst“ wählen, optional die „Sendungsnummer“ eintragen und „Als versendet markieren“ tippen – der Kunde bekommt eine Mail.",
         "Die Rechnung entsteht beim Versand und steht dann als PDF in der Bestellung; fehlt sie, „Rechnung erstellen“ tippen.",
+        "Die Rechnungs-PDF ist eine E-Rechnung (ZUGFeRD, Profil EN 16931) – Buchhaltungsprogramme lesen sie automatisch. Für Behörden „XRechnung (XML)“ laden; dafür brauchen Telefon und E-Mail im Firmenprofil.",
         "Vor dem Versand storniert „Bestellung stornieren“: Der Bestand wird zurückgebucht, bei Mollie erstattet Mollie den Betrag, sonst überweist du ihn selbst zurück.",
       ],
       tips: [

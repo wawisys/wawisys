@@ -1,11 +1,14 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { SHIPPING_COUNTRIES, type InvoiceData, type InvoiceParty } from "@wawisys/db";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { buildCiiXml, SHIPPING_COUNTRIES, type InvoiceData, type InvoiceParty } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
+import { embedPdfaFonts, finishPdfa } from "./pdfa";
 
 /*
  * Rechnung als PDF (A4, DIN 5008 vereinfacht) aus den eingefrorenen Rechnungsdaten. Gleiche Daten
- * ergeben dieselbe Rechnung – fehlt die Datei, kann sie neu erzeugt werden. Standardschrift
- * Helvetica (WinAnsi): Umlaute, ß und € gehen, alles andere wird ersetzt.
+ * ergeben dieselbe Rechnung – fehlt die Datei, kann sie neu erzeugt werden. Seit Phase H1 als
+ * E-Rechnung: PDF/A-3b mit eingebetteter `factur-x.xml` (ZUGFeRD 2.3, Profil EN 16931) und
+ * eingebetteter Schrift Liberation Sans (Laufweiten wie Helvetica). Text bleibt auf WinAnsi
+ * beschränkt: Umlaute, ß und € gehen, alles andere wird ersetzt.
  */
 
 const A4 = { width: 595.28, height: 841.89 };
@@ -77,14 +80,9 @@ export interface InvoiceForPdf {
 
 export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Array> {
   const { data } = invoice;
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Rechnung ${invoice.displayNumber}`);
-  doc.setAuthor(pdfSafe(data.seller.name));
-  doc.setCreator("wawisys");
-  doc.setCreationDate(invoice.issuedAt);
-  doc.setModificationDate(invoice.issuedAt);
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // updateMetadata: false – sonst überschreibt pdf-lib Producer und Datum (PDF/A: Info = XMP)
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const { regular, bold } = await embedPdfaFonts(doc);
 
   let page: PDFPage = doc.addPage([A4.width, A4.height]);
   const text = (
@@ -329,5 +327,17 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   }
 
   footer();
+  await finishPdfa(
+    doc,
+    {
+      title: `Rechnung ${invoice.displayNumber}`,
+      author: pdfSafe(data.seller.name),
+      creator: "wawisys",
+      producer: "wawisys",
+      date: invoice.issuedAt,
+      facturX: { fileName: "factur-x.xml", conformance: "EN 16931" },
+    },
+    { xml: buildCiiXml(invoice, "en16931") },
+  );
   return doc.save({ useObjectStreams: false });
 }

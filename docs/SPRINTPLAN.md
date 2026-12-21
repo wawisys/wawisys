@@ -777,4 +777,54 @@ Schritt 1 (01.11., ENTSCHEIDUNGEN.md Punkt 80): ein Code je Bestellung, zusätzl
 
 ### Danach
 
-DATEV-Export, E-Rechnung (ZUGFeRD/XRechnung), Marktplätze. (Section-Editor → Phase W.)
+DATEV-Export und E-Rechnung → Phase H. Marktplätze. (Section-Editor → Phase W.)
+
+## Phase H – Buchhaltung: E-Rechnung und DATEV (Len, 21.12.)
+
+Abgleich mit weclapp/plentyONE (Protokoll 21.12.): Der MVP steht, für die Buchhaltung fehlen
+E-Rechnung und DATEV-Export. Die E-Rechnung wird im B2B schrittweise Pflicht (Empfang seit 2025,
+Versand ab 2027/2028), den DATEV-Export fragt jeder Steuerberater zuerst. Grundlage sind die
+eingefrorenen Rechnungsdaten (`InvoiceData`, schon nach EN 16931 aufgebaut) – PDF, XML und
+Buchungen zeigen dieselben Beträge.
+
+### Sprint H1 – E-Rechnung (ZUGFeRD und XRechnung)
+
+- ☑ XML nach EN 16931 im Format CII aus `InvoiceData`: Verkäufer, Käufer, Lieferadresse,
+  Positionen netto, Versand als Zuschlag und Rabattcode als Abschlag je Steuersatz,
+  Steueraufschlüsselung genau wie auf der PDF (BR-CO-17 erlaubt ±1 € je Satz; Rundungsrest in
+  der größten Position), bezahlt/offen, Zahlungsart (Überweisung mit IBAN, Online-Zahlung),
+  Kleinunternehmer als Steuerkategorie E mit Hinweis auf § 19 UStG
+- ☑ ZUGFeRD 2.3 / Factur-X, Profil EN 16931: neue Rechnungen als PDF/A-3 mit eingebetteter
+  `factur-x.xml` (eingebettete Schrift, sRGB-Ausgabeprofil, XMP-Metadaten). Gespeicherte PDFs
+  bleiben, wie sie verschickt wurden
+- ☑ XRechnung 3.0 (CII) als eigene XML-Datei zum Herunterladen in der Bestellung, auch für ältere
+  Rechnungen; Hinweis, wenn im Firmenprofil Telefon oder E-Mail fehlen (Pflicht in XRechnung)
+- ☑ Prüfung mit dem offiziellen KoSIT-Validator (XRechnung 3.0) und Mustang (ZUGFeRD, PDF/A)
+  lokal im Container; Unit-Tests für Beträge, Steuerkategorien und Sonderfälle. KoSIT 1.6.3 mit
+  Konfiguration 2026-08-31: sechs Beispiele (mehrere Sätze mit Rabatt und Versand, Vorkasse,
+  Kleinunternehmer; je XRechnung und EN 16931) gültig ohne Warnung (21.12.). Statt Mustang
+  veraPDF 1.31 (Referenz für PDF/A): Rechnungs-PDF konform zu PDF/A-3b, 146 Regeln, 0 Fehler
+  **Done:** Rechnung einer Testbestellung mit Rabatt, Versand und zwei Steuersätzen besteht
+  KoSIT und Mustang; die PDF sieht aus wie bisher.
+
+### Sprint H2 – DATEV-Export
+
+- ☐ Einstellungen → Buchhaltung (Recht `settings:write`): Berater- und Mandantennummer,
+  Kontenrahmen SKR03/SKR04, Sachkontenlänge, Beginn des Wirtschaftsjahres, Debitor
+  (Sammeldebitor oder Kundennummer ab 10001), Erlöskonten je Steuersatz mit Vorschlag
+  (SKR03 8400/8300, Kleinunternehmer 8195; SKR04 4400/4300/4185) – eigene Tabelle mit RLS
+- ☐ Export „DATEV-Buchungsstapel“ (EXTF, Version 700, Kategorie 21) für einen Zeitraum: je
+  Rechnung und Steuersatz eine Buchung Debitor an Erlöskonto, Belegfeld 1 = Rechnungsnummer,
+  Belegdatum, Buchungstext; Windows-1252, Recht `reports:read`
+- ☐ Dazu alle Rechnungs-PDFs des Zeitraums als ZIP für den Steuerberater
+- ☐ Unit-Tests für Kopfzeile, Spalten, Beträge, Zeichensatz; DB-Test für RLS der Einstellungen
+  **Done:** Export eines Monats mit Rechnungen zu 19 % und 7 % lässt sich in DATEV
+  Rechnungswesen (bzw. beim Steuerberater) ohne Fehler einlesen.
+
+### Danach (Reihenfolge laut Abgleich vom 21.12.)
+
+1. Aufträge und Rechnungen aus weclapp und plentyONE als Archiv übernehmen (Konzept, Importer)
+2. Sets und Stücklisten – beim Umzug nicht mehr überspringen
+3. Einkauf: Lieferanten, Bestellvorschlag ab Mindestbestand, Wareneingang gegen Bestellung
+4. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
+5. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

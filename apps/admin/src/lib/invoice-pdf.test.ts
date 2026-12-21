@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { InvoiceData } from "@wawisys/db";
 import { pdfSafe, renderInvoicePdf } from "./invoice-pdf";
@@ -79,5 +79,45 @@ describe("Rechnungs-PDF", () => {
       data: { ...data, smallBusiness: true, lines: data.lines },
     });
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  });
+
+  it("ist eine E-Rechnung: PDF/A-3 mit factur-x.xml (EN 16931)", async () => {
+    const lines = [
+      {
+        sku: "P-1",
+        title: "Pullover",
+        label: "M",
+        quantity: 1,
+        unitPrice: 10900,
+        lineTotal: 10900,
+        taxRate: 19,
+      },
+    ];
+    const pdf = await renderInvoicePdf({
+      displayNumber: "RE-00002",
+      issuedAt: new Date("2026-10-26T10:00:00Z"),
+      test: false,
+      data: { ...data, lines },
+    });
+    const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+    expect(doc.getProducer()).toBe("wawisys");
+    const catalog = doc.catalog;
+    expect(catalog.lookup(PDFName.of("AF"), PDFArray).size()).toBe(1);
+    expect(catalog.lookup(PDFName.of("OutputIntents"), PDFArray).size()).toBe(1);
+    const xmp = new TextDecoder().decode(
+      (catalog.lookup(PDFName.of("Metadata")) as PDFRawStream).contents,
+    );
+    expect(xmp).toContain("<pdfaid:part>3</pdfaid:part>");
+    expect(xmp).toContain("<fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>");
+
+    const spec = catalog.lookup(PDFName.of("AF"), PDFArray).lookup(0, PDFDict);
+    expect(spec.get(PDFName.of("AFRelationship"))?.toString()).toBe("/Alternative");
+    const file = spec.lookup(PDFName.of("EF"), PDFDict).lookup(PDFName.of("F")) as PDFRawStream;
+    const xml = new TextDecoder().decode(decodePDFRawStream(file).decode());
+    expect(xml).toContain("<ram:ID>RE-00002</ram:ID>");
+    expect(xml).toContain("urn:cen.eu:en16931:2017</ram:ID>");
+
+    // Keine Standardschrift mehr: alle Schriften eingebettet
+    expect(Buffer.from(pdf).toString("latin1")).not.toContain("/BaseFont /Helvetica");
   });
 });
