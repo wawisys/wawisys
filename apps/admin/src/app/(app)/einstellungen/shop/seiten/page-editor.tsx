@@ -216,7 +216,7 @@ export function PageEditor({
             </Button>
           ))}
         </div>
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+        <div data-wide className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)_20rem]">
           <div
             className={`${view === "aufbau" ? "" : "hidden"} lg:block ${selected ? "max-lg:hidden" : ""}`}
           >
