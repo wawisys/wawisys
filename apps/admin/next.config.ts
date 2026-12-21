@@ -34,25 +34,6 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
-      // Seiten-Editor (Phase W): bettet den Shop als iframe ein. Die Adressen der Shops stehen
-      // beim Bauen nicht fest (selbst gehostete Images), darum hier jede https-Adresse; Daten
-      // nach außen sperrt weiter connect-src
-      ...(production
-        ? [
-            {
-              source: "/einstellungen/shop/seiten",
-              headers: [
-                {
-                  key: "Content-Security-Policy",
-                  value: CSP.replace(
-                    "default-src 'self'",
-                    "default-src 'self'; frame-src 'self' https:",
-                  ),
-                },
-              ],
-            },
-          ]
-        : []),
       {
         // Vorschau des Cookie-Banners (K2): nur im Admin selbst einbettbar – spätere Einträge
         // überschreiben gleichnamige Kopfzeilen

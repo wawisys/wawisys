@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   FileText,
   House,
+  LayoutTemplate,
   LifeBuoy,
   Mail,
   Menu,
@@ -35,6 +36,7 @@ const ITEMS = [
   { href: "/bewertungen", label: "Bewertungen", icon: Star, mobile: false },
   { href: "/kunden/rabattcodes", label: "Rabattcodes", icon: Percent, mobile: false },
   { href: "/kunden/newsletter", label: "Newsletter", icon: Mail, mobile: false },
+  { href: "/einstellungen/shop/seiten", label: "Shop-Editor", icon: LayoutTemplate, mobile: false },
   { href: "/inhalte", label: "Content", icon: FileText, mobile: false },
   { href: "/menue", label: "Menü", icon: Menu, mobile: false },
   { href: "/hilfe", label: "Hilfe", icon: LifeBuoy, mobile: false },
@@ -42,6 +44,8 @@ const ITEMS = [
 ] as const;
 
 export type NavKey = (typeof ITEMS)[number]["href"];
+
+const EDITOR = "/einstellungen/shop/seiten";
 
 const COLS = ["", "", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"] as const;
 
@@ -63,6 +67,8 @@ const MOBILE_PARENT: Record<string, string> = {
  */
 function activeHref(pathname: string, hrefs: readonly string[], mobile = false): string | null {
   if (pathname === "/") return hrefs.includes("/") ? "/" : null;
+  // Der Shop-Editor hat links einen eigenen Eintrag; auf dem Handy liegt er unter „Einstellungen“
+  if (pathname.startsWith(EDITOR) && hrefs.includes(EDITOR)) return EDITOR;
   if (pathname.startsWith("/einstellungen")) return "/mehr";
   let path = pathname;
   if (mobile) {
