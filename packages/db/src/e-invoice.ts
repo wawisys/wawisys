@@ -264,7 +264,10 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
       : "";
   const sellerParty = el(
     "ram:SellerTradeParty",
-    text("ram:Name", seller.name) +
+    // BR-CO-26: ohne USt-IdNr. braucht es eine Verkäufer-Kennung (BT-29) – die Steuernummer
+    // allein (BT-32) zählt nicht, also steht sie dann auch hier
+    (!seller.vatId?.trim() && seller.taxNumber?.trim() ? text("ram:ID", seller.taxNumber) : "") +
+      text("ram:Name", seller.name) +
       sellerContact +
       address(seller) +
       (seller.email?.trim()

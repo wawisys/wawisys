@@ -184,6 +184,8 @@ describe("buildCiiXml", () => {
     expect(xml).toContain("§ 19 UStG");
     expect(value(xml, "ram:TaxTotalAmount")).toEqual(["0.00"]);
     expect(xml).toContain('<ram:ID schemeID="FC">22/815/08154</ram:ID>');
+    // BR-CO-26: ohne USt-IdNr. Steuernummer auch als Verkäufer-Kennung (BT-29)
+    expect(xml).toContain("<ram:SellerTradeParty><ram:ID>22/815/08154</ram:ID>");
   });
 
   it("XRechnung braucht Telefon und E-Mail des Verkäufers", () => {
