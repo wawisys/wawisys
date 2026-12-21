@@ -40,6 +40,7 @@ export const ROUTES = [
   "/einstellungen/abos/neu",
   "/einstellungen/api-schluessel",
   "/einstellungen/bewertungen",
+  "/einstellungen/buchhaltung",
   "/einstellungen/chatgpt-ads",
   "/einstellungen/cookie-banner",
   "/einstellungen/domains",

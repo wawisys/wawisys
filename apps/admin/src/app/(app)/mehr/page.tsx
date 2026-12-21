@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Blocks,
   Building2,
+  Calculator,
   FileText,
   ChevronRight,
   CreditCard,
@@ -81,6 +82,12 @@ const SETTINGS = [
     permission: "shop:design",
   },
 
+  {
+    href: "/einstellungen/buchhaltung",
+    label: "Buchhaltung (DATEV)",
+    icon: Calculator,
+    permission: "reports:read",
+  },
   {
     href: "/einstellungen/zahlung",
     label: "Zahlung",

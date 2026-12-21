@@ -1,4 +1,4 @@
-import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { E2E_PRODUCT, MAILPIT, SHOP } from "./constants";
 
@@ -160,27 +160,7 @@ export function linkFrom(mail: { html: string; text: string }, pattern: RegExp):
 
 // ------------------------------------------------------------------------- PDF
 
-/**
- * Text einer mit pdf-lib erzeugten PDF (Standardschriften, WinAnsi): Inhalts-Streams entpacken
- * und die Hex-Strings der Text-Operatoren lesen. Reicht, um Beträge und Zeilen zu prüfen.
- */
-export function pdfText(pdf: Buffer): string {
-  const raw = pdf.toString("latin1");
-  const parts: string[] = [];
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let content = match[1]!;
-    try {
-      content = inflateSync(Buffer.from(content, "latin1")).toString("latin1");
-    } catch {
-      // nicht gepackt
-    }
-    for (const hex of content.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g))
-      parts.push(Buffer.from(hex[1]!, "hex").toString("latin1"));
-    for (const plain of content.matchAll(/\(((?:[^()\\]|\\.)*)\)\s*Tj/g)) parts.push(plain[1]!);
-  }
-  // WinAnsi: 0x80 ist das Euro-Zeichen, 0x96 der Halbgeviertstrich
-  return parts.join("\n").replaceAll("\x80", "€").replaceAll("\x96", "–");
-}
+export { pdfText } from "./pdf-text";
 
 /** Kleines, gültiges PNG (einfarbig) für Foto-Uploads */
 export function testPng(size = 64): Buffer {

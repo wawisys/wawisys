@@ -694,6 +694,13 @@
       "when": 1797319552791,
       "tag": "0098_domain_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797856873810,
+      "tag": "0099_accounting_settings",
+      "breakpoints": true
     }
   ]
 }

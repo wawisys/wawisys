@@ -83,7 +83,7 @@ test("Code anlegen, im Warenkorb einlösen, Rabatt auf Bestellung und Rechnung",
   }).toPass({ timeout: 30_000 });
   const pdf = await page.request.get((await invoice.getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
-  const text = pdfText(await pdf.body());
+  const text = await pdfText(await pdf.body());
   expect(text).toContain(`Rabatt (Code ${code})`);
   expect(text).toMatch(MINUS_2);
   expect(text).toMatch(/Gesamtbetrag \(brutto\)\n22,90\s€/);
