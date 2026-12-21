@@ -33,6 +33,7 @@ import { sendChatgptAdsConversion } from "./chatgpt-ads";
 import { runDomainCheck } from "./domain-check";
 import { runInvoiceJob } from "./invoice";
 import { runShopImport, SHOP_IMPORT_JOB } from "./shop-import";
+import { ARCHIVE_IMPORT_JOB, runArchiveImport } from "./archive-import";
 import { CONTENT_IMPORT_JOB, runContentImport } from "./content-import";
 import { sendNewsletterBatch } from "./newsletter-send";
 import { sendOrderMail } from "./order-mail";
@@ -53,6 +54,7 @@ const HANDLERS: Record<string, (job: ClaimedJob) => Promise<void>> = {
   [INVOICE_JOB]: runInvoiceJob,
   [DOMAIN_JOB]: runDomainCheck,
   [SHOP_IMPORT_JOB]: runShopImport,
+  [ARCHIVE_IMPORT_JOB]: runArchiveImport,
   [CONTENT_IMPORT_JOB]: runContentImport,
   [BILLING_MAIL_JOB]: sendBillingMail,
   [SUBSCRIPTION_CHARGE_JOB]: runSubscriptionCharge,

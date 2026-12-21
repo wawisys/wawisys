@@ -26,6 +26,8 @@ export const ROUTES = [
   "/artikel/neu",
   "/bestellungen",
   "/bestellungen/[id]",
+  "/bestellungen/archiv",
+  "/bestellungen/archiv/[id]",
   "/bestellungen/etiketten",
   "/bewertungen",
   "/bewertungen/fragen",

@@ -7,6 +7,9 @@ export const SHOP = "http://localhost:3101/s/demo";
 /** Mailpit-API: lokal kommen alle Mails per SMTP an localhost:1027, die API liegt auf 8027 */
 export const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8027";
 
+/** Nachgebaute weclapp-API (archiv.spec.ts); der Admin bekommt sie als WECLAPP_TEST_URL */
+export const WECLAPP_FAKE = "http://localhost:3198";
+
 export const E2E_PASSWORD = "e2e-passwort-123";
 
 export interface E2eProduct {

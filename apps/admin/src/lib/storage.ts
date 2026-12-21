@@ -14,3 +14,8 @@ export function productImageDir(tenantId: string, productId: string): string {
 export function tenantDir(tenantId: string): string {
   return path.posix.join("tenants", tenantId);
 }
+
+/** Archiv aus dem alten System (Phase I): PDFs nicht öffentlich, getrennt von tenants/ */
+export function archiveDir(tenantId: string, provider: string): string {
+  return path.posix.join("archive", tenantId, provider);
+}

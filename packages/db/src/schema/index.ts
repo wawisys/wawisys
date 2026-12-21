@@ -25,3 +25,4 @@ export * from "./mail.js";
 export * from "./shipping.js";
 export * from "./operator.js";
 export * from "./accounting.js";
+export * from "./archive.js";

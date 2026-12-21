@@ -198,7 +198,7 @@ export class PlentyClient {
       }
       if (res.status === 401 || res.status === 403) {
         throw new PlentyError(
-          "plentyONE verweigert den Zugriff – dem Benutzer fehlen REST-Rechte (Artikel, Kategorien, Lager, Kontakte, Einstellungen).",
+          "plentyONE verweigert den Zugriff – dem Benutzer fehlen REST-Rechte (Artikel, Kategorien, Lager, Kontakte, Einstellungen; fürs Archiv auch Aufträge und Dokumente).",
         );
       }
       const body = (await res.json().catch(() => null)) as
@@ -212,6 +212,32 @@ export class PlentyClient {
       }
       await this.respectLimit(res.headers);
       return body as T;
+    }
+  }
+
+  /** Datei (z. B. Rechnungs-PDF) als Bytes; null, wenn plentyONE keine hat (404) */
+  async download(path: string): Promise<Uint8Array | null> {
+    const url = new URL(`${this.baseUrl}/rest/${path}`);
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.fetchImpl(url, {
+        headers: { Authorization: `Bearer ${await this.login()}`, Accept: "application/pdf, */*" },
+        redirect: "error",
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (res.status === 429 && attempt < 5) {
+        const wait = Number(res.headers.get("retry-after") ?? "") || 10 * (attempt + 1);
+        await this.sleep(Math.min(wait, 120) * 1000);
+        continue;
+      }
+      if (res.status === 401 && attempt === 0) {
+        this.token = null;
+        continue;
+      }
+      if (res.status === 404 || res.status === 204) return null;
+      if (!res.ok)
+        throw new PlentyError(`plentyONE antwortet beim Download mit Fehler ${res.status}.`);
+      await this.respectLimit(res.headers);
+      return new Uint8Array(await res.arrayBuffer());
     }
   }
 

@@ -153,7 +153,7 @@ export class WeclappClient {
       if (res.status === 401) throw new WeclappError("weclapp kennt dieses API-Token nicht.");
       if (res.status === 403) {
         throw new WeclappError(
-          "weclapp verweigert den Zugriff – der Rolle des Benutzers fehlen Leserechte (Artikel, Lager, Kunden).",
+          "weclapp verweigert den Zugriff – der Rolle des Benutzers fehlen Leserechte (Artikel, Lager, Kunden; fürs Archiv auch Aufträge und Rechnungen).",
         );
       }
       if (res.status === 404 && path === "user/currentUser") {
@@ -170,6 +170,35 @@ export class WeclappClient {
       }
       return body as T;
     }
+  }
+
+  /** Datei (z. B. Rechnungs-PDF) als Bytes; null, wenn weclapp keine hat (404) */
+  async download(path: string): Promise<Uint8Array | null> {
+    const url = new URL(`${this.baseUrl}/webapp/api/v2/${path}`);
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.fetchImpl(url, {
+        headers: { ...this.authHeaders, Accept: "application/pdf, application/octet-stream" },
+        redirect: "error",
+        signal: AbortSignal.timeout(90_000),
+      });
+      if (res.status === 429 && attempt < 4) {
+        await this.sleep(2000 * 2 ** attempt);
+        continue;
+      }
+      if (res.status === 404 || res.status === 204) return null;
+      if (!res.ok)
+        throw new WeclappError(`weclapp antwortet beim Download mit Fehler ${res.status}.`);
+      return new Uint8Array(await res.arrayBuffer());
+    }
+  }
+
+  /** Seitenweise lesen; für Quellen außerhalb dieser Datei (Archiv) */
+  pagesOf<T>(path: string, query: Record<string, string | number> = {}): AsyncGenerator<T[]> {
+    return this.pages<T>(path, query);
+  }
+
+  allOf<T>(path: string, query: Record<string, string | number> = {}): Promise<T[]> {
+    return this.all<T>(path, query);
   }
 
   private async *pages<T>(path: string, query: Record<string, string | number> = {}) {

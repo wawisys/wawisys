@@ -49,7 +49,8 @@ export default async function CompanyPage() {
             Team-Zugänge und Zahlungsverbindungen. Dein Konto bleibt bestehen
             {context.tenants.length > 1 ? ", du arbeitest dann in deiner anderen Firma weiter" : ""}
             . Nicht möglich mit echten Rechnungen (Aufbewahrungspflicht), laufendem Tarif oder
-            verbundener eigener Domain.
+            verbundener eigener Domain. Auch das Archiv aus weclapp oder plentyONE wird mitgelöscht
+            – sichere die PDFs vorher, wenn du sie noch aufbewahren musst.
           </p>
           <DeleteCompanyForm name={tenant.name} />
         </Card>

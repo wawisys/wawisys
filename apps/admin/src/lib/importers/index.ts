@@ -17,6 +17,9 @@ import {
   ShopwareClient,
   ShopwareError,
   mapPlentyContact,
+  plentyArchive,
+  weclappArchive,
+  type ArchivePage,
   mapPlentyProduct,
   PlentyClient,
   PlentyError,
@@ -96,6 +99,8 @@ export interface SourceSession {
   imageCheck?: (url: URL) => Promise<void>;
   /** Hinweise der Quelle während des Lesens, z. B. übersprungene Artikelarten */
   notices: string[];
+  /** Aufträge, Rechnungen und Gutschriften als Archiv (Phase I) – weclapp und plentyONE */
+  archive?: (period: { from: string; to: string }) => AsyncGenerator<ArchivePage>;
   /** Theme-Konfiguration der Quelle (Phase U, U2) – bisher nur Shopware 6 */
   designConfig?: () => Promise<{ name: string; fields: Record<string, unknown> } | null>;
 }
@@ -375,6 +380,22 @@ async function openPlenty(base: string, credentials: PlentyCredentials): Promise
           yield items;
         }
       })(),
+    archive: (period) =>
+      wrap(async function* () {
+        for await (const page of plentyArchive(client, period)) {
+          yield {
+            documents: page.documents,
+            pdf: async (doc: ArchivePage["documents"][number]) => {
+              try {
+                return await page.pdf(doc);
+              } catch (error) {
+                if (error instanceof PlentyError) throw new SourceError(error.message);
+                throw error;
+              }
+            },
+          };
+        }
+      })(),
     customers: wrap(async function* () {
       const countries = await client.countries();
       for await (const page of client.customers()) {
@@ -466,6 +487,22 @@ async function openWeclapp(base: string, credentials: WeclappCredentials): Promi
           );
           if (articles.length === 0) continue;
           yield [mapWeclappProducts(articles, context, options, variant)];
+        }
+      })(),
+    archive: (period) =>
+      wrap(async function* () {
+        for await (const page of weclappArchive(client, period)) {
+          yield {
+            documents: page.documents,
+            pdf: async (doc: ArchivePage["documents"][number]) => {
+              try {
+                return await page.pdf(doc);
+              } catch (error) {
+                if (error instanceof WeclappError) throw new SourceError(error.message);
+                throw error;
+              }
+            },
+          };
         }
       })(),
     customers: wrap(async function* () {

@@ -70,3 +70,5 @@ export * from "./content-html.js";
 export * from "./wordpress-content.js";
 export * from "./review-fields.js";
 export * from "./reviews.js";
+export * from "./weclapp-archive.js";
+export * from "./plenty-archive.js";

@@ -123,7 +123,11 @@ export async function deleteTenantAction(_prev: FormState, form: FormData): Prom
     return { error: `Bitte tippe zur Bestätigung „${tenant.name}“ genau so ein.` };
   const refusal = await operatorDeleteTenant(db, session.user.id, id.data);
   if (refusal) return { error: OPERATOR_REFUSALS[refusal] };
-  for (const dir of [tenantDir(id.data), path.posix.join("invoices", id.data)]) {
+  for (const dir of [
+    tenantDir(id.data),
+    path.posix.join("invoices", id.data),
+    path.posix.join("archive", id.data),
+  ]) {
     await rm(path.join(STORAGE_ROOT, dir), { recursive: true, force: true }).catch((error) =>
       console.error("Dateien der gelöschten Firma bleiben liegen", dir, error),
     );

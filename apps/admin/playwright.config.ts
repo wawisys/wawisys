@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { OPERATOR, STATE } from "./e2e/constants";
+import { OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
 
 /*
  * Browsertests der Abnahmen (Verwaltung auf 3100, Demo-Shop im Pfad-Modus auf 3101/s/demo) gegen
@@ -36,6 +36,8 @@ export default defineConfig({
       url: "http://localhost:3100/health",
       env: {
         OPERATOR_EMAILS: [process.env.OPERATOR_EMAILS, OPERATOR.email].filter(Boolean).join(","),
+        // weclapp-Nachbau für das Archiv (e2e/archiv.spec.ts startet ihn)
+        WECLAPP_TEST_URL: WECLAPP_FAKE,
       },
       reuseExistingServer: true,
       timeout: 120_000,

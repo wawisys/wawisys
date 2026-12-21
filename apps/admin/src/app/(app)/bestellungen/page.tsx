@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listOrders, subscriptionsInUse, withTenant, type Order } from "@wawisys/db";
+import { hasArchive, listOrders, subscriptionsInUse, withTenant, type Order } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Printer } from "lucide-react";
+import { Archive, Printer } from "lucide-react";
 import { buttonClass, Card, cn } from "@wawisys/ui";
 import { formatDate, OrderBadges, PAYMENT_LABELS } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
@@ -31,18 +31,25 @@ export default async function OrdersPage({
   const { tenant } = context;
   const requested = (await searchParams).status;
   const status = FILTERS.find(([value]) => value && value === requested)?.[0] || undefined;
-  const { orders, abos } = await withTenant(db, tenant.tenantId, async (tx) => ({
+  const { orders, abos, archive } = await withTenant(db, tenant.tenantId, async (tx) => ({
     orders: await listOrders(tx, {
       status: status === "abo" ? undefined : status,
       subscription: status === "abo",
       limit: 200,
     }),
     abos: allowed(context, "subscriptions:read") && (await subscriptionsInUse(tx)),
+    archive: await hasArchive(tx),
   }));
 
   return (
     <>
       <PageHeader title="Bestellungen">
+        {archive ? (
+          <Link href="/bestellungen/archiv" className={buttonClass("secondary")}>
+            <Archive aria-hidden className="size-4" />
+            Archiv
+          </Link>
+        ) : null}
         {allowed(context, "orders:ship") ? (
           <Link href="/bestellungen/etiketten" className={buttonClass("secondary")}>
             <Printer aria-hidden className="size-4" />

@@ -77,6 +77,19 @@ export async function cleanup(): Promise<void> {
       await sql`delete from subscription_contracts where id in (${contracts})`;
       await sql`delete from subscription_portal_tokens where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
       await sql`delete from subscription_portal_sessions where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
+      // Archiv aus dem weclapp-Nachbau (archiv.spec.ts): Belege, PDFs, Verbindung, Jobs
+      const archived = await sql<{ file_path: string | null }[]>`
+        delete from archived_documents where tenant_id = ${t} and number like 'E2E-%'
+        returning file_path`;
+      for (const { file_path } of archived)
+        if (file_path) rmSync(path.join(STORAGE, file_path), { force: true });
+      await sql`delete from import_refs where tenant_id = ${t} and external_id like 'e2e-%'`;
+      // Jobs nur, wenn die Verbindung vom Test stammt – eine echte weclapp-Verbindung bleibt unberührt
+      const fake = sql`select 1 from import_sources where tenant_id = ${t}
+        and provider = 'weclapp' and shop_domain like '%e2e-archiv%'`;
+      await sql`delete from jobs where tenant_id = ${t} and type in ('archive_import', 'shop_import')
+        and payload->>'provider' = 'weclapp' and exists (${fake})`;
+      await sql`delete from import_sources where tenant_id = ${t} and shop_domain like '%e2e-archiv%'`;
       await sql`delete from orders where id in (${orders})`;
       await sql`delete from customers where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
       await sql`delete from review_questions where tenant_id = ${t} and label like 'E2E%'`;
