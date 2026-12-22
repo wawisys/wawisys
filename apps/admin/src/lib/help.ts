@@ -311,13 +311,15 @@ const WAWI: HelpSection = {
         "Mit Sendcloud (Einstellungen → Versand) erstellst du das Versandetikett direkt in der Bestellung unter „Versandetikett“: Versandart und Gewicht sind vorausgefüllt, „Etikett erstellen“ übernimmt die Sendungsnummer und markiert – mit Häkchen – gleich als versendet. „Etikett drucken (PDF)“ öffnet es zum Drucken; „Etikett stornieren“ geht, solange der Versanddienst es zulässt.",
         "Testbestellungen bekommen ein kostenloses Test-Etikett (DHL-Sandbox bzw. Sendcloud). Für Länder außerhalb der EU (Schweiz, Liechtenstein) erstellst du das Etikett mit Zolldaten direkt beim Versanddienst.",
         "Mit DHL direkt wählst du in der Bestellung „DHL direkt – DHL Paket“ (bzw. Kleinpaket, Paket International). Stornieren geht bis zum Tagesabschluss bei DHL. Den Zustellstatus fragt wawisys bei DHL selbst ab, alle paar Stunden – „Zugestellt“ steht dann mit Datum in der Bestellung.",
+        "Lieferschein: In der Bestellung „Lieferschein (PDF)“ tippen – ohne Preise, Sets und Boxen mit ihrem Inhalt, bei Geschenken mit dem Gruß. Er liegt dem Paket bei.",
+        "Packen: In „Bestellungen“ oben „Packen“ tippen – bezahlte Bestellungen mit Versand anhaken (höchstens 50). „Packliste drucken“ zählt alles zusammen, was aus dem Lager kommt, mit Kästchen zum Abhaken; „Lieferscheine drucken“ gibt alle Lieferscheine in einem PDF.",
         "Viele auf einmal: In „Bestellungen“ oben „Etiketten erstellen“ tippen – bezahlte Bestellungen ohne Etikett anhaken (höchstens 20), „Etiketten erstellen“ und dann „Alle drucken (PDF)“.",
         "Zugestellt: Trägst du in Sendcloud die Webhook-Adresse aus Einstellungen → Versand ein, zeigt jede Bestellung den Stand von Sendcloud und „Zugestellt“ mit Datum.",
         "Ohne Sendcloud trägst du die Sendungsnummer selbst ein. Fehlen im Firmenprofil Angaben, geht der Versand trotzdem; die Rechnung erstellst du danach.",
       ],
       href: "/bestellungen",
       keywords:
-        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken",
+        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren",
     },
     {
       title: "Kunden",

@@ -920,9 +920,37 @@ Lieferanten.
 - Einkaufspreis in Auswertungen (Marge) und im DATEV-Export (Wareneingangsbuchungen)
 - Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand
 
+## Phase L – Lieferschein und Packliste (Len, 22.12.)
+
+Was ins Paket gehört, ohne Preise: je Bestellung ein Lieferschein, für viele Bestellungen eine
+Packliste zum Zusammensuchen. Sets und Abo-Boxen stehen mit ihrem Inhalt da (Momentaufnahme aus
+der Bestellung), denn der wird gepackt.
+
+### Sprint L1 – Lieferschein und Packliste
+
+- ☑ Lieferschein (PDF, A4) in der Bestellung, sobald bezahlt: Lieferanschrift, Bestellnummer,
+  Bestell- und Lieferdatum, Versanddienst und Sendungsnummer, Positionen mit Art.-Nr. und Menge,
+  Set- und Box-Inhalt darunter, Teilezahl; bei Geschenken „Ein Geschenk von …“ mit dem Gruß.
+  Positionen ohne Versand (Downloads, Einrichtungsgebühr) fehlen
+- ☑ „Packen“ (Bestellungen, Recht „Bestellungen versenden“): bezahlte Bestellungen mit Versand,
+  älteste zuerst, höchstens 50 angehakt; „Packliste drucken“ summiert alles, was aus dem Lager
+  kommt (Sets und Boxen als Inhalt), sortiert nach Art.-Nr., mit Kästchen und den
+  Bestellnummern, danach die Bestellungen zum Abhaken; „Lieferscheine drucken“ gibt alle in
+  einem PDF
+- ☑ Ohne neue Tabelle und ohne Nummernkreis: der Lieferschein trägt die Bestellnummer und wird
+  jedes Mal aus der Bestellung erzeugt (kein Beleg, kein PDF/A)
+- ☑ Tests: DB (Positionen, Inhalt, Summen, Filter, RLS), PDF (Inhalt, keine Preise, Folgeseiten),
+  Browsertest `e2e/packen.spec.ts`
+
+### Später
+
+- Lagerplätze (Sortierung der Packliste nach Lagerplatz statt Art.-Nr.)
+- Teillieferungen mit eigenem Lieferschein je Sendung
+- Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden
+
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
-3. Lieferschein/Packliste und Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
+3. ~~Lieferschein/Packliste~~ – Phase L; Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze
