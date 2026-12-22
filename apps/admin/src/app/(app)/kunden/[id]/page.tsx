@@ -6,11 +6,12 @@ import {
   archivedOrdersForCustomer,
   formatDeliveryDate,
   getCustomer,
+  getInvoiceSettings,
   listOrders,
   subscriptionsForCustomer,
   withTenant,
 } from "@wawisys/db";
-import { formatPrice } from "@wawisys/db/catalog";
+import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
 import { Alert, Badge, Card } from "@wawisys/ui";
 import { formatDate, OrderBadges } from "@/components/order-badges";
 import { SUBSCRIPTION_STATUS } from "../../abos/labels";
@@ -21,6 +22,7 @@ import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { deleteCustomerAction } from "../actions";
 import { CustomerForm } from "../customer-form";
+import { InvoiceTermsForm } from "../invoice-terms-form";
 
 export const metadata: Metadata = { title: "Kunde" };
 
@@ -46,13 +48,15 @@ export default async function CustomerPage({
       customer,
       subscriptions: mayAbos ? await subscriptionsForCustomer(tx, customer) : [],
       orders: mayOrders ? await listOrders(tx, { customerId: customer.id, limit: 20 }) : [],
+      invoice: await getInvoiceSettings(tx),
       archived: mayOrders
         ? await archivedOrdersForCustomer(tx, customer.id)
         : { items: [], total: 0 },
     };
   });
   if (!data) notFound();
-  const { customer, subscriptions, orders, archived } = data;
+  const { customer, subscriptions, orders, archived, invoice } = data;
+  const mayWrite = allowed(context, "customers:write");
   // Bester Abo-Status für den Kopf: läuft vor gekündigt vor pausiert vor beendet
   const best = ["active", "cancelled", "paused", "failed", "ended"].find((status) =>
     subscriptions.some((s) => s.status === status),
@@ -97,6 +101,19 @@ export default async function CustomerPage({
           note: customer.note,
         }}
       />
+
+      <Card className="mt-6 space-y-3">
+        <h2 className="font-medium">Kauf auf Rechnung</h2>
+        <InvoiceTermsForm
+          customerId={customer.id}
+          invoiceAllowed={customer.invoiceAllowed}
+          paymentTermDays={customer.paymentTermDays}
+          creditLimit={customer.creditLimit === null ? "" : formatPriceInput(customer.creditLimit)}
+          defaultTermDays={invoice.termDays}
+          enabled={invoice.enabled}
+          disabled={!mayWrite}
+        />
+      </Card>
 
       {mayAbos && subscriptions.length > 0 ? (
         <Card className="mt-6 space-y-3">

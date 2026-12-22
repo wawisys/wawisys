@@ -47,7 +47,9 @@ export default async function PortalPage({
     const next = isReturnPath(query.weiter) ? query.weiter : null;
     return (
       <div className="mx-auto max-w-xl space-y-6 px-4 py-10">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Mein Abo</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">
+          {next === "/kasse" ? "Anmelden" : "Mein Abo"}
+        </h1>
         {invalid ? (
           <p role="alert" className="rounded-card border border-danger p-4 text-sm">
             Dieser Anmeldelink ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen
@@ -55,9 +57,11 @@ export default async function PortalPage({
           </p>
         ) : null}
         <p className="text-muted">
-          {next
-            ? `Melde dich mit der E-Mail-Adresse deiner Mitgliedschaft bei ${front.shop.name} an. Ein Passwort brauchst du nicht – wir schicken dir einen Anmeldelink, danach geht es zurück zum Artikel.`
-            : `Hier kannst du dein Abo bei ${front.shop.name} pausieren, eine Lieferung überspringen, den Termin verschieben oder kündigen. Ein Passwort brauchst du nicht – wir schicken dir einen Anmeldelink.`}
+          {next === "/kasse"
+            ? `Für Kauf auf Rechnung bei ${front.shop.name} melde dich mit der E-Mail-Adresse an, die dafür freigeschaltet ist. Ein Passwort brauchst du nicht – wir schicken dir einen Anmeldelink, danach geht es zurück zur Kasse.`
+            : next
+              ? `Melde dich mit der E-Mail-Adresse deiner Mitgliedschaft bei ${front.shop.name} an. Ein Passwort brauchst du nicht – wir schicken dir einen Anmeldelink, danach geht es zurück zum Artikel.`
+              : `Hier kannst du dein Abo bei ${front.shop.name} pausieren, eine Lieferung überspringen, den Termin verschieben oder kündigen. Ein Passwort brauchst du nicht – wir schicken dir einen Anmeldelink.`}
         </p>
         <LoginForm next={next} />
         <p className="text-sm text-muted">

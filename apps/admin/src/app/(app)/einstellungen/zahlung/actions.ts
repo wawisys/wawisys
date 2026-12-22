@@ -11,7 +11,9 @@ import {
   onlinePaymentUrls,
   OnlinePaymentAuthError,
   OnlinePaymentError,
+  InvoiceSettingsError,
   ReminderError,
+  saveInvoiceSettings,
   saveReminderSettings,
   savePaymentAccount,
   sealOnlineCredentials,
@@ -21,6 +23,7 @@ import {
   type OnlineAccess,
   type OnlineProvider,
 } from "@wawisys/db";
+import { parsePrice } from "@wawisys/db/catalog";
 import { db } from "@/lib/db";
 import { open, seal, secretKeys } from "@/lib/secret-box";
 import { env } from "@/lib/env";
@@ -286,5 +289,72 @@ export async function saveRemindersAction(
     saved: parsed.data.enabled
       ? "Gespeichert – offene Vorkasse-Bestellungen werden ab jetzt erinnert."
       : "Gespeichert – automatische Zahlungserinnerungen sind aus.",
+  };
+}
+
+export interface InvoiceState {
+  error?: string;
+  saved?: string;
+}
+
+const days = (label: string) =>
+  z.coerce
+    .number({ error: `${label}: bitte eine Zahl in Tagen eingeben.` })
+    .int(`${label}: bitte ganze Tage eingeben.`);
+
+const invoiceSchema = z.object({
+  enabled: z.boolean(),
+  termDays: days("Zahlungsziel"),
+  autoDunning: z.boolean(),
+  levels: z.coerce.number().int(),
+  firstDays: days("Zahlungserinnerung"),
+  intervalDays: days("Zahlungsfrist"),
+  fee: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      const cents = v === "" ? 0 : parsePrice(v);
+      if (cents === null) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Mahngebühr: bitte einen Betrag wie 2,50 eingeben.",
+        });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+});
+
+/** Kauf auf Rechnung und Mahnwesen (Phase O2) */
+export async function saveInvoiceAction(
+  _prev: InvoiceState,
+  form: FormData,
+): Promise<InvoiceState> {
+  const { tenant } = await requirePermission("payments:write");
+  const parsed = invoiceSchema.safeParse({
+    enabled: form.get("enabled") === "on",
+    termDays: form.get("termDays"),
+    autoDunning: form.get("autoDunning") === "on",
+    levels: form.get("levels"),
+    firstDays: form.get("firstDays"),
+    intervalDays: form.get("intervalDays"),
+    fee: String(form.get("fee") ?? ""),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    await withTenant(db, tenant.tenantId, (tx) =>
+      saveInvoiceSettings(tx, tenant.tenantId, parsed.data),
+    );
+  } catch (error) {
+    if (error instanceof InvoiceSettingsError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/einstellungen/zahlung");
+  return {
+    saved: !parsed.data.enabled
+      ? "Gespeichert – Kauf auf Rechnung ist aus."
+      : parsed.data.autoDunning
+        ? "Gespeichert – freigegebene Kunden können auf Rechnung kaufen, gemahnt wird automatisch."
+        : "Gespeichert – freigegebene Kunden können auf Rechnung kaufen. Mahnungen schickst du unter „Offene Posten“.",
   };
 }

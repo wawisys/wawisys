@@ -167,6 +167,15 @@ describe("buildCiiXml", () => {
     expect(value(xml, "ram:DuePayableAmount")).toEqual([(data.total.gross / 100).toFixed(2)]);
   });
 
+  it("Kauf auf Rechnung: Zahlungsziel als Fälligkeit", () => {
+    const data = sample({ payment: { provider: "invoice", paidAt: null, dueDate: "2027-01-21" } });
+    const xml = buildCiiXml(invoice(data), "xrechnung");
+    expect(xml).toContain("<ram:TypeCode>58</ram:TypeCode>");
+    expect(value(xml, "ram:Description")).toContain("Zahlbar bis 21.01.2027 ohne Abzug.");
+    expect(xml).toMatch(/<ram:DueDateDateTime><udt:DateTimeString format="102">20270121</);
+    expect(value(xml, "ram:DuePayableAmount")).toEqual([(data.total.gross / 100).toFixed(2)]);
+  });
+
   it("Kleinunternehmer: Kategorie E mit Hinweis, keine Steuer", () => {
     const base = sample();
     const lines = base.lines.map((l) => ({ ...l, taxRate: 0 }));

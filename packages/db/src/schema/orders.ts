@@ -95,6 +95,16 @@ export const orders = pgTable(
     paymentReminders: integer().notNull().default(0),
     paymentRemindedAt: timestamp({ withTimezone: true }),
     /**
+     * Kauf auf Rechnung (Phase O2): Zahlungsziel in Tagen ab Versand (beim Bestellen vom Kunden
+     * übernommen), Fälligkeit (beim Versand gesetzt), erreichte Mahnstufe, Zeitpunkt der letzten
+     * Mahnung und die Mahngebühren bisher (Cent, nicht umsatzsteuerbar – nicht in `total`)
+     */
+    paymentTermDays: integer(),
+    paymentDueAt: timestamp({ withTimezone: true }),
+    dunningLevel: integer().notNull().default(0),
+    dunningAt: timestamp({ withTimezone: true }),
+    dunningFees: integer().notNull().default(0),
+    /**
      * Verlängerung eines Kundenabos (Sprint S3): Vertrag und Nummer der Lieferung. Fremdschlüssel
      * (subscription_contract_id, tenant_id) in Migration 0057 – ON DELETE SET NULL
      */

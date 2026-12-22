@@ -54,5 +54,6 @@ export * from "./operator.js";
 export * from "./accounting.js";
 export * from "./archive.js";
 export * from "./dunning.js";
+export * from "./invoicing.js";
 export * from "./packing.js";
 export * from "./purchasing.js";

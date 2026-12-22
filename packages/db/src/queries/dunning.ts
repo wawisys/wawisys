@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, lte, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
 import {
   checkReminderSettings,
@@ -6,10 +6,18 @@ import {
   nextReminderStep,
   reminderCount,
   type ReminderSettings,
+  dunningDeadline,
+  dunningFee,
+  dunningLabel,
+  nextDunningLevel,
 } from "../dunning-rules.js";
-import { paymentReminderSettings } from "../schema/dunning.js";
+import { dunningNotices, paymentReminderSettings } from "../schema/dunning.js";
 import { jobs } from "../schema/jobs.js";
 import { orders } from "../schema/orders.js";
+import { companyProfiles } from "../schema/tenant.js";
+import type { Address } from "../schema/customers.js";
+import { invoices } from "../schema/invoices.js";
+import { getInvoiceSettings, openInvoice } from "./invoicing.js";
 import { cancelOrder, MAIL_JOB } from "./orders.js";
 
 /*
@@ -165,4 +173,221 @@ export async function planPaymentReminders(
     }
   }
   return run;
+}
+
+/*
+ * Mahnwesen bei Kauf auf Rechnung (Phase O, Sprint O2). Jede Mahnung ist eine Zeile in
+ * `dunning_notices`; daraus entsteht das Mahn-PDF, das die Mail (Job) anhängt.
+ */
+
+export const DUNNING_MAIL = "dunning_notice";
+
+export class DunningError extends Error {}
+
+export type DunningNotice = typeof dunningNotices.$inferSelect;
+
+/** Berliner Kalendertag als YYYY-MM-DD */
+const berlinDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** Versendet, auf Rechnung, unbezahlt – nur solche Bestellungen werden gemahnt */
+const dunnable = and(openInvoice, eq(orders.status, "shipped"));
+
+async function issueNotice(
+  tx: Tx,
+  tenantId: string,
+  order: { id: string; total: number; dunningLevel: number; dunningFees: number },
+  now: Date,
+  manual: boolean,
+): Promise<DunningNotice> {
+  const settings = await getInvoiceSettings(tx);
+  const level = order.dunningLevel + 1;
+  const fee = dunningFee(settings, level);
+  const fees = order.dunningFees + fee;
+  const [notice] = await tx
+    .insert(dunningNotices)
+    .values({
+      tenantId,
+      orderId: order.id,
+      level,
+      label: dunningLabel(level, settings.levels),
+      fee,
+      fees,
+      amount: order.total + fees,
+      deadline: berlinDay(dunningDeadline(settings, now)),
+      manual,
+      createdAt: now,
+    })
+    .returning();
+  await tx
+    .update(orders)
+    .set({ dunningLevel: level, dunningAt: now, dunningFees: fees, updatedAt: now })
+    .where(eq(orders.id, order.id));
+  await tx.insert(jobs).values({
+    tenantId,
+    type: MAIL_JOB,
+    status: "queued",
+    payload: { template: DUNNING_MAIL, orderId: order.id, noticeId: notice!.id },
+  });
+  return notice!;
+}
+
+/**
+ * Mahnung von Hand (offene Posten oder Bestellung): die nächste Stufe. Wirft DunningError, wenn
+ * die Rechnung nicht offen ist oder alle Stufen verschickt sind.
+ */
+export async function sendDunningNotice(
+  tx: Tx,
+  tenantId: string,
+  orderId: string,
+  now = new Date(),
+): Promise<DunningNotice> {
+  const [order] = await tx
+    .select({
+      id: orders.id,
+      total: orders.total,
+      dunningLevel: orders.dunningLevel,
+      dunningFees: orders.dunningFees,
+    })
+    .from(orders)
+    .where(and(eq(orders.id, orderId), dunnable))
+    .for("update");
+  if (!order) throw new DunningError("Mahnen geht nur bei versendeten, offenen Rechnungen.");
+  const settings = await getInvoiceSettings(tx);
+  if (order.dunningLevel >= settings.levels)
+    throw new DunningError("Alle Mahnstufen sind verschickt.");
+  return issueNotice(tx, tenantId, order, now, true);
+}
+
+/** Worker: Firmen mit automatischem Mahnwesen und einer möglicherweise fälligen Rechnung */
+export async function dunningTenants(db: Executor, now: Date): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(
+    sql`select dunning_tenants(${now.toISOString()}::timestamptz) as id`,
+  );
+  return rows.map((r) => r.id);
+}
+
+/** Ein Lauf für die Firma im Kontext (SKIP LOCKED wie bei den Vorkasse-Erinnerungen) */
+export async function planDunning(tx: Tx, tenantId: string, now = new Date()): Promise<number> {
+  const settings = await getInvoiceSettings(tx);
+  if (!settings.autoDunning) return 0;
+  const due = await tx
+    .select({
+      id: orders.id,
+      total: orders.total,
+      dunningLevel: orders.dunningLevel,
+      dunningFees: orders.dunningFees,
+      dunningAt: orders.dunningAt,
+      paymentDueAt: orders.paymentDueAt,
+    })
+    .from(orders)
+    .where(
+      and(
+        dunnable,
+        lt(orders.dunningLevel, settings.levels),
+        lte(orders.paymentDueAt, new Date(now.getTime() - settings.firstDays * DAY_MS)),
+      ),
+    )
+    .for("update", { skipLocked: true });
+  let sent = 0;
+  for (const order of due) {
+    const level = nextDunningLevel(
+      settings,
+      { dueAt: order.paymentDueAt, level: order.dunningLevel, dunningAt: order.dunningAt },
+      now,
+    );
+    if (level === null) continue;
+    await issueNotice(tx, tenantId, order, now, false);
+    sent++;
+  }
+  return sent;
+}
+
+export async function listDunningNotices(tx: Tx, orderId: string): Promise<DunningNotice[]> {
+  return tx
+    .select()
+    .from(dunningNotices)
+    .where(eq(dunningNotices.orderId, orderId))
+    .orderBy(asc(dunningNotices.createdAt));
+}
+
+export async function getDunningNotice(tx: Tx, id: string): Promise<DunningNotice | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const [row] = await tx.select().from(dunningNotices).where(eq(dunningNotices.id, id));
+  return row ?? null;
+}
+
+/** Alles für das Mahn-PDF (O2) */
+export interface DunningLetter {
+  notice: DunningNotice;
+  /** Gebühren der früheren Stufen, die die Mahnung einzeln aufführt */
+  earlier: { label: string; fee: number; createdAt: Date }[];
+  seller: {
+    name: string;
+    street: string | null;
+    postalCode: string | null;
+    city: string | null;
+    email: string | null;
+    phone: string | null;
+    vatId: string | null;
+    taxNumber: string | null;
+    bankAccountHolder: string | null;
+    iban: string | null;
+    bic: string | null;
+  };
+  order: {
+    number: number;
+    test: boolean;
+    total: number;
+    billingAddress: Address;
+    email: string;
+    paymentDueAt: Date | null;
+  };
+  invoice: { number: string; issuedAt: Date } | null;
+}
+
+export async function dunningLetter(
+  tx: Tx,
+  noticeId: string,
+  fallbackName: string,
+): Promise<DunningLetter | null> {
+  const notice = await getDunningNotice(tx, noticeId);
+  if (!notice) return null;
+  const [order] = await tx.select().from(orders).where(eq(orders.id, notice.orderId));
+  if (!order) return null;
+  const [p] = await tx.select().from(companyProfiles);
+  const [invoice] = await tx
+    .select({ number: invoices.displayNumber, issuedAt: invoices.issuedAt })
+    .from(invoices)
+    .where(eq(invoices.orderId, order.id))
+    .orderBy(sql`${invoices.issuedAt} desc`)
+    .limit(1);
+  const earlier = (await listDunningNotices(tx, order.id))
+    .filter((n) => n.createdAt < notice.createdAt && n.fee > 0)
+    .map((n) => ({ label: n.label, fee: n.fee, createdAt: n.createdAt }));
+  return {
+    notice,
+    earlier,
+    seller: {
+      name: p?.legalName || fallbackName,
+      street: p?.street ?? null,
+      postalCode: p?.postalCode ?? null,
+      city: p?.city ?? null,
+      email: p?.email ?? null,
+      phone: p?.phone ?? null,
+      vatId: p?.vatId ?? null,
+      taxNumber: p?.taxNumber ?? null,
+      bankAccountHolder: p?.bankAccountHolder ?? null,
+      iban: p?.iban ?? null,
+      bic: p?.bic ?? null,
+    },
+    order: {
+      number: order.number,
+      test: order.test,
+      total: order.total,
+      billingAddress: order.billingAddress,
+      email: order.email,
+      paymentDueAt: order.paymentDueAt,
+    },
+    invoice: invoice ?? null,
+  };
 }

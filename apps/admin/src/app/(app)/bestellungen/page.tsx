@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { hasArchive, listOrders, subscriptionsInUse, withTenant, type Order } from "@wawisys/db";
+import {
+  getInvoiceSettings,
+  hasArchive,
+  listOrders,
+  subscriptionsInUse,
+  withTenant,
+  type Order,
+} from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Archive, ClipboardList, Printer } from "lucide-react";
+import { Archive, ClipboardList, Printer, ReceiptText } from "lucide-react";
 import { buttonClass, Card, cn } from "@wawisys/ui";
 import { formatDate, OrderBadges, PAYMENT_LABELS } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
@@ -31,7 +38,7 @@ export default async function OrdersPage({
   const { tenant } = context;
   const requested = (await searchParams).status;
   const status = FILTERS.find(([value]) => value && value === requested)?.[0] || undefined;
-  const { orders, abos, archive } = await withTenant(db, tenant.tenantId, async (tx) => ({
+  const { orders, abos, archive, invoice } = await withTenant(db, tenant.tenantId, async (tx) => ({
     orders: await listOrders(tx, {
       status: status === "abo" ? undefined : status,
       subscription: status === "abo",
@@ -39,6 +46,7 @@ export default async function OrdersPage({
     }),
     abos: allowed(context, "subscriptions:read") && (await subscriptionsInUse(tx)),
     archive: await hasArchive(tx),
+    invoice: await getInvoiceSettings(tx),
   }));
 
   return (
@@ -48,6 +56,12 @@ export default async function OrdersPage({
           <Link href="/bestellungen/archiv" className={buttonClass("secondary")}>
             <Archive aria-hidden className="size-4" />
             Archiv
+          </Link>
+        ) : null}
+        {invoice.enabled ? (
+          <Link href="/bestellungen/offene-posten" className={buttonClass("secondary")}>
+            <ReceiptText aria-hidden className="size-4" />
+            Offene Posten
           </Link>
         ) : null}
         {allowed(context, "orders:ship") ? (

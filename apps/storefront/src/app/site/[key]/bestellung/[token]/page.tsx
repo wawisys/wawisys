@@ -119,6 +119,8 @@ export default async function OrderStatusPage({ params }: Params) {
     !order.subscriptionContractId &&
     placedToday(order.createdAt);
   const measure = pixel?.measureOrders && newPurchase;
+  // Kauf auf Rechnung (O2): „paid“ heißt hier nur „zu versenden“
+  const onInvoice = order.paymentProvider === "invoice" && !order.paidAt;
   const awaitingTransfer =
     order.paymentProvider === "prepayment" && order.status === "new" && company?.iban;
 
@@ -159,7 +161,9 @@ export default async function OrderStatusPage({ params }: Params) {
               ? "Zahlung wird geprüft"
               : order.status === "shipped" && !order.ships
                 ? "Erledigt"
-                : STATUS[order.status]}
+                : onInvoice && order.status === "paid"
+                  ? "Auf Rechnung – wird vorbereitet"
+                  : STATUS[order.status]}
           </p>
         )}
         <h1 className="font-display text-3xl font-semibold tracking-tight">
@@ -192,6 +196,19 @@ export default async function OrderStatusPage({ params }: Params) {
         </p>
       </div>
 
+      {onInvoice && order.status === "shipped" && order.paymentDueAt ? (
+        <section className="space-y-1 rounded-card border border-border p-4 text-sm">
+          <h2 className="font-display text-lg font-semibold">Rechnung offen</h2>
+          <p className="text-muted">
+            Bitte überweise {formatPrice(order.total + order.dunningFees)} bis{" "}
+            {order.paymentDueAt.toLocaleDateString("de-DE", {
+              dateStyle: "long",
+              timeZone: "Europe/Berlin",
+            })}
+            . Die Bankverbindung steht auf der Rechnung, die mit der Versandmail kam.
+          </p>
+        </section>
+      ) : null}
       {order.status === "shipped" && order.ships ? (
         <section className="space-y-1 rounded-card border-2 border-brand p-4 text-sm">
           <h2 className="font-display text-lg font-semibold">Deine Bestellung ist unterwegs</h2>

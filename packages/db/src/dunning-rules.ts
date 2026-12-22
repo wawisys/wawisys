@@ -88,3 +88,124 @@ export function cancelDeadline(s: ReminderSettings, remindedAt: Date): Date | nu
   const last = s.secondDays ?? s.firstDays;
   return new Date(remindedAt.getTime() + (s.cancelDays - last) * DAY_MS);
 }
+
+/*
+ * Kauf auf Rechnung mit Mahnwesen (Phase O, Sprint O2) – reine Regeln. Fällig ist eine Rechnung
+ * Zahlungsziel-Tage nach dem Versand. Stufe 1 (Zahlungserinnerung, ohne Gebühr) kommt
+ * `firstDays` nach Fälligkeit, jede weitere Stufe nach der Zahlungsfrist der vorigen und kostet
+ * die Mahngebühr. Nach der letzten Stufe geht nichts mehr automatisch raus – die Ware ist ja
+ * schon beim Kunden; das Weitere (Mahnbescheid, Inkasso) entscheidet der Händler.
+ */
+
+export interface InvoiceSettings {
+  /** Zahlart „Rechnung“ für freigegebene Kunden anbieten */
+  enabled: boolean;
+  /** Standard-Zahlungsziel in Tagen ab Versand */
+  termDays: number;
+  autoDunning: boolean;
+  /** 1–3 Stufen */
+  levels: number;
+  firstDays: number;
+  intervalDays: number;
+  /** Mahngebühr in Cent ab Stufe 2 */
+  fee: number;
+}
+
+export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
+  enabled: false,
+  termDays: 14,
+  autoDunning: false,
+  levels: 3,
+  firstDays: 7,
+  intervalDays: 10,
+  fee: 250,
+};
+
+export const INVOICE_LIMITS = {
+  term: 120,
+  first: 60,
+  intervalMin: 3,
+  intervalMax: 30,
+  /** 40 € – die Verzugspauschale unter Unternehmen (§ 288 Abs. 5 BGB) */
+  fee: 4000,
+} as const;
+
+const isInt = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+
+/** Eingaben prüfen – deutsche Meldung oder null */
+export function checkInvoiceSettings(s: InvoiceSettings): string | null {
+  if (!isInt(s.termDays, 0, INVOICE_LIMITS.term))
+    return `Zahlungsziel: 0 bis ${INVOICE_LIMITS.term} Tage.`;
+  if (!isInt(s.levels, 1, 3)) return "Mahnstufen: 1 bis 3.";
+  if (!isInt(s.firstDays, 1, INVOICE_LIMITS.first))
+    return `Zahlungserinnerung: 1 bis ${INVOICE_LIMITS.first} Tage nach Fälligkeit.`;
+  if (!isInt(s.intervalDays, INVOICE_LIMITS.intervalMin, INVOICE_LIMITS.intervalMax))
+    return `Zahlungsfrist je Mahnung: ${INVOICE_LIMITS.intervalMin} bis ${INVOICE_LIMITS.intervalMax} Tage.`;
+  if (!isInt(s.fee, 0, INVOICE_LIMITS.fee)) return "Mahngebühr: 0 bis 40,00 €.";
+  return null;
+}
+
+/** Zahlungsziel eines Kunden prüfen (null = Standard der Firma) */
+export function checkCustomerTerms(terms: {
+  paymentTermDays: number | null;
+  creditLimit: number | null;
+}): string | null {
+  if (terms.paymentTermDays !== null && !isInt(terms.paymentTermDays, 0, INVOICE_LIMITS.term))
+    return `Zahlungsziel: 0 bis ${INVOICE_LIMITS.term} Tage.`;
+  if (
+    terms.creditLimit !== null &&
+    !(Number.isInteger(terms.creditLimit) && terms.creditLimit >= 0)
+  )
+    return "Kreditlimit: bitte einen Betrag ab 0 € angeben.";
+  return null;
+}
+
+/** Name der Stufe: 1 = Zahlungserinnerung, letzte (ab 2) = Letzte Mahnung, dazwischen n. Mahnung */
+export function dunningLabel(level: number, levels: number): string {
+  if (level <= 1) return "Zahlungserinnerung";
+  if (level >= levels) return "Letzte Mahnung";
+  return `${level - 1}. Mahnung`;
+}
+
+/** Gebühr dieser Stufe in Cent – die Zahlungserinnerung ist frei */
+export const dunningFee = (s: InvoiceSettings, level: number) => (level <= 1 ? 0 : s.fee);
+
+/** Fälligkeit: Zahlungsziel-Tage nach dem Versand */
+export const invoiceDueAt = (shippedAt: Date, termDays: number) =>
+  new Date(shippedAt.getTime() + termDays * DAY_MS);
+
+/** Neue Zahlungsfrist, die eine Mahnung nennt */
+export const dunningDeadline = (s: InvoiceSettings, at: Date) =>
+  new Date(at.getTime() + s.intervalDays * DAY_MS);
+
+/**
+ * Nächste Stufe, die der Worker verschickt, oder null. `level` zählt Mahnungen von Hand mit.
+ */
+export function nextDunningLevel(
+  s: InvoiceSettings,
+  order: { dueAt: Date | null; level: number; dunningAt: Date | null },
+  now: Date,
+): number | null {
+  if (!s.autoDunning || !order.dueAt || order.level >= s.levels) return null;
+  const from =
+    order.level === 0 || !order.dunningAt
+      ? order.dueAt.getTime() + s.firstDays * DAY_MS
+      : order.dunningAt.getTime() + s.intervalDays * DAY_MS;
+  return now.getTime() >= from ? order.level + 1 : null;
+}
+
+/** Ganze Tage über der Fälligkeit (0 = noch nicht fällig) */
+export function daysOverdue(dueAt: Date | null, now: Date): number {
+  if (!dueAt) return 0;
+  return Math.max(0, Math.floor((now.getTime() - dueAt.getTime()) / DAY_MS));
+}
+
+/**
+ * Reicht das Kreditlimit? `open` = Summe der offenen Rechnungen des Kunden ohne diese Bestellung.
+ * Deutsche Meldung oder null.
+ */
+export function creditProblem(limit: number | null, open: number, total: number): string | null {
+  if (limit === null) return null;
+  if (open + total <= limit) return null;
+  return "Dein Rahmen für Kauf auf Rechnung reicht für diese Bestellung nicht. Bitte wähle eine andere Zahlart.";
+}

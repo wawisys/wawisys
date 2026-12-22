@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, getTableColumns, ilike, or, sql, type SQL } from "drizzle-orm";
+import { checkCustomerTerms } from "../dunning-rules.js";
 import type { Tx } from "../client.js";
 import { customers, type Address } from "../schema/index.js";
 import { customerIsMember } from "./membership.js";
@@ -99,6 +100,34 @@ export async function updateCustomer(tx: Tx, id: string, input: CustomerInput): 
   if (row)
     await enqueueEvent(tx, row.tenantId, "customer.updated", { customer_id: id, created: false });
   return Boolean(row);
+}
+
+export class CustomerTermsError extends Error {}
+
+export interface CustomerInvoiceTerms {
+  invoiceAllowed: boolean;
+  /** null = Standard der Firma */
+  paymentTermDays: number | null;
+  /** Cent; null = ohne Limit */
+  creditLimit: number | null;
+}
+
+/** Kauf auf Rechnung für den Kunden freigeben oder sperren (O2). Wirft CustomerTermsError. */
+export async function setCustomerInvoiceTerms(
+  tx: Tx,
+  id: string,
+  terms: CustomerInvoiceTerms,
+): Promise<boolean> {
+  const problem = checkCustomerTerms(terms);
+  if (problem) throw new CustomerTermsError(problem);
+  const rows = await tx
+    .update(customers)
+    .set({ ...terms, updatedAt: new Date() })
+    .where(eq(customers.id, id))
+    .returning({ id: customers.id, email: customers.email });
+  if (rows[0] && terms.invoiceAllowed && !rows[0].email)
+    throw new CustomerTermsError("Für Kauf auf Rechnung braucht der Kunde eine E-Mail-Adresse.");
+  return Boolean(rows[0]);
 }
 
 /**

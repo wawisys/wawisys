@@ -49,6 +49,13 @@ export const customers = pgTable(
      * gerade Mitglied ist, rechnet `isMember` aus den Abos.
      */
     member: boolean().notNull().default(false),
+    /**
+     * Kauf auf Rechnung (Phase O2): nur freigegebene Kunden. Zahlungsziel in Tagen (null =
+     * Standard der Firma) und Kreditlimit in Cent für alle offenen Rechnungen (null = ohne)
+     */
+    invoiceAllowed: boolean().notNull().default(false),
+    paymentTermDays: integer(),
+    creditLimit: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -57,6 +64,10 @@ export const customers = pgTable(
     uniqueIndex().on(t.tenantId, t.email),
     index().on(t.tenantId, t.lastName),
     check("customers_email_lowercase", sql`${t.email} is null or ${t.email} = lower(${t.email})`),
+    check(
+      "customers_invoice_terms",
+      sql`(${t.paymentTermDays} is null or ${t.paymentTermDays} between 0 and 120) and (${t.creditLimit} is null or ${t.creditLimit} >= 0)`,
+    ),
     check(
       "customers_has_name",
       sql`${t.email} is not null or ${t.lastName} <> '' or ${t.company} is not null`,

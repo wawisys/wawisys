@@ -22,7 +22,7 @@ import { runBillingChecks } from "../billing";
 import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
 import { reconcileOnlinePayments } from "../online-payment";
-import { runPaymentReminders } from "../payment-reminders";
+import { runDunning, runPaymentReminders } from "../payment-reminders";
 import {
   runMandateRefund,
   runSubscriptionBulk,
@@ -75,7 +75,7 @@ let lastCleanup = 0;
  * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma, unbestätigte
  * Newsletter-Anmeldungen nach 30 Tagen (W4). Dazu der Lauf der Abrechnung (T2): offene
  * Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –, die
- * Zahlungserinnerungen bei Vorkasse (O1) und der Planer der Kundenabos (S3): Erinnerungen,
+ * Zahlungserinnerungen bei Vorkasse (O1), die Mahnungen bei Kauf auf Rechnung (O2) und der Planer der Kundenabos (S3): Erinnerungen,
  * Verlängerungen, Abbuchungen. Die DHL-Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen
  * den Abfragen wartet.
  */
@@ -110,6 +110,16 @@ async function cleanup(): Promise<void> {
   } catch (error) {
     console.error(
       "[jobs] Zahlungserinnerungen fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  // Mahnungen bei Kauf auf Rechnung (Phase O2)
+  try {
+    const n = await runDunning();
+    if (n > 0) console.log(`[jobs] Kauf auf Rechnung: ${n} Mahnungen verschickt`);
+  } catch (error) {
+    console.error(
+      "[jobs] Mahnlauf fehlgeschlagen:",
       error instanceof Error ? error.message : error,
     );
   }
