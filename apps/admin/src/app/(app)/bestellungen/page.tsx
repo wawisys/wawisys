@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { hasArchive, listOrders, subscriptionsInUse, withTenant, type Order } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Archive, Printer } from "lucide-react";
+import { Archive, ClipboardList, Printer } from "lucide-react";
 import { buttonClass, Card, cn } from "@wawisys/ui";
 import { formatDate, OrderBadges, PAYMENT_LABELS } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
@@ -48,6 +48,12 @@ export default async function OrdersPage({
           <Link href="/bestellungen/archiv" className={buttonClass("secondary")}>
             <Archive aria-hidden className="size-4" />
             Archiv
+          </Link>
+        ) : null}
+        {allowed(context, "orders:ship") ? (
+          <Link href="/bestellungen/packen" className={buttonClass("secondary")}>
+            <ClipboardList aria-hidden className="size-4" />
+            Packen
           </Link>
         ) : null}
         {allowed(context, "orders:ship") ? (

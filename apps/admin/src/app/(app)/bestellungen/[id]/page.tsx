@@ -229,6 +229,22 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               ) : null}
             </p>
           ) : null}
+          {order.ships && (order.status === "paid" || order.status === "shipped") ? (
+            <p>
+              <a
+                href={`/bestellungen/${order.id}/lieferschein`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
+              >
+                <Printer aria-hidden className="size-4" />
+                Lieferschein (PDF)
+              </a>
+              {order.giftInfo ? (
+                <span className="block text-xs text-muted">Ohne Preise, mit dem Gruß.</span>
+              ) : null}
+            </p>
+          ) : null}
           {invoice ? (
             <p>
               <a
