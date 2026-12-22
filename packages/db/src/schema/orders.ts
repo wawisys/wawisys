@@ -91,6 +91,9 @@ export const orders = pgTable(
     /** Erstattung beim Zahlungsanbieter (Storno), z. B. re_… bei Mollie */
     refundRef: text(),
     refundedAt: timestamp({ withTimezone: true }),
+    /** Zahlungserinnerungen bei Vorkasse (Phase O): Anzahl und Zeitpunkt der letzten */
+    paymentReminders: integer().notNull().default(0),
+    paymentRemindedAt: timestamp({ withTimezone: true }),
     /**
      * Verlängerung eines Kundenabos (Sprint S3): Vertrag und Nummer der Lieferung. Fremdschlüssel
      * (subscription_contract_id, tenant_id) in Migration 0057 – ON DELETE SET NULL
