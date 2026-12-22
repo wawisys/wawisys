@@ -53,9 +53,9 @@ export async function shopMember(front: Front): Promise<Membership | null> {
   return (await memberSession(front))?.membership ?? null;
 }
 
-/** Anmeldung mit Rückweg: nur Pfade im Shop, die eine Mitgliedschaft brauchen können */
+/** Anmeldung mit Rückweg: nur Pfade im Shop, die eine Mitgliedschaft brauchen können, und die Kasse (Kauf auf Rechnung, O2) */
 export function isReturnPath(path: string | null | undefined): path is string {
   return Boolean(
-    path && /^\/(abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(path),
+    path && /^\/(kasse|abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(path),
   );
 }

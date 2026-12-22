@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { invoiceCustomer } from "./invoicing.js";
 import { and, asc, desc, eq, gt, inArray, isNull, max, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { formatPrice, UNLIMITED_STOCK, variantLabel } from "../catalog-rules.js";
@@ -80,7 +81,8 @@ const normalize = (email: string) => email.trim().toLowerCase();
 const byEmail = (email: string) => sql`lower(${subscriptionContracts.email}) = ${normalize(email)}`;
 
 /**
- * Anmeldelink anfordern. Gibt es zur Adresse kein Abo, passiert nichts – die Seite antwortet
+ * Anmeldelink anfordern. Gibt es zur Adresse kein Abo und ist sie nicht für Kauf auf Rechnung
+ * freigegeben (O2), passiert nichts – die Seite antwortet
  * trotzdem gleich (niemand soll erfahren, wer ein Abo hat). Der Link geht als Mail-Job raus.
  */
 export async function requestPortalLink(
@@ -96,7 +98,7 @@ export async function requestPortalLink(
     .from(subscriptionContracts)
     .where(byEmail(email))
     .limit(1);
-  if (!contract) return false;
+  if (!contract && !(await invoiceCustomer(tx, email))) return false;
   const token = await createPortalToken(tx, tenantId, email, PORTAL_LINK_MINUTES, now);
   // Der Worker verschickt den Link und löscht ihn danach aus dem Job
   await tx.insert(jobs).values({

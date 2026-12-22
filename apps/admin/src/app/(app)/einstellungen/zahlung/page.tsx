@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   getPaymentAccount,
+  getInvoiceSettings,
   getReminderSettings,
   missingMollieScopes,
   schema,
@@ -21,6 +22,7 @@ import {
 import { requirePermission } from "@/lib/session";
 import { connectMollieAction, removeMollieAction, removeOnlineAction } from "./actions";
 import { MollieForm } from "./mollie-form";
+import { InvoiceForm } from "./invoice-form";
 import { ReminderForm } from "./reminder-form";
 import { PaypalForm, StripeForm } from "./online-forms";
 
@@ -54,7 +56,7 @@ export default async function PaymentPage({
   const { tenant } = await requirePermission("payments:write");
   const { hinweis } = await searchParams;
   const hint = hinweis ? HINTS[hinweis] : undefined;
-  const { mollie, paypal, stripe, hasIban, shopLive, reminders } = await withTenant(
+  const { mollie, paypal, stripe, hasIban, shopLive, reminders, invoice } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => {
@@ -69,6 +71,7 @@ export default async function PaymentPage({
         hasIban: Boolean(company?.iban),
         shopLive: shop?.status === "live",
         reminders: await getReminderSettings(tx),
+        invoice: await getInvoiceSettings(tx),
       };
     },
   );
@@ -205,6 +208,21 @@ export default async function PaymentPage({
             Firmenprofil öffnen
           </Link>
           <ReminderForm settings={reminders} />
+        </Card>
+
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">Kauf auf Rechnung</h2>
+            <Badge tone={invoice.enabled && hasIban ? "brand" : "neutral"}>
+              {!hasIban ? "Keine IBAN" : invoice.enabled ? "Aktiv" : "Aus"}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted">
+            Nur für Kunden, die du freigibst (Kunden → Kunde → „Kauf auf Rechnung“), z. B.
+            Geschäftskunden. Die Ware geht vor der Zahlung raus; die Rechnung nennt das Zahlungsziel
+            und die Bankverbindung. Offene Rechnungen stehen unter Bestellungen → „Offene Posten“.
+          </p>
+          <InvoiceForm settings={invoice} />
         </Card>
       </div>
     </>

@@ -317,6 +317,15 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
       `Der Betrag wurde am ${germanDate(data.payment.paidAt)} ${via} bezahlt.`.replace("  ", " "),
     );
   }
+  if (!data.payment.paidAt && data.payment.dueDate) {
+    // Kauf auf Rechnung (O2): Zahlungsziel und Bankverbindung
+    const bank = data.seller.iban
+      ? ` auf das Konto ${data.seller.bankAccountHolder || data.seller.name}, IBAN ${data.seller.iban.replace(/(.{4})/g, "$1 ").trim()}${data.seller.bic ? `, BIC ${data.seller.bic}` : ""}`
+      : "";
+    notes.push(
+      `Bitte überweise den Betrag bis ${germanDate(data.payment.dueDate)} ohne Abzug${bank}. Verwendungszweck: Rechnung ${invoice.displayNumber}.`,
+    );
+  }
   notes.push("Das Lieferdatum entspricht dem Versandtag.");
   newPageIfNeeded(14 * notes.length);
   for (const note of notes) {

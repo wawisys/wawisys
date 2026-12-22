@@ -58,6 +58,8 @@ import { MANDATE_REFUND_JOB } from "./subscription-portal.js";
 import { noteAdsConversion } from "./chatgpt-ads.js";
 import { scheduleReviewRequest } from "./review-requests.js";
 import { enqueueEvent } from "./webhooks.js";
+import { INVOICE_PROVIDER, invoiceCustomer } from "./invoicing.js";
+import { creditProblem, invoiceDueAt } from "../dunning-rules.js";
 
 /* Bestellungen. Alle Funktionen erwarten withTenant. */
 
@@ -159,6 +161,22 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
   if (!zone && cart.lines.some((l) => l.ships))
     throw new OrderError("In dieses Land versenden wir leider nicht.");
   const totals = cartTotals(cart.lines, zone);
+  // Kauf auf Rechnung (O2): nur angemeldet (Mail-Link beweist die Adresse) und freigegeben
+  const onInvoice = input.paymentProvider === INVOICE_PROVIDER;
+  const invoiceBuyer = onInvoice
+    ? input.sessionEmail?.toLowerCase() === input.email.toLowerCase()
+      ? await invoiceCustomer(tx, input.email)
+      : null
+    : null;
+  if (onInvoice && !invoiceBuyer) {
+    throw new OrderError(
+      input.sessionEmail
+        ? "Kauf auf Rechnung ist für diese E-Mail-Adresse nicht freigeschaltet."
+        : "Für Kauf auf Rechnung melde dich bitte zuerst an.",
+    );
+  }
+  if (onInvoice && cart.lines.some((l) => l.plan))
+    throw new OrderError("Abos gehen nicht auf Rechnung.");
 
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`order_number:${input.tenantId}`}))`,
@@ -255,6 +273,14 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
   });
   const discount = applied?.discount ?? 0;
   const shippingCost = applied?.freeShipping ? 0 : totals.shipping!;
+  if (invoiceBuyer) {
+    const problem = creditProblem(
+      invoiceBuyer.creditLimit,
+      invoiceBuyer.open,
+      totals.subtotal + shippingCost - discount,
+    );
+    if (problem) throw new OrderError(problem);
+  }
   const [order] = await tx
     .insert(orders)
     .values({
@@ -281,6 +307,10 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
           ),
       smallBusiness: input.smallBusiness,
       paymentProvider: input.paymentProvider,
+      // Auf Rechnung: gleich „zu versenden“, bezahlt erst mit paidAt
+      ...(invoiceBuyer
+        ? { status: "paid" as const, paymentTermDays: invoiceBuyer.paymentTermDays }
+        : {}),
       note: input.note,
       giftInfo: input.giftInfo ?? null,
       digitalConsentAt: digital ? new Date() : null,
@@ -365,6 +395,12 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
   });
   if (!input.awaitPayment) await enqueueOrderMails(tx, input.tenantId, order!.id);
   if (!input.test) await noteOrderLimit(tx, input.tenantId);
+  // Auf Rechnung ohne Paket (S8): gleich erledigt, die Rechnung geht raus
+  if (invoiceBuyer) {
+    await finishUnshipped(tx, input.tenantId, order!.id);
+    const [fresh] = await tx.select().from(orders).where(eq(orders.id, order!.id));
+    return fresh!;
+  }
   return order!;
 }
 
@@ -567,12 +603,42 @@ export async function cancelOrder(
   return true;
 }
 
-/** Zahlungseingang von Hand (Vorkasse): neu → bezahlt */
-export async function markOrderPaid(tx: Tx, tenantId: string, orderId: string): Promise<boolean> {
+/**
+ * Zahlungseingang von Hand. Vorkasse: neu → bezahlt. Kauf auf Rechnung (O2): der Status bleibt
+ * (zu versenden oder versendet), nur `paidAt` – auf Wunsch mit dem Tag des Eingangs.
+ */
+export async function markOrderPaid(
+  tx: Tx,
+  tenantId: string,
+  orderId: string,
+  paidAt?: Date,
+): Promise<boolean> {
   const now = new Date();
+  const [invoiceOrder] = await tx
+    .update(orders)
+    .set({ paidAt: paidAt ?? now, updatedAt: now })
+    .where(
+      and(
+        eq(orders.id, orderId),
+        eq(orders.paymentProvider, INVOICE_PROVIDER),
+        sql`${orders.paidAt} is null`,
+        inArray(orders.status, ["paid", "shipped"]),
+      ),
+    )
+    .returning();
+  if (invoiceOrder) {
+    await enqueueEvent(tx, tenantId, "order.paid", {
+      order_id: invoiceOrder.id,
+      number: invoiceOrder.number,
+      total: invoiceOrder.total,
+      test: invoiceOrder.test,
+    });
+    await noteAdsConversion(tx, tenantId, invoiceOrder.id, "paid");
+    return true;
+  }
   const [order] = await tx
     .update(orders)
-    .set({ status: "paid", paidAt: now, updatedAt: now })
+    .set({ status: "paid", paidAt: paidAt ?? now, updatedAt: now })
     .where(and(eq(orders.id, orderId), eq(orders.status, "new")))
     .returning();
   if (!order) return false;
@@ -648,9 +714,14 @@ export async function shipOrder(
     return "updated";
   }
   if (current.status !== "paid") return null;
+  // Auf Rechnung (O2): fällig Zahlungsziel-Tage nach dem Versand
+  const due =
+    current.paymentProvider === INVOICE_PROVIDER && !current.paidAt
+      ? { paymentDueAt: invoiceDueAt(now, current.paymentTermDays ?? 14) }
+      : {};
   await tx
     .update(orders)
-    .set({ ...shipment, status: "shipped", shippedAt: now, updatedAt: now })
+    .set({ ...shipment, ...due, status: "shipped", shippedAt: now, updatedAt: now })
     .where(eq(orders.id, orderId));
   await enqueueEvent(tx, tenantId, "order.shipped", {
     order_id: current.id,

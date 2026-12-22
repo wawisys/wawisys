@@ -57,6 +57,7 @@ Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
 | `delete_tenant(tenant_id, user_id)` | Firma löschen: nur Inhaber, nie intern, ohne echte Rechnungen, laufenden Tarif, eigene Domain                |
 | `dhl_tracking_tenants(since)`       | Worker: Firmen mit offenen DHL-Sendungen für die Sendungsverfolgung (P1b, nur Kennungen)                     |
 | `payment_reminder_tenants(now)`     | Worker: Firmen mit eingeschalteten Zahlungserinnerungen und fälliger Vorkasse-Bestellung (O1, nur Kennungen) |
+| `dunning_tenants(now)`              | Worker: Firmen mit automatischem Mahnwesen und überfälliger offener Rechnung (O2, nur Kennungen)             |
 | `user_block_reason(user_id)`        | Anmeldung/Sitzung: Ist die Person vom Betreiber gesperrt? (Sprint B)                                         |
 | `shop_blocked(slug, host)`          | Storefront: Firma gesperrt → 503 „vorübergehend nicht erreichbar“ (Sprint B)                                 |
 | `operator_*(actor, …)`              | Betreiber-Bereich `/betrieb`: Kennzahlen, Firmen, Personen, sperren, löschen, Protokoll (Sprint B)           |

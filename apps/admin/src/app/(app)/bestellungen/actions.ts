@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  atBerlinDay,
   cancelOrder,
   CARRIERS,
+  DunningError,
+  sendDunningNotice,
   getOrder,
   InvoiceError,
   isOnlineProvider,
@@ -32,6 +35,7 @@ const idSchema = z.uuid();
 function refresh(id: string) {
   revalidatePath(`/bestellungen/${id}`);
   revalidatePath("/bestellungen");
+  revalidatePath("/bestellungen/offene-posten");
   revalidatePath("/");
 }
 
@@ -175,6 +179,56 @@ export async function remindPaymentAction(
     };
   } catch (error) {
     if (error instanceof ReminderError) return { error: error.message };
+    throw error;
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Kauf auf Rechnung (O2): Zahlungseingang mit Datum (Kontoauszug). Nicht in der Zukunft, höchstens
+ * ein Jahr zurück. Der Status bleibt – nur „bezahlt am“.
+ */
+export async function invoicePaidAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:pay");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Bestellung nicht gefunden." };
+  const now = new Date();
+  const paidAt = atBerlinDay(String(form.get("paidOn") ?? ""), now);
+  if (!paidAt) return { error: "Bitte das Datum des Zahlungseingangs wählen." };
+  if (paidAt.getTime() > now.getTime() + 60_000)
+    return { error: "Der Zahlungseingang kann nicht in der Zukunft liegen." };
+  if (paidAt.getTime() < now.getTime() - 366 * DAY_MS)
+    return { error: "Der Zahlungseingang liegt mehr als ein Jahr zurück." };
+  const done = await withTenant(db, tenant.tenantId, (tx) =>
+    markOrderPaid(tx, tenant.tenantId, id.data, paidAt),
+  );
+  if (!done) return { error: "Diese Rechnung ist schon bezahlt oder storniert." };
+  refresh(id.data);
+  return { message: "Zahlung gebucht – die Rechnung ist erledigt." };
+}
+
+/** Mahnung von Hand (O2): die nächste Stufe mit PDF per Mail */
+export async function dunningAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:pay");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Bestellung nicht gefunden." };
+  try {
+    const notice = await withTenant(db, tenant.tenantId, (tx) =>
+      sendDunningNotice(tx, tenant.tenantId, id.data),
+    );
+    refresh(id.data);
+    return {
+      message: `${notice.label} ist unterwegs – neue Frist bis ${notice.deadline.split("-").reverse().join(".")}.`,
+    };
+  } catch (error) {
+    if (error instanceof DunningError) return { error: error.message };
     throw error;
   }
 }

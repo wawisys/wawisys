@@ -20,6 +20,7 @@ export function CheckoutForm({
   subscription = false,
   giftable = false,
   memberEmail = null,
+  memberNote = "",
   digital = false,
   reviewRequests = false,
 }: {
@@ -35,6 +36,8 @@ export function CheckoutForm({
   giftable?: boolean;
   /** Als Mitglied angemeldet (S8): Rabatt gilt nur mit dieser Adresse, daher fest */
   memberEmail?: string | null;
+  /** Hinweis unter der festen Adresse (Mitglied oder Kauf auf Rechnung) */
+  memberNote?: string;
   /** Artikel mit Downloads im Korb (S8): Zustimmung nach § 356 Abs. 5 BGB abfragen */
   digital?: boolean;
   /** Bewertungsanfragen an (R2): Häkchen für die Einwilligung zeigen */
@@ -135,7 +138,7 @@ export function CheckoutForm({
               "aria-describedby": "email-member",
             })}
             <p id="email-member" className="text-xs text-muted">
-              Du bist als Mitglied angemeldet – dein Mitgliederrabatt gilt mit dieser Adresse.
+              {memberNote}
             </p>
           </div>
         ) : (

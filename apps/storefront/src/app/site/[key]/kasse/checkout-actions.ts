@@ -131,7 +131,11 @@ export async function placeOrderAction(
   );
   // Abo im Korb: nur Zahlarten, die Verlängerungen tragen (Mandat oder Rechnungsmodus)
   const subscription = Boolean(cart?.lines.some((l) => l.plan));
-  if (!(await paymentMethods(front, { subscription })).some((m) => m.id === data.payment)) {
+  const methods = await paymentMethods(front, {
+    subscription,
+    invoiceEmail: session?.email ?? null,
+  });
+  if (!methods.some((m) => m.id === data.payment)) {
     return {
       error: subscription
         ? "Mit dieser Zahlart können wir kein Abo abschließen."

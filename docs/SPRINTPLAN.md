@@ -970,15 +970,30 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 - ☑ Tests: Regeln (Stufen, Abstände, Prüfung), DB (Ablauf bis Storno, Filter, von Hand, RLS),
   Browsertest `e2e/mahnung.spec.ts`
 
-### Sprint O2 – Kauf auf Rechnung mit Mahnwesen (als Nächstes)
+### Sprint O2 – Kauf auf Rechnung mit Mahnwesen
 
-- ☐ Zahlart „Rechnung“ nur für freigegebene Kunden (z. B. B2B), Versand vor Zahlung,
-  Zahlungsziel; offene Posten
-- ☐ Mahnstufen mit Mahngebühr und Mahn-PDF; Zahlungseingang von Hand
+- ☑ Zahlart „Kauf auf Rechnung“ (Einstellungen → Zahlung, Standard aus; braucht eine IBAN) nur für
+  freigegebene Kunden: Kunde → „Kauf auf Rechnung“ mit Zahlungsziel (leer = Standard 14 Tage) und
+  Kreditlimit über alle offenen Rechnungen. Im Shop weist die Anmeldung per Mail-Link (wie im
+  Kundenportal) die Adresse nach; erst dann erscheint die Zahlart, die E-Mail ist fest. Keine Abos
+- ☑ Versand vor Zahlung: Die Bestellung ist gleich „zu versenden“ (Status paid, `paid_at` leer),
+  fällig wird sie Zahlungsziel-Tage nach dem Versand. Rechnung und XRechnung nennen das Datum
+  („Zahlbar bis …“, `DueDateDateTime`), die Versandmail ebenso
+- ☑ Offene Posten (Bestellungen → „Offene Posten“): Summe, davon überfällig, je Rechnung Mahnstufe;
+  Zahlungseingang von Hand mit Datum (auch in der Bestellung). Der Status bleibt „versendet“
+- ☑ Mahnstufen (1–3): Zahlungserinnerung gebührenfrei `first_days` nach Fälligkeit, danach je
+  Zahlungsfrist die nächste Stufe mit Mahngebühr (bis 40 €, Hinweis zu Verbrauchern). Von Hand
+  oder stündlich im Worker über `dunning_tenants()`; jede Mahnung als Zeile in `dunning_notices`,
+  daraus das Mahn-PDF (Mail-Anhang, in der Bestellung abrufbar). Mit der letzten Stufe bekommt der
+  Händler einen Hinweis; danach nichts mehr automatisch (Mahnbescheid, Inkasso entscheidet er)
+- ☑ Mahngebühren sind nicht umsatzsteuerbar: nicht in `total`, nicht in Rechnung und DATEV-Export
+- ☑ Tests: Regeln, DB (Freigabe, Limit, Ablauf bis zur Zahlung, von Hand, RLS), Mahn-PDF,
+  XRechnung, Browsertest `e2e/kauf-auf-rechnung.spec.ts`
+- Später: Teilzahlungen, Verzugszinsen, Gutschrift bei Rücksendung
 
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
-3. ~~Lieferschein/Packliste~~ – Phase L; Mahnwesen (Phase O: O1 Vorkasse, O2 Kauf auf Rechnung); Gutschrift bei Rücksendung nach dem Versand
+3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); Gutschrift bei Rücksendung nach dem Versand
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

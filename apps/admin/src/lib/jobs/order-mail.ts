@@ -1,6 +1,7 @@
 import {
   cancelDeadline,
   CARRIERS,
+  DUNNING_MAIL,
   finishJob,
   getReminderSettings,
   PAYMENT_CANCELLED_MAIL,
@@ -16,6 +17,8 @@ import {
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { db } from "../db";
+import { dunningPdf } from "../dunning";
+import { dunningParagraphs } from "../dunning-pdf";
 import { env } from "../env";
 import { escapeHtml, sendMail } from "../mail";
 import { shopUrl } from "../urls";
@@ -159,6 +162,14 @@ async function confirmation(ctx: Context, tenantId: string) {
         : "Wir versenden, sobald die Zahlung eingegangen ist.",
     );
   }
+  if (order.paymentProvider === "invoice" && !order.paidAt) {
+    const days = order.paymentTermDays ?? 0;
+    paragraphs.push(
+      days > 0
+        ? `Du kaufst auf Rechnung: Die Rechnung kommt mit der Lieferung und ist innerhalb von ${days} Tagen zahlbar.`
+        : "Du kaufst auf Rechnung: Die Rechnung kommt mit der Lieferung und ist sofort zahlbar.",
+    );
+  }
   paragraphs.push(...subscriptionParagraphs(ctx));
   // Digitale Inhalte (S8): Bestätigung der Zustimmung auf dauerhaftem Datenträger (§ 312f Abs. 3 BGB)
   if (order.digitalConsentAt)
@@ -264,6 +275,11 @@ export async function sendShippedMail(ctx: Context, invoice?: MailAttachment) {
   ];
   if (order.trackingNumber) paragraphs.push(`Sendungsnummer: ${order.trackingNumber}`);
   if (invoice) paragraphs.push("Deine Rechnung findest du im Anhang.");
+  // Kauf auf Rechnung (O2): Zahlungsziel nennen
+  if (order.paymentProvider === "invoice" && !order.paidAt && order.paymentDueAt)
+    paragraphs.push(
+      `Bitte überweise ${formatPrice(order.total)} bis zum ${germanDay(order.paymentDueAt)} – die Bankverbindung steht auf der Rechnung.`,
+    );
   await sendMail({
     to: order.email,
     fromName: shop.name,
@@ -391,6 +407,53 @@ async function paymentCancelled(ctx: Context) {
   });
 }
 
+/**
+ * Mahnung bei Kauf auf Rechnung (O2) mit dem Mahn-PDF im Anhang. Ist inzwischen bezahlt, geht
+ * nichts raus. Mit der letzten Stufe bekommt auch der Händler Bescheid.
+ */
+async function dunningNotice(ctx: Context, tenantId: string, noticeId: string) {
+  const { order, shop, company, ownerEmail } = ctx;
+  if (order.paidAt || order.status === "cancelled") return;
+  const doc = await dunningPdf(tenantId, noticeId, shop.name);
+  if (!doc) return;
+  const { letter, levels } = doc;
+  const label = letter.notice.label;
+  const ref = letter.invoice ? `Rechnung ${letter.invoice.number}` : `Bestellung ${order.number}`;
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}${label}: ${ref}`,
+    attachments: [{ filename: doc.fileName, content: doc.pdf, contentType: "application/pdf" }],
+    ...render(
+      label,
+      [
+        `Hallo ${order.billingAddress.name},`,
+        ...dunningParagraphs(letter, levels),
+        `Offen sind ${formatPrice(letter.notice.amount)}${letter.notice.fees > 0 ? ` einschließlich ${formatPrice(letter.notice.fees)} Mahngebühren` : ""}. Das Schreiben mit der Bankverbindung findest du im Anhang.`,
+      ],
+      orderLines(ctx),
+      statusLink(ctx),
+    ),
+  });
+  if (letter.notice.level < levels) return;
+  const to = company?.email ?? ownerEmail;
+  if (!to) return;
+  await sendMail({
+    to,
+    replyTo: order.email,
+    subject: `${testPrefix(ctx)}Letzte Mahnung zu Bestellung ${order.number} verschickt`,
+    ...render(
+      `Letzte Mahnung zu Bestellung ${order.number}`,
+      [
+        `Für die Bestellung ${order.number} (${order.email}) auf Rechnung ist trotz Mahnung kein Geld eingegangen. Die letzte Mahnung ist raus, Frist bis ${letter.notice.deadline.split("-").reverse().join(".")}. Danach geht nichts mehr automatisch – ob du ein Mahnverfahren einleitest, entscheidest du.`,
+      ],
+      orderLines(ctx),
+      { label: "Im Admin öffnen", url: `${env.APP_URL}/bestellungen/${order.id}` },
+    ),
+  });
+}
+
 const TEMPLATES: Record<string, (ctx: Context, tenantId: string) => Promise<void>> = {
   subscription_started: subscriptionStarted,
   order_confirmation: confirmation,
@@ -405,15 +468,18 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
-  const { template, orderId, last } = job.payload as {
+  const { template, orderId, last, noticeId } = job.payload as {
     template: string;
     orderId: string;
     last?: boolean;
+    noticeId?: string;
   };
   const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
   if (ctx) {
     if (template === PAYMENT_REMINDER_MAIL) await paymentReminder(ctx, job.tenantId, last === true);
     else if (template === PAYMENT_CANCELLED_MAIL) await paymentCancelled(ctx);
+    else if (template === DUNNING_MAIL && noticeId)
+      await dunningNotice(ctx, job.tenantId, noticeId);
     else {
       const send = TEMPLATES[template];
       if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);

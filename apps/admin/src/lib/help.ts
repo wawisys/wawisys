@@ -316,10 +316,11 @@ const WAWI: HelpSection = {
         "Viele auf einmal: In „Bestellungen“ oben „Etiketten erstellen“ tippen – bezahlte Bestellungen ohne Etikett anhaken (höchstens 20), „Etiketten erstellen“ und dann „Alle drucken (PDF)“.",
         "Zugestellt: Trägst du in Sendcloud die Webhook-Adresse aus Einstellungen → Versand ein, zeigt jede Bestellung den Stand von Sendcloud und „Zugestellt“ mit Datum.",
         "Ohne Sendcloud trägst du die Sendungsnummer selbst ein. Fehlen im Firmenprofil Angaben, geht der Versand trotzdem; die Rechnung erstellst du danach.",
+        "Kauf auf Rechnung: Solche Bestellungen stehen gleich unter „Zu versenden“ – du versendest vor der Zahlung. In „Bestellungen“ oben „Offene Posten“ tippen: alle unbezahlten Rechnungen mit Fälligkeit und Mahnstufe. „Zahlung eingegangen“ mit dem Datum vom Kontoauszug bucht die Zahlung, „Zahlungserinnerung senden“ bzw. „1. Mahnung senden“ schickt die nächste Stufe als PDF.",
       ],
       href: "/bestellungen",
       keywords:
-        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren",
+        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren offene posten mahnung mahngebühr kauf auf rechnung zahlungsziel überfällig",
     },
     {
       title: "Kunden",
@@ -334,9 +335,11 @@ const WAWI: HelpSection = {
         "Aus Bestellungen im Shop entstehen Kunden automatisch; die Kundennummer vergibt wawisys.",
         "Den Export darf nur, wer das Recht „Kunden exportieren“ hat – er enthält alle personenbezogenen Daten.",
         "„Kunde löschen“ ist für Löschanfragen nach DSGVO gedacht.",
+        "Kauf auf Rechnung: Im Kunden unter „Kauf auf Rechnung“ „Darf auf Rechnung kaufen“ anhaken, bei Bedarf Zahlungsziel und Kreditlimit eintragen. Im Shop meldet sich der Kunde per Mail-Link an („Melde dich an“ in der Kasse) – dann steht die Zahlart zur Wahl. Die Zahlart selbst schaltest du unter Einstellungen → Zahlung ein.",
       ],
       href: "/kunden",
-      keywords: "kunde adresse export kundennummer dsgvo mitglied",
+      keywords:
+        "kunde adresse export kundennummer dsgvo mitglied rechnungskauf kauf auf rechnung b2b kreditlimit zahlungsziel",
     },
     {
       title: "Bewertungen",
@@ -705,11 +708,12 @@ const SHOP: HelpSection = {
         "Bis Mollie dein Konto für echtes Geld freigeschaltet hat, laufen nur Testzahlungen; die Freigabe erscheint hier automatisch.",
         "Vorkasse ist aktiv, sobald im Firmenprofil eine IBAN steht.",
         "Zahlungserinnerungen: Unter „Vorkasse per Überweisung“ einschalten und die Fristen festlegen (Standard: Erinnerung nach 7, letzte nach 14, Storno nach 21 Tagen). Leere Felder schalten die letzte Erinnerung bzw. das Storno ab. Beim Storno geht der Bestand zurück, und du bekommst eine Mail.",
+        "Kauf auf Rechnung: Unter „Kauf auf Rechnung“ einschalten und das Zahlungsziel festlegen (Standard 14 Tage ab Versand). Angeboten wird die Zahlart nur Kunden, die du freigibst. Im Mahnwesen wählst du 1 bis 3 Stufen, wann die gebührenfreie Zahlungserinnerung kommt, die Frist je Mahnung und die Mahngebühr; „Überfällige Rechnungen automatisch mahnen“ lässt das stündlich laufen.",
         "Zahlungsanbieter verbinden und trennen darf nur der Inhaber.",
       ],
       href: "/einstellungen/zahlung",
       keywords:
-        "mollie kasse karte zahlart vorkasse überweisung mahnung mahnwesen zahlungserinnerung erinnerung",
+        "mollie kasse karte zahlart vorkasse überweisung mahnung mahnwesen zahlungserinnerung erinnerung kauf auf rechnung rechnungskauf zahlungsziel mahngebühr mahnstufe",
     },
     {
       title: "Domains",

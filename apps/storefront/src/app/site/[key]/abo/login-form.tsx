@@ -11,8 +11,17 @@ export function LoginForm({ next = null }: { next?: string | null }) {
       <section role="status" className="space-y-2 rounded-card border-2 border-brand p-4">
         <h2 className="font-display text-xl font-semibold">Schau in dein Postfach</h2>
         <p>
-          Wenn es zu <strong>{state.email}</strong> ein Abo gibt, ist ein Anmeldelink unterwegs. Er
-          gilt 30 Minuten und nur einmal.
+          {next === "/kasse" ? (
+            <>
+              Wenn <strong>{state.email}</strong> für Kauf auf Rechnung freigeschaltet ist, ist ein
+              Anmeldelink unterwegs.
+            </>
+          ) : (
+            <>
+              Wenn es zu <strong>{state.email}</strong> ein Abo gibt, ist ein Anmeldelink unterwegs.
+            </>
+          )}{" "}
+          Er gilt 30 Minuten und nur einmal.
         </p>
       </section>
     );
@@ -21,7 +30,7 @@ export function LoginForm({ next = null }: { next?: string | null }) {
     <form action={action} className="space-y-4" noValidate>
       {next ? <input type="hidden" name="weiter" value={next} /> : null}
       <label className="block space-y-1 text-sm">
-        <span>E-Mail-Adresse deines Abos</span>
+        <span>{next === "/kasse" ? "E-Mail-Adresse" : "E-Mail-Adresse deines Abos"}</span>
         <input
           name="email"
           type="email"

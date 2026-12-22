@@ -48,7 +48,8 @@ export interface InvoiceData {
   taxGroups: TaxGroup[];
   total: { gross: number; net: number; tax: number };
   smallBusiness: boolean;
-  payment: { provider: string; paidAt: string | null };
+  /** `dueDate` (YYYY-MM-DD): Kauf auf Rechnung (O2), zahlbar bis; sonst fehlt es */
+  payment: { provider: string; paidAt: string | null; dueDate?: string | null };
 }
 
 /** Was fürs Firmenprofil noch fehlt, damit Rechnungen die Pflichtangaben tragen */

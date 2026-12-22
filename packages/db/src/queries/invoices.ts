@@ -110,6 +110,7 @@ export async function createInvoice(tx: Tx, tenantId: string, orderId: string): 
     payment: {
       provider: order.paymentProvider,
       paidAt: order.paidAt ? isoDate(order.paidAt) : null,
+      ...(order.paymentDueAt ? { dueDate: isoDate(order.paymentDueAt) } : {}),
     },
   };
   const [invoice] = await tx

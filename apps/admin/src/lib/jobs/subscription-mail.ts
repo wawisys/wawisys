@@ -523,7 +523,23 @@ function portalLinkMail(
   shop: { name: string },
   url: string,
   template: MailTemplateText | null,
+  /** Aus der Kasse für Kauf auf Rechnung (O2): eigener Text, nicht die Abo-Vorlage */
+  checkout = false,
 ): Pick<Mail, "subject" | "html" | "text"> {
+  if (checkout) {
+    return {
+      subject: `Dein Anmeldelink bei ${shop.name}`,
+      ...render(
+        "Dein Anmeldelink",
+        [
+          `Mit diesem Link meldest du dich bei ${shop.name} an und kannst in der Kasse auf Rechnung bestellen. Er gilt 30 Minuten und nur einmal.`,
+          "Hast du den Link nicht angefordert, kannst du diese Mail einfach ignorieren.",
+        ],
+        [],
+        { label: "Jetzt anmelden", url },
+      ),
+    };
+  }
   const mail = applyMailTemplate(
     {
       subject: `Dein Anmeldelink für deine Abos bei ${shop.name}`,
@@ -560,7 +576,7 @@ async function sendPortalLink(job: ClaimedJob): Promise<void> {
       to: email,
       fromName: data.shop.name,
       replyTo: data.company?.email ?? undefined,
-      ...portalLinkMail(data.shop, url, data.template),
+      ...portalLinkMail(data.shop, url, data.template, next === "/kasse"),
     });
   }
   await withTenant(db, job.tenantId, async (tx) => {

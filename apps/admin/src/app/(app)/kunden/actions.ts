@@ -6,10 +6,13 @@ import { z } from "zod";
 import {
   createCustomer,
   customerEmailTaken,
+  CustomerTermsError,
   deleteCustomer,
+  setCustomerInvoiceTerms,
   updateCustomer,
   withTenant,
 } from "@wawisys/db";
+import { parsePrice } from "@wawisys/db/catalog";
 import { removeImage } from "@wawisys/media";
 import type { FormState } from "../../(auth)/actions";
 import { db } from "@/lib/db";
@@ -66,4 +69,67 @@ export async function deleteCustomerAction(form: FormData): Promise<void> {
   await Promise.all(removed.map((image) => removeImage(STORAGE_ROOT, image).catch(() => {})));
   revalidatePath("/kunden");
   redirect("/kunden");
+}
+
+export interface InvoiceTermsState {
+  error?: string;
+  saved?: string;
+}
+
+const termsSchema = z.object({
+  id: z.uuid("Ungültiger Kunde."),
+  invoiceAllowed: z.boolean(),
+  paymentTermDays: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 120), {
+      message: "Zahlungsziel: 0 bis 120 Tage oder leer für den Standard.",
+    }),
+  creditLimit: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const cents = parsePrice(v);
+      if (cents === null) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Kreditlimit: bitte einen Betrag wie 1.500,00 eingeben oder leer lassen.",
+        });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+});
+
+/** Kauf auf Rechnung (O2) für einen Kunden freigeben: Zahlungsziel und Kreditlimit */
+export async function saveInvoiceTermsAction(
+  _prev: InvoiceTermsState,
+  form: FormData,
+): Promise<InvoiceTermsState> {
+  const { tenant } = await requirePermission("customers:write");
+  const parsed = termsSchema.safeParse({
+    id: form.get("id"),
+    invoiceAllowed: form.get("invoiceAllowed") === "on",
+    paymentTermDays: String(form.get("paymentTermDays") ?? ""),
+    creditLimit: String(form.get("creditLimit") ?? ""),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { id, ...terms } = parsed.data;
+  try {
+    const found = await withTenant(db, tenant.tenantId, (tx) =>
+      setCustomerInvoiceTerms(tx, id, terms),
+    );
+    if (!found) return { error: "Diesen Kunden gibt es nicht mehr." };
+  } catch (error) {
+    if (error instanceof CustomerTermsError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath(`/kunden/${id}`);
+  return {
+    saved: terms.invoiceAllowed
+      ? "Gespeichert – der Kunde kann nach der Anmeldung im Shop auf Rechnung kaufen."
+      : "Gespeichert – Kauf auf Rechnung ist für diesen Kunden aus.",
+  };
 }

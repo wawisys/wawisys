@@ -729,6 +729,13 @@
       "when": 1797941372102,
       "tag": "0103_payment_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797953086166,
+      "tag": "0104_invoice_dunning",
+      "breakpoints": true
     }
   ]
 }

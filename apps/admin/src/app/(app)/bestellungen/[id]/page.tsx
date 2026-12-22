@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import {
   cancelDeadline,
   CARRIERS,
+  daysOverdue,
+  dunningLabel,
+  getInvoiceSettings,
+  listDunningNotices,
   getInvoiceForOrder,
   getReminderSettings,
   reminderCount,
@@ -39,7 +43,14 @@ import { dhlOptionsFor, sendcloudFor } from "@/lib/shipping";
 import { allowed, requirePermission } from "@/lib/session";
 import { markPaidAction } from "../actions";
 import { CancelLabelForm, CreateLabelForm } from "./label-forms";
-import { CancelForm, CreateInvoiceForm, RemindPaymentForm, ShipForm } from "./order-actions";
+import {
+  CancelForm,
+  CreateInvoiceForm,
+  DunningForm,
+  InvoicePaidForm,
+  RemindPaymentForm,
+  ShipForm,
+} from "./order-actions";
 
 export const metadata: Metadata = { title: "Bestellung" };
 
@@ -92,11 +103,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       weight: weightAccount && order?.ships ? await orderParcelWeight(tx, id, weightAccount) : 0,
       zoneOption,
       reminders: await getReminderSettings(tx),
+      invoiceSettings: await getInvoiceSettings(tx),
+      notices: await listDunningNotices(tx, id),
     };
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
-  const { reminders } = data;
+  const { reminders, invoiceSettings, notices } = data;
   if (!order) notFound();
+  // Kauf auf Rechnung (O2): offen, solange nicht bezahlt
+  const openInvoice =
+    order.paymentProvider === "invoice" &&
+    !order.paidAt &&
+    (order.status === "paid" || order.status === "shipped");
+  const now = new Date();
+  const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const mayPay = allowed(context, "orders:pay");
   const mayShip = allowed(context, "orders:ship");
   const mayCancel = allowed(context, "orders:cancel");
@@ -342,6 +362,82 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 />
               </div>
             ) : null}
+            {openInvoice ? (
+              <div className="space-y-3">
+                {order.status === "paid" ? (
+                  <p className="text-sm text-muted">
+                    Kauf auf Rechnung: Du kannst gleich versenden. Fällig wird die Rechnung{" "}
+                    {order.paymentTermDays ?? invoiceSettings.termDays} Tage nach dem Versand.
+                  </p>
+                ) : (
+                  <p className="text-sm">
+                    Rechnung offen: <strong>{formatPrice(order.total + order.dunningFees)}</strong>
+                    {order.dunningFees > 0
+                      ? ` (davon ${formatPrice(order.dunningFees)} Mahngebühren)`
+                      : ""}
+                    {order.paymentDueAt ? (
+                      <>
+                        {" "}
+                        · fällig am {formatDeliveryDate(order.paymentDueAt)}
+                        {daysOverdue(order.paymentDueAt, now) > 0 ? (
+                          <strong className="text-danger">
+                            {" "}
+                            · {daysOverdue(order.paymentDueAt, now)} Tage überfällig
+                          </strong>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </p>
+                )}
+                {mayPay ? (
+                  <InvoicePaidForm
+                    id={order.id}
+                    today={today}
+                    question={`Zahlungseingang für Bestellung ${order.number} buchen?`}
+                  />
+                ) : null}
+                {mayPay && order.status === "shipped" ? (
+                  <div className="space-y-2 border-t border-border pt-4">
+                    <p className="text-sm text-muted">
+                      {order.dunningLevel >= invoiceSettings.levels
+                        ? "Alle Mahnstufen sind verschickt. Weiter geht es nur außerhalb von wawisys (Mahnbescheid, Inkasso)."
+                        : invoiceSettings.autoDunning
+                          ? `Automatisch: Zahlungserinnerung ${invoiceSettings.firstDays} Tage nach Fälligkeit, danach alle ${invoiceSettings.intervalDays} Tage die nächste Stufe.`
+                          : "Automatische Mahnungen sind aus (Einstellungen → Zahlung)."}
+                    </p>
+                    {order.dunningLevel < invoiceSettings.levels ? (
+                      <DunningForm
+                        id={order.id}
+                        label={dunningLabel(order.dunningLevel + 1, invoiceSettings.levels)}
+                        question={`${dunningLabel(order.dunningLevel + 1, invoiceSettings.levels)} zu Bestellung ${order.number} an ${order.email} senden?`}
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {notices.length > 0 ? (
+              <ul className="space-y-1 border-t border-border pt-4 text-sm">
+                {notices.map((n) => (
+                  <li key={n.id}>
+                    <a
+                      href={`/bestellungen/${order.id}/mahnung/${n.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
+                    >
+                      <Printer aria-hidden className="size-4" />
+                      {n.label} vom {formatDate(n.createdAt)} (PDF)
+                    </a>
+                    <span className="text-muted">
+                      {" "}
+                      · {formatPrice(n.amount)}
+                      {n.manual ? " · von Hand" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {order.status === "new" && order.paymentProvider !== "prepayment" ? (
               <p className="text-sm text-muted">Die Zahlung ist noch nicht bestätigt.</p>
             ) : null}
@@ -375,7 +471,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   question={
                     refunder
                       ? `Bestellung ${order.number} stornieren? ${refunder} erstattet ${formatPrice(order.total)}, der Bestand wird zurückgebucht.`
-                      : order.status === "paid"
+                      : order.status === "paid" && order.paidAt
                         ? `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht; den Betrag überweist du selbst zurück.`
                         : `Bestellung ${order.number} stornieren? Der Bestand wird zurückgebucht.`
                   }

@@ -7,7 +7,7 @@ import { getReviewSettings, withTenant } from "@wawisys/db";
 import { loadCartView } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
-import { paymentMethods } from "@/lib/payment";
+import { offersInvoice, paymentMethods } from "@/lib/payment";
 import { memberSession } from "@/lib/portal";
 import { CommerceEvent } from "@wawisys/consent/react";
 import { DiscountField } from "@/components/discount-field";
@@ -30,7 +30,13 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   const member = session?.membership ?? null;
   const cart = await loadCartView(front, member);
   const subscribed = cart.lines.filter((l) => l.plan && !l.problem);
-  const methods = await paymentMethods(front, { subscription: subscribed.length > 0 });
+  const methods = await paymentMethods(front, {
+    subscription: subscribed.length > 0,
+    invoiceEmail: session?.email ?? null,
+  });
+  // Kauf auf Rechnung (O2): angemeldet und freigegeben → Adresse fest; sonst der Weg zur Anmeldung
+  const onAccount = methods.some((m) => m.id === "invoice");
+  const invoiceLogin = !session && subscribed.length === 0 && (await offersInvoice(front));
   // Bewertungsanfragen (R2): Häkchen nur, wenn Bewertungen und Anfragen an sind
   const reviewSettings = await withTenant(db, front.shop.tenantId, (tx) => getReviewSettings(tx));
   const reviewRequests = reviewSettings.enabled && reviewSettings.requestsEnabled;
@@ -200,6 +206,15 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
           <strong>Testbestellung</strong> angelegt – es wird nichts versendet und nichts berechnet.
         </p>
       ) : null}
+      {invoiceLogin ? (
+        <p className="rounded-card border border-border p-4 text-sm">
+          Kauf auf Rechnung freigeschaltet?{" "}
+          <Link href={`${base}/abo?weiter=/kasse`} className="text-brand underline">
+            Melde dich an
+          </Link>
+          , dann steht die Zahlart hier zur Wahl.
+        </p>
+      ) : null}
       {methods.length === 0 ? (
         <p className="rounded-card border border-border p-4 text-sm">
           {plans.length > 0
@@ -216,7 +231,12 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
           base={base}
           subscription={plans.length > 0}
           giftable={subscribed.length > 0 && subscribed.every((l) => l.plan!.prepaid)}
-          memberEmail={member ? session!.email : null}
+          memberEmail={member || onAccount ? session!.email : null}
+          memberNote={
+            member
+              ? "Du bist als Mitglied angemeldet – dein Mitgliederrabatt gilt mit dieser Adresse."
+              : "Du bist angemeldet – Kauf auf Rechnung gilt mit dieser Adresse."
+          }
           digital={cart.lines.some((l) => l.digital)}
           reviewRequests={reviewRequests}
         />

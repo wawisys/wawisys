@@ -166,6 +166,7 @@ const PAYMENT_LABEL: Record<string, string> = {
   stripe: "Stripe",
   paypal: "PayPal",
   prepayment: "Vorkasse",
+  invoice: "Rechnung",
 };
 
 /** UNTDID 4461: 58 = SEPA-Überweisung, 68 = Online-Zahlungsdienst */
@@ -346,9 +347,13 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
   const paid = data.payment.paidAt ? grand : 0;
   const due = grand - paid;
 
+  const german = (d: string) => d.split("-").reverse().join(".");
+  const dueDate = !data.payment.paidAt ? data.payment.dueDate : null;
   const terms = data.payment.paidAt
-    ? `Bezahlt am ${data.payment.paidAt.split("-").reverse().join(".")}.`
-    : "Zahlbar sofort ohne Abzug.";
+    ? `Bezahlt am ${german(data.payment.paidAt)}.`
+    : dueDate
+      ? `Zahlbar bis ${german(dueDate)} ohne Abzug.`
+      : "Zahlbar sofort ohne Abzug.";
 
   const settlement = el(
     "ram:ApplicableHeaderTradeSettlement",
@@ -356,7 +361,13 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
       paymentMeans(data) +
       taxes +
       allowancesCharges +
-      el("ram:SpecifiedTradePaymentTerms", text("ram:Description", terms)) +
+      el(
+        "ram:SpecifiedTradePaymentTerms",
+        text("ram:Description", terms) +
+          (dueDate
+            ? el("ram:DueDateDateTime", el("udt:DateTimeString", date102(dueDate), ' format="102"'))
+            : ""),
+      ) +
       el(
         "ram:SpecifiedTradeSettlementHeaderMonetarySummation",
         el("ram:LineTotalAmount", amount(lineTotal)) +

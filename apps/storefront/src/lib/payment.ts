@@ -1,5 +1,7 @@
 import {
+  getInvoiceSettings,
   getPaymentAccount,
+  invoiceCustomer,
   getSubscriptionSettings,
   mollieUsable,
   onlineUsable,
@@ -17,7 +19,7 @@ import type { Front } from "./front";
  * ebenso: Testzugang im Entwurf, Live-Zugang im geöffneten Shop – für Abos noch nicht.
  */
 
-export type PaymentMethodId = "mollie" | "paypal" | "stripe" | "prepayment";
+export type PaymentMethodId = "mollie" | "paypal" | "stripe" | "prepayment" | "invoice";
 
 export interface PaymentMethod {
   id: PaymentMethodId;
@@ -31,10 +33,11 @@ export interface PaymentMethod {
  */
 export async function paymentMethods(
   front: Front,
-  options: { subscription?: boolean } = {},
+  /** `invoiceEmail`: angemeldete Adresse – Kauf auf Rechnung (O2) nur für freigegebene Kunden */
+  options: { subscription?: boolean; invoiceEmail?: string | null } = {},
 ): Promise<PaymentMethod[]> {
   const methods: PaymentMethod[] = [];
-  const { mollie, paypal, stripe, settings } = await withTenant(
+  const { mollie, paypal, stripe, settings, invoice } = await withTenant(
     db,
     front.shop.tenantId,
     async (tx) => ({
@@ -42,8 +45,23 @@ export async function paymentMethods(
       paypal: await getPaymentAccount(tx, "paypal"),
       stripe: await getPaymentAccount(tx, "stripe"),
       settings: await getSubscriptionSettings(tx),
+      invoice:
+        options.invoiceEmail && !options.subscription
+          ? await invoiceCustomer(tx, options.invoiceEmail)
+          : null,
     }),
   );
+  // Freigegebener Kunde (O2): Rechnung zuerst – dafür hat er sich angemeldet
+  if (invoice && front.company?.iban) {
+    methods.push({
+      id: "invoice",
+      label: "Kauf auf Rechnung",
+      description:
+        invoice.paymentTermDays > 0
+          ? `Die Rechnung kommt mit der Lieferung – zahlbar innerhalb von ${invoice.paymentTermDays} Tagen.`
+          : "Die Rechnung kommt mit der Lieferung – zahlbar sofort nach Erhalt.",
+    });
+  }
   const live = front.shop.status === "live";
   if (mollieUsable(mollie, live)) {
     methods.push({
@@ -87,4 +105,11 @@ export function formatIban(iban: string): string {
     .replace(/\s+/g, "")
     .replace(/(.{4})/g, "$1 ")
     .trim();
+}
+
+/** Bietet der Shop Kauf auf Rechnung an (O2)? Dann zeigt die Kasse den Weg zur Anmeldung. */
+export async function offersInvoice(front: Front): Promise<boolean> {
+  if (!front.company?.iban) return false;
+  const settings = await withTenant(db, front.shop.tenantId, (tx) => getInvoiceSettings(tx));
+  return settings.enabled;
 }
