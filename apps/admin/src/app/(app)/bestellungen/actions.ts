@@ -10,6 +10,8 @@ import {
   isOnlineProvider,
   markOrderPaid,
   OnlinePaymentError,
+  ReminderError,
+  sendPaymentReminder,
   shipOrder,
   withTenant,
   type Carrier,
@@ -149,6 +151,30 @@ export async function createInvoiceAction(
     return { message: `Rechnung ${invoice.displayNumber} erstellt.` };
   } catch (error) {
     if (error instanceof InvoiceError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Zahlungserinnerung von Hand (Vorkasse, offen) – die nächste Stufe bzw. deren Wiederholung */
+export async function remindPaymentAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:pay");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Bestellung nicht gefunden." };
+  try {
+    const { last } = await withTenant(db, tenant.tenantId, (tx) =>
+      sendPaymentReminder(tx, tenant.tenantId, id.data),
+    );
+    refresh(id.data);
+    return {
+      message: last
+        ? "Letzte Zahlungserinnerung ist unterwegs – mit dem Termin für das Storno."
+        : "Zahlungserinnerung ist unterwegs.",
+    };
+  } catch (error) {
+    if (error instanceof ReminderError) return { error: error.message };
     throw error;
   }
 }

@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  cancelDeadline,
   CARRIERS,
   getInvoiceForOrder,
+  getReminderSettings,
+  reminderCount,
   getOrder,
   listWithdrawals,
   missingInvoiceFields,
@@ -36,7 +39,7 @@ import { dhlOptionsFor, sendcloudFor } from "@/lib/shipping";
 import { allowed, requirePermission } from "@/lib/session";
 import { markPaidAction } from "../actions";
 import { CancelLabelForm, CreateLabelForm } from "./label-forms";
-import { CancelForm, CreateInvoiceForm, ShipForm } from "./order-actions";
+import { CancelForm, CreateInvoiceForm, RemindPaymentForm, ShipForm } from "./order-actions";
 
 export const metadata: Metadata = { title: "Bestellung" };
 
@@ -88,9 +91,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       labels: await listShippingLabels(tx, id),
       weight: weightAccount && order?.ships ? await orderParcelWeight(tx, id, weightAccount) : 0,
       zoneOption,
+      reminders: await getReminderSettings(tx),
     };
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
+  const { reminders } = data;
   if (!order) notFound();
   const mayPay = allowed(context, "orders:pay");
   const mayShip = allowed(context, "orders:ship");
@@ -207,6 +212,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </li>
             ))}
           </ol>
+          {order.paymentReminders > 0 && order.status === "new" && order.paymentRemindedAt ? (
+            <p className="text-muted">
+              {order.paymentReminders === 1
+                ? "An die Zahlung erinnert"
+                : `${order.paymentReminders}× an die Zahlung erinnert`}
+              , zuletzt {formatDate(order.paymentRemindedAt)}.
+              {order.paymentReminders >= reminderCount(reminders) &&
+              cancelDeadline(reminders, order.paymentRemindedAt)
+                ? ` Ohne Zahlung wird sie am ${formatDate(cancelDeadline(reminders, order.paymentRemindedAt)!)} automatisch storniert.`
+                : ""}
+            </p>
+          ) : null}
           {order.carrier ? (
             <p>
               {CARRIERS[order.carrier as keyof typeof CARRIERS] ?? order.carrier}
@@ -303,6 +320,27 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   Zahlung eingegangen
                 </ConfirmButton>
               </form>
+            ) : null}
+            {mayPay && order.status === "new" && order.paymentProvider === "prepayment" ? (
+              <div className="space-y-2 border-t border-border pt-4">
+                <p className="text-sm text-muted">
+                  {reminders.enabled
+                    ? `Automatisch: Erinnerung nach ${reminders.firstDays} Tagen${
+                        reminders.secondDays !== null
+                          ? `, letzte nach ${reminders.secondDays} Tagen`
+                          : ""
+                      }${
+                        reminders.cancelDays !== null
+                          ? `, Storno nach ${reminders.cancelDays} Tagen`
+                          : ""
+                      }.`
+                    : "Automatische Zahlungserinnerungen sind aus (Einstellungen → Zahlung)."}
+                </p>
+                <RemindPaymentForm
+                  id={order.id}
+                  question={`Zahlungserinnerung zu Bestellung ${order.number} an ${order.email} senden?`}
+                />
+              </div>
             ) : null}
             {order.status === "new" && order.paymentProvider !== "prepayment" ? (
               <p className="text-sm text-muted">Die Zahlung ist noch nicht bestätigt.</p>

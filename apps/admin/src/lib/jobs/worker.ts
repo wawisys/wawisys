@@ -22,6 +22,7 @@ import { runBillingChecks } from "../billing";
 import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
 import { reconcileOnlinePayments } from "../online-payment";
+import { runPaymentReminders } from "../payment-reminders";
 import {
   runMandateRefund,
   runSubscriptionBulk,
@@ -72,10 +73,11 @@ let lastCleanup = 0;
  * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
  * Domains ohne Nachweis nach 24 Stunden – sonst blockierte ein Eintrag die Domain für andere –
  * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma, unbestätigte
- * Newsletter-Anmeldungen nach 30 Tagen (W4). Dazu der Lauf der
- * Abrechnung (T2): offene Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –
- * und der Planer der Kundenabos (S3): Erinnerungen, Verlängerungen, Abbuchungen. Die DHL-
- * Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen den Abfragen wartet.
+ * Newsletter-Anmeldungen nach 30 Tagen (W4). Dazu der Lauf der Abrechnung (T2): offene
+ * Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –, die
+ * Zahlungserinnerungen bei Vorkasse (O1) und der Planer der Kundenabos (S3): Erinnerungen,
+ * Verlängerungen, Abbuchungen. Die DHL-Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen
+ * den Abfragen wartet.
  */
 async function cleanup(): Promise<void> {
   await reconcilePayments();
@@ -95,6 +97,19 @@ async function cleanup(): Promise<void> {
   } catch (error) {
     console.error(
       "[jobs] Aufräumen fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  // Zahlungserinnerungen bei Vorkasse (Phase O), eigener Versuch wie die Abos
+  try {
+    const r = await runPaymentReminders();
+    if (r.reminded + r.cancelled > 0)
+      console.log(
+        `[jobs] Vorkasse: ${r.reminded} Zahlungserinnerungen, ${r.cancelled} automatisch storniert`,
+      );
+  } catch (error) {
+    console.error(
+      "[jobs] Zahlungserinnerungen fehlgeschlagen:",
       error instanceof Error ? error.message : error,
     );
   }

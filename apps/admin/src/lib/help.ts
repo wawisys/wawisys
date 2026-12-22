@@ -298,7 +298,7 @@ const WAWI: HelpSection = {
       text: "Bestellungen nach Status abwickeln: Zahlung bestätigen, versenden, Rechnung als PDF, stornieren und erstatten.",
       steps: [
         "Unter „Bestellungen“ oben nach Status filtern, z. B. „Zu versenden“, und die Bestellung öffnen.",
-        "Bei Vorkasse „Zahlung eingegangen“ tippen, sobald das Geld da ist.",
+        "Bei Vorkasse „Zahlung eingegangen“ tippen, sobald das Geld da ist. Kommt nichts, „Zahlungserinnerung senden“ tippen – oder die Erinnerungen unter Einstellungen → Zahlung automatisch laufen lassen.",
         "Unter „Abwickeln“ den „Versanddienst“ wählen, optional die „Sendungsnummer“ eintragen und „Als versendet markieren“ tippen – der Kunde bekommt eine Mail.",
         "Die Rechnung entsteht beim Versand und steht dann als PDF in der Bestellung; fehlt sie, „Rechnung erstellen“ tippen.",
         "Die Rechnungs-PDF ist eine E-Rechnung (ZUGFeRD, Profil EN 16931) – Buchhaltungsprogramme lesen sie automatisch. Für Behörden „XRechnung (XML)“ laden; dafür brauchen Telefon und E-Mail im Firmenprofil.",
@@ -704,10 +704,12 @@ const SHOP: HelpSection = {
       tips: [
         "Bis Mollie dein Konto für echtes Geld freigeschaltet hat, laufen nur Testzahlungen; die Freigabe erscheint hier automatisch.",
         "Vorkasse ist aktiv, sobald im Firmenprofil eine IBAN steht.",
+        "Zahlungserinnerungen: Unter „Vorkasse per Überweisung“ einschalten und die Fristen festlegen (Standard: Erinnerung nach 7, letzte nach 14, Storno nach 21 Tagen). Leere Felder schalten die letzte Erinnerung bzw. das Storno ab. Beim Storno geht der Bestand zurück, und du bekommst eine Mail.",
         "Zahlungsanbieter verbinden und trennen darf nur der Inhaber.",
       ],
       href: "/einstellungen/zahlung",
-      keywords: "mollie kasse karte zahlart vorkasse überweisung",
+      keywords:
+        "mollie kasse karte zahlart vorkasse überweisung mahnung mahnwesen zahlungserinnerung erinnerung",
     },
     {
       title: "Domains",

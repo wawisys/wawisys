@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   getPaymentAccount,
+  getReminderSettings,
   missingMollieScopes,
   schema,
   setMollieLiveReady,
@@ -20,6 +21,7 @@ import {
 import { requirePermission } from "@/lib/session";
 import { connectMollieAction, removeMollieAction, removeOnlineAction } from "./actions";
 import { MollieForm } from "./mollie-form";
+import { ReminderForm } from "./reminder-form";
 import { PaypalForm, StripeForm } from "./online-forms";
 
 export const metadata: Metadata = { title: "Zahlung" };
@@ -52,7 +54,7 @@ export default async function PaymentPage({
   const { tenant } = await requirePermission("payments:write");
   const { hinweis } = await searchParams;
   const hint = hinweis ? HINTS[hinweis] : undefined;
-  const { mollie, paypal, stripe, hasIban, shopLive } = await withTenant(
+  const { mollie, paypal, stripe, hasIban, shopLive, reminders } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => {
@@ -66,6 +68,7 @@ export default async function PaymentPage({
         stripe: await getPaymentAccount(tx, "stripe"),
         hasIban: Boolean(company?.iban),
         shopLive: shop?.status === "live",
+        reminders: await getReminderSettings(tx),
       };
     },
   );
@@ -189,7 +192,7 @@ export default async function PaymentPage({
           form={<StripeForm connected={Boolean(stripe)} />}
         />
 
-        <Card className="space-y-2">
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-medium">Vorkasse per Überweisung</h2>
             <Badge tone={hasIban ? "brand" : "neutral"}>{hasIban ? "Aktiv" : "Keine IBAN"}</Badge>
@@ -201,6 +204,7 @@ export default async function PaymentPage({
           <Link href="/einstellungen/firma" className={buttonClass("secondary")}>
             Firmenprofil öffnen
           </Link>
+          <ReminderForm settings={reminders} />
         </Card>
       </div>
     </>

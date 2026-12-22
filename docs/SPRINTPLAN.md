@@ -948,9 +948,37 @@ der Bestellung), denn der wird gepackt.
 - Teillieferungen mit eigenem Lieferschein je Sendung
 - Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden
 
+## Phase O – Mahnwesen (Len, 22.12.)
+
+Bisher geht Ware erst nach der Zahlung raus; offen bleiben nur Vorkasse-Bestellungen, die nie
+bezahlt werden. Len hat am 22.12. entschieden: erst Zahlungserinnerungen für Vorkasse (O1), danach
+Kauf auf Rechnung mit echtem Mahnwesen (O2).
+
+### Sprint O1 – Zahlungserinnerungen bei Vorkasse
+
+- ☑ Einstellung unter Einstellungen → Zahlung („Vorkasse per Überweisung“), Standard aus:
+  Erinnerung nach 7 Tagen, letzte nach 14, Storno nach 21 (letzte Erinnerung und Storno
+  abschaltbar); Tabelle `payment_reminder_settings` mit RLS, an `orders` Anzahl und Zeitpunkt
+- ☑ Stündlich im Worker über `payment_reminder_tenants()` (SECURITY DEFINER, nur Kennungen,
+  gesperrte Firmen nicht): Mail mit Betrag, Bankverbindung und Verwendungszweck; die letzte nennt
+  den Storno-Tag; danach Storno mit Bestand zurück, Mail an Kunden und Händler. Zwischen zwei
+  Stufen mindestens der eingestellte Abstand – auch, wenn erst später eingeschaltet wird
+- ☑ Nur offene Vorkasse-Bestellungen ohne Abo-Vertrag; Verlängerungen im Rechnungsmodus haben ihre
+  eigene Erinnerung (S3). Ist die Zahlung beim Versand der Mail schon da, geht nichts raus
+- ☑ Bestellung: „Zahlungserinnerung senden“ (Recht „Zahlung bestätigen“) – nächste Stufe, danach
+  Wiederholung, die den Storno-Termin verschiebt; Stand („2× erinnert, Storno am …“) im Ablauf
+- ☑ Tests: Regeln (Stufen, Abstände, Prüfung), DB (Ablauf bis Storno, Filter, von Hand, RLS),
+  Browsertest `e2e/mahnung.spec.ts`
+
+### Sprint O2 – Kauf auf Rechnung mit Mahnwesen (als Nächstes)
+
+- ☐ Zahlart „Rechnung“ nur für freigegebene Kunden (z. B. B2B), Versand vor Zahlung,
+  Zahlungsziel; offene Posten
+- ☐ Mahnstufen mit Mahngebühr und Mahn-PDF; Zahlungseingang von Hand
+
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
-3. ~~Lieferschein/Packliste~~ – Phase L; Mahnwesen; Gutschrift bei Rücksendung nach dem Versand
+3. ~~Lieferschein/Packliste~~ – Phase L; Mahnwesen (Phase O: O1 Vorkasse, O2 Kauf auf Rechnung); Gutschrift bei Rücksendung nach dem Versand
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

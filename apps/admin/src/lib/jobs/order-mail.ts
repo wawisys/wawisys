@@ -1,6 +1,10 @@
 import {
+  cancelDeadline,
   CARRIERS,
   finishJob,
+  getReminderSettings,
+  PAYMENT_CANCELLED_MAIL,
+  PAYMENT_REMINDER_MAIL,
   getLegalPages,
   describeSchedule,
   getOrderMailContext,
@@ -122,6 +126,20 @@ function subscriptionParagraphs({ subscriptions, shop }: Context): string[] {
   ];
 }
 
+/** Bankverbindung für Vorkasse als ein Absatz; null ohne IBAN */
+function bankDetails({ order, company }: Context): string | null {
+  if (!company?.iban) return null;
+  return [
+    `Bitte überweise ${formatPrice(order.total)} an:`,
+    `Empfänger: ${company.bankAccountHolder || company.legalName}`,
+    `IBAN: ${formatIban(company.iban)}`,
+    company.bic ? `BIC: ${company.bic}` : null,
+    `Verwendungszweck: Bestellung ${order.number}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 async function confirmation(ctx: Context, tenantId: string) {
   const { order, shop, company } = ctx;
   const legal = await withTenant(db, tenantId, (tx) => getLegalPages(tx));
@@ -135,15 +153,7 @@ async function confirmation(ctx: Context, tenantId: string) {
     );
   if (order.paymentProvider === "prepayment" && company?.iban) {
     paragraphs.push(
-      [
-        `Bitte überweise ${formatPrice(order.total)} an:`,
-        `Empfänger: ${company.bankAccountHolder || company.legalName}`,
-        `IBAN: ${formatIban(company.iban)}`,
-        company.bic ? `BIC: ${company.bic}` : null,
-        `Verwendungszweck: Bestellung ${order.number}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      bankDetails(ctx)!,
       ctx.subscriptions.length > 0
         ? "Wir versenden, sobald die Zahlung eingegangen ist – damit startet auch dein Abo."
         : "Wir versenden, sobald die Zahlung eingegangen ist.",
@@ -309,6 +319,78 @@ async function subscriptionStarted(ctx: Context) {
   });
 }
 
+const germanDay = (d: Date) =>
+  d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "long" });
+
+/**
+ * Zahlungserinnerung bei Vorkasse (Phase O). Ist die Zahlung inzwischen da oder die Bestellung
+ * storniert, geht nichts raus. Die letzte Erinnerung nennt den Storno-Termin, falls eingestellt.
+ */
+async function paymentReminder(ctx: Context, tenantId: string, last: boolean) {
+  const { order, shop, company } = ctx;
+  if (order.status !== "new") return;
+  const settings = await withTenant(db, tenantId, (tx) => getReminderSettings(tx));
+  const deadline =
+    last && order.paymentRemindedAt ? cancelDeadline(settings, order.paymentRemindedAt) : null;
+  const paragraphs = [
+    `für deine Bestellung ${order.number} vom ${germanDay(order.createdAt)} bei ${shop.name} ist noch keine Zahlung bei uns eingegangen.`,
+    bankDetails(ctx) ??
+      `Bitte überweise ${formatPrice(order.total)} mit dem Verwendungszweck „Bestellung ${order.number}“.`,
+    deadline
+      ? `Geht die Zahlung bis zum ${germanDay(deadline)} nicht ein, stornieren wir die Bestellung und geben die Ware wieder frei.`
+      : "Sobald die Zahlung da ist, versenden wir.",
+    "Hast du schon überwiesen? Dann ist alles gut – die Zahlung ist wahrscheinlich noch unterwegs.",
+    "Möchtest du die Bestellung nicht mehr? Antworte einfach auf diese Mail.",
+  ];
+  if (!company?.email) paragraphs.pop();
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}${last ? "Letzte Erinnerung" : "Zahlungserinnerung"}: Bestellung ${order.number}`,
+    ...render(
+      last ? "Letzte Zahlungserinnerung" : "Zahlungserinnerung",
+      [`Hallo ${order.billingAddress.name},`, ...paragraphs],
+      orderLines(ctx),
+      statusLink(ctx),
+    ),
+  });
+}
+
+/** Nach der letzten Erinnerung automatisch storniert (Phase O): Kunde und Händler erfahren es */
+async function paymentCancelled(ctx: Context) {
+  const { order, shop, company, ownerEmail } = ctx;
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Bestellung ${order.number} storniert`,
+    ...render(
+      `Bestellung ${order.number} storniert`,
+      [
+        `Für deine Bestellung ${order.number} bei ${shop.name} ist trotz Erinnerung keine Zahlung eingegangen. Deshalb haben wir sie storniert.`,
+        "Falls du doch schon überwiesen hast, melde dich bitte – wir klären das und überweisen dir den Betrag zurück oder versenden doch noch.",
+      ],
+      orderLines(ctx),
+    ),
+  });
+  const to = company?.email ?? ownerEmail;
+  if (!to) return;
+  await sendMail({
+    to,
+    replyTo: order.email,
+    subject: `${testPrefix(ctx)}Bestellung ${order.number} automatisch storniert – keine Zahlung`,
+    ...render(
+      `Bestellung ${order.number} automatisch storniert`,
+      [
+        `Für die Vorkasse-Bestellung ${order.number} (${order.email}) ist trotz Zahlungserinnerung kein Geld eingegangen. Sie ist storniert, der Bestand ist zurückgebucht.`,
+      ],
+      orderLines(ctx),
+      { label: "Im Admin öffnen", url: `${env.APP_URL}/bestellungen/${order.id}` },
+    ),
+  });
+}
+
 const TEMPLATES: Record<string, (ctx: Context, tenantId: string) => Promise<void>> = {
   subscription_started: subscriptionStarted,
   order_confirmation: confirmation,
@@ -323,12 +405,20 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
-  const { template, orderId } = job.payload as { template: string; orderId: string };
+  const { template, orderId, last } = job.payload as {
+    template: string;
+    orderId: string;
+    last?: boolean;
+  };
   const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
   if (ctx) {
-    const send = TEMPLATES[template];
-    if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);
-    await send(ctx, job.tenantId);
+    if (template === PAYMENT_REMINDER_MAIL) await paymentReminder(ctx, job.tenantId, last === true);
+    else if (template === PAYMENT_CANCELLED_MAIL) await paymentCancelled(ctx);
+    else {
+      const send = TEMPLATES[template];
+      if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);
+      await send(ctx, job.tenantId);
+    }
   }
   await withTenant(db, job.tenantId, (tx) =>
     finishJob(tx, job.id, {

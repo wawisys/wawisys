@@ -11,6 +11,8 @@ import {
   onlinePaymentUrls,
   OnlinePaymentAuthError,
   OnlinePaymentError,
+  ReminderError,
+  saveReminderSettings,
   savePaymentAccount,
   sealOnlineCredentials,
   stripeKeyMode,
@@ -232,4 +234,57 @@ export async function removeOnlineAction(form: FormData): Promise<void> {
     deletePaymentAccount(tx, tenant.tenantId, provider.data satisfies OnlineProvider),
   );
   revalidatePath("/einstellungen/zahlung");
+}
+
+export interface ReminderState {
+  error?: string;
+  saved?: string;
+}
+
+/** Leeres Feld = Stufe aus; sonst ganze Tage */
+const optionalDays = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z.coerce
+    .number({ error: "Bitte eine Zahl in Tagen eingeben." })
+    .int("Bitte ganze Tage eingeben.")
+    .min(1, "Mindestens 1 Tag.")
+    .nullable(),
+);
+
+const reminderSchema = z.object({
+  enabled: z.boolean(),
+  firstDays: z.coerce
+    .number({ error: "Bitte eine Zahl in Tagen eingeben." })
+    .int("Bitte ganze Tage eingeben."),
+  secondDays: optionalDays,
+  cancelDays: optionalDays,
+});
+
+/** Zahlungserinnerungen bei Vorkasse (Phase O) */
+export async function saveRemindersAction(
+  _prev: ReminderState,
+  form: FormData,
+): Promise<ReminderState> {
+  const { tenant } = await requirePermission("payments:write");
+  const parsed = reminderSchema.safeParse({
+    enabled: form.get("enabled") === "on",
+    firstDays: form.get("firstDays"),
+    secondDays: form.get("secondDays") ?? "",
+    cancelDays: form.get("cancelDays") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    await withTenant(db, tenant.tenantId, (tx) =>
+      saveReminderSettings(tx, tenant.tenantId, parsed.data),
+    );
+  } catch (error) {
+    if (error instanceof ReminderError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/einstellungen/zahlung");
+  return {
+    saved: parsed.data.enabled
+      ? "Gespeichert – offene Vorkasse-Bestellungen werden ab jetzt erinnert."
+      : "Gespeichert – automatische Zahlungserinnerungen sind aus.",
+  };
 }

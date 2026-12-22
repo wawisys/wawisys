@@ -2,7 +2,13 @@
 
 import { useActionState } from "react";
 import { Alert, Button, Field, Input } from "@wawisys/ui";
-import { cancelAction, createInvoiceAction, shipAction, type OrderActionState } from "../actions";
+import {
+  cancelAction,
+  createInvoiceAction,
+  remindPaymentAction,
+  shipAction,
+  type OrderActionState,
+} from "../actions";
 
 const SELECT =
   "min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:text-sm";
@@ -84,6 +90,29 @@ export function CreateInvoiceForm({ id }: { id: string }) {
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird erstellt …" : "Rechnung erstellen"}
+      </Button>
+    </form>
+  );
+}
+
+export function RemindPaymentForm({ id, question }: { id: string; question: string }) {
+  const [state, action, pending] = useActionState<OrderActionState, FormData>(
+    remindPaymentAction,
+    {},
+  );
+  return (
+    <form
+      action={action}
+      className="space-y-3"
+      onSubmit={(event) => {
+        if (!window.confirm(question)) event.preventDefault();
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
+      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+        {pending ? "Wird gesendet …" : "Zahlungserinnerung senden"}
       </Button>
     </form>
   );
