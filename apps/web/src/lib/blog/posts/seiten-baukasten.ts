@@ -31,7 +31,7 @@ export default {
 
     Banner, Boxen-Kacheln, Artikel-Auswahl, Slider, Laufband, FAQ, Kundenstimmen, [Newsletter-Anmeldung](/blog/newsletter-double-opt-in) und mehr. Jeder Abschnitt besteht aus Blöcken mit Texten, Bildern, Artikeln und Farben.
 
-    ## Wie baue ich eine Seite?
+    ## Wie baue ich eine Seite im Seiten-Baukasten?
 
     1. Links „Shop-Editor“ wählen – oder unter Einstellungen → „Shop gestalten“ „Shop-Editor öffnen“ tippen.
     2. Oben die Seite wählen, z. B. „Startseite“, oder „Landingpage anlegen“.

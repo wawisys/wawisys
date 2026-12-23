@@ -9,6 +9,7 @@ export default {
   date: "2026-12-21",
   kind: "Neu",
   keywords: [
+    "Wareneingang",
     "Bestellvorschlag",
     "Einkauf Warenwirtschaft",
     "Wareneingang buchen",
@@ -47,7 +48,7 @@ export default {
 
     ## Wer darf was?
 
-    Ansehen dürfen die Rollen Lager und Buchhaltung; den Wareneingang bucht, wer Bestand buchen darf. Lieferanten und Bestellungen legen Inhaber und Verwaltung an – siehe [Team und Rollen](/blog/team-und-rollen). Für Abo-Händler hilft zusätzlich die Bestandsprognose aus der [Abo-Auswertung](/blog/abo-kennzahlen).
+    Ansehen dürfen die Rollen Lager und Buchhaltung; den Wareneingang bucht, wer Bestand buchen darf. Lieferanten und Bestellungen legen Inhaber und Verwaltung an – siehe [Team und Rollen](/blog/rollen-und-rechte). Für Abo-Händler hilft zusätzlich die Bestandsprognose aus der [Abo-Auswertung](/blog/abo-kennzahlen).
   `,
   faq: [
     {
@@ -56,7 +57,7 @@ export default {
     },
     {
       q: "Kann ich Teillieferungen buchen?",
-      a: "Ja. Die Bestellung steht dann auf „Teilweise geliefert“; mit „Rest nicht mehr erwarten“ schließt du sie ab.",
+      a: "Ja. Beim Wareneingang buchst du die gelieferten Mengen; die Bestellung steht dann auf „Teilweise geliefert“, und mit „Rest nicht mehr erwarten“ schließt du sie ab.",
     },
     {
       q: "Schickt wawisys die Bestellung an den Lieferanten?",

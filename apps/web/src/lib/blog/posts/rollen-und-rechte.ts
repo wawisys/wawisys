@@ -1,10 +1,10 @@
 import type { BlogPost } from "../types";
 
 export default {
-  slug: "team-und-rollen",
+  slug: "rollen-und-rechte",
   title: "Team einladen: Rollen und Rechte in der Warenwirtschaft",
   description:
-    "Mitarbeitende einladen und Rollen wie Lager, Versand, Buchhaltung oder Kundenservice vergeben: Jede Rolle sieht in wawisys nur, was sie darf – auch über Claude.",
+    "Rollen und Rechte in wawisys: Mitarbeitende einladen und Rollen wie Lager, Versand, Buchhaltung oder Kundenservice vergeben – sie gelten auch über Claude.",
   date: "2026-12-14",
   kind: "Anleitung",
   keywords: [
@@ -16,7 +16,7 @@ export default {
   answer:
     "Unter Einstellungen → „Team“ lädst du Mitarbeitende per E-Mail ein und vergibst Rollen und Rechte, z. B. Lager, Versand, Buchhaltung oder Kundenservice. Jede Rolle sieht nur die Bereiche, die sie braucht – im Admin, über die API und über Claude. Je nach Tarif sind 1, 2 oder 5 Nutzer möglich, und das Team verwaltet nur der Inhaber.",
   body: `
-    Sobald mehr als eine Person im Shop arbeitet, stellt sich die Frage: Wer darf was? Die Aushilfe im Lager braucht keine Umsatzzahlen, die Buchhaltung keinen Zugriff auf das Shop-Design.
+    Sobald mehr als eine Person im Shop arbeitet, stellt sich die Frage: Wer darf was? Die Aushilfe im Lager braucht keine Umsatzzahlen, die Buchhaltung keinen Zugriff auf das Shop-Design. Genau dafür gibt es in wawisys Rollen und Rechte.
 
     ## Wie lade ich jemanden ein?
 
@@ -26,7 +26,7 @@ export default {
 
     Ein Einladungslink gilt 7 Tage; eine neue Einladung an dieselbe Adresse ersetzt die alte.
 
-    ## Was sehen die Rollen?
+    ## Welche Rollen und Rechte gibt es?
 
     Jede Rolle hat feste Rechte. Die Rolle Lager bucht Bestand und Wareneingänge, sieht aber keine Umsätze. Buchhaltung sieht Rechnungen und den [DATEV-Export](/blog/datev-export). Die Menüs zeigen nur, was die Rolle darf – und der Server prüft es bei jeder Aktion noch einmal. Auch [Claude](/blog/claude-verbinden) und API-Schlüssel haben nie mehr Rechte als die Person, die sie nutzt.
 
@@ -52,7 +52,7 @@ export default {
       a: "Im Tarif Start 1, im Tarif Shop 2 und im Tarif Team 5 Nutzer; offene Einladungen zählen mit.",
     },
     {
-      q: "Gelten die Rollen auch für Claude?",
+      q: "Gelten Rollen und Rechte auch für Claude?",
       a: "Ja. Claude handelt mit den Rechten der angemeldeten Person und sieht nur, was ihre Rolle sehen darf.",
     },
   ],

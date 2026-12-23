@@ -5,7 +5,7 @@ export default {
   title: "Inhaltsseiten, Blog und Weiterleitungen: SEO-freundliche Adressen im Shop",
   seoTitle: "Inhaltsseiten und Weiterleitungen im Online-Shop",
   description:
-    "Seiten wie „Über uns“ direkt hinter der Domain, Blog im Shop und Weiterleitungen alter Adressen beim Umzug – so bleibt dein Shop gut auffindbar.",
+    "Inhaltsseiten wie „Über uns“ direkt hinter der Domain, Blog im Shop und Weiterleitungen alter Adressen beim Umzug – so bleibt dein Shop gut auffindbar.",
   date: "2026-12-12",
   kind: "Neu",
   keywords: [
@@ -20,7 +20,7 @@ export default {
   body: `
     Gute Inhalte bringen Besucher über Suchmaschinen – aber nur, wenn die Adressen stimmen. Seit diesem Update liegen Inhaltsseiten direkt hinter der Domain, und beim Umzug ziehen die vollen Adressen mit.
 
-    ## Wo liegen meine Seiten?
+    ## Wo liegen meine Inhaltsseiten?
 
     Direkt hinter der Domain, z. B. deinshop.de/ueber-uns. Nur Namen, die der Shop selbst braucht – etwa kasse oder impressum –, landen unter /seite/…. Kurze, sprechende Adressen sind für Kunden und Suchmaschinen leichter zu lesen.
 
@@ -36,7 +36,7 @@ export default {
 
     ## Was passiert mit den Adressen beim Umzug?
 
-    Seiten und Beiträge aus dem alten Shop kommen als Entwurf nach „Content“ – mit ihren vollen bisherigen Adressen. Alte Adressen, die sich ändern, leiten auf die neuen weiter. So finden Suchmaschinen und Lesezeichen alles wieder. Den ganzen Ablauf beschreibt [Shop-Umzug zu wawisys](/blog/umzug-zu-wawisys).
+    Seiten und Beiträge aus dem alten Shop kommen als Entwurf nach „Content“ – mit ihren vollen bisherigen Adressen. Alte Adressen, die sich ändern, leiten auf die neuen weiter. So finden Suchmaschinen und Lesezeichen alles wieder. Den ganzen Ablauf beschreibt [Shop-Umzug zu wawisys](/blog/shop-umzug).
 
     ## Kann ich viele Seiten auf einmal veröffentlichen?
 
@@ -45,7 +45,7 @@ export default {
   faq: [
     {
       q: "Werden alte Shop-Adressen beim Umzug weitergeleitet?",
-      a: "Ja. wawisys übernimmt die vollen Adressen von Seiten und Beiträgen und leitet geänderte alte Adressen auf die neuen weiter.",
+      a: "Ja. wawisys übernimmt die vollen Adressen von Inhaltsseiten und Beiträgen und leitet geänderte alte Adressen auf die neuen weiter.",
     },
     {
       q: "Laden eingebettete YouTube-Videos sofort?",
@@ -56,5 +56,5 @@ export default {
       a: "Ja. „Blog“ erscheint im Shop, sobald ein Beitrag unter „Content“ veröffentlicht ist, und lässt sich im Menü verlinken.",
     },
   ],
-  related: ["umzug-zu-wawisys", "seiten-baukasten", "medienverwaltung"],
+  related: ["shop-umzug", "seiten-baukasten", "medienverwaltung"],
 } satisfies BlogPost;

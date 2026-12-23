@@ -17,7 +17,7 @@ export default {
   answer:
     "Eine eigene Domain verbindest du unter Einstellungen → „Domains“: Domain eintragen, beim Domain-Anbieter einen A-Eintrag und zwei TXT-Einträge anlegen und warten. wawisys prüft alle 5 Minuten und holt danach das SSL-Zertifikat automatisch. Die eigene Domain ist in jedem Tarif enthalten, und der Shop bleibt immer auch unter seiner wawisys-Adresse erreichbar.",
   body: `
-    Jeder Shop startet unter deinname.wawisys.com. Mit eigener Domain wirkt er professioneller, und Kunden merken sich die Adresse leichter.
+    Jeder Shop startet unter deinname.wawisys.com. Eine eigene Domain lässt ihn professioneller wirken, und Kunden merken sich die Adresse leichter.
 
     ## Wie verbinde ich meine Domain?
 
@@ -36,7 +36,7 @@ export default {
 
     ## Wann stelle ich beim Umzug die Domain um?
 
-    Ganz am Ende: Nach dem letzten Abgleich am Umzugstag verbindest du die Domain, und die alten Adressen leiten auf die neuen weiter – siehe [Shop-Umzug zu wawisys](/blog/umzug-zu-wawisys) und [Weiterleitungen](/blog/inhaltsseiten-und-weiterleitungen).
+    Ganz am Ende: Nach dem letzten Abgleich am Umzugstag verbindest du die Domain, und die alten Adressen leiten auf die neuen weiter – siehe [Shop-Umzug zu wawisys](/blog/shop-umzug) und [Weiterleitungen](/blog/inhaltsseiten-und-weiterleitungen).
 
     ## Kostet die eigene Domain extra?
 
@@ -56,5 +56,5 @@ export default {
       a: "Ja, eine eigene Domain lässt sich in jedem Tarif verbinden, bis zu 5 Domains je Shop.",
     },
   ],
-  related: ["umzug-zu-wawisys", "shop-eroeffnen", "inhaltsseiten-und-weiterleitungen"],
+  related: ["shop-umzug", "shop-eroeffnen", "inhaltsseiten-und-weiterleitungen"],
 } satisfies BlogPost;

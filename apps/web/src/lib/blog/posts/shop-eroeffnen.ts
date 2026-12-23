@@ -8,6 +8,7 @@ export default {
   date: "2026-12-07",
   kind: "Anleitung",
   keywords: [
+    "Shop eröffnen",
     "Online-Shop eröffnen",
     "Shop Livegang",
     "Impressum",
@@ -19,7 +20,7 @@ export default {
   body: `
     Jeder neue Shop startet in wawisys als Entwurf. Besucher sehen einen Vorschau-Hinweis, Bestellungen sind Testbestellungen, und Suchmaschinen bleiben draußen. So kannst du in Ruhe einrichten, Testbestellungen aufgeben und Mails prüfen.
 
-    ## Was brauche ich, um einen Online-Shop zu eröffnen?
+    ## Was brauche ich, um meinen Shop eröffnen zu können?
 
     Unter Einstellungen → „Shop eröffnen“ steht die Liste „Vor dem Eröffnen“. Jeder Punkt führt zur passenden Seite:
 
@@ -56,7 +57,7 @@ export default {
     },
     {
       q: "Kann ich den Shop wieder schließen?",
-      a: "Ja. „Shop schließen (Vorschau)“ setzt ihn zurück in den Entwurf. Eröffnen und schließen darf nur der Inhaber.",
+      a: "Ja. „Shop schließen (Vorschau)“ setzt ihn zurück in den Entwurf. Den Shop eröffnen und schließen darf nur der Inhaber.",
     },
   ],
   related: ["zahlarten-im-shop", "versandetiketten-sendcloud-dhl", "eigene-domain"],

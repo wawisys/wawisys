@@ -1,7 +1,7 @@
 import type { BlogPost } from "../types";
 
 export default {
-  slug: "wawisys-ist-da",
+  slug: "warenwirtschaft-und-online-shop",
   title: "wawisys ist da: Warenwirtschaft und Online-Shop in einer App",
   seoTitle: "wawisys: Warenwirtschaft und Online-Shop in einer App",
   description:
@@ -19,7 +19,7 @@ export default {
   body: `
     Kleine Händler arbeiten oft mit drei, vier Werkzeugen gleichzeitig: ein Shopsystem, eine Tabelle für den Bestand, ein Programm für Rechnungen und irgendwo noch die Abos. Jede Lücke dazwischen kostet Zeit – und sorgt für Fehler, wenn der Bestand im Shop nicht zum Regal passt. wawisys bringt Warenwirtschaft und Online-Shop in eine App.
 
-    ## Was kann wawisys?
+    ## Was kann wawisys als Warenwirtschaft und Online-Shop?
 
     - **Artikel** mit Varianten, SKU, EAN, Preisen, Bildern und Steuersatz – auch digitale Artikel zum Herunterladen und [Sets aus mehreren Artikeln](/blog/sets-und-stuecklisten).
     - **Lager** mit Bestand je Variante, Mindestbestand, mehreren Lagerorten und einem Journal, das jede Buchung zeigt – mehr dazu im Beitrag über [Lager und Mindestbestand](/blog/lager-und-mindestbestand).
@@ -30,7 +30,7 @@ export default {
 
     ## Für wen ist wawisys gemacht?
 
-    Für Händler, die ein überschaubares Sortiment selbst verwalten: Manufakturen, Onlinehändler mit eigenem Lager, Abo-Anbieter, Läden mit Webshop. Wer heute Shopify, WooCommerce oder Shopware nutzt oder eine Warenwirtschaft wie plentyONE, weclapp oder Billbee, kann [mit allen Daten umziehen](/blog/umzug-zu-wawisys).
+    Für Händler, die ein überschaubares Sortiment selbst verwalten: Manufakturen, Onlinehändler mit eigenem Lager, Abo-Anbieter, Läden mit Webshop. Wer heute Shopify, WooCommerce oder Shopware nutzt oder eine Warenwirtschaft wie plentyONE, weclapp oder Billbee, kann [mit allen Daten umziehen](/blog/shop-umzug).
 
     ## Warum mobile first?
 
@@ -47,7 +47,7 @@ export default {
   faq: [
     {
       q: "Was ist wawisys?",
-      a: "wawisys ist eine Warenwirtschaft mit eigenem Online-Shop für kleine Händler. Artikel, Lager, Bestellungen, Rechnungen, Kunden und Abos werden in einer App verwaltet.",
+      a: "wawisys ist Warenwirtschaft und Online-Shop in einem, gemacht für kleine Händler. Artikel, Lager, Bestellungen, Rechnungen, Kunden und Abos werden in einer App verwaltet.",
     },
     {
       q: "Ist wawisys Open Source?",
@@ -58,5 +58,5 @@ export default {
       a: "Nein. In keinem Tarif gibt es eine Umsatzbeteiligung; das Geld deiner Kunden geht über deinen Zahlungsanbieter direkt an dich.",
     },
   ],
-  related: ["umzug-zu-wawisys", "shop-eroeffnen", "zahlarten-im-shop"],
+  related: ["shop-umzug", "shop-eroeffnen", "zahlarten-im-shop"],
 } satisfies BlogPost;
