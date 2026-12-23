@@ -3,7 +3,11 @@ import {
   CARRIERS,
   DUNNING_MAIL,
   finishJob,
+  getCreditNote,
   getReminderSettings,
+  listReturns,
+  REFUND_MAIL,
+  refundSentence,
   PAYMENT_CANCELLED_MAIL,
   PAYMENT_REMINDER_MAIL,
   getLegalPages,
@@ -19,6 +23,7 @@ import { formatPrice } from "@wawisys/db/catalog";
 import { db } from "../db";
 import { dunningPdf } from "../dunning";
 import { dunningParagraphs } from "../dunning-pdf";
+import { invoicePdf } from "../invoices";
 import { env } from "../env";
 import { escapeHtml, sendMail } from "../mail";
 import { shopUrl } from "../urls";
@@ -315,6 +320,71 @@ async function cancelled(ctx: Context) {
   });
 }
 
+/**
+ * Rücksendung erstattet (C8): zurückgekommene Positionen, Betrag, wie er zurückkommt, und die
+ * Gutschrift im Anhang.
+ */
+async function refunded(ctx: Context, tenantId: string, returnId: string) {
+  const { order, shop, company } = ctx;
+  const found = await withTenant(db, tenantId, async (tx) => {
+    const r = (await listReturns(tx, order.id)).find((x) => x.id === returnId) ?? null;
+    return { r, note: r?.creditNoteId ? await getCreditNote(tx, r.creditNoteId) : null };
+  });
+  const { r, note } = found;
+  if (!r || r.refundStatus === "open" || r.refundStatus === "none") return;
+  const amount = r.itemsAmount + r.shippingAmount;
+  const paidAt = r.refundedAt?.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) ?? null;
+  const paragraphs = [
+    `Hallo ${order.billingAddress.name},`,
+    `deine Rücksendung zu Bestellung ${order.number} ist bei uns angekommen. Wir erstatten dir ${formatPrice(amount)}.`,
+    refundSentence(
+      r.refundStatus,
+      order.paymentProvider,
+      r.refundStatus === "refunded" ? paidAt : null,
+    ) +
+      (r.refundStatus === "refunded"
+        ? " Bis er auf deinem Konto ist, dauert es meist ein paar Tage."
+        : ""),
+  ];
+  if (note) paragraphs.push(`Die Gutschrift ${note.displayNumber} findest du im Anhang.`);
+  if (company?.email) paragraphs.push("Fragen? Antworte einfach auf diese Mail.");
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Erstattung zu Bestellung ${order.number}`,
+    ...(note
+      ? {
+          attachments: [
+            {
+              filename: `Gutschrift-${note.displayNumber}.pdf`,
+              content: await invoicePdf(note),
+              contentType: "application/pdf",
+            },
+          ],
+        }
+      : {}),
+    ...render(
+      `Erstattung zu Bestellung ${order.number}`,
+      paragraphs,
+      [
+        ...r.items.map(
+          (i) =>
+            [
+              `${i.quantity}× ${i.title}${i.label ? ` (${i.label})` : ""}`,
+              formatPrice(i.amount),
+            ] as [string, string],
+        ),
+        ...(r.shippingAmount > 0
+          ? [["Versand", formatPrice(r.shippingAmount)] as [string, string]]
+          : []),
+        ["Erstattung", formatPrice(amount)],
+      ],
+      statusLink(ctx),
+    ),
+  });
+}
+
 /** Vorkasse-Abo: Geld ist da, der Vertrag läuft ab jetzt */
 async function subscriptionStarted(ctx: Context) {
   const { order, shop, company } = ctx;
@@ -468,11 +538,12 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
-  const { template, orderId, last, noticeId } = job.payload as {
+  const { template, orderId, last, noticeId, returnId } = job.payload as {
     template: string;
     orderId: string;
     last?: boolean;
     noticeId?: string;
+    returnId?: string;
   };
   const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
   if (ctx) {
@@ -480,6 +551,7 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
     else if (template === PAYMENT_CANCELLED_MAIL) await paymentCancelled(ctx);
     else if (template === DUNNING_MAIL && noticeId)
       await dunningNotice(ctx, job.tenantId, noticeId);
+    else if (template === REFUND_MAIL && returnId) await refunded(ctx, job.tenantId, returnId);
     else {
       const send = TEMPLATES[template];
       if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);

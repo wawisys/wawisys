@@ -426,12 +426,17 @@ export async function abandonOnlineCheckout(access: OnlineAccess, ref: string): 
 
 /* ---------- Erstatten ---------- */
 
-/** Betrag (Cent) erstatten; gibt die ID der Erstattung beim Anbieter zurück */
+/**
+ * Betrag (Cent) erstatten; gibt die ID der Erstattung beim Anbieter zurück. `key` macht die
+ * Erstattung idempotent (Rücksendung: ihre ID, damit zwei gleich hohe Teilerstattungen nicht
+ * zusammenfallen); Standard ist Zahlung und Betrag.
+ */
 export async function refundOnlinePayment(
   access: OnlineAccess,
   ref: string,
   amount: number,
   note: string,
+  key?: string,
 ): Promise<string> {
   if (access.provider === "stripe") {
     if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(ref)) throw new OnlinePaymentError("Ungültige ID");
@@ -443,7 +448,7 @@ export async function refundOnlinePayment(
       "POST",
       "/v1/refunds",
       { payment_intent: intent, amount, metadata: { note } },
-      `refund-${ref}-${amount}`,
+      key ?? `refund-${ref}-${amount}`,
     );
     if (typeof refund.id !== "string") throw new OnlinePaymentError("Stripe: unerwartete Antwort");
     return refund.id;
@@ -463,7 +468,7 @@ export async function refundOnlinePayment(
       amount: { currency_code: "EUR", value: euros(amount) },
       note_to_payer: note.slice(0, 255),
     },
-    `refund-${captureId}-${amount}`,
+    key ?? `refund-${captureId}-${amount}`,
   );
   if (refund.status >= 300 || typeof refund.body.id !== "string")
     throw failure("paypal", refund.status, refund.body);

@@ -298,6 +298,9 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
 
   const notes = [
     data.smallBusiness ? SMALL_BUSINESS_NOTE : null,
+    data.creditNote
+      ? `Gutschrift zu Rechnung ${data.creditNote.invoiceNumber}: ${data.creditNote.reason}`
+      : null,
     `Bestellung ${data.orderNumber} vom ${data.orderDate.split("-").reverse().join(".")}`,
   ]
     .filter(Boolean)
@@ -348,12 +351,19 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
   const due = grand - paid;
 
   const german = (d: string) => d.split("-").reverse().join(".");
-  const dueDate = !data.payment.paidAt ? data.payment.dueDate : null;
-  const terms = data.payment.paidAt
-    ? `Bezahlt am ${german(data.payment.paidAt)}.`
-    : dueDate
-      ? `Zahlbar bis ${german(dueDate)} ohne Abzug.`
-      : "Zahlbar sofort ohne Abzug.";
+  const credit = data.creditNote ?? null;
+  const dueDate = !data.payment.paidAt && !credit ? data.payment.dueDate : null;
+  const terms = credit
+    ? data.payment.paidAt
+      ? `Erstattet am ${german(data.payment.paidAt)}.`
+      : credit.refund === "credited"
+        ? `Wird mit Rechnung ${credit.invoiceNumber} verrechnet.`
+        : "Wird auf das Konto des Kunden überwiesen."
+    : data.payment.paidAt
+      ? `Bezahlt am ${german(data.payment.paidAt)}.`
+      : dueDate
+        ? `Zahlbar bis ${german(dueDate)} ohne Abzug.`
+        : "Zahlbar sofort ohne Abzug.";
 
   const settlement = el(
     "ram:ApplicableHeaderTradeSettlement",
@@ -378,7 +388,18 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
           el("ram:GrandTotalAmount", amount(grand)) +
           el("ram:TotalPrepaidAmount", amount(paid)) +
           el("ram:DuePayableAmount", amount(due)),
-      ),
+      ) +
+      // BT-25/26: Gutschrift (381) mit Bezug auf die korrigierte Rechnung
+      (credit
+        ? el(
+            "ram:InvoiceReferencedDocument",
+            text("ram:IssuerAssignedID", credit.invoiceNumber) +
+              el(
+                "ram:FormattedIssueDateTime",
+                el("qdt:DateTimeString", date102(credit.invoiceDate), ' format="102"'),
+              ),
+          )
+        : ""),
   );
 
   const context = el(
@@ -395,7 +416,7 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
   const document = el(
     "rsm:ExchangedDocument",
     text("ram:ID", invoice.displayNumber) +
-      el("ram:TypeCode", "380") +
+      el("ram:TypeCode", data.creditNote ? "381" : "380") +
       el(
         "ram:IssueDateTime",
         el("udt:DateTimeString", date102(berlinDate(invoice.issuedAt)), ' format="102"'),

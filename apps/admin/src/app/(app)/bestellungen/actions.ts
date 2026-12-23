@@ -6,6 +6,10 @@ import {
   atBerlinDay,
   cancelOrder,
   CARRIERS,
+  createReturn,
+  NegativeStockError,
+  RETURN_REASONS,
+  ReturnError,
   DunningError,
   sendDunningNotice,
   getOrder,
@@ -23,7 +27,8 @@ import { db } from "@/lib/db";
 import { issueInvoice } from "@/lib/invoices";
 import { MollieRefundError, refundMolliePayment } from "@/lib/mollie";
 import { ONLINE_LABEL, refundOnlineOrder } from "@/lib/online-payment";
-import { requirePermission } from "@/lib/session";
+import { refundReturn } from "@/lib/returns";
+import { allowed, requirePermission } from "@/lib/session";
 
 export interface OrderActionState {
   error?: string;
@@ -229,6 +234,112 @@ export async function dunningAction(
     };
   } catch (error) {
     if (error instanceof DunningError) return { error: error.message };
+    throw error;
+  }
+}
+
+const returnSchema = z.object({
+  id: z.uuid(),
+  reason: z.enum(RETURN_REASONS, "Bitte einen Grund wählen."),
+  note: z.string().trim().max(1000, "Die Notiz ist zu lang.").default(""),
+  shipping: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v) => v.replace(",", "."))
+    .pipe(
+      z
+        .string()
+        .regex(/^(\d{1,6}(\.\d{1,2})?)?$/, "Versand bitte als Betrag in Euro, z. B. 4,90.")
+        .transform((v) => (v ? Math.round(Number(v) * 100) : 0)),
+    ),
+  refundNow: z.literal("on").optional(),
+});
+
+/**
+ * Rücksendung erfassen (C8): Recht `orders:ship` – wer versendet, nimmt auch Rücksendungen an.
+ * Mengen kommen als `qty-<Position>`, der Zustand als `restock-<Position>` („on“ = zurück ins
+ * Lager). Mit „gleich erstatten“ und Recht `orders:cancel` folgt die Erstattung sofort.
+ */
+export async function createReturnAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const context = await requirePermission("orders:ship");
+  const { tenant, session } = context;
+  const parsed = returnSchema.safeParse({
+    id: form.get("id"),
+    reason: form.get("reason") ?? undefined,
+    note: form.get("note") ?? undefined,
+    shipping: form.get("shipping") ?? undefined,
+    refundNow: form.get("refundNow") ?? undefined,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const lines: { orderItemId: string; quantity: number; restock: boolean }[] = [];
+  for (const [key, value] of form.entries()) {
+    const match = /^qty-([0-9a-f-]{36})$/.exec(key);
+    if (!match) continue;
+    const quantity = Number(String(value).trim() || "0");
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100_000) {
+      return { error: "Mengen bitte als ganze Zahl angeben." };
+    }
+    if (quantity > 0)
+      lines.push({
+        orderItemId: match[1]!,
+        quantity,
+        restock: form.get(`restock-${match[1]}`) === "on",
+      });
+  }
+  const { id, reason, note, shipping, refundNow } = parsed.data;
+  let created;
+  try {
+    created = await withTenant(db, tenant.tenantId, (tx) =>
+      createReturn(tx, tenant.tenantId, {
+        orderId: id,
+        reason,
+        note,
+        lines,
+        shipping,
+        userId: session.user.id,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof ReturnError) return { error: error.message };
+    if (error instanceof NegativeStockError)
+      return { error: "Bestand konnte nicht gebucht werden." };
+    throw error;
+  }
+  refresh(id);
+  if (created.refundStatus === "none") return { message: "Rücksendung erfasst, ohne Erstattung." };
+  if (!refundNow || !allowed(context, "orders:cancel")) {
+    return { message: "Rücksendung erfasst. Die Erstattung steht noch aus." };
+  }
+  try {
+    const result = await refundReturn(tenant.tenantId, created.id, session.user.id);
+    refresh(id);
+    return { message: `Rücksendung erfasst. ${result.message}` };
+  } catch (error) {
+    if (error instanceof ReturnError)
+      return { error: `Rücksendung erfasst, Erstattung gescheitert: ${error.message}` };
+    throw error;
+  }
+}
+
+/** Offene Erstattung einer Rücksendung ausführen (C8): Recht `orders:cancel` – Inhaber, Verwaltung */
+export async function refundReturnAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant, session } = await requirePermission("orders:cancel");
+  const orderId = idSchema.safeParse(form.get("orderId"));
+  const returnId = idSchema.safeParse(form.get("returnId"));
+  if (!orderId.success || !returnId.success) return { error: "Unbekannte Rücksendung." };
+  try {
+    const result = await refundReturn(tenant.tenantId, returnId.data, session.user.id);
+    refresh(orderId.data);
+    return { message: result.message };
+  } catch (error) {
+    if (error instanceof ReturnError) return { error: error.message };
     throw error;
   }
 }

@@ -142,7 +142,7 @@ Legende: ☐ offen · ☑ erledigt · ⚠ Risiko oder offene Frage
 - ☑ Liste mit Statusfilter (neu, zu versenden, versendet, storniert), Detail mit Ablauf, Versanddienst und Sendungsnummer (Link zur Sendungsverfolgung), Vorkasse von Hand als bezahlt markieren
 - ☑ Storno mit Rückbuchung und Erstattung über Mollie; Mails an den Kunden bei Versand und Storno; Webhook `order.shipped` (ENTSCHEIDUNGEN.md, Punkt 18)
 - ☑ Dashboard: Umsatz heute/30 Tage, offene und zu versendende Bestellungen, niedriger Bestand
-- ☐ Retouren und Teilerstattungen – später
+- ☑ Retouren und Teilerstattungen → Sprint C8
   **Done:** Bestellung versenden und eine stornieren, Bestand und Umsatz stimmen. ☑ im Browser gegen Mollie-Nachbau: Vorkasse bezahlt → versendet mit DHL-Nummer (Mail, Statusseite mit Sendungsverfolgung), Mollie-Bestellung storniert mit Erstattung, Dashboard 5 × 54,80 € = 274,00 €.
 
 ### Sprint C5 – Rechnungen und Mails ☑ (25.10., rechtliche Prüfung offen)
@@ -151,7 +151,7 @@ Legende: ☐ offen · ☑ erledigt · ⚠ Risiko oder offene Frage
 - ☑ Mails: Bestellbestätigung, Händler-Hinweis, Versand mit Rechnung als Anhang, Storno
 - ☑ Rechnung im Admin und für Kunden über die Statusseite; Warnung bei unvollständigem Firmenprofil, Rechnung nachholen
 - ☑ E-Rechnung für B2B ab 2027 im Datenmodell mitgedacht (`InvoiceData` nach EN 16931) – Ausgabe als XRechnung/ZUGFeRD folgt
-- ☐ Stornorechnung/Gutschrift (mit Retouren)
+- ☑ Stornorechnung/Gutschrift (mit Retouren) → Sprint C8
 - ☐ ⚠ Rechnung von Steuerberater/Anwalt prüfen lassen (Len)
   **Done:** Rechnung als PDF, rechtlich vollständig geprüft. ☑ PDF im Browser erzeugt (Versand ohne Pflichtangaben → Warnung, Rechnung nachgeholt; Versand mit Profil → Mail mit Anhang); rechtliche Prüfung steht aus.
 
@@ -185,14 +185,15 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Navigation und Seiten blenden aus, was die Rolle nicht darf; Server-Aktionen prüfen es (Regel 3)
   **Done:** Eine Person als „Versand“ einladen, sie meldet sich an, sieht nur Bestellungen und kann versenden, aber nicht stornieren; entfernen sperrt sofort. ☑ lokal im Browser durchgespielt (Einladungsmail, Konto per Link, nur Dashboard/Bestellungen/Mehr, Versenden ja, Stornieren nein, nach dem Entfernen sofort draußen)
 
-### Sprint C8 – Retouren, Teilerstattungen, Gutschrift (Len, 26.10.: „1–3 umsetzen“)
+### Sprint C8 – Rücksendung, Teilerstattung, Gutschrift ☑ (Len, 26.10.: „1–3 umsetzen“; gebaut 23.12.)
 
-- ☐ Retoure je Position und Menge erfassen (Grund, Zustand), Ware zurück ins Lager oder als Schwund
-- ☐ Erstattung ganz oder teilweise (Positionen, Versandkosten, freier Betrag); bei Mollie über die Refund-API, bei Vorkasse als Aufgabe „überweisen“ mit Bestätigung
-- ☐ Rechnungskorrektur (Gutschrift/Stornorechnung) mit eigener Nummernfolge, unveränderlich, Bezug auf die Rechnung; PDF und Mail an den Kunden
-- ☐ Storno nach Versand (Komplett-Retoure) und Widerruf aus der Widerrufsfunktion als Retoure übernehmen
-- ☐ Rechte: Retoure anlegen `orders:ship`, Erstattung `orders:pay`/Inhaber; REST-API und Webhook `order.refunded`
-  **Done:** Bestellung mit 2 Positionen versendet, 1 Position zurück → Bestand +1, Mollie erstattet den Teilbetrag, Gutschrift-PDF beim Kunden.
+- ☑ Rücksendung je Position und Menge erfassen (Grund: Widerruf, Defekt, falscher Artikel, Sonstiges; Notiz), je Position „Zurück ins Lager“ (Lagerbuchung „Rücksendung“) oder nicht verkaufbar; mehrere Rücksendungen je Bestellung bis alles zurück ist (`order_returns`, `order_return_items`, Migration 0105)
+- ☑ Erstattung je Rücksendung: Positionen anteilig nach Rabatt (die letzte bekommt den Rest), Versandkosten wahlweise; Mollie, PayPal und Stripe über die Refund-API mit Idempotenz-Schlüssel, Vorkasse/bezahlte Rechnung als Hinweis „selbst überweisen“, unbezahlter Kauf auf Rechnung mindert die offene Rechnung (`orders.credited`, offene Posten und Mahnwesen rechnen mit dem Rest). Freier Betrag – später
+- ☑ Gutschrift (Rechnungskorrektur) als eigene Belegart in `invoices` mit Nummernfolge GS-00001 (Test: TEST-GS-…), unveränderlich, Bezug auf die Rechnung; PDF/A-3 mit XRechnung/ZUGFeRD (TypeCode 381, BT-25/26; KoSIT und veraPDF geprüft), Mail „Erstattung zu Bestellung …“ mit Anhang, DATEV-Export im Haben
+- ☑ Storno nach Versand = Rücksendung aller Positionen; der Widerruf-Hinweis in der Bestellung verweist auf „Rücksendungen“ (Übernahme der Widerrufsangaben in die Rücksendung – später)
+- ☑ Rechte: Rücksendung erfassen `orders:ship`, erstatten `orders:cancel` (Inhaber, Verwaltung). REST-API und Webhook `order.refunded` – später
+- ☑ Tests: Regeln, DB (Bestand, Beträge, Rechte, RLS, Gutschrift-Nummern), DATEV, Gutschrift-PDF, Browsertest `e2e/ruecksendung.spec.ts`
+  **Done:** Bestellung mit 2 Positionen versendet, 1 Position zurück → Bestand +1, Mollie erstattet den Teilbetrag, Gutschrift-PDF beim Kunden. ☑ im Browsertest mit Vorkasse (Bestand +1, Hinweis zum Überweisen, Gutschrift-PDF und Mail); die Teilerstattung über Mollie, PayPal und Stripe ist nicht automatisch getestet, Abnahme mit Mollie-Testkonto offen (Len)
 
 ### Sprint C9 – SEO und Tempo der Shops (Len, 26.10.)
 
@@ -989,11 +990,11 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 - ☑ Mahngebühren sind nicht umsatzsteuerbar: nicht in `total`, nicht in Rechnung und DATEV-Export
 - ☑ Tests: Regeln, DB (Freigabe, Limit, Ablauf bis zur Zahlung, von Hand, RLS), Mahn-PDF,
   XRechnung, Browsertest `e2e/kauf-auf-rechnung.spec.ts`
-- Später: Teilzahlungen, Verzugszinsen, Gutschrift bei Rücksendung
+- Später: Teilzahlungen, Verzugszinsen; ~~Gutschrift bei Rücksendung~~ – Sprint C8
 
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
-3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); Gutschrift bei Rücksendung nach dem Versand
+3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
 4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze

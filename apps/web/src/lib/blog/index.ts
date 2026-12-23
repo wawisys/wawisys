@@ -8,6 +8,7 @@ import claudeVerbinden from "./posts/claude-verbinden";
 import cookieBanner from "./posts/cookie-banner";
 import datevExport from "./posts/datev-export";
 import eRechnungZugferdXrechnung from "./posts/e-rechnung-zugferd-xrechnung";
+import gutschriftBeiRuecksendung from "./posts/gutschrift-bei-ruecksendung";
 import eigeneDomain from "./posts/eigene-domain";
 import einkaufUndWareneingang from "./posts/einkauf-und-wareneingang";
 import inhaltsseitenUndWeiterleitungen from "./posts/inhaltsseiten-und-weiterleitungen";
@@ -46,6 +47,7 @@ const ALL: BlogPost[] = [
   eRechnungZugferdXrechnung,
   eigeneDomain,
   einkaufUndWareneingang,
+  gutschriftBeiRuecksendung,
   inhaltsseitenUndWeiterleitungen,
   kaufAufRechnungMahnwesen,
   lagerUndMindestbestand,

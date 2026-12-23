@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
   formatInvoiceNumber,
@@ -17,7 +17,10 @@ export type Invoice = typeof invoices.$inferSelect;
 export class InvoiceError extends Error {}
 
 export async function getInvoiceForOrder(tx: Tx, orderId: string): Promise<Invoice | null> {
-  const [row] = await tx.select().from(invoices).where(eq(invoices.orderId, orderId));
+  const [row] = await tx
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.orderId, orderId), eq(invoices.kind, "invoice")));
   return row ?? null;
 }
 
@@ -60,7 +63,7 @@ export async function createInvoice(tx: Tx, tenantId: string, orderId: string): 
   const [max] = await tx
     .select({ n: sql<number | null>`max(${invoices.number})` })
     .from(invoices)
-    .where(eq(invoices.test, order.test));
+    .where(and(eq(invoices.kind, "invoice"), eq(invoices.test, order.test)));
   const number = (max?.n ?? 0) + 1;
   const displayNumber = formatInvoiceNumber(number, order.test);
 

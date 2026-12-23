@@ -197,6 +197,7 @@ export const stockReasonEnum = pgEnum("stock_reason", [
   "sale", // Verkauf (−), ab Sprint C3
   "cancellation", // Storno einer Bestellung (+), ab Sprint C4
   "transfer", // Umbuchung zwischen zwei Lagern (± je Lager)
+  "return", // Rücksendung nach dem Versand (+), ab Sprint C8
 ]);
 
 export const stockMovements = pgTable(
@@ -231,7 +232,7 @@ export const stockMovements = pgTable(
     // Als Text verglichen: Ein neuer Enum-Wert darf in derselben Migration nicht benutzt werden
     check(
       "stock_movements_sign",
-      sql`(${t.reason}::text in ('receipt', 'cancellation') and ${t.quantity} > 0)
+      sql`(${t.reason}::text in ('receipt', 'cancellation', 'return') and ${t.quantity} > 0)
         or (${t.reason}::text in ('shrinkage', 'sale') and ${t.quantity} < 0)
         or (${t.reason}::text in ('correction', 'transfer') and ${t.quantity} <> 0)`,
     ),

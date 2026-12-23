@@ -736,6 +736,13 @@
       "when": 1797953086166,
       "tag": "0104_invoice_dunning",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798039171916,
+      "tag": "0105_returns_credit_notes",
+      "breakpoints": true
     }
   ]
 }

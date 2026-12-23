@@ -74,6 +74,8 @@ export async function refundMolliePayment(
     test: boolean;
     /** Text der Erstattung bei Mollie; Standard „Storno Bestellung …“ */
     description?: string;
+    /** Idempotenz-Schlüssel (Rücksendung: ihre ID) – Mollie legt dann keine zweite Erstattung an */
+    idempotencyKey?: string;
   },
 ): Promise<string> {
   let access: MollieAccess | null;
@@ -94,6 +96,7 @@ export async function refundMolliePayment(
       headers: {
         Authorization: `Bearer ${access.token}`,
         "Content-Type": "application/json",
+        ...(payment.idempotencyKey ? { "Idempotency-Key": payment.idempotencyKey } : {}),
       },
       body: JSON.stringify({
         amount: { currency: "EUR", value: (payment.total / 100).toFixed(2) },

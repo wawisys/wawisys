@@ -12,6 +12,7 @@ export const STOCK_REASON_LABELS = {
   sale: "Verkauf",
   cancellation: "Storno",
   transfer: "Umbuchung",
+  return: "Rücksendung",
 } as const;
 
 export const MAX_BOOKING = 100_000;

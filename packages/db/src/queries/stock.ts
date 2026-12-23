@@ -103,7 +103,7 @@ async function saleParts(tx: Tx, tenantId: string, booking: Booking): Promise<Pa
   return parts;
 }
 
-/** Storno: dorthin zurück, woher diese Bestellung die Variante genommen hat */
+/** Storno und Rücksendung: dorthin zurück, woher diese Bestellung die Variante genommen hat */
 async function returnParts(tx: Tx, tenantId: string, booking: Booking): Promise<Part[]> {
   const rows = await tx
     .select({
@@ -115,7 +115,7 @@ async function returnParts(tx: Tx, tenantId: string, booking: Booking): Promise<
       and(
         eq(stockMovements.orderId, booking.orderId!),
         eq(stockMovements.variantId, booking.variantId),
-        inArray(stockMovements.reason, ["sale", "cancellation"]),
+        inArray(stockMovements.reason, ["sale", "cancellation", "return"]),
       ),
     )
     .groupBy(stockMovements.warehouseId);
@@ -136,7 +136,7 @@ async function partsFor(tx: Tx, tenantId: string, booking: Booking): Promise<Par
   if (booking.warehouseId)
     return [{ warehouseId: booking.warehouseId, quantity: booking.quantity }];
   if (booking.reason === "sale" && booking.quantity < 0) return saleParts(tx, tenantId, booking);
-  if (booking.reason === "cancellation" && booking.orderId)
+  if ((booking.reason === "cancellation" || booking.reason === "return") && booking.orderId)
     return returnParts(tx, tenantId, booking);
   return [{ warehouseId: await defaultWarehouseId(tx, tenantId), quantity: booking.quantity }];
 }

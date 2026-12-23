@@ -1,5 +1,11 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { buildCiiXml, SHIPPING_COUNTRIES, type InvoiceData, type InvoiceParty } from "@wawisys/db";
+import {
+  buildCiiXml,
+  refundSentence,
+  SHIPPING_COUNTRIES,
+  type InvoiceData,
+  type InvoiceParty,
+} from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { embedPdfaFonts, finishPdfa } from "./pdfa";
 
@@ -80,6 +86,9 @@ export interface InvoiceForPdf {
 
 export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Array> {
   const { data } = invoice;
+  // Gutschrift (C8): Rechnungskorrektur zu einer Rechnung – eigener Titel und Bezug
+  const credit = data.creditNote ?? null;
+  const docName = credit ? "Gutschrift" : "Rechnung";
   // updateMetadata: false – sonst überschreibt pdf-lib Producer und Datum (PDF/A: Info = XMP)
   const doc = await PDFDocument.create({ updateMetadata: false });
   const { regular, bold } = await embedPdfaFonts(doc);
@@ -132,12 +141,17 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
 
   const testBanner = () => {
     if (!invoice.test) return;
-    text("TESTRECHNUNG – keine gültige Rechnung", A4.width / 2 + 120, A4.height - 40, {
-      size: 9,
-      font: bold,
-      color: rgb(0.75, 0.2, 0.15),
-      align: "right",
-    });
+    text(
+      credit ? "TESTGUTSCHRIFT – kein gültiger Beleg" : "TESTRECHNUNG – keine gültige Rechnung",
+      A4.width / 2 + 120,
+      A4.height - 40,
+      {
+        size: 9,
+        font: bold,
+        color: rgb(0.75, 0.2, 0.15),
+        align: "right",
+      },
+    );
   };
 
   // Kopf: Absender, Rücksendezeile, Empfänger, Rechnungsangaben
@@ -154,12 +168,21 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   partyLines(data.buyer).forEach((l, i) => text(l, MARGIN, A4.height - 160 - i * 13, { size: 10 }));
 
   const infoX = A4.width - MARGIN - 170;
+  const issued = germanDate(
+    invoice.issuedAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }),
+  );
   const info: [string, string][] = [
-    ["Rechnungsnummer", invoice.displayNumber],
-    [
-      "Rechnungsdatum",
-      germanDate(invoice.issuedAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })),
-    ],
+    ...(credit
+      ? ([
+          ["Gutschriftnummer", invoice.displayNumber],
+          ["Datum", issued],
+          ["Zu Rechnung", credit.invoiceNumber],
+          ["Rechnungsdatum", germanDate(credit.invoiceDate)],
+        ] as [string, string][])
+      : ([
+          ["Rechnungsnummer", invoice.displayNumber],
+          ["Rechnungsdatum", issued],
+        ] as [string, string][])),
     ["Lieferdatum", germanDate(data.deliveryDate)],
     ["Bestellnummer", String(data.orderNumber)],
     ["Bestelldatum", germanDate(data.orderDate)],
@@ -171,8 +194,26 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   });
 
   let y = A4.height - 270;
-  text(invoice.test ? "Testrechnung" : "Rechnung", MARGIN, y, { size: 16, font: bold });
+  text(
+    credit
+      ? `${invoice.test ? "Testgutschrift" : "Gutschrift"} (Rechnungskorrektur)`
+      : invoice.test
+        ? "Testrechnung"
+        : "Rechnung",
+    MARGIN,
+    y,
+    { size: 16, font: bold },
+  );
   y -= 18;
+  if (credit) {
+    text(
+      `Zu Rechnung ${credit.invoiceNumber} vom ${germanDate(credit.invoiceDate)} – Grund: ${credit.reason}`,
+      MARGIN,
+      y,
+      { color: MUTED },
+    );
+    y -= 14;
+  }
   const shipToDiffers = partyLines(data.shipTo).join("|") !== partyLines(data.buyer).join("|");
   if (shipToDiffers) {
     text(`Lieferanschrift: ${partyLines(data.shipTo).join(", ")}`, MARGIN, y, { color: MUTED });
@@ -207,7 +248,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
     page = doc.addPage([A4.width, A4.height]);
     testBanner();
     y = A4.height - 70;
-    text(`Rechnung ${invoice.displayNumber} – Fortsetzung`, MARGIN, y, { color: MUTED });
+    text(`${docName} ${invoice.displayNumber} – Fortsetzung`, MARGIN, y, { color: MUTED });
     y -= 24;
     header();
   };
@@ -226,7 +267,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
     ...(data.discount && data.discount.gross > 0
       ? [
           {
-            title: `Rabatt (Code ${data.discount.code})`,
+            title: data.discount.code ? `Rabatt (Code ${data.discount.code})` : "Rabatt",
             detail: "anteilig auf die Positionen",
             quantity: "1",
             unit: formatPrice(-data.discount.gross),
@@ -246,16 +287,19 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
             total: formatPrice(data.shipping.gross),
           },
         ]
-      : [
-          {
-            title: data.shipping.label,
-            detail: data.discount && data.discount.gross === 0 ? `Code ${data.discount.code}` : "",
-            quantity: "1",
-            unit: "kostenlos",
-            rate: "",
-            total: formatPrice(0),
-          },
-        ]),
+      : credit
+        ? []
+        : [
+            {
+              title: data.shipping.label,
+              detail:
+                data.discount && data.discount.gross === 0 ? `Code ${data.discount.code}` : "",
+              quantity: "1",
+              unit: "kostenlos",
+              rate: "",
+              total: formatPrice(0),
+            },
+          ]),
   ];
   rows.forEach((row, i) => {
     const titleLines = wrap(row.title, regular, 9, itemWidth);
@@ -304,7 +348,12 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   if (data.smallBusiness) {
     notes.push("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.");
   }
-  if (data.payment.paidAt) {
+  if (credit) {
+    notes.push(
+      "Mit dieser Gutschrift korrigieren wir die oben genannte Rechnung um die zurückgesandten Positionen.",
+      refundSentence(credit.refund, data.payment.provider, data.payment.paidAt),
+    );
+  } else if (data.payment.paidAt) {
     const via =
       data.payment.provider === "prepayment"
         ? "per Überweisung"
@@ -317,7 +366,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
       `Der Betrag wurde am ${germanDate(data.payment.paidAt)} ${via} bezahlt.`.replace("  ", " "),
     );
   }
-  if (!data.payment.paidAt && data.payment.dueDate) {
+  if (!credit && !data.payment.paidAt && data.payment.dueDate) {
     // Kauf auf Rechnung (O2): Zahlungsziel und Bankverbindung
     const bank = data.seller.iban
       ? ` auf das Konto ${data.seller.bankAccountHolder || data.seller.name}, IBAN ${data.seller.iban.replace(/(.{4})/g, "$1 ").trim()}${data.seller.bic ? `, BIC ${data.seller.bic}` : ""}`
@@ -339,7 +388,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   await finishPdfa(
     doc,
     {
-      title: `Rechnung ${invoice.displayNumber}`,
+      title: `${docName} ${invoice.displayNumber}`,
       author: pdfSafe(data.seller.name),
       creator: "wawisys",
       producer: "wawisys",

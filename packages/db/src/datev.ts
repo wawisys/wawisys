@@ -5,6 +5,7 @@ import type { InvoiceData } from "./invoice-rules.js";
  * Formatversion 13), wie ihn DATEV Rechnungswesen und Steuerberater einlesen. Je Rechnung und
  * Steuersatz eine Buchung: Debitor (Soll) an Erlöskonto, Bruttobetrag. Die Erlöskonten sind
  * Automatikkonten – DATEV rechnet die Umsatzsteuer selbst heraus, ein BU-Schlüssel entfällt.
+ * Gutschriften (C8) buchen umgekehrt: Haben-Kennzeichen „H“, Betrag positiv.
  * Reine Funktionen; Laden und Ausliefern stehen in queries/accounting.ts bzw. im Admin.
  */
 
@@ -120,6 +121,8 @@ export interface DatevBooking {
   text: string;
   /** JJJJ-MM-TT */
   serviceDate: string | null;
+  /** Gutschrift (C8): Haben statt Soll – Debitor entlastet, Erlös gemindert, Betrag positiv */
+  credit?: boolean;
 }
 
 export class DatevError extends Error {}
@@ -156,8 +159,11 @@ export function datevBookings(invoices: DatevInvoice[], s: AccountingSettings): 
         revenueAccount: account,
         date: berlinDate(invoice.issuedAt),
         document: invoice.displayNumber,
-        text: `${partyName(data)} Best. ${data.orderNumber}`,
+        text: data.creditNote
+          ? `${partyName(data)} GS zu ${data.creditNote.invoiceNumber}`
+          : `${partyName(data)} Best. ${data.orderNumber}`,
         serviceDate: data.deliveryDate || null,
+        ...(data.creditNote ? { credit: true } : {}),
       });
     }
   }
@@ -332,7 +338,7 @@ export function buildDatevCsv(
   const rows = bookings.map((b) => {
     const row: string[] = Array.from({ length: COLUMNS.length }, () => "");
     row[0] = amount(b.amount);
-    row[1] = '"S"';
+    row[1] = b.credit ? '"H"' : '"S"';
     row[2] = '"EUR"';
     row[6] = String(b.debtor);
     row[7] = String(b.revenueAccount);

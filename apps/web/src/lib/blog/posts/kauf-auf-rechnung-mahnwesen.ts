@@ -60,6 +60,7 @@ export default {
     },
   ],
   related: [
+    "gutschrift-bei-ruecksendung",
     "zahlungserinnerungen-vorkasse",
     "zahlarten-im-shop",
     "e-rechnung-zugferd-xrechnung",

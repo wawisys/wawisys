@@ -265,7 +265,7 @@ export async function bookBox(
   tenantId: string,
   items: BoxItem[],
   boxes: number,
-  reason: "sale" | "cancellation",
+  reason: "sale" | "cancellation" | "return",
   orderId: string,
   note: string,
 ): Promise<void> {

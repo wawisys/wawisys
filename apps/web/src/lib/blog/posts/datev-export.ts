@@ -57,5 +57,10 @@ export default {
       a: "Ja. „Mit Rechnungs-PDFs (ZIP)“ liefert den Buchungsstapel zusammen mit allen Rechnungs-PDFs des Zeitraums.",
     },
   ],
-  related: ["e-rechnung-zugferd-xrechnung", "rollen-und-rechte", "alte-rechnungen-uebernehmen"],
+  related: [
+    "gutschrift-bei-ruecksendung",
+    "e-rechnung-zugferd-xrechnung",
+    "rollen-und-rechte",
+    "alte-rechnungen-uebernehmen",
+  ],
 } satisfies BlogPost;

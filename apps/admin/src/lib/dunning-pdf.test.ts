@@ -40,6 +40,7 @@ const letter = (level: number, extra: Partial<DunningLetter> = {}): DunningLette
     number: 1042,
     test: false,
     total: 11900,
+    credited: 0,
     billingAddress: {
       name: "Erika Mustermann",
       company: "Muster KG",

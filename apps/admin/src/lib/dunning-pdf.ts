@@ -72,6 +72,8 @@ export function dunningRows(letter: DunningLetter): { label: string; amount: num
         : `Bestellung ${order.number}`,
       amount: order.total,
     },
+    // Rücksendung (C8): Gutschriften mindern den offenen Betrag
+    ...(order.credited > 0 ? [{ label: "abzüglich Gutschriften", amount: -order.credited }] : []),
     ...letter.earlier.map((e) => ({
       label: `Mahngebühr (${e.label} vom ${day(e.createdAt)})`,
       amount: e.fee,
