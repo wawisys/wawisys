@@ -1,5 +1,12 @@
 import { Claude } from "@/components/landing/claude";
-import { AppsTeaser, ClosingCta, Faq, Footer, Germany, OpenSource } from "@/components/landing/closing";
+import {
+  AppsTeaser,
+  ClosingCta,
+  Faq,
+  Footer,
+  Germany,
+  OpenSource,
+} from "@/components/landing/closing";
 import { Everyday } from "@/components/landing/everyday";
 import { Features } from "@/components/landing/features";
 import { Header } from "@/components/landing/header";

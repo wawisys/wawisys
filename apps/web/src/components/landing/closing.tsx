@@ -16,8 +16,20 @@ const APP_TILES = [
     tone: "brand",
   },
   { slug: "claude", icon: "Cl", name: "Claude", meta: "KI · von wawisys", tone: "info" },
-  { slug: "dhl", icon: "DH", name: "DHL-Versandlabel", meta: "Versand · eingebaut", tone: "warning" },
-  { slug: "datev", icon: "DA", name: "DATEV-Export", meta: "Buchhaltung · eingebaut", tone: "neutral" },
+  {
+    slug: "dhl",
+    icon: "DH",
+    name: "DHL-Versandlabel",
+    meta: "Versand · eingebaut",
+    tone: "warning",
+  },
+  {
+    slug: "datev",
+    icon: "DA",
+    name: "DATEV-Export",
+    meta: "Buchhaltung · eingebaut",
+    tone: "neutral",
+  },
 ] as const;
 
 const ICON_TONES = {
