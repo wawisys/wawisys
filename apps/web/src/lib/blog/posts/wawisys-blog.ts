@@ -42,5 +42,10 @@ export default {
       a: "Ja, neue Beiträge kommen über den RSS-Feed unter wawisys.com/blog/feed.xml.",
     },
   ],
-  related: ["warenwirtschaft-und-online-shop", "kauf-auf-rechnung-mahnwesen", "shop-eroeffnen"],
+  related: [
+    "warenwirtschaft-und-online-shop",
+    "open-source-warenwirtschaft",
+    "kauf-auf-rechnung-mahnwesen",
+    "shop-eroeffnen",
+  ],
 } satisfies BlogPost;

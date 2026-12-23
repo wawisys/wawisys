@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 const DESCRIPTION =
-  "Warenwirtschaft und Online-Shop für kleine Händler: Artikel, Bestand und Bestellungen in einer App, am Schreibtisch oder am Handy. Gehostet in Deutschland.";
+  "Warenwirtschaft und Online-Shop für kleine Händler: Artikel, Bestand und Bestellungen in einer App, am Schreibtisch oder am Handy. Open Source, gehostet in Deutschland.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

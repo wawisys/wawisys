@@ -1,5 +1,12 @@
 import { Claude } from "@/components/landing/claude";
-import { AppsTeaser, ClosingCta, Faq, Footer, Germany } from "@/components/landing/closing";
+import {
+  AppsTeaser,
+  ClosingCta,
+  Faq,
+  Footer,
+  Germany,
+  OpenSource,
+} from "@/components/landing/closing";
 import { Everyday } from "@/components/landing/everyday";
 import { Features } from "@/components/landing/features";
 import { Header } from "@/components/landing/header";
@@ -10,7 +17,7 @@ import { Pricing } from "@/components/landing/pricing";
 import { MobileCta } from "@/components/landing/mobile-cta";
 import { Sources } from "@/components/landing/sources";
 import { PLANS } from "@/lib/pricing";
-import { FAQ, SITE_URL } from "@/lib/site";
+import { FAQ, LINKS, SITE_URL } from "@/lib/site";
 
 // Firma, Software mit den Tarifen (Monatspreise, netto) und häufige Fragen für Suchmaschinen
 const JSON_LD = [
@@ -21,6 +28,7 @@ const JSON_LD = [
     url: SITE_URL,
     logo: `${SITE_URL}/icon.svg`,
     email: "hello@wawisys.com",
+    sameAs: [LINKS.github],
   },
   {
     "@context": "https://schema.org",
@@ -30,6 +38,8 @@ const JSON_LD = [
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     inLanguage: "de",
+    license: "https://www.gnu.org/licenses/agpl-3.0.html",
+    codeRepository: LINKS.github,
     description:
       "Warenwirtschaft und Online-Shop für kleine Händler: Artikel, Bestand und Bestellungen in einer App.",
     offers: PLANS.map((plan) => ({
@@ -71,6 +81,7 @@ export default function Home() {
         <Everyday />
         <Features />
         <Migration />
+        <OpenSource />
         <AppsTeaser />
         <Germany />
         <Pricing />

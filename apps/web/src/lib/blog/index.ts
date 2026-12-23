@@ -16,6 +16,7 @@ import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
+import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
 import produktbewertungen from "./posts/produktbewertungen";
 import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
@@ -51,6 +52,7 @@ const ALL: BlogPost[] = [
   lieferscheinUndPackliste,
   medienverwaltung,
   newsletterDoubleOptIn,
+  openSourceWarenwirtschaft,
   produktbewertungen,
   rabattcodes,
   seitenBaukasten,

@@ -12,6 +12,8 @@ export const LINKS = {
   signup: `${APP_URL}/registrieren`,
   login: `${APP_URL}/login`,
   demo: "https://demo.wawisys.com",
+  github: "https://github.com/wawisys/wawisys",
+  selfHosting: "https://github.com/wawisys/wawisys/blob/main/docs/SELBST-HOSTEN.md",
 } as const;
 
 export const NAV = [
@@ -58,6 +60,10 @@ export const FAQ = [
   },
   { q: "Wo liegen meine Daten?", a: "Bei mittwald in Deutschland." },
   {
+    q: "Ist wawisys Open Source?",
+    a: "Ja. Der Quellcode steht unter der AGPL-3.0 auf GitHub. Du nutzt die wawisys Cloud oder betreibst wawisys selbst auf deinem Server – dann ohne Tarife und Grenzen.",
+  },
+  {
     q: "Muss ich Claude nutzen?",
     a: "Nein. Claude ist ein optionaler Zugang und erst aktiv, wenn du es selbst verbindest.",
   },
@@ -89,6 +95,8 @@ export const FOOTER = [
       { label: "API & Webhooks", href: `${APP_URL}/api/v1/openapi.json` },
       { label: "Claude-MCP", href: "/#claude" },
       { label: "App einreichen", href: "/apps#entwickler" },
+      { label: "Quellcode auf GitHub", href: LINKS.github },
+      { label: "Selbst hosten", href: LINKS.selfHosting },
     ],
   },
   {

@@ -3,7 +3,7 @@ import { buttonClass } from "@wawisys/ui";
 import { LINKS } from "@/lib/site";
 import { Pill } from "./parts";
 
-const CHIPS = ["Am Handy bedienbar", "Umzug in einem Lauf", "Mit Claude – optional"];
+const CHIPS = ["Open Source · AGPL-3.0", "Selbst hosten", "Made in Germany"];
 
 export function Hero() {
   return (
@@ -12,11 +12,11 @@ export function Hero() {
         <div>
           <h1 className="text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.08] font-semibold tracking-[-0.035em]">
             Dein Lager, dein Shop, deine Bestellungen.{" "}
-            <span className="text-brand">In einer App.</span>
+            <span className="block text-brand">In einer App.</span>
           </h1>
           <p className="mt-5 mb-7 max-w-xl text-lg text-muted">
-            Artikel anlegen, Bestand buchen, Bestellungen versenden – am Schreibtisch oder am Handy.
-            Dein Shop läuft sofort unter deiner eigenen Adresse, später auf deiner eigenen Domain.
+            Warenwirtschaft und Online-Shop für kleine Händler. Open Source – selbst hosten oder in
+            der wawisys Cloud.
           </p>
           <div className="mb-6 flex flex-wrap gap-2.5">
             <a href={LINKS.signup} className={buttonClass("primary", "px-5 text-[0.9375rem]")}>
@@ -27,15 +27,12 @@ export function Hero() {
             </a>
           </div>
           <ul className="flex flex-wrap gap-2 text-[0.8125rem]">
-            <li className="inline-flex min-h-7.5 items-center gap-1.5 rounded-full border border-border px-3">
-              <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-              Gehostet in Deutschland
-            </li>
             {CHIPS.map((chip) => (
               <li
                 key={chip}
-                className="inline-flex min-h-7.5 items-center rounded-full border border-border px-3"
+                className="inline-flex min-h-7.5 items-center gap-1.5 rounded-full border border-border px-3"
               >
+                <span aria-hidden className="size-1.5 rounded-full bg-brand" />
                 {chip}
               </li>
             ))}

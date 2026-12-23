@@ -56,13 +56,13 @@ describe("Filter", () => {
     expect(shop.every((a) => a.wirktIn.includes("shop"))).toBe(true);
     const free = filterApps(APPS, { ...EMPTY_FILTER, kostenlos: true });
     expect(free.every((a) => a.preis === "kostenlos")).toBe(true);
-    expect(free.map((a) => a.id)).not.toContain("dhl");
+    expect(free.map((a) => a.id)).not.toContain("marktplaetze");
   });
 
   it("Status „Verfügbar“ schließt Eingebaute ein, „Installiert“ nutzt die Firma", () => {
     const live = filterApps(APPS, { ...EMPTY_FILTER, status: ["live"] }).map((a) => a.id);
     expect(live).toContain("mollie");
-    expect(live).not.toContain("dhl");
+    expect(live).not.toContain("marktplaetze");
     const installed = new Set(["shopify"]);
     expect(statusOf(findApp("shopify")!, installed)).toBe("installed");
     expect(

@@ -143,10 +143,12 @@ describe("App-Marktplatz", () => {
 
   it("Benachrichtigen merkt sich die App einmal je Person", async () => {
     await withTenant(app, tenantA, async (tx) => {
-      await joinAppWaitlist(tx, tenantA, { appId: "datev", userId: ownerA });
-      await joinAppWaitlist(tx, tenantA, { appId: "datev", userId: ownerA });
+      await joinAppWaitlist(tx, tenantA, { appId: "marktplaetze", userId: ownerA });
+      await joinAppWaitlist(tx, tenantA, { appId: "marktplaetze", userId: ownerA });
     });
-    expect(await withTenant(app, tenantA, (tx) => listAppWaitlist(tx, ownerA))).toEqual(["datev"]);
+    expect(await withTenant(app, tenantA, (tx) => listAppWaitlist(tx, ownerA))).toEqual([
+      "marktplaetze",
+    ]);
     expect(await withTenant(app, tenantB, (tx) => listAppWaitlist(tx, ownerA))).toEqual([]);
   });
 });
