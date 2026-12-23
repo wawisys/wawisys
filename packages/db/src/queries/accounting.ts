@@ -32,7 +32,7 @@ export async function saveAccountingSettings(
     .onConflictDoUpdate({ target: accountingSettings.tenantId, set: settings });
 }
 
-/** Echte Rechnungen (keine Testrechnungen) mit Rechnungsdatum im Zeitraum, Berliner Tage */
+/** Echte Rechnungen und Gutschriften (keine Tests) mit Belegdatum im Zeitraum, Berliner Tage */
 export async function invoicesInPeriod(
   tx: Tx,
   period: Period,
@@ -49,6 +49,7 @@ export async function invoicesInPeriod(
         sql`${day} between ${period.from}::date and ${period.to}::date`,
       ),
     )
-    .orderBy(asc(invoices.number));
+    // Erst Rechnungen, dann Gutschriften (C8), jeweils nach Nummer
+    .orderBy(asc(invoices.kind), asc(invoices.number));
   return rows.map((r) => ({ ...r.invoice, customerNumber: r.customerNumber ?? null }));
 }

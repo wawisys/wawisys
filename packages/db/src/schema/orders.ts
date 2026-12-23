@@ -105,6 +105,11 @@ export const orders = pgTable(
     dunningAt: timestamp({ withTimezone: true }),
     dunningFees: integer().notNull().default(0),
     /**
+     * Rücksendungen (C8): Summe aller Erstattungen und Gutschriften (Cent, brutto). Bei Kauf auf
+     * Rechnung mindert sie den offenen Betrag; mehr als `total` geht nicht.
+     */
+    credited: integer().notNull().default(0),
+    /**
      * Verlängerung eines Kundenabos (Sprint S3): Vertrag und Nummer der Lieferung. Fremdschlüssel
      * (subscription_contract_id, tenant_id) in Migration 0057 – ON DELETE SET NULL
      */
@@ -124,6 +129,7 @@ export const orders = pgTable(
       "orders_amounts",
       sql`${t.subtotal} >= 0 and ${t.shippingCost} >= 0 and ${t.discount} between 0 and ${t.subtotal} and ${t.total} = ${t.subtotal} + ${t.shippingCost} - ${t.discount}`,
     ),
+    check("orders_credited", sql`${t.credited} between 0 and ${t.total}`),
   ],
 );
 
@@ -168,6 +174,7 @@ export const orderItems = pgTable(
       foreignColumns: [orders.id, orders.tenantId],
       name: "order_items_order_same_tenant",
     }).onDelete("cascade"),
+    unique("order_items_id_tenant").on(t.id, t.tenantId),
     index().on(t.orderId),
     check(
       "order_items_amounts",

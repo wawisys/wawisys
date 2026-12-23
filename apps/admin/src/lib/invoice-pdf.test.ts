@@ -146,4 +146,48 @@ describe("Rechnungs-PDF", () => {
     expect(text).toContain("Merino-Pullover");
     expect(text).toMatch(/Gesamtbetrag \(brutto\)\n113,90\s€/);
   });
+
+  it("Gutschrift (C8): eigener Titel, Bezug auf die Rechnung, wie das Geld zurückkommt", async () => {
+    const lines = [
+      {
+        sku: "P-1",
+        title: "Merino-Pullover",
+        label: "M",
+        quantity: 1,
+        unitPrice: 10900,
+        lineTotal: 10900,
+        taxRate: 19,
+      },
+    ];
+    const pdf = await renderInvoicePdf({
+      displayNumber: "GS-00001",
+      issuedAt: new Date("2026-12-23T10:00:00Z"),
+      test: false,
+      data: {
+        ...data,
+        lines,
+        shipping: { label: "Versand (Deutschland)", gross: 0 },
+        payment: { provider: "paypal", paidAt: "2026-12-23" },
+        creditNote: {
+          invoiceNumber: "RE-00003",
+          invoiceDate: "2026-10-26",
+          refund: "refunded",
+          reason: "Widerruf",
+        },
+      },
+    });
+    if (process.env.CREDIT_PDF_OUT) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(process.env.CREDIT_PDF_OUT, pdf);
+    }
+    const doc = await PDFDocument.load(pdf);
+    expect(doc.getTitle()).toBe("Gutschrift GS-00001");
+    const text = await pdfText(pdf);
+    expect(text).toContain("Gutschrift (Rechnungskorrektur)");
+    expect(text).toContain("Zu Rechnung RE-00003 vom 26.10.2026");
+    expect(text).toContain("über PayPal erstattet");
+    expect(text).not.toContain("kostenlos");
+    // Die eingebettete E-Rechnung ist eine Gutschrift (381)
+    expect(Buffer.from(pdf).toString("latin1")).toContain("factur-x.xml");
+  });
 });

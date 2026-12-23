@@ -68,6 +68,11 @@ export async function cleanup(): Promise<void> {
       const files = await sql<{ file_path: string }[]>`
         select file_path from invoices where order_id in (${orders})`;
       for (const { file_path } of files) rmSync(path.join(STORAGE, file_path), { force: true });
+      // Rücksendungen (C8) vor den Gutschriften, Gutschriften vor den Rechnungen
+      await sql`delete from order_return_items where return_id in
+        (select id from order_returns where order_id in (${orders}))`;
+      await sql`delete from order_returns where order_id in (${orders})`;
+      await sql`delete from invoices where order_id in (${orders}) and kind = 'credit_note'`;
       await sql`delete from invoices where order_id in (${orders})`;
       await sql`delete from withdrawals where order_id in (${orders})`;
       await sql`delete from subscription_cycles where order_id in (${orders})`;

@@ -110,6 +110,25 @@ describe("DATEV-Buchungsstapel", () => {
     expect(row[114]).toBe("20122026");
   });
 
+  it("Gutschrift (C8): Haben, Betrag positiv, Bezug auf die Rechnung im Text", () => {
+    const s = settings();
+    const data = {
+      ...sample(),
+      creditNote: {
+        invoiceNumber: "RE-00042",
+        invoiceDate: "2026-12-01",
+        refund: "refunded" as const,
+        reason: "Widerruf",
+      },
+    };
+    const bookings = datevBookings([invoice({ displayNumber: "GS-00001", data })], s);
+    expect(bookings.every((b) => b.credit === true && b.amount > 0)).toBe(true);
+    const row = fields(buildDatevCsv(bookings, s, period, now).split("\r\n")[2]!);
+    expect(row[1]).toBe("H");
+    expect(row[10]).toBe("GS-00001");
+    expect(row[13]).toBe("Müßig & Söhne GS zu RE-00042");
+  });
+
   it("Kundennummer als Debitor, Gast und zu große Nummern über den Sammeldebitor", () => {
     const s = settings({ debtorMode: "customer" });
     const debtors = datevBookings(

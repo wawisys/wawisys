@@ -49,11 +49,12 @@ export async function saveInvoiceSettings(
     .onConflictDoUpdate({ target: invoiceSettings.tenantId, set: values });
 }
 
-/** Offen = auf Rechnung, nicht bezahlt, nicht storniert */
+/** Offen = auf Rechnung, nicht bezahlt, nicht storniert, nicht ganz gutgeschrieben (C8) */
 export const openInvoice = and(
   eq(orders.paymentProvider, INVOICE_PROVIDER),
   isNull(orders.paidAt),
   inArray(orders.status, ["paid", "shipped"]),
+  sql`${orders.credited} < ${orders.total}`,
 );
 
 export interface InvoiceCustomer {
@@ -84,7 +85,7 @@ export async function invoiceCustomer(tx: Tx, email: string): Promise<InvoiceCus
   if (!customer) return null;
   const [sum] = await tx
     .select({
-      open: sql<number>`coalesce(sum(${orders.total} + ${orders.dunningFees}), 0)::int`,
+      open: sql<number>`coalesce(sum(${orders.total} - ${orders.credited} + ${orders.dunningFees}), 0)::int`,
     })
     .from(orders)
     .where(and(eq(orders.customerId, customer.id), openInvoice));
@@ -105,6 +106,8 @@ export interface OpenItem {
   company: string | null;
   email: string;
   total: number;
+  /** Gutschriften aus Rücksendungen (C8) – offen ist `total - credited + dunningFees` */
+  credited: number;
   dunningFees: number;
   dunningLevel: number;
   dunningAt: Date | null;
@@ -127,13 +130,14 @@ export async function listOpenItems(
       billingAddress: orders.billingAddress,
       email: orders.email,
       total: orders.total,
+      credited: orders.credited,
       dunningFees: orders.dunningFees,
       dunningLevel: orders.dunningLevel,
       dunningAt: orders.dunningAt,
       shippedAt: orders.shippedAt,
       paymentDueAt: orders.paymentDueAt,
       invoiceNumber: sql<string | null>`(select i.display_number from invoices i
-        where i.order_id = "orders"."id" order by i.issued_at desc limit 1)`,
+        where i.order_id = "orders"."id" and i.kind = 'invoice' limit 1)`,
     })
     .from(orders)
     .where(
@@ -157,8 +161,7 @@ export async function invoiceNumberOf(tx: Tx, orderId: string): Promise<string |
   const [row] = await tx
     .select({ number: invoices.displayNumber })
     .from(invoices)
-    .where(eq(invoices.orderId, orderId))
-    .orderBy(sql`${invoices.issuedAt} desc`)
+    .where(and(eq(invoices.orderId, orderId), eq(invoices.kind, "invoice")))
     .limit(1);
   return row?.number ?? null;
 }

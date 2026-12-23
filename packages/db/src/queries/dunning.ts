@@ -195,7 +195,7 @@ const dunnable = and(openInvoice, eq(orders.status, "shipped"));
 async function issueNotice(
   tx: Tx,
   tenantId: string,
-  order: { id: string; total: number; dunningLevel: number; dunningFees: number },
+  order: { id: string; total: number; credited: number; dunningLevel: number; dunningFees: number },
   now: Date,
   manual: boolean,
 ): Promise<DunningNotice> {
@@ -212,7 +212,7 @@ async function issueNotice(
       label: dunningLabel(level, settings.levels),
       fee,
       fees,
-      amount: order.total + fees,
+      amount: order.total - order.credited + fees,
       deadline: berlinDay(dunningDeadline(settings, now)),
       manual,
       createdAt: now,
@@ -245,6 +245,7 @@ export async function sendDunningNotice(
     .select({
       id: orders.id,
       total: orders.total,
+      credited: orders.credited,
       dunningLevel: orders.dunningLevel,
       dunningFees: orders.dunningFees,
     })
@@ -274,6 +275,7 @@ export async function planDunning(tx: Tx, tenantId: string, now = new Date()): P
     .select({
       id: orders.id,
       total: orders.total,
+      credited: orders.credited,
       dunningLevel: orders.dunningLevel,
       dunningFees: orders.dunningFees,
       dunningAt: orders.dunningAt,
@@ -338,6 +340,8 @@ export interface DunningLetter {
     number: number;
     test: boolean;
     total: number;
+    /** Gutschriften aus Rücksendungen (C8), mindern den offenen Betrag */
+    credited: number;
     billingAddress: Address;
     email: string;
     paymentDueAt: Date | null;
@@ -358,8 +362,7 @@ export async function dunningLetter(
   const [invoice] = await tx
     .select({ number: invoices.displayNumber, issuedAt: invoices.issuedAt })
     .from(invoices)
-    .where(eq(invoices.orderId, order.id))
-    .orderBy(sql`${invoices.issuedAt} desc`)
+    .where(and(eq(invoices.orderId, order.id), eq(invoices.kind, "invoice")))
     .limit(1);
   const earlier = (await listDunningNotices(tx, order.id))
     .filter((n) => n.createdAt < notice.createdAt && n.fee > 0)
@@ -384,6 +387,7 @@ export async function dunningLetter(
       number: order.number,
       test: order.test,
       total: order.total,
+      credited: order.credited,
       billingAddress: order.billingAddress,
       email: order.email,
       paymentDueAt: order.paymentDueAt,

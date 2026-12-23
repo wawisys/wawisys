@@ -35,8 +35,15 @@ export async function adminOnlineAccess(
   return account ? onlineAccessFor(account, secretKeys(), onlinePaymentUrls(env)) : null;
 }
 
-/** Bezahlte PayPal-/Stripe-Bestellung erstatten; Fehler als OnlinePaymentError mit lesbarem Text */
-export async function refundOnlineOrder(tx: Tx, order: Order): Promise<string> {
+/**
+ * Bezahlte PayPal-/Stripe-Bestellung erstatten – ganz (Storno) oder einen Teil (Rücksendung, mit
+ * eigenem Idempotenz-Schlüssel). Fehler als OnlinePaymentError mit lesbarem Text.
+ */
+export async function refundOnlineOrder(
+  tx: Tx,
+  order: Order,
+  part?: { amount: number; note: string; key: string },
+): Promise<string> {
   const provider = order.paymentProvider;
   if (!isOnlineProvider(provider) || !order.paymentRef)
     throw new OnlinePaymentError("Keine Online-Zahlung.");
@@ -50,8 +57,9 @@ export async function refundOnlineOrder(tx: Tx, order: Order): Promise<string> {
     return await refundOnlinePayment(
       access,
       order.paymentRef,
-      order.total,
-      `Storno Bestellung ${order.number}`,
+      part?.amount ?? order.total,
+      part?.note ?? `Storno Bestellung ${order.number}`,
+      part?.key,
     );
   } catch (error) {
     if (error instanceof OnlinePaymentError) {

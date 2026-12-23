@@ -263,7 +263,7 @@ const WAWI: HelpSection = {
         "Leerer Mindestbestand = keine Warnung. Varianten am oder unter dem Mindestbestand stehen auf dem Dashboard.",
         "Buchen darf, wer das Recht „Bestand buchen“ hat, z. B. die Rolle Lager.",
         "Mehrere Lager legst du unter Einstellungen → „Lager“ an. Dann wählst du beim Buchen das Lager, mit „Umbuchung“ bringst du Ware von einem Lager ins andere, und die Liste lässt sich nach Lager filtern.",
-        "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe buchen zuerst vom Standard-Lager ab, dann von den anderen; ein Storno geht dorthin zurück, woher die Ware kam.",
+        "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe buchen zuerst vom Standard-Lager ab, dann von den anderen; ein Storno oder eine Rücksendung geht dorthin zurück, woher die Ware kam.",
         "Die Bestandsspalte beim Artikel-Import gilt für das Standard-Lager.",
       ],
       href: "/lager",
@@ -306,7 +306,9 @@ const WAWI: HelpSection = {
         "Vor dem Versand storniert „Bestellung stornieren“: Der Bestand wird zurückgebucht, bei Mollie erstattet Mollie den Betrag, sonst überweist du ihn selbst zurück.",
       ],
       tips: [
-        "Versendete Bestellungen lassen sich nicht mehr stornieren. Retouren und Teilerstattungen folgen später.",
+        "Versendete Bestellungen lassen sich nicht mehr stornieren. Kommt Ware zurück, erfasst du sie in der Bestellung unter „Rücksendungen“: Menge je Position, „Zurück ins Lager“ oder nicht verkaufbar, Grund und auf Wunsch den Versand. Das darf, wer versenden darf.",
+        "Erstatten dürfen Inhaber und Verwaltung – gleich beim Erfassen oder später mit „Jetzt erstatten“. Mollie, PayPal und Stripe erstatten den Betrag selbst, bei Vorkasse überweist du ihn zurück, bei offenem Kauf auf Rechnung mindert er den offenen Posten. Dazu entsteht eine Gutschrift (GS-…) als PDF mit E-Rechnung, und der Kunde bekommt sie per Mail.",
+        "Erstattet wird je Position der bezahlte Preis nach Rabatt, anteilig zur Menge. Mehr als bezahlt geht nicht, und jede Position kommt höchstens so oft zurück, wie sie verkauft wurde.",
         "Geht ein Widerruf über „Vertrag widerrufen“ ein, steht er oben in der Bestellung.",
         "Mit Sendcloud (Einstellungen → Versand) erstellst du das Versandetikett direkt in der Bestellung unter „Versandetikett“: Versandart und Gewicht sind vorausgefüllt, „Etikett erstellen“ übernimmt die Sendungsnummer und markiert – mit Häkchen – gleich als versendet. „Etikett drucken (PDF)“ öffnet es zum Drucken; „Etikett stornieren“ geht, solange der Versanddienst es zulässt.",
         "Testbestellungen bekommen ein kostenloses Test-Etikett (DHL-Sandbox bzw. Sendcloud). Für Länder außerhalb der EU (Schweiz, Liechtenstein) erstellst du das Etikett mit Zolldaten direkt beim Versanddienst.",
@@ -320,7 +322,7 @@ const WAWI: HelpSection = {
       ],
       href: "/bestellungen",
       keywords:
-        "auftrag rechnung pdf storno erstattung rückerstattung retoure versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren offene posten mahnung mahngebühr kauf auf rechnung zahlungsziel überfällig",
+        "auftrag rechnung pdf storno erstattung rückerstattung retoure rücksendung gutschrift rechnungskorrektur teilerstattung versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren offene posten mahnung mahngebühr kauf auf rechnung zahlungsziel überfällig",
     },
     {
       title: "Kunden",
@@ -689,7 +691,8 @@ const SHOP: HelpSection = {
         "Je Rechnung und Steuersatz entsteht eine Buchung brutto vom Debitor an das Erlöskonto; Belegfeld 1 ist die Rechnungsnummer. Die Erlöskonten sind Automatikkonten, DATEV rechnet die Umsatzsteuer selbst heraus.",
         "Standard ist ein Sammeldebitor (10000). Mit „Kundennummer als Debitor“ bekommt jeder Kunde mit Kundenkonto sein eigenes Debitorenkonto.",
         "Ein Stapel darf nicht über das Wirtschaftsjahr hinausgehen. Testrechnungen sind nie dabei.",
-        "Erstattungen und Stornos stehen nicht im Stapel – die bucht der Steuerberater über die Zahlungen.",
+        "Gutschriften aus Rücksendungen stehen mit im Stapel: als Haben-Buchung mit positivem Betrag, Belegfeld 1 ist die Gutschriftnummer, im Buchungstext steht die Rechnung. Im ZIP liegen sie unter „Gutschriften“.",
+        "Stornos vor dem Versand stehen nicht im Stapel – dafür gibt es keine Rechnung.",
       ],
       href: "/einstellungen/buchhaltung",
       keywords:

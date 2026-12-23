@@ -50,6 +50,16 @@ export interface InvoiceData {
   smallBusiness: boolean;
   /** `dueDate` (YYYY-MM-DD): Kauf auf Rechnung (O2), zahlbar bis; sonst fehlt es */
   payment: { provider: string; paidAt: string | null; dueDate?: string | null };
+  /**
+   * Nur bei Gutschriften (C8): die korrigierte Rechnung, wie der Betrag zurückkommt und warum.
+   * Bei einer Gutschrift heißt `payment.paidAt` „erstattet am“.
+   */
+  creditNote?: {
+    invoiceNumber: string;
+    invoiceDate: string;
+    refund: "refunded" | "manual" | "credited";
+    reason: string;
+  } | null;
 }
 
 /** Was fürs Firmenprofil noch fehlt, damit Rechnungen die Pflichtangaben tragen */

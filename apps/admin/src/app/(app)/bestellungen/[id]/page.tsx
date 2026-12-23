@@ -12,8 +12,13 @@ import {
   getReminderSettings,
   reminderCount,
   getOrder,
+  listReturns,
   listWithdrawals,
   missingInvoiceFields,
+  REFUND_STATUS_LABELS,
+  remaining,
+  RETURN_REASON_LABELS,
+  settlementFor,
   schema,
   trackingUrl,
   withTenant,
@@ -51,8 +56,22 @@ import {
   RemindPaymentForm,
   ShipForm,
 } from "./order-actions";
+import { RefundReturnForm, ReturnForm } from "./return-forms";
 
 export const metadata: Metadata = { title: "Bestellung" };
+
+/** Wie das Geld bei einer Rücksendung zurückkommt (für die Rückfrage) */
+function refundHintFor(order: {
+  paymentProvider: string;
+  paidAt: Date | null;
+  paymentRef: string | null;
+}): string {
+  const label = { mollie: "Mollie", paypal: "PayPal", stripe: "Stripe" }[order.paymentProvider];
+  if (label && order.paidAt && order.paymentRef) return `${label} erstattet den Betrag.`;
+  return settlementFor(order) === "credited"
+    ? "Der Betrag mindert die offene Rechnung."
+    : "Den Betrag überweist du selbst zurück.";
+}
 
 function AddressCard({ title, address }: { title: string; address: Address }) {
   return (
@@ -105,15 +124,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       reminders: await getReminderSettings(tx),
       invoiceSettings: await getInvoiceSettings(tx),
       notices: await listDunningNotices(tx, id),
+      returns: await listReturns(tx, id),
     };
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
-  const { reminders, invoiceSettings, notices } = data;
+  const { reminders, invoiceSettings, notices, returns } = data;
   if (!order) notFound();
-  // Kauf auf Rechnung (O2): offen, solange nicht bezahlt
+  // Kauf auf Rechnung (O2): offen, solange nicht bezahlt und nicht ganz gutgeschrieben (C8)
   const openInvoice =
     order.paymentProvider === "invoice" &&
     !order.paidAt &&
+    order.credited < order.total &&
     (order.status === "paid" || order.status === "shipped");
   const now = new Date();
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -164,6 +185,21 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           : order.paymentProvider === "stripe"
             ? "Stripe"
             : null;
+  // Rücksendungen (C8): was je Position noch zurückkommen kann
+  const left = remaining(
+    order.items,
+    returns.flatMap((r) => r.items),
+  );
+  const returnLines = order.items
+    .map((item) => ({
+      id: item.id,
+      title: [item.title, item.label ? `(${item.label})` : ""].filter(Boolean).join(" "),
+      quantity: left.get(item.id)?.quantity ?? 0,
+      amount: formatPrice(item.gift ? 0 : Math.max(left.get(item.id)?.amount ?? 0, 0)),
+      stocked: Boolean(item.variantId || item.selection),
+    }))
+    .filter((l) => l.quantity > 0);
+  const shippingLeft = order.shippingCost - returns.reduce((a, r) => a + r.shippingAmount, 0);
   const tracking = trackingUrl(order.carrier, order.trackingNumber);
   const steps: [string, Date | null][] = [
     ["Eingegangen", order.createdAt],
@@ -216,8 +252,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             {w.name} · {w.email} · „{w.contract}“{w.details ? ` · ${w.details}` : ""}
           </p>
           <p className="text-muted">
-            Bitte prüfen. Bei Rücksendung: erstatten (bei Mollie, PayPal und Stripe per Storno,
-            solange nicht versendet), Retouren mit Teilerstattung folgen später.
+            Bitte prüfen. Noch nicht versendet: stornieren. Schon versendet: sobald die Ware zurück
+            ist, unten unter „Rücksendungen“ erfassen und erstatten.
           </p>
         </div>
       ))}
@@ -371,10 +407,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   </p>
                 ) : (
                   <p className="text-sm">
-                    Rechnung offen: <strong>{formatPrice(order.total + order.dunningFees)}</strong>
+                    Rechnung offen:{" "}
+                    <strong>{formatPrice(order.total - order.credited + order.dunningFees)}</strong>
                     {order.dunningFees > 0
                       ? ` (davon ${formatPrice(order.dunningFees)} Mahngebühren)`
                       : ""}
+                    {order.credited > 0 ? ` · ${formatPrice(order.credited)} gutgeschrieben` : ""}
                     {order.paymentDueAt ? (
                       <>
                         {" "}
@@ -478,12 +516,78 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 />
               </div>
             ) : null}
-            {order.status === "shipped" ? (
-              <p className="text-xs text-muted">Retouren und Teilerstattungen folgen später.</p>
-            ) : null}
           </Card>
         ) : null}
       </div>
+
+      {order.status === "shipped" && (returns.length > 0 || mayShip) ? (
+        <Card id="ruecksendungen" className="mb-4 space-y-4 p-4">
+          <h2 className="font-medium">Rücksendungen</h2>
+          {returns.length > 0 ? (
+            <ul className="divide-y divide-border text-sm">
+              {returns.map((r) => (
+                <li key={r.id} className="space-y-2 py-3 first:pt-0">
+                  <p>
+                    <span className="font-medium">{formatDate(r.createdAt)}</span> ·{" "}
+                    {RETURN_REASON_LABELS[r.reason]} ·{" "}
+                    {formatPrice(r.itemsAmount + r.shippingAmount)} ·{" "}
+                    <span className="text-muted">{REFUND_STATUS_LABELS[r.refundStatus]}</span>
+                  </p>
+                  <ul className="text-muted">
+                    {r.items.map((i) => (
+                      <li key={i.id}>
+                        {i.quantity}× {i.title}
+                        {i.label ? ` (${i.label})` : ""} · {formatPrice(i.amount)}
+                        {i.restock ? " · zurück ins Lager" : " · nicht verkaufbar"}
+                      </li>
+                    ))}
+                    {r.shippingAmount > 0 ? (
+                      <li>Versand · {formatPrice(r.shippingAmount)}</li>
+                    ) : null}
+                  </ul>
+                  {r.note ? <p className="text-muted">{r.note}</p> : null}
+                  {r.creditNoteId && r.creditNoteNumber ? (
+                    <a
+                      href={`/bestellungen/${order.id}/gutschrift/${r.creditNoteId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
+                    >
+                      <Printer aria-hidden className="size-4" />
+                      Gutschrift {r.creditNoteNumber} (PDF)
+                    </a>
+                  ) : null}
+                  {r.refundStatus === "manual" ? (
+                    <p className="text-muted">
+                      Bitte {formatPrice(r.itemsAmount + r.shippingAmount)} selbst an den Kunden
+                      überweisen.
+                    </p>
+                  ) : null}
+                  {r.refundStatus === "open" && mayCancel ? (
+                    <RefundReturnForm
+                      orderId={order.id}
+                      returnId={r.id}
+                      question={`${formatPrice(r.itemsAmount + r.shippingAmount)} erstatten? ${refundHintFor(order)}`}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {mayShip && returnLines.length > 0 ? (
+            <ReturnForm
+              orderId={order.id}
+              lines={returnLines}
+              shippingLeft={shippingLeft > 0 ? formatPrice(shippingLeft) : null}
+              reasons={Object.entries(RETURN_REASON_LABELS)}
+              mayRefund={mayCancel}
+              refundHint={refundHintFor(order)}
+            />
+          ) : mayShip ? (
+            <p className="text-sm text-muted">Alle Positionen sind zurückgekommen.</p>
+          ) : null}
+        </Card>
+      ) : null}
 
       {showLabels ? (
         <Card className="mb-4 space-y-3 p-4">

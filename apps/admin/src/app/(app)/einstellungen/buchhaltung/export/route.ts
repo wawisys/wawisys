@@ -70,7 +70,10 @@ export async function GET(request: Request) {
   const entries = [{ name: csvName, data: csv }];
   for (const invoice of invoices) {
     entries.push({
-      name: `Rechnungen/Rechnung-${invoice.displayNumber}.pdf`,
+      name:
+        invoice.kind === "credit_note"
+          ? `Gutschriften/Gutschrift-${invoice.displayNumber}.pdf`
+          : `Rechnungen/Rechnung-${invoice.displayNumber}.pdf`,
       data: await invoicePdf(invoice),
     });
   }
