@@ -24,7 +24,7 @@ describe("Header", () => {
 
 describe("FAQ", () => {
   it("hat acht Fragen, jede mit Antwort", () => {
-    expect(FAQ).toHaveLength(8);
+    expect(FAQ).toHaveLength(9);
     for (const item of FAQ) {
       expect(item.q.endsWith("?")).toBe(true);
       expect(item.a.length).toBeGreaterThan(0);

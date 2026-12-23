@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConsentSettingsLink } from "@wawisys/consent/react";
+import { buttonClass } from "@wawisys/ui";
 import { FAQ, FOOTER, LINKS } from "@/lib/site";
 import { trackingActive, trackingSettings } from "@/lib/tracking";
 import { Heading, Logo, Section, Ticks } from "./parts";
@@ -15,8 +16,8 @@ const APP_TILES = [
     tone: "brand",
   },
   { slug: "claude", icon: "Cl", name: "Claude", meta: "KI · von wawisys", tone: "info" },
-  { slug: "dhl", icon: "DH", name: "DHL-Versandlabel", meta: "Versand · bald", tone: "warning" },
-  { slug: "datev", icon: "DA", name: "DATEV-Export", meta: "Buchhaltung · bald", tone: "neutral" },
+  { slug: "dhl", icon: "DH", name: "DHL-Versandlabel", meta: "Versand · eingebaut", tone: "warning" },
+  { slug: "datev", icon: "DA", name: "DATEV-Export", meta: "Buchhaltung · eingebaut", tone: "neutral" },
 ] as const;
 
 const ICON_TONES = {
@@ -60,6 +61,40 @@ export function AppsTeaser() {
           Alle Apps ansehen →
         </Link>
       </p>
+    </Section>
+  );
+}
+
+export function OpenSource() {
+  return (
+    <Section id="open-source">
+      <div className="grid items-center gap-8 lg:grid-cols-2">
+        <div>
+          <h2 className="mb-3 text-[clamp(1.75rem,3vw,2.25rem)] font-semibold tracking-tight">
+            Open Source – selbst hosten oder in der wawisys Cloud
+          </h2>
+          <p className="mb-6 text-muted">
+            Der Quellcode von wawisys liegt offen auf GitHub, unter der AGPL-3.0. Du nutzt die
+            wawisys Cloud, oder deine IT betreibt wawisys auf dem eigenen Server.
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <a href={LINKS.github} className={buttonClass("primary", "px-5")}>
+              Quellcode auf GitHub
+            </a>
+            <a href={LINKS.selfHosting} className={buttonClass("secondary", "px-5")}>
+              Anleitung zum Selbsthosten
+            </a>
+          </div>
+        </div>
+        <Ticks
+          items={[
+            "Quellcode offen unter der AGPL-3.0 – du kannst nachsehen, wie wawisys arbeitet",
+            "wawisys Cloud: Server, Updates und Backups übernehmen wir",
+            "Selbst hosten mit Docker Compose: Verwaltung, Shops, Postgres und Caddy, ohne Tarife und Grenzen",
+            "Fragen und Ideen in den GitHub-Discussions, Neuerungen in den Releases",
+          ]}
+        />
+      </div>
     </Section>
   );
 }
