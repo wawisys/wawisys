@@ -25,7 +25,12 @@ export const FIRST_CUSTOMER_NUMBER = 10001;
 
 /** Spalten mit `member` aus den Abos von jetzt (S8) statt der letzten Meldung */
 function withMember(now = new Date()) {
-  return { ...getTableColumns(customers), member: customerIsMember(now) };
+  return {
+    ...getTableColumns(customers),
+    member: customerIsMember(now),
+    // Der Passwort-Hash des Kundenkontos (C11) verlässt customer-account.ts nie – nicht in Admin, API oder Export
+    passwordHash: sql<string | null>`null`,
+  };
 }
 
 export async function listCustomers(

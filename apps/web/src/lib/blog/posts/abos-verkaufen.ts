@@ -66,5 +66,5 @@ export default {
       a: "Ja. Im Kundenportal überspringen, verschieben, pausieren oder kündigen Kunden selbst; in der Fußzeile steht außerdem der Pflichtlink „Verträge hier kündigen“.",
     },
   ],
-  related: ["abo-kennzahlen", "zahlarten-im-shop", "rabattcodes"],
+  related: ["kundenkonto-im-online-shop", "abo-kennzahlen", "zahlarten-im-shop", "rabattcodes"],
 } satisfies BlogPost;

@@ -27,6 +27,7 @@ import { invoicePdf } from "../invoices";
 import { env } from "../env";
 import { escapeHtml, sendMail } from "../mail";
 import { shopUrl } from "../urls";
+import { isAccountMail, sendAccountMail } from "./account-mail";
 import { sendCancellationMail } from "./cancellation-mail";
 import { sendNewsletterMail } from "./newsletter-mail";
 import { sendReviewMail } from "./review-mail";
@@ -535,6 +536,7 @@ const TEMPLATES: Record<string, (ctx: Context, tenantId: string) => Promise<void
 export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if ("withdrawalId" in job.payload) return sendWithdrawalMail(job);
   if ("cancellationId" in job.payload) return sendCancellationMail(job);
+  if (isAccountMail(job.payload)) return sendAccountMail(job);
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);

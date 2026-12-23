@@ -743,6 +743,13 @@
       "when": 1798039171916,
       "tag": "0105_returns_credit_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798057056645,
+      "tag": "0106_customer_accounts",
+      "breakpoints": true
     }
   ]
 }

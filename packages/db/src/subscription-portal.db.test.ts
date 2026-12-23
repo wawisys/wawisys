@@ -88,7 +88,7 @@ async function linkFor(w: Awaited<ReturnType<typeof world>>) {
 }
 
 describe("Anmelden per Link", () => {
-  it("unbekannte Adresse: kein Link; bekannte: einmal und 30 Minuten gültig, Sitzung 2 Stunden", async () => {
+  it("unbekannte Adresse: kein Link; bekannte: einmal und 30 Minuten gültig, Sitzung 30 Tage", async () => {
     const w = await world();
     const now = new Date();
     expect(
@@ -117,7 +117,7 @@ describe("Anmelden per Link", () => {
 
     expect(await w.inTenant((tx) => portalEmail(tx, session!, now))).toBe(w.contract.email);
     expect(
-      await w.inTenant((tx) => portalEmail(tx, session!, new Date(now.getTime() + 3 * HOUR))),
+      await w.inTenant((tx) => portalEmail(tx, session!, new Date(now.getTime() + 31 * 24 * HOUR))),
     ).toBeNull();
     expect(await w.inTenant((tx) => portalEmail(tx, "erfunden-erfunden-erfunden", now))).toBeNull();
   });

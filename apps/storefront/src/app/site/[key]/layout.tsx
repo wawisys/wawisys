@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UserRound } from "lucide-react";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { activeServices, needsBanner, toPublicConfig } from "@wawisys/consent";
@@ -242,6 +243,14 @@ export default async function SiteLayout({ children, params }: Params & { childr
               </ul>
             </nav>
             <div className="shop-cart ml-auto flex" data-wws="warenkorb-knopf">
+              {/* Kundenkonto (C11) */}
+              <Link
+                href={`${base}/konto`}
+                aria-label="Mein Konto"
+                className="inline-flex size-11 items-center justify-center"
+              >
+                <UserRound aria-hidden className="size-5" />
+              </Link>
               <CartButton count={cart.count} />
             </div>
           </div>

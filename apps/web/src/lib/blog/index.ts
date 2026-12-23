@@ -13,6 +13,7 @@ import eigeneDomain from "./posts/eigene-domain";
 import einkaufUndWareneingang from "./posts/einkauf-und-wareneingang";
 import inhaltsseitenUndWeiterleitungen from "./posts/inhaltsseiten-und-weiterleitungen";
 import kaufAufRechnungMahnwesen from "./posts/kauf-auf-rechnung-mahnwesen";
+import kundenkontoImOnlineShop from "./posts/kundenkonto-im-online-shop";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import medienverwaltung from "./posts/medienverwaltung";
@@ -50,6 +51,7 @@ const ALL: BlogPost[] = [
   gutschriftBeiRuecksendung,
   inhaltsseitenUndWeiterleitungen,
   kaufAufRechnungMahnwesen,
+  kundenkontoImOnlineShop,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   medienverwaltung,

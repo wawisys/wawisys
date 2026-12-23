@@ -74,5 +74,10 @@ export default {
       a: "Vorkasse per Überweisung ist aktiv, sobald im Firmenprofil eine IBAN eingetragen ist.",
     },
   ],
-  related: ["zahlungserinnerungen-vorkasse", "kauf-auf-rechnung-mahnwesen", "shop-eroeffnen"],
+  related: [
+    "kundenkonto-im-online-shop",
+    "zahlungserinnerungen-vorkasse",
+    "kauf-auf-rechnung-mahnwesen",
+    "shop-eroeffnen",
+  ],
 } satisfies BlogPost;

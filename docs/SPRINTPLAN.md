@@ -83,7 +83,7 @@ Legende: ☐ offen · ☑ erledigt · ⚠ Risiko oder offene Frage
 - ☑ Schema `customers` mit RLS: fortlaufende Kundennummer je Tenant ab 10001 (Sperre gegen Doppelvergabe), E-Mail eindeutig und klein, Name/Firma/Telefon, Rechnungs- und abweichende Lieferadresse, interne Notiz
 - ☑ Kundenliste mit Suche (Name, Firma, E-Mail, Kundennummer), mobil Karten, Desktop Tabelle; Anlegen, Bearbeiten, Löschen mit Rückfrage (DSGVO); PLZ je Land geprüft
 - ☑ CSV-Export für Excel (Semikolon, UTF-8 mit BOM, Schutz vor CSV-Injection), nur für Owner
-- ☑ Gastkunden entstehen mit dem Checkout (C3); ☐ Kundenkonto mit Login später
+- ☑ Gastkunden entstehen mit dem Checkout (C3); ☑ Kundenkonto mit Login → Sprint C11
   **Done:** Kunde anlegen, bearbeiten, exportieren. ☑ im Browser geprüft.
 
 ### Sprint B6 – REST-API und Webhooks ☑ (25.10.)
@@ -209,6 +209,17 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Shop: Testzahlungen sofort, echte erst nach Freischaltung durch Mollie (`mollieUsable`, auch in „Shop eröffnen“); Trennen widerruft das Token
 - ☑ Keine Gebühr an Zahlungen (ENTSCHEIDUNGEN.md, Punkt 44)
   **Done:** ☑ lokal gegen einen strengen Mollie-Nachbau: verbinden → Testbestellung im Demo-Shop mit Mollie bezahlt → Storno mit Erstattung im Testmodus → trennen mit Widerruf (17/17); gefälschte Rücksprünge abgewiesen. ☐ (Len) mit dem echten Mollie-Konto verbinden.
+
+### Sprint C11 – Kundenkonto im Shop ☑ (Len, 23.12.: „mit Passwort“, 30 Tage angemeldet)
+
+- ☑ „Mein Konto“ (`/konto`, Symbol in der Kopfzeile): Anmelden mit E-Mail und Passwort; Link per Mail zum Anlegen, bei vergessenem Passwort oder statt Passwort. Der Link aus der Mail wird erst mit einem Knopf eingelöst (Mail-Scanner verbrauchen ihn nicht)
+- ☑ Passwort 10–128 Zeichen, Argon2id wie im Admin (`passwords.ts`), am Kunden (`customers.password_hash`, Migration 0106); nach dem ersten Link zwingend festlegen. Ändern nur mit dem alten Passwort, außer bis 30 Minuten nach einem Link; danach enden alle anderen Sitzungen
+- ☑ Sitzung wie im Abo-Portal (S4), jetzt 30 Tage für beide; Art der Anmeldung (`link`/`password`) an der Sitzung. Bremse: 10 Fehlversuche je Adresse und 30 je IP in 15 Minuten; unbekannte Adresse und falsches Passwort sind gleich schnell und gleich formuliert
+- ☑ Im Konto: alle Bestellungen der Adresse in diesem Shop, auch frühere Gastbestellungen (Status, Betrag, Link zur Bestellseite mit Rechnung, Gutschrift, Sendung, Widerruf), Link zu den Abos, Name/Telefon/Rechnungs- und Lieferadresse, Passwort ändern, Abmelden, Konto schließen (Passwort weg, überall abgemeldet; Bestellungen bleiben wegen der Aufbewahrung)
+- ☑ Kasse: „Schon ein Konto? Anmelden“, angemeldet sind E-Mail, Telefon und Adressen vorausgefüllt (das Lieferland bleibt das des Korbs). Admin: Abzeichen „Kundenkonto seit …“; der Hash verlässt die Datenbankschicht nie (Liste, Detail, REST-API, Export)
+- ☑ Tests: DB (Ablauf Link → Passwort → Anmeldung, 30 Tage, Ändern, Vergessen, Schließen, fremde Adresse und anderer Shop), Browsertest `e2e/kundenkonto.spec.ts`
+- Später: B2B-Preise für angemeldete Kunden (nächster Sprint), Merkliste, „Erneut bestellen“
+  **Done:** Gastbestellung, dann Konto per Link angelegt und Passwort gesetzt → Bestellung steht im Konto, Adresse gespeichert, mit Passwort angemeldet, Kasse vorausgefüllt. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 
@@ -997,4 +1008,5 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
-4. Später: Chargen/MHD, Lagerplätze, Kundenkonto im Shop, B2B-Preise, Marktplätze
+4. ~~Kundenkonto im Shop~~ – Sprint C11; als Nächstes B2B-Preise (Len, 23.12.)
+5. Später: Chargen/MHD, Lagerplätze, Marktplätze

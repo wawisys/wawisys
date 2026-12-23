@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPrice } from "@wawisys/db/catalog";
 import { subscriptionFacts } from "@wawisys/db/subscriptions";
-import { getReviewSettings, withTenant } from "@wawisys/db";
+import { getAccount, getReviewSettings, withTenant, type Address } from "@wawisys/db";
 import { loadCartView } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
@@ -39,6 +39,13 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   const invoiceLogin = !session && subscribed.length === 0 && (await offersInvoice(front));
   // Bewertungsanfragen (R2): Häkchen nur, wenn Bewertungen und Anfragen an sind
   const reviewSettings = await withTenant(db, front.shop.tenantId, (tx) => getReviewSettings(tx));
+  // Kundenkonto (C11): angemeldet → gespeicherte Adressen vorausfüllen
+  const account = session
+    ? await withTenant(db, front.shop.tenantId, (tx) => getAccount(tx, session.email))
+    : null;
+  const prefill = account ? accountPrefill(account) : undefined;
+  // Das Lieferland bestimmt die Versandkosten im Korb – es bleibt beim Land des Korbs
+  if (prefill) prefill.shipCountry = cart.country;
   const reviewRequests = reviewSettings.enabled && reviewSettings.requestsEnabled;
   const { totals } = cart;
   // Je Abo-Plan die Bedingungen, direkt über dem Bestellknopf (§ 312j Abs. 2 BGB, PAngV)
@@ -206,6 +213,15 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
           <strong>Testbestellung</strong> angelegt – es wird nichts versendet und nichts berechnet.
         </p>
       ) : null}
+      {!session ? (
+        <p className="rounded-card border border-border p-4 text-sm">
+          Schon ein Konto?{" "}
+          <Link href={`${base}/konto?weiter=/kasse`} className="text-brand underline">
+            Anmelden
+          </Link>{" "}
+          – dann sind deine Adressen vorausgefüllt.
+        </p>
+      ) : null}
       {invoiceLogin ? (
         <p className="rounded-card border border-border p-4 text-sm">
           Kauf auf Rechnung freigeschaltet?{" "}
@@ -239,8 +255,38 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
           }
           digital={cart.lines.some((l) => l.digital)}
           reviewRequests={reviewRequests}
+          prefill={prefill}
         />
       )}
     </div>
   );
+}
+
+/** Gespeicherte Angaben aus dem Kundenkonto (C11) als Startwerte der Kasse */
+function accountPrefill(account: {
+  email: string;
+  phone: string | null;
+  billingAddress: Address | null;
+  shippingAddress: Address | null;
+}): Record<string, string> {
+  const fields = (prefix: string, a: Address | null): Record<string, string> =>
+    a
+      ? {
+          [`${prefix}Name`]: a.name,
+          [`${prefix}Company`]: a.company ?? "",
+          [`${prefix}Street`]: a.street,
+          [`${prefix}Street2`]: a.street2 ?? "",
+          [`${prefix}PostalCode`]: a.postalCode,
+          [`${prefix}City`]: a.city,
+          [`${prefix}Country`]: a.country,
+        }
+      : {};
+  // In der Kasse ist die Lieferadresse die erste; die Rechnungsadresse nur, wenn sie abweicht
+  const separate = Boolean(account.shippingAddress && account.billingAddress);
+  return {
+    email: account.email,
+    phone: account.phone ?? "",
+    ...fields("ship", account.shippingAddress ?? account.billingAddress),
+    ...(separate ? { separateBilling: "on", ...fields("bill", account.billingAddress) } : {}),
+  };
 }
