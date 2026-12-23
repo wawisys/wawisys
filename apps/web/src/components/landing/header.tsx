@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@wawisys/ui";
 import { LINKS, NAV } from "@/lib/site";
+import { MobileMenu } from "./mobile-menu";
 import { Logo } from "./parts";
 
 export function Header() {
@@ -21,9 +22,11 @@ export function Header() {
           <a href={LINKS.login} className={buttonClass("secondary", "hidden lg:inline-flex")}>
             Anmelden
           </a>
-          <a href={LINKS.signup} className={buttonClass("primary")}>
+          <a href={LINKS.signup} className={buttonClass("primary", "hidden lg:inline-flex")}>
             Jetzt starten
           </a>
+          {/* Unter lg: Burger-Menü mit den Footer-Gruppen statt „Jetzt starten“ */}
+          <MobileMenu />
         </div>
       </div>
     </header>
