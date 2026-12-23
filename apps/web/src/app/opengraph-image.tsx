@@ -1,20 +1,11 @@
 import { ImageResponse } from "next/og";
+import { OG_COLORS } from "@/lib/og-colors";
 
 export const alt = "wawisys – Dein Lager, dein Shop, deine Bestellungen. In einer App.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/*
- * Das Bild rendert Satori, das keine CSS-Variablen kennt – deshalb stehen die Tokens hier als
- * rgb()-Näherung der hellen Werte aus packages/ui/src/styles.css (surface, text, muted, brand).
- */
-const C = {
-  surface: "rgb(255 255 255)",
-  text: "rgb(28 32 42)",
-  muted: "rgb(102 108 120)",
-  brand: "rgb(0 133 89)",
-  brandSoft: "rgb(224 245 234)",
-};
+const C = OG_COLORS;
 
 export default function OpengraphImage() {
   return new ImageResponse(

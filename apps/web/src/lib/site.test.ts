@@ -3,8 +3,16 @@ import { FAQ, FOOTER, LINKS, NAV } from "./site";
 import { nextTab } from "./tabs";
 
 describe("Header", () => {
-  it("verlinkt die fünf Bereiche in fester Reihenfolge", () => {
-    expect(NAV.map((n) => n.label)).toEqual(["Funktionen", "Umzug", "Claude", "Apps", "Preise"]);
+  it("verlinkt die sechs Bereiche in fester Reihenfolge", () => {
+    expect(NAV.map((n) => n.label)).toEqual([
+      "Funktionen",
+      "Umzug",
+      "Claude",
+      "Apps",
+      "Preise",
+      "Blog",
+    ]);
+    expect(NAV.find((n) => n.label === "Blog")?.href).toBe("/blog");
     expect(NAV.find((n) => n.label === "Apps")?.href).toBe("/apps");
   });
 
@@ -23,10 +31,11 @@ describe("FAQ", () => {
     }
   });
 
-  it("verspricht keine Zahlungsanbieter, die es noch nicht gibt", () => {
+  it("nennt die Zahlungsanbieter, die es gibt", () => {
     const payments = FAQ.find((item) => item.q === "Welche Zahlarten gibt es?");
-    expect(payments?.a).toMatch(/Mollie/);
-    expect(payments?.a).toMatch(/folgen/);
+    for (const name of [/Mollie/, /PayPal/, /Stripe/, /Vorkasse/, /Rechnung/])
+      expect(payments?.a).toMatch(name);
+    expect(payments?.a).not.toMatch(/folgen/);
   });
 });
 

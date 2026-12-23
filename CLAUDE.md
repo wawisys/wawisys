@@ -26,6 +26,8 @@ Better Auth (Passwort + Magic Link) · Zod · Vitest · Docker Desktop für Post
 - `docker compose up -d` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm dev`
 - Claude Code im Browser (kein Docker): `bash scripts/cloud-session.sh` statt `docker compose up -d`
 - Nach jeder Aufgabe: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`
+- **Blog:** Jede neue Funktion, jeder Sprint bekommt in derselben PR einen Beitrag für wawisys.com/blog
+  (`apps/web/src/lib/blog/posts/`, Datum = Release-Tag, aus Händlersicht, nur belegte Aussagen).
 
 ## Harte Regeln
 
