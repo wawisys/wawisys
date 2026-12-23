@@ -9,6 +9,7 @@ export default {
   date: "2026-12-11",
   kind: "Neu",
   keywords: [
+    "Double-Opt-in",
     "Newsletter mit Double-Opt-in",
     "Newsletter Shop",
     "E-Mail-Marketing",
@@ -20,7 +21,7 @@ export default {
   body: `
     Eine eigene Mailingliste gehört dir – anders als Follower in sozialen Netzwerken. Damit sie rechtlich sauber wächst, gilt in Deutschland das Double-Opt-in: Erst die Bestätigung per Mail macht aus einer Eingabe eine Einwilligung.
 
-    ## Wie kommt die Anmeldung in den Shop?
+    ## Wie funktioniert das Double-Opt-in im Shop?
 
     1. Im [Seiten-Baukasten](/blog/seiten-baukasten) den Abschnitt „Newsletter“ auf der Startseite oder im Fußbereich einfügen und veröffentlichen.
     2. Wer sich anmeldet, bekommt eine Mail mit dem Knopf „Anmeldung bestätigen“.

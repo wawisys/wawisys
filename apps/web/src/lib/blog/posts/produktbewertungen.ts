@@ -17,9 +17,9 @@ export default {
   answer:
     "Mit Produktbewertungen in wawisys bewerten Kunden Artikel mit Sternen, Text und Fotos und bestätigen per Mail. Wer den Artikel gekauft hat, bekommt „Verifizierter Kauf“. Du entscheidest, ob Bewertungen sofort oder nach Prüfung erscheinen, antwortest öffentlich und übernimmst bestehende Bewertungen aus Judge.me, Shopify Product Reviews oder WooCommerce.",
   body: `
-    Bewertungen überzeugen neue Kunden – aber nur, wenn sie echt sind. Darum sind die Regeln in wawisys eingebaut, statt sie einer Zusatz-App zu überlassen.
+    Produktbewertungen überzeugen neue Kunden – aber nur, wenn sie echt sind. Darum sind die Regeln in wawisys eingebaut, statt sie einer Zusatz-App zu überlassen.
 
-    ## Wie schalte ich Bewertungen ein?
+    ## Wie schalte ich Produktbewertungen ein?
 
     1. Unter Einstellungen → „Bewertungen“ „Bewertungen im Shop zeigen und annehmen“ anhaken.
     2. „Wer darf bewerten?“ wählen: „Nur Käufer des Artikels“ oder „Alle mit bestätigter E-Mail“.
@@ -45,7 +45,7 @@ export default {
 
     ## Kann ich vorhandene Bewertungen übernehmen?
 
-    Ja. Unter „Import und Export“ lädst du den CSV-Export aus Judge.me, Shopify Product Reviews oder WooCommerce hoch. Datum, Antworten und Fotos ziehen mit, im Shop steht „Übernommen von …“. Mehr zum Wechsel steht unter [Shop-Umzug](/blog/umzug-zu-wawisys).
+    Ja. Unter „Import und Export“ lädst du den CSV-Export aus Judge.me, Shopify Product Reviews oder WooCommerce hoch. Datum, Antworten und Fotos ziehen mit, im Shop steht „Übernommen von …“. Mehr zum Wechsel steht unter [Shop-Umzug](/blog/shop-umzug).
   `,
   faq: [
     {
@@ -57,9 +57,9 @@ export default {
       a: "Nicht wegen der Sterne. Verbergen ist nur aus sachlichen Gründen wie Beleidigung, Werbung, persönlichen Daten oder fehlendem Bezug erlaubt.",
     },
     {
-      q: "Kann ich Bewertungen aus Judge.me übernehmen?",
+      q: "Kann ich Produktbewertungen aus Judge.me übernehmen?",
       a: "Ja. Der CSV-Export aus Judge.me, Shopify Product Reviews oder WooCommerce lässt sich mit Datum, Antworten und Fotos importieren, ohne Doppelte anzulegen.",
     },
   ],
-  related: ["rabattcodes", "seiten-baukasten", "umzug-zu-wawisys"],
+  related: ["rabattcodes", "seiten-baukasten", "shop-umzug"],
 } satisfies BlogPost;

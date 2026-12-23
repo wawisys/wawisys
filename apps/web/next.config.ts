@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { RENAMED_POSTS } from "./src/lib/blog/redirects";
 
 // Die Content-Security-Policy setzt src/proxy.ts zur Laufzeit (sie hängt an den Tracking-Kennungen
 // aus der Umgebung, lib/tracking-env.ts)
@@ -13,6 +14,13 @@ const nextConfig: NextConfig = {
   experimental: {
     // CSS ins HTML einbetten: spart die blockierende CSS-Anfrage vor dem ersten Zeichnen
     inlineCss: true,
+  },
+  async redirects() {
+    return Object.entries(RENAMED_POSTS).map(([from, to]) => ({
+      source: `/blog/${from}`,
+      destination: `/blog/${to}`,
+      permanent: true,
+    }));
   },
   async headers() {
     return [

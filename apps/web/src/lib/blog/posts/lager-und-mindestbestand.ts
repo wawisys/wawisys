@@ -8,8 +8,8 @@ export default {
   date: "2026-12-20",
   kind: "Anleitung",
   keywords: [
-    "Lagerverwaltung",
     "Mindestbestand",
+    "Lagerverwaltung",
     "Lagerjournal",
     "mehrere Lager",
     "Bestandsführung",
@@ -46,7 +46,7 @@ export default {
 
     ## Wer darf buchen?
 
-    Wer das Recht „Bestand buchen“ hat, z. B. die Rolle Lager – siehe [Team und Rollen](/blog/team-und-rollen).
+    Wer das Recht „Bestand buchen“ hat, z. B. die Rolle Lager – siehe [Team und Rollen](/blog/rollen-und-rechte).
   `,
   faq: [
     {
@@ -62,5 +62,5 @@ export default {
       a: "Ja. Mehrere Lager mit Umbuchung sind möglich; im Shop zählt der Bestand der Lager mit „Für den Shop“.",
     },
   ],
-  related: ["einkauf-und-wareneingang", "sets-und-stuecklisten", "team-und-rollen"],
+  related: ["einkauf-und-wareneingang", "sets-und-stuecklisten", "rollen-und-rechte"],
 } satisfies BlogPost;

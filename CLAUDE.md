@@ -28,6 +28,8 @@ Better Auth (Passwort + Magic Link) · Zod · Vitest · Docker Desktop für Post
 - Nach jeder Aufgabe: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`
 - **Blog:** Jede neue Funktion, jeder Sprint bekommt in derselben PR einen Beitrag für wawisys.com/blog
   (`apps/web/src/lib/blog/posts/`, Datum = Release-Tag, aus Händlersicht, nur belegte Aussagen).
+  Ein Hauptkeyword je Beitrag steht in URL, H1, einer H2, Kurzantwort, Fließtext, FAQ und
+  Meta-Beschreibung; dazu interne Links – `blog.test.ts` prüft das.
 
 ## Harte Regeln
 

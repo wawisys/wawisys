@@ -51,5 +51,5 @@ export default {
       a: "In der Bestellung unter „XRechnung (XML)“. Dafür müssen Telefon und E-Mail im Firmenprofil stehen.",
     },
   ],
-  related: ["datev-export", "kauf-auf-rechnung-mahnwesen", "archiv-weclapp-plentyone"],
+  related: ["datev-export", "kauf-auf-rechnung-mahnwesen", "alte-rechnungen-uebernehmen"],
 } satisfies BlogPost;

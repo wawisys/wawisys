@@ -35,7 +35,7 @@ export default {
 
     Bei „DHL Geschäftskunden direkt“ trägst du den Systembenutzer aus dem DHL-Geschäftskundenportal, das Passwort und die Abrechnungsnummern für DHL Paket, Kleinpaket und Paket International ein. wawisys prüft alles sofort bei DHL. Mit „Testmodus“ probierst du es kostenlos in der DHL-Sandbox aus. Den Zustellstatus fragt wawisys alle paar Stunden bei DHL ab.
 
-    ## Wie erstelle ich ein Etikett?
+    ## Wie erstelle ich Versandetiketten?
 
     In der Bestellung unter „Versandetikett“ sind Versandart und Gewicht vorausgefüllt. „Etikett erstellen“ übernimmt die Sendungsnummer und markiert – mit Häkchen – gleich als versendet; der Kunde bekommt eine Mail. „Etikett drucken (PDF)“ öffnet es zum Drucken.
 
@@ -58,7 +58,7 @@ export default {
       a: "Ja. Mit DHL Geschäftskunden direkt trägst du Systembenutzer und Abrechnungsnummern ein und erstellst DHL-Etiketten ohne Umweg.",
     },
     {
-      q: "Wie viele Etiketten kann ich auf einmal erstellen?",
+      q: "Wie viele Versandetiketten kann ich auf einmal erstellen?",
       a: "Bis zu 20 bezahlte Bestellungen ohne Etikett auf einmal, gedruckt als ein PDF.",
     },
   ],

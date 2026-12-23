@@ -2,13 +2,14 @@ import type { BlogPost } from "../types";
 
 export default {
   slug: "abos-verkaufen",
-  title: "Abos im Online-Shop verkaufen: Abo-Pläne, Boxen und Mitgliedschaften",
-  seoTitle: "Abos im Online-Shop verkaufen – ohne Zusatz-App",
+  title: "Abos verkaufen im Online-Shop: Abo-Pläne, Boxen und Mitgliedschaften",
+  seoTitle: "Abos verkaufen im Online-Shop – ohne Zusatz-App",
   description:
-    "Abos im Online-Shop verkaufen: Abo-Pläne mit Intervall, Rabattstaffel, Probezeit, Prepaid, Boxen und Mitgliedschaften – in wawisys eingebaut und kostenlos.",
+    "Abos verkaufen im Online-Shop: Abo-Pläne mit Intervall, Rabattstaffel, Probezeit, Prepaid, Boxen und Mitgliedschaften – in wawisys eingebaut und kostenlos.",
   date: "2026-12-08",
   kind: "Anleitung",
   keywords: [
+    "Abos verkaufen",
     "Abos im Online-Shop",
     "Abo-Shop",
     "Abo-Box",
@@ -16,11 +17,11 @@ export default {
     "wiederkehrende Bestellungen",
   ],
   answer:
-    "Abos im Online-Shop verkaufst du in wawisys ohne Zusatz-App: Unter Einstellungen → „Abos“ schaltest du Abos ein und legst Abo-Pläne mit Rhythmus, Rabatt, Probezeit, Prepaid oder Mindestlaufzeit an. Boxen und Mitgliedschaften gehen auch. Automatische Abbuchungen laufen über Mollie, und Abos sind in jedem Tarif kostenlos.",
+    "Abos verkaufen geht in wawisys ohne Zusatz-App: Unter Einstellungen → „Abos“ schaltest du Abos ein und legst Abo-Pläne mit Rhythmus, Rabatt, Probezeit, Prepaid oder Mindestlaufzeit an. Boxen und Mitgliedschaften gehen auch. Automatische Abbuchungen laufen über Mollie, und Abos sind in jedem Tarif kostenlos.",
   body: `
-    Wiederkehrende Bestellungen sind für viele Händler das planbarste Geschäft: Kaffee alle vier Wochen, Futter jeden Monat, eine Box zum Quartal. In wawisys sind Abos eingebaut – Plan, Kasse, Kundenportal, Abbuchung und Auswertung.
+    Wiederkehrende Bestellungen sind für viele Händler das planbarste Geschäft: Kaffee alle vier Wochen, Futter jeden Monat, eine Box zum Quartal. Wer mit wawisys Abos verkaufen will, findet alles eingebaut – Plan, Kasse, Kundenportal, Abbuchung und Auswertung.
 
-    ## Wie lege ich einen Abo-Plan an?
+    ## Abos verkaufen: Wie lege ich einen Abo-Plan an?
 
     1. Unter Einstellungen → „Abos“ „Abos im Shop anbieten“ anhaken und die Bezahlung wählen.
     2. „Neuer Abo-Plan“ tippen, Name und „Liefern und abrechnen alle“ festlegen, z. B. 4 Wochen.
@@ -49,12 +50,12 @@ export default {
 
     ## Ich habe schon Abos bei einem anderen Anbieter – was nun?
 
-    Laufende Abos aus Seal Subscriptions, Recharge, Appstle oder Stripe ziehen per CSV um – mit Inhalt, Rhythmus, nächstem Termin und bisherigem Preis. Erst danach im alten System kündigen, sonst wird doppelt geliefert. Für den Rest des Shops gibt es den [Shop-Umzug](/blog/umzug-zu-wawisys).
+    Laufende Abos aus Seal Subscriptions, Recharge, Appstle oder Stripe ziehen per CSV um – mit Inhalt, Rhythmus, nächstem Termin und bisherigem Preis. Erst danach im alten System kündigen, sonst wird doppelt geliefert. Für den Rest des Shops gibt es den [Shop-Umzug](/blog/shop-umzug).
   `,
   faq: [
     {
       q: "Kosten Abos in wawisys extra?",
-      a: "Nein. Abos sind in jedem Tarif von wawisys enthalten, eine Zusatz-App ist nicht nötig.",
+      a: "Nein. Abos verkaufen ist in jedem Tarif von wawisys enthalten, eine Zusatz-App ist nicht nötig.",
     },
     {
       q: "Brauche ich Mollie für Abos?",

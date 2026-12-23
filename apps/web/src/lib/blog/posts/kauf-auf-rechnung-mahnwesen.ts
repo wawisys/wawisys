@@ -47,7 +47,7 @@ export default {
   `,
   faq: [
     {
-      q: "Wer darf in meinem Shop auf Rechnung kaufen?",
+      q: "Wer darf in meinem Shop Kauf auf Rechnung nutzen?",
       a: "Nur Kunden, die du im Admin freigibst. Sie melden sich in der Kasse per Mail-Link an; erst dann wird die Zahlart angeboten.",
     },
     {
@@ -63,6 +63,6 @@ export default {
     "zahlungserinnerungen-vorkasse",
     "zahlarten-im-shop",
     "e-rechnung-zugferd-xrechnung",
-    "blog-start",
+    "wawisys-blog",
   ],
 } satisfies BlogPost;

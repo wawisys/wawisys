@@ -2,8 +2,8 @@ import { SITE_URL } from "@/lib/urls";
 import type { BlogPost } from "./types";
 import aboKennzahlen from "./posts/abo-kennzahlen";
 import abosVerkaufen from "./posts/abos-verkaufen";
-import archivWeclappPlentyone from "./posts/archiv-weclapp-plentyone";
-import blogStart from "./posts/blog-start";
+import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
+import wawisysBlog from "./posts/wawisys-blog";
 import claudeVerbinden from "./posts/claude-verbinden";
 import cookieBanner from "./posts/cookie-banner";
 import datevExport from "./posts/datev-export";
@@ -21,10 +21,10 @@ import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
 import shopEroeffnen from "./posts/shop-eroeffnen";
-import teamUndRollen from "./posts/team-und-rollen";
-import umzugZuWawisys from "./posts/umzug-zu-wawisys";
+import rollenUndRechte from "./posts/rollen-und-rechte";
+import shopUmzug from "./posts/shop-umzug";
 import versandetikettenSendcloudDhl from "./posts/versandetiketten-sendcloud-dhl";
-import wawisysIstDa from "./posts/wawisys-ist-da";
+import warenwirtschaftUndOnlineShop from "./posts/warenwirtschaft-und-online-shop";
 import zahlartenImShop from "./posts/zahlarten-im-shop";
 import zahlungserinnerungenVorkasse from "./posts/zahlungserinnerungen-vorkasse";
 
@@ -37,8 +37,8 @@ export type { BlogPost, BlogFaq } from "./types";
 const ALL: BlogPost[] = [
   aboKennzahlen,
   abosVerkaufen,
-  archivWeclappPlentyone,
-  blogStart,
+  alteRechnungenUebernehmen,
+  wawisysBlog,
   claudeVerbinden,
   cookieBanner,
   datevExport,
@@ -56,10 +56,10 @@ const ALL: BlogPost[] = [
   seitenBaukasten,
   setsUndStuecklisten,
   shopEroeffnen,
-  teamUndRollen,
-  umzugZuWawisys,
+  rollenUndRechte,
+  shopUmzug,
   versandetikettenSendcloudDhl,
-  wawisysIstDa,
+  warenwirtschaftUndOnlineShop,
   zahlartenImShop,
   zahlungserinnerungenVorkasse,
 ];

@@ -39,7 +39,7 @@ export default {
     - Testrechnungen.
     - Erstattungen und Stornos – die bucht der Steuerberater über die Zahlungen.
     - [Mahngebühren](/blog/kauf-auf-rechnung-mahnwesen), weil sie kein Umsatz sind.
-    - Belege aus dem [Archiv](/blog/archiv-weclapp-plentyone), denn sie sind im alten System schon gebucht.
+    - Belege aus dem [Archiv](/blog/alte-rechnungen-uebernehmen), denn sie sind im alten System schon gebucht.
 
     Ein Stapel darf nicht über das Wirtschaftsjahr hinausgehen. Die Rechnungs-PDFs im ZIP sind [E-Rechnungen nach ZUGFeRD](/blog/e-rechnung-zugferd-xrechnung). Den Export darf, wer Umsätze sehen darf – etwa die Rolle Buchhaltung.
   `,
@@ -57,5 +57,5 @@ export default {
       a: "Ja. „Mit Rechnungs-PDFs (ZIP)“ liefert den Buchungsstapel zusammen mit allen Rechnungs-PDFs des Zeitraums.",
     },
   ],
-  related: ["e-rechnung-zugferd-xrechnung", "team-und-rollen", "archiv-weclapp-plentyone"],
+  related: ["e-rechnung-zugferd-xrechnung", "rollen-und-rechte", "alte-rechnungen-uebernehmen"],
 } satisfies BlogPost;

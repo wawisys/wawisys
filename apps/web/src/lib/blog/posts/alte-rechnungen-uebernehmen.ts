@@ -1,14 +1,15 @@
 import type { BlogPost } from "../types";
 
 export default {
-  slug: "archiv-weclapp-plentyone",
-  title: "Alte Aufträge und Rechnungen aus weclapp und plentyONE übernehmen",
-  seoTitle: "Archiv: alte Rechnungen aus weclapp und plentyONE",
+  slug: "alte-rechnungen-uebernehmen",
+  title: "Alte Rechnungen übernehmen: Aufträge und Belege aus weclapp und plentyONE",
+  seoTitle: "Alte Rechnungen übernehmen aus weclapp und plentyONE",
   description:
-    "Beim Umzug aus weclapp oder plentyONE ziehen alte Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv mit – zum Nachschlagen, getrennt vom Umsatz.",
+    "Alte Rechnungen übernehmen beim Umzug aus weclapp oder plentyONE: Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv, getrennt vom Umsatz.",
   date: "2026-12-21",
   kind: "Neu",
   keywords: [
+    "alte Rechnungen übernehmen",
     "alte Rechnungen",
     "weclapp Rechnungen exportieren",
     "plentyONE Umzug",
@@ -17,13 +18,13 @@ export default {
     "Kundenhistorie",
   ],
   answer:
-    "Beim Umzug aus weclapp oder plentyONE übernimmt wawisys auf Wunsch alte Aufträge, alte Rechnungen und Gutschriften mit Original-PDF als Archiv. Du findest sie unter „Bestellungen“ → „Archiv“ und beim Kunden unter „Frühere Bestellungen“. Das Archiv dient zum Nachschlagen und zählt weder im Umsatz noch im DATEV-Export, weil die Belege im alten System schon gebucht sind.",
+    "Alte Rechnungen übernehmen kannst du beim Umzug aus weclapp oder plentyONE: wawisys holt auf Wunsch Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv. Du findest sie unter „Bestellungen“ → „Archiv“ und beim Kunden unter „Frühere Bestellungen“. Das Archiv dient zum Nachschlagen und zählt weder im Umsatz noch im DATEV-Export, weil die Belege im alten System schon gebucht sind.",
   body: `
-    Wer die Warenwirtschaft wechselt, braucht die alten Belege weiter: für Rückfragen und Reklamationen, für die Kundenhistorie und für die Aufbewahrung – Rechnungen sind in Deutschland acht Jahre aufzubewahren (§ 147 AO). Mit dem Archiv ziehen sie mit um.
+    Wer die Warenwirtschaft wechselt, braucht die alten Belege weiter: für Rückfragen und Reklamationen, für die Kundenhistorie und für die Aufbewahrung – Rechnungen sind in Deutschland acht Jahre aufzubewahren (§ 147 AO). Darum kannst du alte Rechnungen übernehmen: Mit dem Archiv ziehen sie mit um.
 
-    ## Wie übernehme ich das Archiv?
+    ## Wie kann ich alte Rechnungen übernehmen?
 
-    1. Erst Artikel und Kunden übernehmen, wie unter [Shop-Umzug zu wawisys](/blog/umzug-zu-wawisys) beschrieben.
+    1. Erst Artikel und Kunden übernehmen, wie unter [Shop-Umzug zu wawisys](/blog/shop-umzug) beschrieben.
     2. In der Karte „Aufträge und Rechnungen als Archiv“ den Zeitraum wählen – vorgewählt sind die letzten acht Jahre.
     3. „Archiv übernehmen“ tippen. Der Import läuft im Hintergrund mit Fortschritt und Bericht.
 
@@ -48,7 +49,7 @@ export default {
   `,
   faq: [
     {
-      q: "Kann ich alte Rechnungen aus weclapp übernehmen?",
+      q: "Kann ich alte Rechnungen übernehmen, z. B. aus weclapp?",
       a: "Ja. Aus weclapp und plentyONE übernimmt wawisys Aufträge, Rechnungen und Gutschriften mit Original-PDF als Archiv, für einen wählbaren Zeitraum.",
     },
     {
@@ -60,5 +61,5 @@ export default {
       a: "In Deutschland acht Jahre nach § 147 AO. Das Archiv in wawisys schlägt deshalb die letzten acht Jahre vor.",
     },
   ],
-  related: ["umzug-zu-wawisys", "datev-export", "e-rechnung-zugferd-xrechnung"],
+  related: ["shop-umzug", "datev-export", "e-rechnung-zugferd-xrechnung"],
 } satisfies BlogPost;

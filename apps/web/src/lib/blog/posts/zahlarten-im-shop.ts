@@ -2,20 +2,26 @@ import type { BlogPost } from "../types";
 
 export default {
   slug: "zahlarten-im-shop",
-  title: "Zahlarten im Online-Shop: Mollie, PayPal, Stripe und Vorkasse",
+  title: "Zahlarten im Shop: Mollie, PayPal, Stripe und Vorkasse",
   description:
-    "Welche Zahlarten im Online-Shop? wawisys bietet Mollie, PayPal und Stripe mit eigenem Konto sowie Vorkasse per Überweisung – das Geld geht direkt an dich.",
-  seoTitle: "Zahlarten im Shop: Mollie, PayPal, Stripe, Vorkasse",
+    "Welche Zahlarten im Shop? wawisys bietet Mollie, PayPal und Stripe mit eigenem Konto sowie Vorkasse per Überweisung – das Geld geht direkt an dich.",
   date: "2026-12-13",
   updated: "2026-12-22",
   kind: "Neu",
-  keywords: ["Zahlarten im Online-Shop", "PayPal im Shop", "Stripe Shop", "Mollie", "Vorkasse"],
+  keywords: [
+    "Zahlarten im Shop",
+    "Zahlarten im Online-Shop",
+    "PayPal im Shop",
+    "Stripe Shop",
+    "Mollie",
+    "Vorkasse",
+  ],
   answer:
-    "In wawisys bietest du Zahlarten im Online-Shop über Mollie (Karte, PayPal, Klarna, Apple Pay und mehr), über dein eigenes PayPal-Geschäftskonto, über Stripe sowie Vorkasse per Überweisung an. Das Geld geht immer direkt an dich, wawisys nimmt keine Umsatzbeteiligung. Freigegebene Kunden können auch auf Rechnung kaufen.",
+    "Zahlarten im Shop bietest du in wawisys über Mollie (Karte, PayPal, Klarna, Apple Pay und mehr), über dein eigenes PayPal-Geschäftskonto, über Stripe sowie Vorkasse per Überweisung an. Das Geld geht immer direkt an dich, wawisys nimmt keine Umsatzbeteiligung. Freigegebene Kunden können auch auf Rechnung kaufen.",
   body: `
-    Die Kasse entscheidet, ob ein Kunde kauft. Darum lassen sich in wawisys mehrere Anbieter verbinden – mit deinem eigenen Konto, ohne Zwischenhändler.
+    Die Kasse entscheidet, ob ein Kunde kauft. Für die Zahlarten im Shop lassen sich darum mehrere Anbieter verbinden – mit deinem eigenen Konto, ohne Zwischenhändler.
 
-    ## Welche Zahlarten gibt es?
+    ## Welche Zahlarten im Shop gibt es?
 
     - **Mollie:** Karte, PayPal, Klarna, Apple Pay, iDEAL und mehr über ein Konto. Mollie bucht auch [Abos](/blog/abos-verkaufen) automatisch ab.
     - **PayPal** direkt über dein PayPal-Geschäftskonto.
@@ -51,6 +57,10 @@ export default {
     Stornierst du eine mit Mollie, PayPal oder Stripe bezahlte Bestellung vor dem Versand, erstattet der Anbieter den Betrag. Bei Vorkasse überweist du ihn selbst zurück. Zahlungsanbieter verbinden und trennen darf nur der Inhaber.
   `,
   faq: [
+    {
+      q: "Welche Zahlarten im Shop bietet wawisys?",
+      a: "Mollie mit Karte, PayPal, Klarna, Apple Pay und mehr, außerdem PayPal und Stripe mit eigenem Konto, Vorkasse per Überweisung und Kauf auf Rechnung für freigegebene Kunden.",
+    },
     {
       q: "Bekommt wawisys einen Anteil an meinen Umsätzen?",
       a: "Nein. Das Geld geht direkt über deinen Zahlungsanbieter an dich, und wawisys nimmt in keinem Tarif eine Umsatzbeteiligung.",

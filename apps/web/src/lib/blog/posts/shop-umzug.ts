@@ -1,7 +1,7 @@
 import type { BlogPost } from "../types";
 
 export default {
-  slug: "umzug-zu-wawisys",
+  slug: "shop-umzug",
   title:
     "Shop-Umzug zu wawisys: von Shopify, WooCommerce, Shopware, plentyONE, weclapp und Billbee",
   seoTitle: "Shop-Umzug: von Shopify, WooCommerce & Co. zu wawisys",
@@ -19,15 +19,15 @@ export default {
   answer:
     "Für einen Shop-Umzug zu wawisys verbindest du dein altes System mit einem reinen Lesezugang, prüfst im Probelauf, was übernommen wird, und startest dann den Import. Shopify, WooCommerce, Shopware 6, plentyONE, weclapp und Billbee gehen per Schnittstelle, alles andere per CSV. Alte Adressen werden weitergeleitet, damit Suchmaschinen-Platzierungen erhalten bleiben.",
   body: `
-    Der größte Schritt beim Wechsel des Shopsystems ist der Umzug. wawisys holt die Daten direkt aus dem alten System – und ändert dort nichts, denn der Zugang ist nur lesend. So läuft der alte Shop weiter, bis der neue fertig ist.
+    Der größte Schritt beim Wechsel des Shopsystems ist der Shop-Umzug. wawisys holt die Daten direkt aus dem alten System – und ändert dort nichts, denn der Zugang ist nur lesend. So läuft der alte Shop weiter, bis der neue fertig ist.
 
     ## Aus welchen Systemen kann ich umziehen?
 
     - **Online-Shops:** Shopify, WooCommerce und Shopware 6 – mit Artikeln, Kunden, Seiten, Blog und Design.
-    - **Warenwirtschaften:** plentyONE, weclapp und Billbee – mit Artikeln, Bestand und Kunden. Aus weclapp und plentyONE kommen auf Wunsch auch [alte Aufträge und Rechnungen als Archiv](/blog/archiv-weclapp-plentyone).
+    - **Warenwirtschaften:** plentyONE, weclapp und Billbee – mit Artikeln, Bestand und Kunden. Aus weclapp und plentyONE kommen auf Wunsch auch [alte Aufträge und Rechnungen als Archiv](/blog/alte-rechnungen-uebernehmen).
     - **Alles andere:** per CSV- oder Excel-Datei mit Spaltenzuordnung.
 
-    ## Wie läuft der Umzug ab?
+    ## Wie läuft der Shop-Umzug ab?
 
     1. Unter Einstellungen → „Umzug (Shops und Warenwirtschaften)“ die Quelle wählen – oder den **Umzugs-Assistenten** starten.
     2. Im alten System einen Zugang nur mit Leserechten anlegen. Die Seite erklärt für jede Quelle, wo du ihn bekommst.
@@ -67,5 +67,5 @@ export default {
       a: "wawisys leitet die alten Adressen auf die neuen weiter, damit Suchmaschinen die Seiten wiederfinden und Platzierungen möglichst erhalten bleiben.",
     },
   ],
-  related: ["inhaltsseiten-und-weiterleitungen", "archiv-weclapp-plentyone", "eigene-domain"],
+  related: ["inhaltsseiten-und-weiterleitungen", "alte-rechnungen-uebernehmen", "eigene-domain"],
 } satisfies BlogPost;

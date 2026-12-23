@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { llmsTxt, rssFeed } from "./feeds";
 import { POSTS, formatDate, getPost, seoTitle } from "./index";
 import { parseInline, parseMarkdown, readingMinutes, type Block, type Inline } from "./markdown";
+import { RENAMED_POSTS } from "./redirects";
 import { postJsonLd } from "./structured-data";
 
 const links = (blocks: Block[]): string[] =>
@@ -10,6 +11,21 @@ const links = (blocks: Block[]): string[] =>
     .flatMap((part) => (part.type === "link" ? [part.href] : []));
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+const inlineText = (parts: Inline[]) => parts.map((part) => part.text).join("");
+const text = (block: Block) =>
+  "items" in block ? block.items.map(inlineText).join(" ") : inlineText(block.content);
+
+/** „Shop eröffnen“ → „shop-eroeffnen“ */
+const slugify = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 describe("Markdown", () => {
   it("liest Überschriften, Absätze, Listen, fett und Links", () => {
@@ -80,10 +96,22 @@ describe("Blogbeiträge", () => {
       expect(post.description.length).toBeLessThanOrEqual(160);
     });
 
-    it("nennt das Fokus-Stichwort in Titel und Kurzantwort", () => {
+    it("führt das Hauptkeyword in URL, H1, H2, Kurzantwort, Fließtext und FAQ", () => {
       expect(post.keywords.length).toBeGreaterThanOrEqual(3);
-      expect(`${post.title} ${seoTitle(post)}`.toLowerCase()).toContain(focus);
-      expect(post.answer.toLowerCase()).toContain(focus);
+      expect(post.slug, "URL").toContain(slugify(focus));
+      expect(post.title.toLowerCase(), "H1").toContain(focus);
+      expect(seoTitle(post).toLowerCase(), "Titel").toContain(focus);
+      expect(post.answer.toLowerCase(), "Kurzantwort").toContain(focus);
+      const h2 = blocks.filter((b) => b.type === "h2").map(text);
+      expect(
+        h2.some((heading) => heading.toLowerCase().includes(focus)),
+        "H2",
+      ).toBe(true);
+      const body = blocks.filter((b) => b.type !== "h2" && b.type !== "h3").map(text);
+      expect(body.join(" ").toLowerCase(), "Fließtext").toContain(focus);
+      const faq = post.faq.map((item) => `${item.q} ${item.a}`).join(" ");
+      expect(faq.toLowerCase(), "FAQ").toContain(focus);
+      expect(post.description.toLowerCase(), "Meta-Beschreibung").toContain(focus);
     });
 
     it("beginnt mit einer zitierfähigen Kurzantwort", () => {
@@ -142,6 +170,15 @@ describe("Blogbeiträge", () => {
       ),
     );
     for (const post of POSTS) expect(linked.has(post.slug), post.slug).toBe(true);
+  });
+});
+
+describe("Umbenannte Adressen", () => {
+  it("leiten auf bestehende Beiträge und kollidieren mit keinem", () => {
+    for (const [from, to] of Object.entries(RENAMED_POSTS)) {
+      expect(getPost(from), from).toBeUndefined();
+      expect(getPost(to), to).toBeDefined();
+    }
   });
 });
 
