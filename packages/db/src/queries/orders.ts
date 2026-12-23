@@ -38,6 +38,7 @@ import {
   setCartDiscountCode,
 } from "./discounts.js";
 import { createCustomer } from "./customers.js";
+import { priceGroupOf } from "./customer-groups.js";
 import { membershipOf } from "./membership.js";
 import {
   createContractsForOrder,
@@ -126,7 +127,12 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
     input.sessionEmail && input.sessionEmail.toLowerCase() === input.email.toLowerCase()
       ? await membershipOf(tx, input.sessionEmail)
       : null;
-  const cart = await getCart(tx, input.cartId, input.shopId, member);
+  // B2B-Preise (C12): Gruppe nur für die angemeldete Adresse, wie der Mitgliederrabatt
+  const group =
+    input.sessionEmail && input.sessionEmail.toLowerCase() === input.email.toLowerCase()
+      ? await priceGroupOf(tx, input.sessionEmail)
+      : null;
+  const cart = await getCart(tx, input.cartId, input.shopId, member, group);
   if (!cart || cart.lines.length === 0) throw new OrderError("Der Warenkorb ist leer.");
   if (!input.allowSubscriptions && cart.lines.some((l) => l.plan)) {
     throw new OrderError("Abos können mit dieser Zahlart nicht abgeschlossen werden.");

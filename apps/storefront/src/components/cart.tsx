@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { formatPrice } from "@wawisys/db/catalog";
+import { netPrice } from "@wawisys/db/groups";
 import { pickWidth } from "@wawisys/media/srcset";
 import { cx } from "@/lib/cx";
 import { DiscountField } from "./discount-field";
@@ -111,6 +112,15 @@ function CartDrawer({
     });
 
   const { totals } = cart;
+  // B2B-Preise (C12): MwSt. der Waren aus den bestellbaren Positionen, Warenwert netto als Rest
+  const net = Boolean(cart.priceGroup?.showNet);
+  const goodsTax = cart.lines
+    .filter((l) => !l.problem)
+    .reduce(
+      (sum, l) => sum + l.priceGross * l.quantity - netPrice(l.priceGross * l.quantity, l.taxRate),
+      0,
+    );
+  const netSubtotal = totals.subtotal - goodsTax;
   const progress = totals.freeFrom
     ? Math.min(100, Math.round((totals.subtotal / totals.freeFrom) * 100))
     : 0;
@@ -241,7 +251,12 @@ function CartDrawer({
                         ) : null}
                       </div>
                       <p className="text-sm font-semibold tabular-nums">
-                        {formatPrice(line.priceGross * line.quantity)}
+                        {/* B2B-Preise (C12): Gruppe mit Nettopreisen sieht netto */}
+                        {formatPrice(
+                          net
+                            ? netPrice(line.priceGross * line.quantity, line.taxRate)
+                            : line.priceGross * line.quantity,
+                        )}
                       </p>
                     </div>
                     {line.problem ? (
@@ -320,10 +335,23 @@ function CartDrawer({
               </label>
               <DiscountField discount={cart.discount} />
               <dl className="space-y-1">
-                <div className="flex justify-between">
-                  <dt>Zwischensumme</dt>
-                  <dd className="tabular-nums">{formatPrice(totals.subtotal)}</dd>
-                </div>
+                {net ? (
+                  <>
+                    <div className="flex justify-between">
+                      <dt>Warenwert netto</dt>
+                      <dd className="tabular-nums">{formatPrice(netSubtotal)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>zzgl. MwSt.</dt>
+                      <dd className="tabular-nums">{formatPrice(goodsTax)}</dd>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between">
+                    <dt>Zwischensumme</dt>
+                    <dd className="tabular-nums">{formatPrice(totals.subtotal)}</dd>
+                  </div>
+                )}
                 {totals.setupFees > 0 ? (
                   <div className="flex justify-between text-muted">
                     <dt>darin Einrichtungsgebühr Abo</dt>

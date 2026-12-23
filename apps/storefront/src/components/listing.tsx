@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import type { Front } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { FilterSheet, SortSelect } from "./filters";
+import { withGroupPrices } from "@/lib/group-prices";
 import { ProductGrid } from "./product-card";
 
 export type ListingParams = {
@@ -53,10 +54,12 @@ export async function Listing({
   const filter = parseListing(params);
   // Mitglied (S8): auch Artikel „nur für Mitglieder“
   const member = Boolean(await shopMember(front));
-  const { products, facets } = await withTenant(db, front.shop.tenantId, async (tx) => ({
+  const { products: listed, facets } = await withTenant(db, front.shop.tenantId, async (tx) => ({
     products: await listStorefrontProducts(tx, { ...filter, categoryId, member }),
     facets: await storefrontFacets(tx, categoryId, member),
   }));
+  // B2B-Preise (C12): Gruppenpreise nach der Abfrage
+  const products = await withGroupPrices(front, listed);
   const activeCount =
     Object.values(filter.options).reduce((n, v) => n + v.length, 0) +
     (filter.inStockOnly ? 1 : 0) +

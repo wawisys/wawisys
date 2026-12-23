@@ -2,12 +2,14 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import {
   membershipOf,
+  priceGroupOf,
   PASSWORD_RESET_MINUTES,
   PORTAL_SESSION_HOURS,
   portalEmail,
   portalSessionInfo,
   withTenant,
   type Membership,
+  type PriceGroup,
 } from "@wawisys/db";
 import { CART_COOKIE_OPTIONS } from "./cart";
 import { db } from "./db";
@@ -54,19 +56,27 @@ export function freshLinkSession(session: { method: string; createdAt: Date }): 
 }
 
 /**
- * Angemeldete Adresse und ihre Mitgliedschaft (S8), einmal pro Anfrage. null = nicht angemeldet;
- * `membership` null = angemeldet, aber gerade kein Mitglied.
+ * Angemeldete Adresse, ihre Mitgliedschaft (S8) und ihre Kundengruppe (B2B-Preise, C12), einmal
+ * pro Anfrage. null = nicht angemeldet; `membership`/`group` null = keine.
  */
 export const memberSession = cache(
-  async (front: Front): Promise<{ email: string; membership: Membership | null } | null> => {
+  async (
+    front: Front,
+  ): Promise<{ email: string; membership: Membership | null; group: PriceGroup | null } | null> => {
     const session = await portalSession(front);
     if (!session) return null;
-    const membership = await withTenant(db, front.shop.tenantId, (tx) =>
-      membershipOf(tx, session.email),
-    );
-    return { email: session.email, membership };
+    return withTenant(db, front.shop.tenantId, async (tx) => ({
+      email: session.email,
+      membership: await membershipOf(tx, session.email),
+      group: await priceGroupOf(tx, session.email),
+    }));
   },
 );
+
+/** Kundengruppe des Besuchers (C12) oder null */
+export async function shopGroup(front: Front): Promise<PriceGroup | null> {
+  return (await memberSession(front))?.group ?? null;
+}
 
 /** Mitgliedschaft des Besuchers oder null */
 export async function shopMember(front: Front): Promise<Membership | null> {

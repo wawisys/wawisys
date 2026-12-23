@@ -16,6 +16,7 @@ const SECTIONS = {
   ],
   kunden: [
     { key: "kunden", href: "/kunden", label: "Kunden", permission: "customers:read" },
+    { key: "gruppen", href: "/kunden/gruppen", label: "Gruppen", permission: "customers:read" },
     { key: "bewertungen", href: "/bewertungen", label: "Bewertungen", permission: "reviews:write" },
     {
       key: "rabattcodes",

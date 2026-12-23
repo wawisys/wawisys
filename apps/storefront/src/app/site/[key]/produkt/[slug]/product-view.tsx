@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatPrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
+import { netPrice } from "@wawisys/db/groups";
 import {
   describeDiscount,
   prepaidPrice,
@@ -24,6 +25,9 @@ interface Variant {
   sku: string;
   optionValues: OptionValues;
   priceGross: number;
+  /** Einmalkauf: Preis für die Kundengruppe (C12), sonst wie `priceGross` */
+  oneTimePrice?: number;
+  taxRate?: number;
   stock: number;
 }
 interface Image {
@@ -73,6 +77,10 @@ interface Props {
   setItems?: { title: string; quantity: number }[] | null;
   /** Bewertungen (Phase R1); null = im Shop aus */
   rating?: { average: number | null; count: number } | null;
+  /** B2B-Preise (C12): Hinweis für Nettopreise; null = brutto */
+  netTaxNote?: string | null;
+  /** Name der Kundengruppe, wenn ein Gruppenpreis gilt */
+  groupName?: string | null;
 }
 
 const LOW_STOCK = 3;
@@ -95,6 +103,8 @@ export function ProductView({
   box = null,
   setItems = null,
   rating = null,
+  netTaxNote = null,
+  groupName = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -158,8 +168,13 @@ export function ProductView({
   const price = variant
     ? inSubscription
       ? prepaidPrice(variant.priceGross, plan!.terms, 1)
-      : variant.priceGross
+      : (variant.oneTimePrice ?? variant.priceGross)
     : null;
+  // B2B-Preise (C12): netto nur beim Einmalkauf; Abos zeigen ihre Preise wie bisher brutto
+  const showNet = Boolean(netTaxNote) && !inSubscription;
+  const shown = (p: number) => (showNet && variant ? netPrice(p, variant.taxRate ?? 19) : p);
+  const groupPrice =
+    !inSubscription && variant && price !== null && price < variant.priceGross ? groupName : null;
 
   const soldOut = !variant || variant.stock <= 0;
   const cart = useCart();
@@ -289,14 +304,17 @@ export function ProductView({
             </a>
           ) : null}
           <p className="text-2xl font-semibold tabular-nums text-brand">
-            {price !== null ? formatPrice(price) : "–"}
-            {inSubscription && variant && price !== variant.priceGross ? (
+            {price !== null ? formatPrice(shown(price)) : "–"}
+            {variant && price !== null && price !== variant.priceGross ? (
               <s className="ml-2 text-base font-normal text-muted">
-                {formatPrice(variant.priceGross)}
+                {formatPrice(shown(variant.priceGross))}
               </s>
             ) : null}
           </p>
-          <p className="text-xs text-muted">{taxNote}</p>
+          {groupPrice ? (
+            <p className="text-sm font-medium text-brand">Dein Preis für „{groupPrice}“</p>
+          ) : null}
+          <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
         </div>
 
         {options.map((option) => (
@@ -356,7 +374,15 @@ export function ProductView({
                   className="size-5 accent-brand"
                 />
                 <span className="flex-1">Einmalkauf</span>
-                <span className="tabular-nums">{formatPrice(variant.priceGross)}</span>
+                <span className="tabular-nums">
+                  {/* Gruppenpreis (C12), bei Nettogruppen netto wie oben */}
+                  {formatPrice(
+                    netTaxNote
+                      ? netPrice(variant.oneTimePrice ?? variant.priceGross, variant.taxRate ?? 19)
+                      : (variant.oneTimePrice ?? variant.priceGross),
+                  )}
+                  {netTaxNote ? <span className="text-muted"> netto</span> : null}
+                </span>
               </label>
             )}
             <div
@@ -541,7 +567,7 @@ export function ProductView({
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             {inSubscription ? null : (
               <span className="text-lg font-semibold tabular-nums md:hidden">
-                {price !== null ? formatPrice(price) : ""}
+                {price !== null ? formatPrice(shown(price)) : ""}
               </span>
             )}
             <button

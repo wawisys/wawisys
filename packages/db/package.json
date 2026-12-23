@@ -67,6 +67,10 @@
     "./subscriptions": {
       "types": "./dist/subscription-rules.d.ts",
       "default": "./dist/subscription-rules.js"
+    },
+    "./groups": {
+      "types": "./dist/group-price-rules.d.ts",
+      "default": "./dist/group-price-rules.js"
     }
   },
   "files": [

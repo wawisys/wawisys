@@ -11,6 +11,7 @@ import {
   type CartLine,
   type CartTotals,
   type Membership,
+  type PriceGroup,
 } from "@wawisys/db";
 import { describeDiscountCode } from "@wawisys/db/discounts";
 import { describeDiscount, describeSchedule } from "@wawisys/db/subscriptions";
@@ -56,6 +57,8 @@ export interface CartView {
   count: number;
   /** Mitgliederrabatt auf Einmalkäufe in Prozent (S8); null = kein Mitglied */
   memberPercent: number | null;
+  /** Kundengruppe (B2B-Preise, C12): Name und ob netto angezeigt wird; null = keine */
+  priceGroup: { name: string; showNet: boolean } | null;
   /**
    * Rabattcode (P2): eingegeben und ob er gilt. `totals.shipping` und `totals.total` sind schon
    * mit Rabatt gerechnet; `amount` ist der Nachlass auf die Waren.
@@ -78,12 +81,14 @@ export interface CartView {
 export async function loadCartView(
   front: Front,
   member: Membership | null = null,
+  /** Kundengruppe der angemeldeten Adresse (C12) */
+  group: PriceGroup | null = null,
 ): Promise<CartView> {
   const cartId = (await cookies()).get(cartCookieName(front.shop.shopId))?.value;
   return withTenant(db, front.shop.tenantId, async (tx) => {
     const cart =
       cartId && /^[0-9a-f-]{36}$/.test(cartId)
-        ? await getCart(tx, cartId, front.shop.shopId, member)
+        ? await getCart(tx, cartId, front.shop.shopId, member, group)
         : null;
     const zones = await listShippingZones(tx);
     const country = cart?.country ?? zones[0]?.countries[0] ?? "DE";
@@ -167,6 +172,10 @@ export async function loadCartView(
       discount,
       count: lines.reduce((n, l) => n + l.quantity, 0),
       memberPercent: member?.percent ?? null,
+      // Kleinunternehmer (§ 19 UStG) haben keine Umsatzsteuer – dort gibt es kein Netto
+      priceGroup: group
+        ? { name: group.name, showNet: group.showNet && !front.smallBusiness }
+        : null,
     };
   });
 }

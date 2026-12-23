@@ -9,6 +9,7 @@ import {
 } from "@wawisys/db/sections";
 import { Hero } from "@/components/home/hero";
 import { Categories, Latest, TextBlock, Usps } from "@/components/home/sections";
+import { withGroupPrices } from "@/lib/group-prices";
 import { newestProducts, shopCategories, shopHref } from "./data";
 import type { Renderer } from "./types";
 
@@ -67,7 +68,10 @@ export const renderLatest: Renderer<"latest"> = async (
   { front, base, member, priority },
 ) => {
   const s = settingsOf(latestSection, section);
-  const products = await newestProducts(front.shop.tenantId, member, s.count);
+  const products = await withGroupPrices(
+    front,
+    await newestProducts(front.shop.tenantId, member, s.count),
+  );
   if (products.length === 0) {
     return (
       <p className="py-16 text-center text-muted">

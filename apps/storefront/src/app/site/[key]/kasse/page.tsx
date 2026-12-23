@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPrice } from "@wawisys/db/catalog";
+import { netPrice } from "@wawisys/db/groups";
 import { subscriptionFacts } from "@wawisys/db/subscriptions";
 import { getAccount, getReviewSettings, withTenant, type Address } from "@wawisys/db";
 import { loadCartView } from "@/lib/cart";
@@ -28,7 +29,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   // Mitglied (S8): Rabatt im Korb, E-Mail der Anmeldung in der Kasse
   const session = await memberSession(front);
   const member = session?.membership ?? null;
-  const cart = await loadCartView(front, member);
+  const cart = await loadCartView(front, member, session?.group ?? null);
   const subscribed = cart.lines.filter((l) => l.plan && !l.problem);
   const methods = await paymentMethods(front, {
     subscription: subscribed.length > 0,
@@ -48,6 +49,14 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   if (prefill) prefill.shipCountry = cart.country;
   const reviewRequests = reviewSettings.enabled && reviewSettings.requestsEnabled;
   const { totals } = cart;
+  // B2B-Preise (C12): Gruppe mit Nettopreisen
+  const net = Boolean(cart.priceGroup?.showNet);
+  const goodsTax = cart.lines
+    .filter((l) => !l.problem)
+    .reduce(
+      (sum, l) => sum + l.priceGross * l.quantity - netPrice(l.priceGross * l.quantity, l.taxRate),
+      0,
+    );
   // Je Abo-Plan die Bedingungen, direkt über dem Bestellknopf (§ 312j Abs. 2 BGB, PAngV)
   const plans = [...new Map(subscribed.map((l) => [l.plan!.id, l.plan!])).values()].map((plan) => ({
     plan,
@@ -95,10 +104,19 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
                 <span className="block text-xs font-medium text-danger">{l.problem}</span>
               ) : null}
             </span>
-            <span className="tabular-nums">{formatPrice(l.priceGross * l.quantity)}</span>
+            <span className="tabular-nums">
+              {formatPrice(
+                net ? netPrice(l.priceGross * l.quantity, l.taxRate) : l.priceGross * l.quantity,
+              )}
+            </span>
           </li>
         ))}
       </ul>
+      {cart.priceGroup ? (
+        <p className="text-sm font-medium text-brand">
+          Preise für Kundengruppe „{cart.priceGroup.name}“{net ? " · netto" : ""}
+        </p>
+      ) : null}
       {cart.memberPercent ? (
         <p className="text-sm font-medium text-brand">
           Mitgliederrabatt: {cart.memberPercent} % auf Einzelkäufe
@@ -108,10 +126,23 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
         <DiscountField discount={cart.discount} />
       </div>
       <dl className="space-y-1 border-t border-border pt-3 text-sm">
-        <div className="flex justify-between">
-          <dt>Zwischensumme</dt>
-          <dd className="tabular-nums">{formatPrice(totals.subtotal)}</dd>
-        </div>
+        {net ? (
+          <>
+            <div className="flex justify-between">
+              <dt>Warenwert netto</dt>
+              <dd className="tabular-nums">{formatPrice(totals.subtotal - goodsTax)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>zzgl. MwSt.</dt>
+              <dd className="tabular-nums">{formatPrice(goodsTax)}</dd>
+            </div>
+          </>
+        ) : (
+          <div className="flex justify-between">
+            <dt>Zwischensumme</dt>
+            <dd className="tabular-nums">{formatPrice(totals.subtotal)}</dd>
+          </div>
+        )}
         {totals.setupFees > 0 ? (
           <div className="flex justify-between text-muted">
             <dt>darin Einrichtungsgebühr Abo</dt>
@@ -152,7 +183,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
       <p className="text-xs text-muted">
         {front.smallBusiness
           ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
-          : "Alle Preise inkl. MwSt."}
+          : net
+            ? "Positionen netto zzgl. MwSt.; Gesamtbetrag inkl. MwSt."
+            : "Alle Preise inkl. MwSt."}
       </p>
       {plans.map(({ plan, facts }) => (
         <div

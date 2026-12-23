@@ -20,6 +20,7 @@ import { planLabel } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { alternates, deliveryTime, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { memberSession } from "@/lib/portal";
+import { groupUnitPrice } from "@wawisys/db/groups";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
@@ -49,6 +50,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         box: null,
         setItems: null,
         member,
+        group: null,
         locked: true,
         signedIn: !!session,
       };
@@ -74,7 +76,17 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       product.isSet && product.variants[0]
         ? ((await packBox(tx, product.variants[0].id, null, new Date())).items ?? [])
         : null;
-    return { front, product, plans, box, setItems, member, locked: false, signedIn: !!session };
+    return {
+      front,
+      product,
+      plans,
+      box,
+      setItems,
+      member,
+      group: session?.group ?? null,
+      locked: false,
+      signedIn: !!session,
+    };
   });
 });
 
@@ -121,7 +133,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, setItems, member } = data;
+  const { front, product, plans, box, setItems, member, group } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -151,6 +163,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const tax = front.smallBusiness
     ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet"
     : "inkl. MwSt.";
+  // B2B-Preise (C12): Gruppe mit Nettopreisen (nicht bei Kleinunternehmern)
+  const net = Boolean(group?.showNet) && !front.smallBusiness;
+  const shipping =
+    product.delivery === "none"
+      ? "ohne Versand"
+      : `zzgl. Versandkosten${delivery ? ` · Lieferzeit ${delivery}` : ""}`;
+  const netTaxNote = net ? `netto zzgl. MwSt., ${shipping}` : null;
   // Ohne Versand (S8, z. B. Mitgliedschaft): kein Porto, keine Lieferzeit
   const taxNote =
     product.delivery === "none"
@@ -250,8 +269,15 @@ export default async function ProductPage({ params, searchParams }: Props) {
             sku: v.sku,
             optionValues: v.optionValues,
             priceGross: v.priceGross,
+            // Einmalkauf zum Gruppenpreis (C12), wenn er niedriger ist
+            oneTimePrice: group
+              ? Math.min(v.priceGross, groupUnitPrice(v.priceGross, v.id, group))
+              : v.priceGross,
+            taxRate: v.taxRate,
             stock: v.stock,
           }))}
+          netTaxNote={netTaxNote}
+          groupName={group?.name ?? null}
           images={product.images}
           taxNote={taxNote}
           layout={front.theme.productLayout}

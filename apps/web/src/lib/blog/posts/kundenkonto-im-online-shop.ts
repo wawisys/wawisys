@@ -61,5 +61,10 @@ export default {
       a: "30 Tage, solange sie sich nicht abmelden oder das Passwort ändern. Danach melden sie sich mit E-Mail und Passwort neu an.",
     },
   ],
-  related: ["zahlarten-im-shop", "abos-verkaufen", "kauf-auf-rechnung-mahnwesen", "wawisys-blog"],
+  related: [
+    "b2b-preise-im-online-shop",
+    "zahlarten-im-shop",
+    "abos-verkaufen",
+    "kauf-auf-rechnung-mahnwesen",
+  ],
 } satisfies BlogPost;

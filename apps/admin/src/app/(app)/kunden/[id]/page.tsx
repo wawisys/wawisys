@@ -7,6 +7,7 @@ import {
   formatDeliveryDate,
   getCustomer,
   getInvoiceSettings,
+  listCustomerGroups,
   listOrders,
   subscriptionsForCustomer,
   withTenant,
@@ -23,6 +24,7 @@ import { allowed, requirePermission } from "@/lib/session";
 import { deleteCustomerAction } from "../actions";
 import { CustomerForm } from "../customer-form";
 import { InvoiceTermsForm } from "../invoice-terms-form";
+import { CustomerGroupForm } from "../gruppen/forms";
 
 export const metadata: Metadata = { title: "Kunde" };
 
@@ -49,13 +51,14 @@ export default async function CustomerPage({
       subscriptions: mayAbos ? await subscriptionsForCustomer(tx, customer) : [],
       orders: mayOrders ? await listOrders(tx, { customerId: customer.id, limit: 20 }) : [],
       invoice: await getInvoiceSettings(tx),
+      groups: await listCustomerGroups(tx),
       archived: mayOrders
         ? await archivedOrdersForCustomer(tx, customer.id)
         : { items: [], total: 0 },
     };
   });
   if (!data) notFound();
-  const { customer, subscriptions, orders, archived, invoice } = data;
+  const { customer, subscriptions, orders, archived, invoice, groups } = data;
   const mayWrite = allowed(context, "customers:write");
   // Bester Abo-Status für den Kopf: läuft vor gekündigt vor pausiert vor beendet
   const best = ["active", "cancelled", "paused", "failed", "ended"].find((status) =>
@@ -104,6 +107,28 @@ export default async function CustomerPage({
           note: customer.note,
         }}
       />
+
+      <Card className="mt-6 space-y-3">
+        <h2 className="font-medium">B2B-Preise</h2>
+        {groups.length > 0 ? (
+          <CustomerGroupForm
+            customerId={customer.id}
+            groupId={customer.customerGroupId}
+            groups={groups}
+            disabled={!mayWrite}
+          />
+        ) : (
+          <p className="text-sm text-muted">
+            Noch keine Kundengruppe.{" "}
+            <Link href="/kunden/gruppen" className="underline">
+              Kundengruppen anlegen
+            </Link>
+          </p>
+        )}
+        <p className="text-xs text-muted">
+          Die Preise der Gruppe gelten im Shop, sobald der Kunde unter „Mein Konto“ angemeldet ist.
+        </p>
+      </Card>
 
       <Card className="mt-6 space-y-3">
         <h2 className="font-medium">Kauf auf Rechnung</h2>
