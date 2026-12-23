@@ -468,10 +468,17 @@ export const subscriptionPortalSessions = pgTable(
     tenantId: tenantId(),
     email: text().notNull(),
     tokenHash: text().notNull(),
+    /** Wie angemeldet (C11): `link` (Mail) oder `password`. Nach einem Link darf man kurz ohne altes Passwort ein neues setzen. */
+    method: text().notNull().default("link"),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex().on(t.tokenHash), index().on(t.tenantId, t.expiresAt)],
+  (t) => [
+    uniqueIndex().on(t.tokenHash),
+    index().on(t.tenantId, t.expiresAt),
+    index().on(t.tenantId, t.email),
+    check("subscription_portal_sessions_method", sql`${t.method} in ('link', 'password')`),
+  ],
 );
 
 /**

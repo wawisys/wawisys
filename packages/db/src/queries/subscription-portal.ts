@@ -62,7 +62,8 @@ import { recordSubscriptionEvent } from "./subscription-events.js";
  */
 
 export const PORTAL_LINK_MINUTES = 30;
-export const PORTAL_SESSION_HOURS = 2;
+/** Angemeldet bleiben (Kundenkonto, C11; Len 23.12.: 30 Tage) – für Abo-Portal und Konto */
+export const PORTAL_SESSION_HOURS = 30 * 24;
 
 export class PortalError extends Error {}
 
@@ -156,14 +157,65 @@ export async function consumePortalLink(
     )
     .returning();
   if (!link) return null;
+  return openPortalSession(tx, tenantId, link.email, now);
+}
+
+/** Neue Sitzung für die Adresse (Anmeldelink oder Passwort, C11). Gibt das Geheimnis zurück. */
+export async function openPortalSession(
+  tx: Tx,
+  tenantId: string,
+  email: string,
+  now = new Date(),
+  method: "link" | "password" = "link",
+): Promise<string> {
   const session = randomBytes(32).toString("base64url");
   await tx.insert(subscriptionPortalSessions).values({
     tenantId,
-    email: link.email,
+    email: normalize(email),
     tokenHash: hash(session),
+    method,
     expiresAt: new Date(now.getTime() + PORTAL_SESSION_HOURS * 60 * 60_000),
   });
   return session;
+}
+
+/** Alle Sitzungen der Adresse beenden – außer `keep` (nach einem neuen Passwort, C11) */
+export async function endOtherPortalSessions(
+  tx: Tx,
+  email: string,
+  keep: string | null,
+): Promise<void> {
+  await tx
+    .delete(subscriptionPortalSessions)
+    .where(
+      and(
+        eq(subscriptionPortalSessions.email, normalize(email)),
+        keep ? sql`${subscriptionPortalSessions.tokenHash} <> ${hash(keep)}` : undefined,
+      ),
+    );
+}
+
+/** Sitzung (Cookie) mit Adresse, Art und Beginn oder null, wenn abgelaufen oder unbekannt */
+export async function portalSessionInfo(
+  tx: Tx,
+  session: string | undefined,
+  now = new Date(),
+): Promise<{ email: string; method: string; createdAt: Date } | null> {
+  if (!session || !/^[A-Za-z0-9_-]{20,100}$/.test(session)) return null;
+  const [row] = await tx
+    .select({
+      email: subscriptionPortalSessions.email,
+      method: subscriptionPortalSessions.method,
+      createdAt: subscriptionPortalSessions.createdAt,
+    })
+    .from(subscriptionPortalSessions)
+    .where(
+      and(
+        eq(subscriptionPortalSessions.tokenHash, hash(session)),
+        gt(subscriptionPortalSessions.expiresAt, now),
+      ),
+    );
+  return row ?? null;
 }
 
 /** Adresse zur Sitzung (Cookie) oder null, wenn abgelaufen oder unbekannt */

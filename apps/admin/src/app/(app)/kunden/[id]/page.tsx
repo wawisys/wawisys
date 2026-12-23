@@ -75,6 +75,9 @@ export default async function CustomerPage({
       <PageHeader title={name}>
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-muted">Kundennummer {customer.number}</span>
+          {customer.passwordSetAt ? (
+            <Badge tone="neutral">Kundenkonto seit {formatDate(customer.passwordSetAt)}</Badge>
+          ) : null}
           {best ? (
             <Badge tone={SUBSCRIPTION_STATUS[best]!.tone}>
               Abo {SUBSCRIPTION_STATUS[best]!.label.toLowerCase()}

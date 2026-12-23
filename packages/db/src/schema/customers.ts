@@ -7,6 +7,7 @@ import {
   jsonb,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -56,6 +57,12 @@ export const customers = pgTable(
     invoiceAllowed: boolean().notNull().default(false),
     paymentTermDays: integer(),
     creditLimit: integer(),
+    /**
+     * Kundenkonto im Shop (Sprint C11): Passwort als Argon2id-Hash (`passwords.ts`), null = kein
+     * Passwort (Gast oder nur Anmeldelink). `passwordSetAt` zeigt der Admin als „Konto seit“.
+     */
+    passwordHash: text(),
+    passwordSetAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

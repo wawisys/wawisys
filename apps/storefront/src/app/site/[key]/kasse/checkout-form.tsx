@@ -23,6 +23,7 @@ export function CheckoutForm({
   memberNote = "",
   digital = false,
   reviewRequests = false,
+  prefill,
 }: {
   countries: { code: string; name: string }[];
   country: string;
@@ -42,13 +43,15 @@ export function CheckoutForm({
   digital?: boolean;
   /** Bewertungsanfragen an (R2): Häkchen für die Einwilligung zeigen */
   reviewRequests?: boolean;
+  /** Angemeldet mit Kundenkonto (C11): gespeicherte Angaben als Startwerte */
+  prefill?: Record<string, string>;
 }) {
   const router = useRouter();
   const [state, action, submitting] = useActionState<CheckoutState, FormData>(placeOrderAction, {
     error: null,
   });
   const [refreshing, startTransition] = useTransition();
-  const v = state.values ?? {};
+  const v = state.values ?? prefill ?? {};
   const [separateBilling, setSeparateBilling] = useState(Boolean(v.separateBilling));
   const [gift, setGift] = useState(Boolean(v.gift));
   const errors = state.fieldErrors ?? {};

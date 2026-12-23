@@ -65,6 +65,15 @@ export default async function PortalPage({
         </p>
         <LoginForm next={next} />
         <p className="text-sm text-muted">
+          Du hast ein Kundenkonto?{" "}
+          <Link
+            href={`${base}/konto?weiter=${encodeURIComponent(next ?? "/abo")}`}
+            className="text-brand underline"
+          >
+            Mit Passwort anmelden
+          </Link>
+        </p>
+        <p className="text-sm text-muted">
           Nur kündigen?{" "}
           <Link href={`${base}/kuendigen`} className="text-brand underline">
             Verträge hier kündigen

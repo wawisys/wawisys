@@ -2,8 +2,10 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import {
   membershipOf,
+  PASSWORD_RESET_MINUTES,
   PORTAL_SESSION_HOURS,
   portalEmail,
+  portalSessionInfo,
   withTenant,
   type Membership,
 } from "@wawisys/db";
@@ -33,6 +35,24 @@ export async function portalSession(
   return email ? { email, session } : null;
 }
 
+/** Sitzung fürs Kundenkonto (C11): Adresse, Art (link/password) und Beginn */
+export async function accountSession(
+  front: Front,
+): Promise<{ email: string; session: string; method: string; createdAt: Date } | null> {
+  const session = (await cookies()).get(portalCookie(front.shop.shopId))?.value;
+  if (!session) return null;
+  const info = await withTenant(db, front.shop.tenantId, (tx) => portalSessionInfo(tx, session));
+  return info ? { ...info, session } : null;
+}
+
+/** Gerade per Link angemeldet (C11): Passwort neu setzen geht dann ohne das alte */
+export function freshLinkSession(session: { method: string; createdAt: Date }): boolean {
+  return (
+    session.method === "link" &&
+    Date.now() - session.createdAt.getTime() <= PASSWORD_RESET_MINUTES * 60_000
+  );
+}
+
 /**
  * Angemeldete Adresse und ihre Mitgliedschaft (S8), einmal pro Anfrage. null = nicht angemeldet;
  * `membership` null = angemeldet, aber gerade kein Mitglied.
@@ -53,9 +73,13 @@ export async function shopMember(front: Front): Promise<Membership | null> {
   return (await memberSession(front))?.membership ?? null;
 }
 
-/** Anmeldung mit Rückweg: nur Pfade im Shop, die eine Mitgliedschaft brauchen können, und die Kasse (Kauf auf Rechnung, O2) */
+/**
+ * Anmeldung mit Rückweg: nur Pfade im Shop, die eine Mitgliedschaft brauchen können, die Kasse
+ * (Kauf auf Rechnung, O2) und Konto/Abos (C11)
+ */
 export function isReturnPath(path: string | null | undefined): path is string {
   return Boolean(
-    path && /^\/(kasse|abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(path),
+    path &&
+    /^\/(kasse|konto|abo|abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(path),
   );
 }
