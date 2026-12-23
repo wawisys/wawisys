@@ -20,6 +20,7 @@ export const NAV = [
   { label: "Claude", href: "/#claude" },
   { label: "Apps", href: "/apps" },
   { label: "Preise", href: "/#preise" },
+  { label: "Blog", href: "/blog" },
 ] as const;
 
 /** Quellen des Umzugs – als Text, ohne fremde Logos */
@@ -53,7 +54,7 @@ export const FAQ = [
   },
   {
     q: "Welche Zahlarten gibt es?",
-    a: "Über Mollie: Karte, PayPal, Klarna, Apple Pay, iDEAL und mehr – das Geld geht direkt an dich. Dazu Vorkasse per Überweisung. Stripe und PayPal als eigene Anbieter folgen.",
+    a: "Über Mollie: Karte, PayPal, Klarna, Apple Pay, iDEAL und mehr – das Geld geht direkt an dich. Außerdem PayPal und Stripe mit deinem eigenen Konto, Vorkasse per Überweisung und Kauf auf Rechnung für Kunden, die du freigibst.",
   },
   { q: "Wo liegen meine Daten?", a: "Bei mittwald in Deutschland." },
   {
@@ -70,6 +71,7 @@ export const FOOTER = [
       { label: "Preise", href: "/#preise" },
       { label: "Demo-Shop", href: LINKS.demo },
       { label: "Apps", href: "/apps" },
+      { label: "Blog", href: "/blog" },
     ],
   },
   {

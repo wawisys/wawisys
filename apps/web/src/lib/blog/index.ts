@@ -1,0 +1,100 @@
+import { SITE_URL } from "@/lib/urls";
+import type { BlogPost } from "./types";
+import aboKennzahlen from "./posts/abo-kennzahlen";
+import abosVerkaufen from "./posts/abos-verkaufen";
+import archivWeclappPlentyone from "./posts/archiv-weclapp-plentyone";
+import blogStart from "./posts/blog-start";
+import claudeVerbinden from "./posts/claude-verbinden";
+import cookieBanner from "./posts/cookie-banner";
+import datevExport from "./posts/datev-export";
+import eRechnungZugferdXrechnung from "./posts/e-rechnung-zugferd-xrechnung";
+import eigeneDomain from "./posts/eigene-domain";
+import einkaufUndWareneingang from "./posts/einkauf-und-wareneingang";
+import inhaltsseitenUndWeiterleitungen from "./posts/inhaltsseiten-und-weiterleitungen";
+import kaufAufRechnungMahnwesen from "./posts/kauf-auf-rechnung-mahnwesen";
+import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
+import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
+import medienverwaltung from "./posts/medienverwaltung";
+import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
+import produktbewertungen from "./posts/produktbewertungen";
+import rabattcodes from "./posts/rabattcodes";
+import seitenBaukasten from "./posts/seiten-baukasten";
+import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
+import shopEroeffnen from "./posts/shop-eroeffnen";
+import teamUndRollen from "./posts/team-und-rollen";
+import umzugZuWawisys from "./posts/umzug-zu-wawisys";
+import versandetikettenSendcloudDhl from "./posts/versandetiketten-sendcloud-dhl";
+import wawisysIstDa from "./posts/wawisys-ist-da";
+import zahlartenImShop from "./posts/zahlarten-im-shop";
+import zahlungserinnerungenVorkasse from "./posts/zahlungserinnerungen-vorkasse";
+
+export type { BlogPost, BlogFaq } from "./types";
+
+/*
+ * Alle Blogbeiträge. Neuer Beitrag: Datei unter posts/ anlegen und hier eintragen – blog.test.ts
+ * prüft die Regeln für Suchmaschinen und KI-Antworten (siehe types.ts).
+ */
+const ALL: BlogPost[] = [
+  aboKennzahlen,
+  abosVerkaufen,
+  archivWeclappPlentyone,
+  blogStart,
+  claudeVerbinden,
+  cookieBanner,
+  datevExport,
+  eRechnungZugferdXrechnung,
+  eigeneDomain,
+  einkaufUndWareneingang,
+  inhaltsseitenUndWeiterleitungen,
+  kaufAufRechnungMahnwesen,
+  lagerUndMindestbestand,
+  lieferscheinUndPackliste,
+  medienverwaltung,
+  newsletterDoubleOptIn,
+  produktbewertungen,
+  rabattcodes,
+  seitenBaukasten,
+  setsUndStuecklisten,
+  shopEroeffnen,
+  teamUndRollen,
+  umzugZuWawisys,
+  versandetikettenSendcloudDhl,
+  wawisysIstDa,
+  zahlartenImShop,
+  zahlungserinnerungenVorkasse,
+];
+
+/** Neueste zuerst; am selben Tag nach Titel, damit die Reihenfolge fest ist */
+export const POSTS: readonly BlogPost[] = [...ALL].sort(
+  (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, "de"),
+);
+
+export function getPost(slug: string): BlogPost | undefined {
+  return POSTS.find((post) => post.slug === slug);
+}
+
+export function postUrl(post: Pick<BlogPost, "slug">): string {
+  return `${SITE_URL}/blog/${post.slug}`;
+}
+
+/** Verwandte Beiträge in der angegebenen Reihenfolge */
+export function relatedPosts(post: BlogPost): BlogPost[] {
+  return post.related.flatMap((slug) => getPost(slug) ?? []);
+}
+
+const DATE = new Intl.DateTimeFormat("de-DE", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** „22. Dezember 2026“ */
+export function formatDate(day: string): string {
+  return DATE.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** Titel im Browser-Tab und in Suchergebnissen */
+export function seoTitle(post: BlogPost): string {
+  return post.seoTitle ?? post.title;
+}
