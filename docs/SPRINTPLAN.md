@@ -1075,7 +1075,20 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: eBay-Formate ohne Netz (Anmeldung, Angebot, Bestand, Bestellung, Versand, Signatur), DB (Verbindung, RLS, Abgleich, Import, Mangel, Storno, Versand, Kontolöschung), Browsertest Einstellungen
   **Done:** Mit eBay-Sandbox-Konto: verbinden, Artikel einstellen, Kauf in der Sandbox → Bestellung in wawisys, Bestand sinkt im Shop, versenden → eBay zeigt die Sendungsnummer. ☐ offen – braucht Lens Schlüsselsatz
 
+### Sprint N5 – Amazon verbinden ☑ (24.12.)
+
+- ☑ Kanal `amazon` in Verbindungen, Angeboten und Bestellungen (Migration 0111). Freigabe über Seller Central Deutschland im Website-Ablauf: Zustimmung → Anmelde-Adresse `/api/amazon/anmelden` (nur zurück zu https-Adressen von Amazon) → Rücksprung `/api/amazon/verbinden` mit state-Cookie; prüft, ob das Konto auf Amazon.de verkauft. Erneuerung einmal im Jahr, Hinweis 30 Tage vorher. App im Entwurf mit `AMAZON_APP_DRAFT`
+
+### Sprint N6 – Amazon-Angebote ☑ (24.12.)
+
+- ☑ Artikel → „Bei Amazon verkaufen“: ASIN je Variante, vorgeschlagen über die EAN (Catalog Items 2022-04-01), eigener Preis; Angebot auf das vorhandene Produkt (`LISTING_OFFER_ONLY`), Amazons Prüfmeldungen am Angebot; löschen. Abgleich alle fünf Minuten: geänderter Bestand und Preis per merge
+
+### Sprint N7 – Amazon-Bestellungen und Versand ☑ (24.12.)
+
+- ☑ Orders 2026-01-01 (die alte Version v0 ist abgekündigt): nur vom Händler versendete, mit Adresse ohne Restricted Data Token; Beträge aus `proceeds` brutto, Steuer getrennt oder enthalten. Kein Kundenkonto für Amazon-Käufer (Amazons Datenschutzregeln). Storno vor dem Versand wird übernommen. Versand mit Sendungsnummer per `confirmShipment` (v0); ohne Nummer Hinweis in der Notiz
+- ☑ Tests: Amazon-Formate ohne Netz, DB (Import ohne Kundenkonto, getrennt von eBay), Browsertest `e2e/amazon.spec.ts` gegen einen Nachbau von Seller Central, LWA und SP-API
+  **Done:** Mit Lens App im Entwurf und eigenem Seller-Central-Konto: verbinden, Angebot per EAN, Kauf → Bestellung in wawisys, Bestand sinkt, versenden → Amazon zeigt die Sendungsnummer. ☐ offen – braucht Lens App im Solution Provider Portal
+
 ### Später
 
-- Amazon (N5–N7): Angebote per EAN auf vorhandene Produkte, Bestellungen (Adressen nur mit freigegebener Rolle für Adressdaten), Versandbestätigung
 - Varianten als eine eBay-Gruppe statt je Variante ein Angebot, eBay-Benachrichtigungen statt Abfrage, Otto

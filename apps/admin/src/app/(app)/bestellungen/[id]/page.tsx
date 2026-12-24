@@ -221,7 +221,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {formatDate(order.createdAt)} ·{" "}
         {PAYMENT_LABELS[order.paymentProvider] ?? order.paymentProvider}
         {order.paymentRef ? ` (${order.paymentRef}, ${order.paymentStatus ?? "–"})` : null}
-        {order.channelOrderId ? ` · eBay-Bestellung ${order.channelOrderId}` : null}
+        {order.channelOrderId
+          ? ` · ${order.channel === "amazon" ? "Amazon" : "eBay"}-Bestellung ${order.channelOrderId}`
+          : null}
         {" · "}
         <a
           href={`mailto:${order.email}?subject=Bestellung ${order.number}`}

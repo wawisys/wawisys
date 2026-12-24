@@ -688,7 +688,7 @@ const SHOP: HelpSection = {
       title: "Bei eBay verkaufen",
       text: "Artikel aus wawisys bei eBay.de einstellen. Ein Bestand für Shop und eBay, eBay-Bestellungen kommen automatisch herein.",
       steps: [
-        "Unter Einstellungen → „Marktplätze (eBay)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
+        "Unter Einstellungen → „Marktplätze (eBay, Amazon)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
         "Versand, Zahlung und Rücknahme wählen – das sind deine Geschäftsrichtlinien bei eBay – und „Speichern“ tippen.",
         "Im Artikel „Bei eBay verkaufen“ tippen, je Variante eine Kategorie wählen, Preis (leer = Shop-Preis) und Merkmale wie „Marke: …“ eintragen.",
         "„Bei eBay einstellen“ tippen. Fehlt eBay noch etwas, steht es direkt darüber.",
@@ -702,6 +702,26 @@ const SHOP: HelpSection = {
       ],
       href: "/einstellungen/marktplaetze",
       keywords: "ebay marktplatz marktplätze kanal angebot einstellen kategorie merkmale abgleich",
+    },
+    {
+      title: "Bei Amazon verkaufen",
+      text: "Angebote zu Produkten, die es bei Amazon.de schon gibt. Ein Bestand für Shop und Amazon, Amazon-Bestellungen kommen automatisch herein.",
+      steps: [
+        "Unter Einstellungen → „Marktplätze (eBay, Amazon)“ „Mit Amazon verbinden“ tippen, in Seller Central anmelden und wawisys freigeben.",
+        "Im Artikel „Bei Amazon verkaufen“ tippen. wawisys sucht das Amazon-Produkt über die EAN und trägt die ASIN ein; ohne Treffer trägst du sie selbst ein.",
+        "Preis eintragen (leer = Shop-Preis) und „Bei Amazon einstellen“ tippen. Lehnt Amazon ab, steht der Grund direkt darüber.",
+      ],
+      tips: [
+        "Texte und Bilder kommen bei Amazon vom vorhandenen Produkt. wawisys überträgt Zustand „neu“, Preis und Bestand.",
+        "Alle fünf Minuten gleicht wawisys ab: Bestand und Preis zu Amazon, bezahlte Bestellungen mit dem Zeichen „Amazon“ zu dir, beim Versand die Sendungsnummer zurück zu Amazon.",
+        "Amazon verlangt beim Versand eine Sendungsnummer. Ohne Nummer bestätigst du den Versand selbst in Seller Central; die Bestellung sagt es dir in der Notiz.",
+        "Käuferdaten von Amazon nutzt wawisys nur für die Bestellung: Es entsteht kein Kundenkonto, Rechnung und Versandmail gehen an Amazons Weiterleitungsadresse.",
+        "Stornos und Erstattungen erledigst du in Seller Central; ein Storno vor dem Versand übernimmt wawisys beim nächsten Abgleich.",
+        "Amazon verlangt, die Freigabe einmal im Jahr zu erneuern – die Einstellungsseite erinnert dich vorher.",
+        "Für die eigene Installation: Der Betreiber trägt die App aus dem Solution Provider Portal von Amazon ein (docs/MARKTPLAETZE.md).",
+      ],
+      href: "/einstellungen/marktplaetze",
+      keywords: "amazon marktplatz marktplätze seller central asin ean angebot abgleich",
     },
     {
       title: "Buchhaltung (DATEV)",

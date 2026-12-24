@@ -25,7 +25,7 @@ import { shipOrder } from "./queries/orders.js";
 import { bookStock, stockForVariants } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
 import { derivedKeyring } from "./secret-box.js";
-import { marketplaceConnections, orders, tenants, user } from "./schema/index.js";
+import { customers, marketplaceConnections, orders, tenants, user } from "./schema/index.js";
 
 /* Marktplätze (Phase N): Verbindung, Bestandsabgleich, Bestell-Import, Versand, Kontolöschung. */
 const owner = createDb(
@@ -211,6 +211,61 @@ describe("Marktplätze", () => {
     );
     expect(again).toEqual({ status: "exists", orderId: first.order.id });
     expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(3);
+  });
+
+  it("legt eine Amazon-Bestellung ohne Kundenkonto an, getrennt von eBay", async () => {
+    const s = await setup();
+    await s.inTenant((tx) =>
+      saveMarketplaceConnection(
+        tx,
+        s.tenant,
+        { channel: "amazon", accountId: "A1SELLER", accountName: "Laden", refreshToken: "Atzr|x" },
+        keys,
+      ),
+    );
+    await connect(s);
+    expect(await marketplaceTenants(app, "amazon")).toContain(s.tenant);
+    const input = {
+      ...ebayOrder(s, `302-${run}`, 1),
+      buyer: "",
+      email: `abc-${run}@marketplace.amazon.de`,
+    };
+    const result = await s.inTenant((tx) => importMarketplaceOrder(tx, s.tenant, "amazon", input));
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(result.order).toMatchObject({
+      channel: "amazon",
+      paymentProvider: "amazon",
+      customerId: null,
+      channelBuyer: null,
+    });
+    expect(result.order.note).toContain(`Amazon-Bestellung 302-${run}`);
+    const known = await s.inTenant((tx) =>
+      tx.select().from(customers).where(eq(customers.email, input.email)),
+    );
+    expect(known).toEqual([]);
+    // Dieselbe Nummer bei eBay ist eine andere Bestellung
+    const ebay = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `302-${run}`, 1)),
+    );
+    expect(ebay.status).toBe("created");
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(3);
+    // Versand ohne Sendungsnummer: nicht meldbar, Hinweis in der Notiz, danach nicht mehr offen
+    await s.inTenant((tx) =>
+      shipOrder(tx, s.tenant, result.order.id, { carrier: null, trackingNumber: null }),
+    );
+    const due = await s.inTenant((tx) => shipmentsToReport(tx, "amazon"));
+    expect(due).toMatchObject([{ orderId: result.order.id, trackingNumber: null }]);
+    await s.inTenant((tx) =>
+      markShipmentReported(tx, result.order.id, "Bitte in Seller Central bestätigen."),
+    );
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "amazon"))).toEqual([]);
+    const [shipped] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, result.order.id)),
+    );
+    expect(shipped!.note).toMatch(
+      /^Amazon-Bestellung 302-.*\nBitte in Seller Central bestätigen\.$/s,
+    );
   });
 
   it("nimmt die Bestellung auch an, wenn der Bestand nicht reicht", async () => {

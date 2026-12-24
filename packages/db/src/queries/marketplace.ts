@@ -40,6 +40,7 @@ const TOKEN_FIELD = "marketplace_connections.refresh_token_encrypted" as const;
 export const CHANNEL_LABELS: Record<MarketplaceChannel | "shop", string> = {
   shop: "Shop",
   ebay: "eBay",
+  amazon: "Amazon",
 };
 
 /* ---------- Verbindung ---------- */
@@ -525,7 +526,9 @@ export async function importMarketplaceOrder(
   const number = await nextOrderNumber(tx, tenantId);
   const email = input.email.toLowerCase();
   let customerId: string | null = null;
-  if (email) {
+  // Amazon: Käuferdaten nur für diese Bestellung (Amazons Datenschutzregeln für Entwickler) –
+  // kein Kundenkonto in wawisys, die E-Mail ist ohnehin Amazons Weiterleitungsadresse
+  if (email && channel !== "amazon") {
     const [known] = await tx
       .select({ id: customers.id })
       .from(customers)
@@ -725,6 +728,13 @@ export async function shipmentsToReport(
   }));
 }
 
-export async function markShipmentReported(tx: Tx, orderId: string): Promise<void> {
-  await tx.update(orders).set({ channelReportedAt: new Date() }).where(eq(orders.id, orderId));
+/** Versand gemeldet – oder nicht meldbar, dann mit Hinweis in der Notiz der Bestellung */
+export async function markShipmentReported(tx: Tx, orderId: string, note?: string): Promise<void> {
+  await tx
+    .update(orders)
+    .set({
+      channelReportedAt: new Date(),
+      ...(note ? { note: sql`trim(both e'\n' from ${orders.note} || e'\n' || ${note})` } : {}),
+    })
+    .where(eq(orders.id, orderId));
 }

@@ -20,6 +20,7 @@ import {
   E2E_PRODUCT,
   E2E_PURCHASE,
   E2E_BATCH_PRODUCT,
+  E2E_AMAZON_PRODUCT,
   E2E_EBAY_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
@@ -117,6 +118,8 @@ export async function cleanup(): Promise<void> {
       await sql`delete from suppliers where id in (${suppliers})`;
       // eBay-Nachbau (ebay.spec.ts): nur die Verbindung des Testkontos, Angebote hängen am Artikel
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'e2e-ebay-user'`;
+      // Amazon-Nachbau (amazon.spec.ts): ebenso nur das Testkonto
+      await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'A1E2ESELLER'`;
       // Artikel zuletzt: Varianten, Bestand und Bewegungen hängen per Cascade daran
       await sql`delete from products where tenant_id = ${t} and slug like 'e2e-%'`;
       const stores = sql`select id from warehouses where tenant_id = ${t} and name like 'E2E %'`;
@@ -196,7 +199,7 @@ async function createProduct(product: E2eProduct) {
           {
             optionValues: {},
             sku: product.sku,
-            ean: null,
+            ean: product.ean ?? null,
             priceGross: product.price,
             taxRate: 19,
           },
@@ -304,6 +307,7 @@ export default async function globalSetup() {
   await createProduct(E2E_PURCHASE);
   await createProduct(E2E_BATCH_PRODUCT);
   await createProduct(E2E_EBAY_PRODUCT);
+  await createProduct(E2E_AMAZON_PRODUCT);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

@@ -22,6 +22,7 @@ import {
 import { runBillingChecks } from "../billing";
 import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
+import { runAmazonSync } from "../amazon";
 import { runEbaySync } from "../ebay";
 import { reconcileOnlinePayments } from "../online-payment";
 import { runDunning, runPaymentReminders } from "../payment-reminders";
@@ -84,6 +85,7 @@ let lastCleanup = 0;
 async function cleanup(): Promise<void> {
   await reconcilePayments();
   syncEbay();
+  syncAmazon();
   if (Date.now() - lastCleanup < CLEANUP_MS) return;
   lastCleanup = Date.now();
   trackDhl();
@@ -211,6 +213,32 @@ function syncEbay(): void {
     )
     .finally(() => {
       syncingEbay = false;
+    });
+}
+
+let lastAmazon = 0;
+let syncingAmazon = false;
+
+/** Alle fünf Minuten nebenher: Amazon-Abgleich (Phase N5–N7), wie bei eBay */
+function syncAmazon(): void {
+  if (syncingAmazon || Date.now() - lastAmazon < EBAY_MS) return;
+  syncingAmazon = true;
+  lastAmazon = Date.now();
+  runAmazonSync()
+    .then((r) => {
+      if (r.pushed + r.imported + r.cancelled + r.reported > 0)
+        console.log(
+          `[jobs] Amazon: ${r.pushed} Bestände, ${r.imported} Bestellungen neu, ${r.cancelled} storniert, ${r.reported} Versand gemeldet`,
+        );
+    })
+    .catch((error) =>
+      console.error(
+        "[jobs] Amazon-Abgleich fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      ),
+    )
+    .finally(() => {
+      syncingAmazon = false;
     });
 }
 

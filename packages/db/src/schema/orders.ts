@@ -137,7 +137,7 @@ export const orders = pgTable(
     uniqueIndex("orders_channel_order")
       .on(t.tenantId, t.channel, t.channelOrderId)
       .where(sql`${t.channelOrderId} is not null`),
-    check("orders_channel", sql`${t.channel} in ('shop', 'ebay')`),
+    check("orders_channel", sql`${t.channel} in ('shop', 'ebay', 'amazon')`),
     check(
       "orders_amounts",
       sql`${t.subtotal} >= 0 and ${t.shippingCost} >= 0 and ${t.discount} between 0 and ${t.subtotal} and ${t.total} = ${t.subtotal} + ${t.shippingCost} - ${t.discount}`,

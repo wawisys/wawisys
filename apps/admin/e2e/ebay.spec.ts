@@ -184,10 +184,13 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
-  await withOwner(
-    (sql) => sql`update company_profiles set phone = ${previousPhone}
-      where tenant_id = (select id from tenants where slug = 'demo')`,
-  );
+  await withOwner(async (sql) => {
+    await sql`update company_profiles set phone = ${previousPhone}
+      where tenant_id = (select id from tenants where slug = 'demo')`;
+    // Verbindung gleich trennen: sonst gleicht der Worker gegen den beendeten Nachbau ab
+    await sql`delete from marketplace_connections where account_id = 'e2e-ebay-user'
+      and tenant_id = (select id from tenants where slug = 'demo')`;
+  });
 });
 
 test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", async ({
@@ -245,7 +248,7 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
   // eBay-Bestellung abholen
   ordersOpen = true;
   await page.goto("/einstellungen/marktplaetze");
-  await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
+  await page.getByRole("button", { name: "Jetzt abgleichen" }).first().click();
   await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
   await expect(page.getByText("Beim letzten Abgleich")).toHaveCount(0);
   const imported = await withOwner(
@@ -265,7 +268,7 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
 
   // Nächster Abgleich: Versand und neuer Bestand (5 − 2) zu eBay
   await page.goto("/einstellungen/marktplaetze");
-  await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
+  await page.getByRole("button", { name: "Jetzt abgleichen" }).first().click();
   await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
   const shipped = received.find((r) => r.path.endsWith("/shipping_fulfillment"));
   expect(shipped?.body).toMatchObject({

@@ -121,6 +121,10 @@ export default async function EditProductPage({
         product && (await getMarketplaceConnection(tx, "ebay"))
           ? await listListings(tx, "ebay", { productId: product.id })
           : null,
+      amazonListings:
+        product && (await getMarketplaceConnection(tx, "amazon"))
+          ? await listListings(tx, "amazon", { productId: product.id })
+          : null,
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
     };
@@ -345,6 +349,23 @@ export default async function EditProductPage({
           </p>
           <Link href={`/artikel/${product.id}/ebay`} className={buttonClass("secondary")}>
             Bei eBay verkaufen
+          </Link>
+        </Card>
+      ) : null}
+
+      {data.amazonListings && mayWrite && !product.box && product.delivery !== "none" ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Amazon</h2>
+          <p className="text-sm text-muted">
+            {data.amazonListings.filter((l) => l.status === "active").length > 0
+              ? `${data.amazonListings.filter((l) => l.status === "active").length} von ${product.variants.length} ${product.variants.length === 1 ? "Variante" : "Varianten"} bei Amazon eingestellt.`
+              : "Noch nicht bei Amazon eingestellt."}
+            {data.amazonListings.some((l) => l.status === "error")
+              ? " Ein Angebot hat einen Fehler."
+              : ""}
+          </p>
+          <Link href={`/artikel/${product.id}/amazon`} className={buttonClass("secondary")}>
+            Bei Amazon verkaufen
           </Link>
         </Card>
       ) : null}

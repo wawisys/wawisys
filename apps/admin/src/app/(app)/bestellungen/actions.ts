@@ -108,7 +108,9 @@ export async function cancelAction(
   if (order.channel !== "shop") {
     return {
       error:
-        "eBay-Bestellungen stornierst du bei eBay. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück.",
+        order.channel === "amazon"
+          ? "Amazon-Bestellungen stornierst du in Seller Central. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück."
+          : "eBay-Bestellungen stornierst du bei eBay. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück.",
     };
   }
   let refundRef: string | null = null;

@@ -21,6 +21,8 @@ export interface E2eProduct {
   /** Abo-Plan der Demo-Daten, den der Artikel bekommt */
   plan?: string;
   membersOnly?: boolean;
+  /** EAN der Variante, z. B. für die Suche bei Amazon */
+  ean?: string;
 }
 
 /** Testartikel im Demo-Shop (auch im Abo „Jeden Monat“), legt global-setup.ts an */
@@ -86,6 +88,19 @@ export const E2E_EBAY_PRODUCT = {
 
 /** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
 export const EBAY_FAKE = "http://localhost:3197";
+
+/** Testartikel für Amazon (amazon.spec.ts) – mit EAN, über die der Nachbau das Produkt findet */
+export const E2E_AMAZON_PRODUCT = {
+  slug: "e2e-amazonartikel",
+  title: "E2E Amazon-Tee",
+  sku: "E2E-AMZ-1",
+  price: 1500,
+  stock: 4,
+  ean: "4006381333931",
+} as const satisfies E2eProduct;
+
+/** Nachgebauter Amazon-Server (amazon.spec.ts); der Admin bekommt ihn als AMAZON_TEST_URL */
+export const AMAZON_FAKE = "http://localhost:3198";
 
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {

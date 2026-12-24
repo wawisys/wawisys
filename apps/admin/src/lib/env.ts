@@ -79,6 +79,16 @@ const schema = z.object({
       .optional(),
   ),
   /**
+   * Amazon (Phase N5–N7, docs/MARKTPLAETZE.md): App „wawisys“ im Solution Provider Portal –
+   * Application ID für die Zustimmungsseite und LWA-Zugang. Anmelde-Adresse /api/amazon/anmelden,
+   * Rücksprung-Adresse /api/amazon/verbinden. AMAZON_APP_DRAFT=true, solange die App im Entwurf ist
+   * (Freigabe mit version=beta). Ohne Schlüssel kein Amazon.
+   */
+  AMAZON_APP_ID: z.string().optional(),
+  AMAZON_CLIENT_ID: z.string().optional(),
+  AMAZON_CLIENT_SECRET: z.string().optional(),
+  AMAZON_APP_DRAFT: z.preprocess((v) => (v === "" ? undefined : v), z.stringbool().default(false)),
+  /**
    * DHL direkt (P1b): App „wawisys“ auf developer.dhl.com (Parcel DE Shipping). Ohne Schlüssel ist
    * DHL direkt im Admin nicht verfügbar. Sandbox und Betrieb nutzen denselben Schlüssel.
    */
@@ -102,6 +112,8 @@ const schema = z.object({
   WECLAPP_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebauter eBay-Server für Anmeldung und alle APIs (e2e/ebay.spec.ts) */
   EBAY_TEST_URL: z.url().optional(),
+  /** Nur für Tests: nachgebauter Amazon-Server für Freigabe, Tokens und SP-API (e2e/amazon.spec.ts) */
+  AMAZON_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebautes plentyONE-System (ohne SSRF-Prüfung, auch Bilder) */
   PLENTY_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebaute Billbee-API statt https://api.billbee.io/api/v1 */
