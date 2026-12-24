@@ -30,3 +30,4 @@ export * from "./purchasing.js";
 export * from "./returns.js";
 export * from "./customer-groups.js";
 export * from "./dunning.js";
+export * from "./marketplace.js";

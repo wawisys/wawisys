@@ -15,6 +15,7 @@ import {
   Rocket,
   Scale,
   Star,
+  Store,
   KeyRound,
   Palette,
   Truck,
@@ -114,6 +115,12 @@ const SETTINGS = [
     permission: "settings:write",
   },
   { href: "/einstellungen/versand", label: "Versand", icon: Truck, permission: "settings:write" },
+  {
+    href: "/einstellungen/marktplaetze",
+    label: "Marktplätze (eBay)",
+    icon: Store,
+    permission: "settings:write",
+  },
   {
     href: "/einstellungen/abos",
     label: "Abos",

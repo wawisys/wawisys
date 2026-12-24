@@ -40,6 +40,11 @@ services:
       # DHL direkt (P1b): App „wawisys“ auf developer.dhl.com; ohne Schlüssel ist DHL direkt aus
       DHL_API_KEY: ${DHL_API_KEY:-}
       DHL_API_SECRET: ${DHL_API_SECRET:-}
+      EBAY_CLIENT_ID: ${EBAY_CLIENT_ID:-}
+      EBAY_CLIENT_SECRET: ${EBAY_CLIENT_SECRET:-}
+      EBAY_RUNAME: ${EBAY_RUNAME:-}
+      EBAY_ENVIRONMENT: ${EBAY_ENVIRONMENT:-production}
+      EBAY_VERIFICATION_TOKEN: ${EBAY_VERIFICATION_TOKEN:-}
     ports:
       - "3000:3000"
     volumes:

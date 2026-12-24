@@ -27,9 +27,11 @@ import {
   listWarehouses,
   warehouseStockFor,
   variantLabel,
+  getMarketplaceConnection,
+  listListings,
   withTenant,
 } from "@wawisys/db";
-import { Alert, Button, Card } from "@wawisys/ui";
+import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
 import { PreviewButton } from "@/components/preview-button";
@@ -114,6 +116,11 @@ export default async function EditProductPage({
           : [],
       candidates: product?.box?.kind === "curated" ? await boxCandidates(tx) : [],
       smallBusiness: row?.taxMode === "small_business",
+      // eBay (Phase N): nur mit Verbindung
+      ebayListings:
+        product && (await getMarketplaceConnection(tx, "ebay"))
+          ? await listListings(tx, "ebay", { productId: product.id })
+          : null,
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
     };
@@ -324,6 +331,23 @@ export default async function EditProductPage({
           </p>
         </Card>
       )}
+
+      {data.ebayListings && mayWrite && !product.box && product.delivery !== "none" ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">eBay</h2>
+          <p className="text-sm text-muted">
+            {data.ebayListings.filter((l) => l.status === "active").length > 0
+              ? `${data.ebayListings.filter((l) => l.status === "active").length} von ${product.variants.length} ${product.variants.length === 1 ? "Variante" : "Varianten"} bei eBay aktiv.`
+              : "Noch nicht bei eBay eingestellt."}
+            {data.ebayListings.some((l) => l.status === "error")
+              ? " Ein Angebot hat einen Fehler."
+              : ""}
+          </p>
+          <Link href={`/artikel/${product.id}/ebay`} className={buttonClass("secondary")}>
+            Bei eBay verkaufen
+          </Link>
+        </Card>
+      ) : null}
 
       {shopSlug && product.active && !product.box ? (
         <Card className="mt-6 space-y-3">

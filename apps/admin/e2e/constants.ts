@@ -75,6 +75,18 @@ export const E2E_BATCH_PRODUCT = {
   stock: 0,
 } as const satisfies E2eProduct;
 
+/** eBay (Phase N, ebay.spec.ts): eigener Artikel, damit andere Tests den Bestand nicht ändern */
+export const E2E_EBAY_PRODUCT = {
+  slug: "e2e-ebayartikel",
+  title: "E2E eBay-Kaffee",
+  sku: "E2E-EBAY-1",
+  price: 1200,
+  stock: 5,
+} as const satisfies E2eProduct;
+
+/** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
+export const EBAY_FAKE = "http://localhost:3197";
+
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {
   email: "e2e-betreiber@wawisys.test",

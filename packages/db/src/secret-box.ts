@@ -34,6 +34,7 @@ export const SEALED_FIELDS = {
   "chatgpt_ads_settings.api_key_encrypted": "auth",
   "import_sources.secret_encrypted": "auth",
   "webhook_endpoints.secret_encrypted": "auth",
+  "marketplace_connections.refresh_token_encrypted": "auth",
 } as const;
 
 export type SealedField = keyof typeof SEALED_FIELDS;

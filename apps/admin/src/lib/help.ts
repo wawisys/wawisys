@@ -685,6 +685,25 @@ const SHOP: HelpSection = {
         "versandkosten zone land kostenlos lieferzeit etikett versandetikett sendcloud dhl dpd hermes gls ups gewicht geschäftskunden abrechnungsnummer ekp kleinpaket",
     },
     {
+      title: "Bei eBay verkaufen",
+      text: "Artikel aus wawisys bei eBay.de einstellen. Ein Bestand für Shop und eBay, eBay-Bestellungen kommen automatisch herein.",
+      steps: [
+        "Unter Einstellungen → „Marktplätze (eBay)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
+        "Versand, Zahlung und Rücknahme wählen – das sind deine Geschäftsrichtlinien bei eBay – und „Speichern“ tippen.",
+        "Im Artikel „Bei eBay verkaufen“ tippen, je Variante eine Kategorie wählen, Preis (leer = Shop-Preis) und Merkmale wie „Marke: …“ eintragen.",
+        "„Bei eBay einstellen“ tippen. Fehlt eBay noch etwas, steht es direkt darüber.",
+      ],
+      tips: [
+        "Alle fünf Minuten gleicht wawisys ab: Bestand und Preis zu eBay, bezahlte eBay-Bestellungen als Bestellung mit dem Zeichen „eBay“ zu dir, beim Versand die Sendungsnummer zurück zu eBay.",
+        "Titel, Beschreibung, Bilder und EAN kommen aus dem Artikel. Änderst du sie, tippe im Artikel unter „eBay“ auf „Bei eBay aktualisieren“.",
+        "Stornos und Erstattungen erledigst du bei eBay; ein Storno vor dem Versand übernimmt wawisys beim nächsten Abgleich und bucht den Bestand zurück.",
+        "Den Versandort bei eBay legt wawisys aus der Firmenadresse an – dafür braucht sie Straße, PLZ, Ort und Telefon.",
+        "Für die eigene Installation: Der Betreiber trägt den Schlüsselsatz aus dem eBay Developers Program ein (docs/MARKTPLAETZE.md).",
+      ],
+      href: "/einstellungen/marktplaetze",
+      keywords: "ebay marktplatz marktplätze kanal angebot einstellen kategorie merkmale abgleich",
+    },
+    {
       title: "Buchhaltung (DATEV)",
       text: "Rechnungen als DATEV-Buchungsstapel für den Steuerberater herunterladen, auf Wunsch mit allen Rechnungs-PDFs als ZIP.",
       steps: [

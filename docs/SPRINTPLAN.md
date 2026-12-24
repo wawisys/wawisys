@@ -1020,7 +1020,7 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
 4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12
 5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2 (Phase M)
-6. Später: Marktplätze (Amazon, eBay – braucht Händler- und Entwicklerkonten, Len)
+6. Marktplätze – Phase N (eBay zuerst, Amazon danach)
 
 ## Phase M – Lagerplätze und Chargen/MHD (Len, 24.12.)
 
@@ -1045,3 +1045,37 @@ gesondert.
 - ☑ Tests: Regeln, DB (Verteilung nach MHD, Rückverfolgung, Storno, Ablauf, Lauf über Nacht, Schwund, Umbuchung, Rechte, RLS), PDF, Browsertest `e2e/lager-chargen.spec.ts`
 - Später: MHD im Shop anzeigen, Chargen beim Artikel-Import, Rückruf-Mail an alle Käufer einer Charge
   **Done:** Chargenpflicht an, Charge „alt“ (MHD gestern) und „neu“ eingebucht → Shop verkauft nur „neu“, die Rückverfolgung nennt die Bestellung, „alt“ unter MHD ausgebucht. ☑ im Browsertest
+
+## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
+
+Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).
+Entwicklerdoku selbst gelesen (Len: „hol dir die dev help … und bereite alles vor“): eBay aus
+den OpenAPI-Beschreibungen (Inventory, Fulfillment, Taxonomy, Account, Notification), Amazon aus
+der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
+
+### Sprint N1 – eBay verbinden ☑ (24.12.)
+
+- ☑ `marketplace_connections` und `marketplace_listings` (Migration 0110, RLS), Kanal an der Bestellung (`orders.channel`, Nummer beim Marktplatz eindeutig je Firma). Erneuerungs-Token verschlüsselt (secret-box), Zugangs-Token nur im Speicher
+- ☑ Einstellungen → Marktplätze: „Mit eBay verbinden“ (OAuth mit state-Cookie wie Mollie Connect), danach Geschäftsrichtlinien einschalten und Versandort aus der Firmenadresse anlegen; Richtlinien wählen, Abgleich-Status, „Jetzt abgleichen“, „Trennen“
+- ☑ Pflicht-Endpunkt `/api/ebay/konto-loeschung`: Prüfung mit SHA-256 (challengeCode + Prüfwort + Adresse), Meldungen mit Signatur (ECDSA/SHA-1 wie eBays SDK, Schlüssel eine Stunde zwischengespeichert); löscht Verbindung und Mitgliedsnamen über alle Firmen (`marketplace_account_deleted`, SECURITY DEFINER)
+
+### Sprint N2 – Angebote und Bestand ☑ (24.12.)
+
+- ☑ Artikel → „Bei eBay verkaufen“: je Variante Kategorie (Vorschläge von eBay zum Titel oder Nummer), eigener Preis (leer = Shop-Preis), Merkmale („Marke: …“); einstellen, aktualisieren, beenden. Titel, Beschreibung, Bilder (aus dem Shop), EAN, Gewicht aus dem Artikel; Fehler von eBay stehen am Angebot
+- ☑ Abgleich alle fünf Minuten im Worker: nur geänderter Bestand/Preis, bis 25 je Aufruf auf Artikel- und Angebotsebene. Bestand = verkaufbarer Bestand wie im Shop
+
+### Sprint N3 – Bestellungen ☑ (24.12.)
+
+- ☑ Bezahlte eBay-Bestellungen (geändert seit dem letzten Lauf, 10 min Überlappung) als Bestellung „bezahlt“ mit Zeichen „eBay“, Steuer je Variante, Bestandsbuchung; doppelt kommt nichts an. Reicht der Bestand nicht, kommt die Bestellung trotzdem mit Hinweis
+- ☑ Keine Bestellbestätigung von wawisys (die schickt eBay), Rechnung und Versandmail wie im Shop. Storno bei eBay vor dem Versand → Storno in wawisys mit Bestand zurück; in wawisys selbst lässt sich eine eBay-Bestellung nicht stornieren
+
+### Sprint N4 – Versand ☑ (24.12.)
+
+- ☑ Versendet in wawisys → Versand an eBay mit Sendungsnummer und Versanddienst (DHL, Deutsche Post, DPD, Hermes, GLS, UPS), sonst nur „versendet“; genau einmal
+- ☑ Tests: eBay-Formate ohne Netz (Anmeldung, Angebot, Bestand, Bestellung, Versand, Signatur), DB (Verbindung, RLS, Abgleich, Import, Mangel, Storno, Versand, Kontolöschung), Browsertest Einstellungen
+  **Done:** Mit eBay-Sandbox-Konto: verbinden, Artikel einstellen, Kauf in der Sandbox → Bestellung in wawisys, Bestand sinkt im Shop, versenden → eBay zeigt die Sendungsnummer. ☐ offen – braucht Lens Schlüsselsatz
+
+### Später
+
+- Amazon (N5–N7): Angebote per EAN auf vorhandene Produkte, Bestellungen (Adressen nur mit freigegebener Rolle für Adressdaten), Versandbestätigung
+- Varianten als eine eBay-Gruppe statt je Variante ein Angebot, eBay-Benachrichtigungen statt Abfrage, Otto

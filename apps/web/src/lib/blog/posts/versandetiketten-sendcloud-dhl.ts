@@ -62,5 +62,5 @@ export default {
       a: "Bis zu 20 bezahlte Bestellungen ohne Etikett auf einmal, gedruckt als ein PDF.",
     },
   ],
-  related: ["lieferschein-und-packliste", "shop-eroeffnen", "e-rechnung-zugferd-xrechnung"],
+  related: ["lieferschein-und-packliste", "ebay-anbindung", "shop-eroeffnen"],
 } satisfies BlogPost;
