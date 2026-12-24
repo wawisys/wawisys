@@ -20,6 +20,7 @@ export * from "./shipping-rules.js";
 export * from "./order-rules.js";
 export * from "./discount-rules.js";
 export * from "./review-rules.js";
+export * from "./review-feed.js";
 export {
   loadSecretKeys,
   OAUTH_CLIENT_SECRET_CONTEXT,

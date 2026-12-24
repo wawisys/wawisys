@@ -69,6 +69,8 @@ export const FEED_COLUMNS = [
   "availability",
   "price",
   "gtin",
+  "review_count",
+  "star_rating",
   "condition",
   "product_category",
   "is_ads_eligible",
@@ -206,6 +208,9 @@ export function buildFeed(products: FeedProduct[], ctx: FeedContext): FeedResult
         availability: p.delivery === "none" || v.stock > 0 ? "in_stock" : "out_of_stock",
         price: money(v.priceGross, currency),
         gtin: validGtin(v.ean) ? v.ean : "",
+        // Bewertungen gelten für den ganzen Artikel: jede Variante trägt dieselben Werte (R5)
+        review_count: p.reviews ? String(p.reviews.count) : "",
+        star_rating: p.reviews ? p.reviews.average.toFixed(2) : "",
         condition: "new",
         product_category: p.category ?? "",
         is_ads_eligible: "true",

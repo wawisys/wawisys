@@ -53,8 +53,8 @@ Spalte „Judge.me“: Free bzw. Awesome (A). In wawisys ist alles frei.
 | Reiter „Produktbewertungen · Shopbewertungen · Fragen“                                                | Free     | R4     |
 | Fragen und Antworten („Ask a question“)                                                               | Free     | R4     |
 | Seite „Alle Bewertungen“ (Happy Customers Page)                                                       | Free     | R4     |
-| Karussell „Kundenstimmen“ (Cards, Testimonial), Bewertungsraster                                      | Free     | R5     |
-| Pop-up mit einer Bewertung unten rechts, schwebendes Siegel („4,4 ★“) am Rand                         | Free     | R5     |
+| Abschnitt „Bewertungen“: echte Bewertungen als Karussell oder Raster (Cards, Testimonial)             | Free     | R5 ☑   |
+| Schwebendes Siegel („4,4 ★“) am Rand, öffnet die drei neuesten; kein Pop-up, das von selbst aufgeht   | Free     | R5 ☑   |
 | Foto-Galerie aller Kundenbilder, Bildansicht groß                                                     | A        | R1     |
 | Eigene Fragen im Formular (z. B. Größe, Alter, „Würden Sie empfehlen? 0–10“) und Anzeige an der Karte | A        | R3     |
 | Filter nach eigenen Fragen („Filters“)                                                                | A        | R3     |
@@ -96,9 +96,9 @@ Spalte „Judge.me“: Free bzw. Awesome (A). In wawisys ist alles frei.
 | Funktion                                                                                 | Judge.me | Sprint |
 | ---------------------------------------------------------------------------------------- | -------- | ------ |
 | `AggregateRating` und `Review` im Produkt-JSON-LD (Google-Sterne in den Suchergebnissen) | Free     | R1     |
-| Google-Merchant-Feed mit Produktbewertungen (Sterne in Google Shopping)                  | A        | R5     |
-| Bewertungen im ChatGPT-Feed (App „ChatGPT Ads“)                                          | –        | R5     |
-| REST-API, Webhook `review.created`/`.published`, Claude-Werkzeuge                        | A        | R5     |
+| Google-Merchant-Feed mit Produktbewertungen (Sterne in Google Shopping)                  | A        | R5 ☑   |
+| Bewertungen im ChatGPT-Feed (App „ChatGPT Ads“)                                          | –        | R5 ☑   |
+| REST-API, Webhook `review.created`/`.published`, Claude-Werkzeuge                        | A        | R5 ☑   |
 | Klaviyo, Mailchimp, Gorgias, Smile … (fremde Dienste)                                    | A        | –      |
 
 ## Recht (Deutschland/EU) – fließt in die Sprints ein
@@ -145,8 +145,45 @@ Vor dem Livegang anwaltlich prüfen lassen (Eintrag in `LEGAL_TODO.md`).
   den Mail-Editor aus S9 (eigene Texte mit Platzhaltern).
 - **Admin:** neuer Bereich „Bewertungen“ (Recht `reviews:write`, Rolle Kundenservice darf
   antworten); Einstellungen unter Einstellungen → Bewertungen.
-- **Bezug zum App-Marktplatz:** F3 nennt eine „Bewertungs-App“ als Beispiel für Shop-Blöcke. Mit
-  Phase R ist Bewertungen eingebaut (App im Katalog „eingebaut“); F3 braucht ein anderes Beispiel.
+- **Bezug zum App-Marktplatz:** Bewertungen sind eingebaut (App im Katalog „eingebaut“); F3 hat
+  seit R5 ein anderes Beispiel.
+
+## Sprint R5 – Bausteine, Feeds, Schnittstellen (24.12.)
+
+- **Abschnitt „Bewertungen“** (`reviews`, Gruppe Vertrauen, im Seiten-Editor): die neuesten
+  veröffentlichten Bewertungen mit Text als Karussell oder Raster; Auswahl ab 4 Sternen, nur 5
+  oder alle, auf Wunsch nur mit Foto, 3–12 Stück. Daneben stehen immer Durchschnitt und Anzahl
+  **aller** Bewertungen, und eine Auswahl nach Sternen steht als Satz darunter („Auswahl: die
+  neuesten Bewertungen ab 4 Sternen“) – eine Auswahl der guten darf nicht als Gesamtbild
+  durchgehen (UWG § 5b, § 5 Abs. 1). Fällt weg, solange Bewertungen aus sind oder es keine gibt.
+  „Kundenstimmen“ bleibt für Zitate, die der Händler selbst einträgt.
+- **Bewertungs-Siegel** unter Shop gestalten → Aufbau (aus, unten links, unten rechts): Sterne,
+  Durchschnitt und Anzahl am Rand jeder Seite, ein Tipp öffnet die drei neuesten (jede
+  Sternezahl) und den ersten Satz aus „So prüfen wir Bewertungen“. Ohne JavaScript (`details`).
+  Liegt der Cookie-Knopf in derselben Ecke, rückt das Siegel darüber; auf dem Handy weicht es der
+  Kaufleiste der Produktseite aus. Anker `bewertungen` und `bewertungs-siegel` für Zusatz-CSS.
+- **Öffentlich** zählen nur Artikel, die jeder sehen darf (aktiv, nicht nur für Mitglieder – auch
+  nicht über die Kategorie): in Abschnitt, Siegel und Google-Feed.
+- **Google-Feed** `https://<shop>/google-bewertungen.xml`: alle veröffentlichten Bewertungen im
+  Schema 2.5 (gegen das XSD geprüft), Adresse unter Einstellungen → Bewertungen. Kennzeichnet
+  `is_verified_purchase`, `is_incentivized_review` (Dankeschön-Rabatt – Google erlaubt das nur
+  gekennzeichnet) und `collection_method` (Bitte per Mail = `post_fulfillment`, Formular =
+  `unsolicited`, Umzug ohne Angabe). Artikel über GTIN (nur mit gültiger Prüfziffer) und SKU.
+  Nach „Kunde löschen“ als „Anonym“. Nur im eröffneten Shop mit eingeschalteten Bewertungen, eine
+  Stunde zwischengespeichert. Google zeigt Sterne erst ab 50 Bewertungen und verlangt den vollen
+  Feed mindestens monatlich – deshalb als geplanter Abruf in Merchant Center.
+- **ChatGPT-Feed:** Spalten `review_count` und `star_rating` (0–5, zwei Nachkommastellen) aus dem
+  OpenAI-Produktschema, je Variante die Werte des Artikels; leer, wenn Bewertungen aus sind.
+- **REST-API:** `GET /api/v1/reviews` (Filter `status`, `product_id`, `rating`, `since`,
+  `unanswered`), `GET /api/v1/reviews/{id}`, `POST /api/v1/reviews/{id}/reply` (`reply`,
+  `notify`). Scopes `reviews:read` und `reviews:write`; neues Recht „Bewertungen ansehen“
+  (`reviews:read`) für Inhaber, Verwaltung und Kundenservice. Unbestätigte Bewertungen gibt es nach
+  außen nicht.
+- **Webhooks:** `review.created`, sobald eine Bewertung bestätigt ist (auch wenn sie noch geprüft
+  wird), `review.published`, sobald sie im Shop steht (sofort, per Freigabe oder Massenfreigabe,
+  nur beim Wechsel). Umzüge per CSV melden nichts. Daten: `{ review }` wie in der API.
+- **Claude:** `wawisys_list_reviews` (lesen, ohne E-Mail-Adressen, mit Durchschnitt) und
+  `wawisys_reply_review` (öffentlich antworten – Claude stimmt den Text vorher ab).
 
 ## Entschieden (Len, 01.11.)
 

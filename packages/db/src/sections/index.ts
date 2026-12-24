@@ -8,4 +8,5 @@ export * from "./core.js";
 export * from "./products.js";
 export * from "./announcement.js";
 export * from "./content.js";
+export * from "./reviews.js";
 export { describeSections, type FieldDescription } from "./describe.js";

@@ -42,6 +42,14 @@ export const PRODUCT_LAYOUTS = {
 } as const;
 export type ProductLayout = keyof typeof PRODUCT_LAYOUTS;
 
+/** Schwebendes Bewertungs-Siegel (R5): Durchschnitt aller Bewertungen am Rand jeder Seite */
+export const REVIEW_BADGES = {
+  aus: { label: "Aus", description: "Kein Siegel" },
+  links: { label: "Unten links", description: "Sterne und Durchschnitt am linken Rand" },
+  rechts: { label: "Unten rechts", description: "Sterne und Durchschnitt am rechten Rand" },
+} as const;
+export type ReviewBadge = keyof typeof REVIEW_BADGES;
+
 /** Abschnitte der Startseite – jeder genau einmal, Reihenfolge und Sichtbarkeit wählbar */
 export const SECTIONS = {
   hero: "Banner",
@@ -210,6 +218,8 @@ export interface ShopTheme {
   fontPair: FontPair;
   homeLayout: HomeLayout;
   productLayout: ProductLayout;
+  /** Schwebendes Bewertungs-Siegel (R5); erscheint nur mit eingeschalteten Bewertungen */
+  reviewBadge: ReviewBadge;
   /** Alle Abschnitte in Anzeigereihenfolge */
   sections: { id: SectionId; visible: boolean }[];
   radius: Radius;
@@ -256,6 +266,7 @@ export const DEFAULT_THEME: ShopTheme = {
   fontPair: "modern",
   homeLayout: "buehne",
   productLayout: "seite",
+  reviewBadge: "aus",
   sections: DEFAULT_SECTIONS,
   radius: "weich",
   spacing: "normal",
@@ -312,6 +323,7 @@ export function resolveTheme(raw: unknown): ShopTheme {
     fontPair: pick(FONT_PAIRS, t.fontPair, DEFAULT_THEME.fontPair),
     homeLayout: pick(HOME_LAYOUTS, t.homeLayout, DEFAULT_THEME.homeLayout),
     productLayout: pick(PRODUCT_LAYOUTS, t.productLayout, DEFAULT_THEME.productLayout),
+    reviewBadge: pick(REVIEW_BADGES, t.reviewBadge, DEFAULT_THEME.reviewBadge),
     sections: resolveSections(t.sections),
     radius: pick(RADII, t.radius, DEFAULT_THEME.radius),
     spacing: pick(SPACINGS, t.spacing, DEFAULT_THEME.spacing),
@@ -619,6 +631,7 @@ const FIELD_LABELS: Record<keyof ShopTheme, string> = {
   fontPair: "Schrift",
   homeLayout: "Layout der Startseite",
   productLayout: "Layout der Produktseite",
+  reviewBadge: "Bewertungs-Siegel",
   sections: "Abschnitte der Startseite",
   radius: "Ecken",
   spacing: "Abstände",

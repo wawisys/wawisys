@@ -563,7 +563,10 @@ export function ProductView({
         </p>
 
         {/* Kaufleiste: am Handy unten fixiert, ab md im Fluss */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+        <div
+          data-kaufleiste=""
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:static md:border-0 md:bg-transparent md:p-0"
+        >
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             {inSubscription ? null : (
               <span className="text-lg font-semibold tabular-nums md:hidden">

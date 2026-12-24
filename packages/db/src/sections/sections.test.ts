@@ -272,6 +272,7 @@ describe("Abschnitte der ersten Liste (W4)", () => {
       "logos",
       "testimonials",
       "newsletter",
+      "reviews",
     ] as const) {
       const section = newSection(type, `s-${type}`);
       expect(resolveTemplate([section])).toEqual([section]);

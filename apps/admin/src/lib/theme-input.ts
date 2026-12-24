@@ -17,6 +17,7 @@ import {
   FONT_PAIRS,
   HOME_LAYOUTS,
   PRODUCT_LAYOUTS,
+  REVIEW_BADGES,
   RADII,
   resolveTheme,
   SECTIONS,
@@ -112,6 +113,7 @@ export const themeInputSchema = z
     fontPair: z.enum(keys(FONT_PAIRS), "Unbekanntes Schriftpaar."),
     homeLayout: z.enum(keys(HOME_LAYOUTS), "Unbekanntes Layout der Startseite."),
     productLayout: z.enum(keys(PRODUCT_LAYOUTS), "Unbekanntes Layout der Produktseite."),
+    reviewBadge: z.enum(keys(REVIEW_BADGES), "Unbekannte Stelle für das Bewertungs-Siegel."),
     sections: z
       .array(z.object({ id: z.enum(keys(SECTIONS)), visible: z.boolean() }))
       .refine(

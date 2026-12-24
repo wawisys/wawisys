@@ -23,6 +23,8 @@ export const WEBHOOK_EVENTS = {
   "subscription.paused": "Abo pausiert",
   "subscription.cancelled": "Abo gekündigt",
   "subscription.payment_failed": "Abo-Zahlung fehlgeschlagen",
+  "review.created": "Neue Bewertung (bestätigt, auch wenn sie noch geprüft wird)",
+  "review.published": "Bewertung im Shop veröffentlicht",
 } as const;
 
 export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;
@@ -91,18 +93,23 @@ function webhookJob(tenantId: string, payload: WebhookPayload, delaySeconds = 0)
   };
 }
 
-/** Ereignis für alle aktiven Ziele einreihen, die es abonniert haben. */
+/**
+ * Ereignis für alle aktiven Ziele einreihen, die es abonniert haben. `data` darf eine Funktion
+ * sein – sie läuft nur, wenn jemand zuhört (null = nichts melden).
+ */
 export async function enqueueEvent(
   tx: Tx,
   tenantId: string,
   type: WebhookEvent,
-  data: Record<string, unknown>,
+  payload: Record<string, unknown> | (() => Promise<Record<string, unknown> | null>),
 ): Promise<number> {
   const targets = await tx
     .select({ id: webhookEndpoints.id })
     .from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.active, true), arrayContains(webhookEndpoints.events, [type])));
   if (targets.length === 0) return 0;
+  const data = typeof payload === "function" ? await payload() : payload;
+  if (!data) return 0;
   const event = { id: randomUUID(), type, createdAt: new Date().toISOString(), data };
   await tx
     .insert(jobs)

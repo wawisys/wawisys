@@ -25,6 +25,7 @@ import {
 import type { MenuLink } from "@wawisys/db/menu";
 import { CartButton, CartProvider } from "@/components/cart";
 import { EditorBridge } from "@/components/editor-bridge";
+import { ReviewBadge } from "@/components/reviews/review-badge";
 import { SectionList } from "@/sections/section-list";
 import { loadCartView } from "@/lib/cart";
 import { adminOrigin } from "@/lib/editor";
@@ -361,6 +362,18 @@ export default async function SiteLayout({ children, params }: Params & { childr
             </p>
           ) : null}
         </footer>
+        {front.theme.reviewBadge !== "aus" ? (
+          <ReviewBadge
+            tenantId={front.shop.tenantId}
+            side={front.theme.reviewBadge}
+            base={base}
+            aboveConsent={
+              Boolean(consent?.design.showFloating) &&
+              (consent?.design.floatingPosition === "left") ===
+                (front.theme.reviewBadge === "links")
+            }
+          />
+        ) : null}
       </CartProvider>
     </div>
   );

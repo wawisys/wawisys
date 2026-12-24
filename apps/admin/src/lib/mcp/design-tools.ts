@@ -29,6 +29,7 @@ import {
   FONT_PAIRS,
   HOME_LAYOUTS,
   PRODUCT_LAYOUTS,
+  REVIEW_BADGES,
   RADII,
   SECTIONS,
   SPACINGS,
@@ -185,6 +186,8 @@ export const DESIGN_TOOLS = {
           })),
           homeLayout: choices(HOME_LAYOUTS),
           productLayout: choices(PRODUCT_LAYOUTS),
+          // Schwebendes Bewertungs-Siegel (R5), wirkt nur mit eingeschalteten Bewertungen
+          reviewBadge: choices(REVIEW_BADGES),
           // Alte Startseiten-Abschnitte (Phase G): wirken nur, solange die Startseite keine Vorlage hat
           sections: Object.entries(SECTIONS).map(([id, label]) => ({ id, label })),
           radius: Object.entries(RADII).map(([id, r]) => ({ id, label: r.label })),

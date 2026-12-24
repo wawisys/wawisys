@@ -1,5 +1,12 @@
 import { cache } from "react";
-import { listStorefrontCategories, listStorefrontProducts, withTenant } from "@wawisys/db";
+import {
+  featuredReviews,
+  getReviewSettings,
+  listStorefrontCategories,
+  listStorefrontProducts,
+  shopReviewSummary,
+  withTenant,
+} from "@wawisys/db";
 import { db } from "@/lib/db";
 
 /*
@@ -26,3 +33,20 @@ export async function pickedProducts(tenantId: string, member: boolean, ids: str
     listStorefrontProducts(tx, { ids, member, limit: ids.length }),
   );
 }
+
+/**
+ * Bewertungen des ganzen Shops (R5) für Abschnitt und Siegel – null, wenn Bewertungen aus sind.
+ * Einmal je Seite, auch wenn Abschnitt und Siegel beide danach fragen.
+ */
+export const shopReviews = cache((tenantId: string) =>
+  withTenant(db, tenantId, async (tx) => {
+    const settings = await getReviewSettings(tx);
+    if (!settings.enabled) return null;
+    return { settings, summary: await shopReviewSummary(tx) };
+  }),
+);
+
+export const shownReviews = cache(
+  (tenantId: string, minStars: number, limit: number, withPhoto: boolean) =>
+    withTenant(db, tenantId, (tx) => featuredReviews(tx, { minStars, limit, withPhoto })),
+);

@@ -44,6 +44,8 @@ export const CSS_ANCHORS = {
   boxen: "Boxen-Kacheln",
   showcase: "Produkt-Showcase",
   "produkt-slider": "Artikel-Auswahl als Slider",
+  bewertungen: "Abschnitt Bewertungen (echte Bewertungen, R5)",
+  "bewertungs-siegel": "Schwebendes Bewertungs-Siegel",
 } as const;
 export type CssAnchor = keyof typeof CSS_ANCHORS;
 

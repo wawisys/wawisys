@@ -61,7 +61,7 @@ export function GET() {
       title: "wawisys API",
       version: "1",
       description:
-        "REST-API für Artikel, Bestand, Kunden und Kundenabos. Anmeldung mit einem API-Schlüssel aus Einstellungen → API-Schlüssel " +
+        "REST-API für Artikel, Bestand, Kunden, Kundenabos und Bewertungen. Anmeldung mit einem API-Schlüssel aus Einstellungen → API-Schlüssel " +
         "(Authorization: Bearer wws_…). Preise in Cent (brutto), Zeitstempel ISO 8601. Limit: 120 Anfragen pro " +
         "Minute und Schlüssel. Webhooks: signiert mit HMAC-SHA256, Header X-Wawisys-Signature: t=<sekunden>,v1=<hex> " +
         "über „<t>.<body>“; Ereignisse: " +
@@ -347,6 +347,74 @@ export function GET() {
           },
         ]),
       ),
+      "/reviews": {
+        get: {
+          summary: "Bewertungen auflisten (bestätigte, neueste zuerst)",
+          description:
+            "Unbestätigte Bewertungen (E-Mail noch nicht bestätigt) gibt es nicht. Webhooks: review.created, review.published.",
+          "x-scope": "reviews:read",
+          parameters: [
+            { name: "status", in: "query", schema: { enum: ["pending", "published", "hidden"] } },
+            { name: "product_id", in: "query", schema: { type: "string", format: "uuid" } },
+            { name: "rating", in: "query", schema: { type: "integer", minimum: 1, maximum: 5 } },
+            {
+              name: "since",
+              in: "query",
+              description: "Nur Bewertungen, die seit diesem Zeitpunkt eingegangen sind",
+              schema: { type: "string", format: "date-time" },
+            },
+            { name: "unanswered", in: "query", schema: { enum: ["true", "false"] } },
+            ...paging,
+          ],
+          responses: {
+            200: json(list("Review")),
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
+      "/reviews/{id}": {
+        get: {
+          summary: "Bewertung lesen",
+          "x-scope": "reviews:read",
+          parameters: [idParam],
+          responses: {
+            200: json(one("Review")),
+            404: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
+      "/reviews/{id}/reply": {
+        post: {
+          summary: "Öffentlich antworten – leerer Text entfernt die Antwort",
+          description:
+            "Die Antwort steht im Shop unter der Bewertung. Mit notify (Standard) bekommt die Person eine Mail, außer bei anonymisierten Bewertungen.",
+          "x-scope": "reviews:write",
+          parameters: [idParam],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["reply"],
+                  properties: {
+                    reply: { type: "string", maxLength: 2000 },
+                    notify: { type: "boolean", default: true },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: json(one("Review")),
+            404: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
     },
     components: {
       securitySchemes: {
@@ -556,6 +624,63 @@ export function GET() {
             },
             created_at: { type: "string", format: "date-time" },
             updated_at: { type: "string", format: "date-time" },
+          },
+        },
+        Review: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            status: {
+              enum: ["pending", "published", "hidden"],
+              description: "pending = wartet auf Prüfung, hidden = verborgen (Grund im Admin)",
+            },
+            rating: { type: "integer", minimum: 1, maximum: 5 },
+            title: { type: "string" },
+            body: { type: "string" },
+            name: { type: "string", description: "Wie angegeben; im Shop steht display_name" },
+            display_name: { type: "string", description: "„Vorname N.“" },
+            email: { type: ["string", "null"], description: "null nach „Kunde löschen“" },
+            product: {
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                title: { type: "string" },
+                slug: { type: "string" },
+              },
+            },
+            variant: { type: ["string", "null"] },
+            verified_purchase: { type: "boolean" },
+            incentivized: { type: "boolean", description: "Mit Dankeschön-Rabattcode bewertet" },
+            source: {
+              enum: ["shop", "request", "import"],
+              description: "Formular im Shop, Bitte per Mail, Umzug",
+            },
+            imported_from: { type: ["string", "null"] },
+            reply: { type: ["string", "null"] },
+            replied_at: { type: ["string", "null"], format: "date-time" },
+            helpful_up: { type: "integer" },
+            helpful_down: { type: "integer" },
+            tags: { type: "array", items: { type: "string" } },
+            answers: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { question: { type: "string" }, value: { type: "string" } },
+              },
+            },
+            photos: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  path: { type: "string", description: "Pfad am Shop, z. B. /media/…-800.webp" },
+                  width: { type: "integer" },
+                  height: { type: "integer" },
+                },
+              },
+            },
+            created_at: { type: "string", format: "date-time" },
+            published_at: { type: ["string", "null"], format: "date-time" },
           },
         },
         CustomerInput: {
