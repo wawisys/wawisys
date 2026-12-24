@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseBestBefore } from "@wawisys/db/batches";
 import {
   addPurchaseLine,
   closePurchaseOrder,
@@ -21,6 +22,7 @@ import {
   setPurchaseOrderDetails,
   setTargetStock,
   SetStockError,
+  BatchError,
   updatePurchaseLine,
   withTenant,
   type Tx,
@@ -55,7 +57,11 @@ async function run<T>(
   try {
     return { ok: true, value: await withTenant(db, tenantId, fn) };
   } catch (error) {
-    if (error instanceof PurchaseError || error instanceof SetStockError)
+    if (
+      error instanceof PurchaseError ||
+      error instanceof SetStockError ||
+      error instanceof BatchError
+    )
       return { ok: false, error: error.message };
     if (error instanceof NegativeStockError)
       return { ok: false, error: "Der Bestand würde negativ." };
@@ -363,18 +369,32 @@ export async function receivePurchaseAction(_prev: FormState, form: FormData): P
   const orderId = z.uuid().safeParse(values.orderId);
   if (!orderId.success) return { error: "Bestellung nicht gefunden." };
   const warehouseId = z.uuid().safeParse(values.warehouseId);
-  const lines: { lineId: string; quantity: number }[] = [];
+  const lines: {
+    lineId: string;
+    quantity: number;
+    batch: { number: string; bestBefore: string | null } | null;
+  }[] = [];
   const errors: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
     if (!key.startsWith("recv-")) continue;
     const lineId = z.uuid().safeParse(key.slice(5));
     if (!lineId.success || value.trim() === "" || value.trim() === "0") continue;
     const parsed = quantity.safeParse(value.trim());
+    // Charge und MHD (M2), nur bei Artikeln mit Chargenpflicht im Formular
+    const number = (values[`batch-${lineId.data}`] ?? "").trim().replace(/\s+/g, " ");
+    const bestBefore = parseBestBefore(values[`mhd-${lineId.data}`] ?? "");
     if (!parsed.success) errors[key] = parsed.error.issues[0]?.message ?? "Menge prüfen.";
-    else lines.push({ lineId: lineId.data, quantity: parsed.data });
+    else if (number.length > 40) errors[`batch-${lineId.data}`] = "Höchstens 40 Zeichen.";
+    else if (bestBefore === "invalid") errors[`mhd-${lineId.data}`] = "Datum, z. B. 31.12.2027.";
+    else
+      lines.push({
+        lineId: lineId.data,
+        quantity: parsed.data,
+        batch: number ? { number, bestBefore } : null,
+      });
   }
   if (Object.keys(errors).length > 0)
-    return { fieldErrors: errors, error: "Bitte die markierten Mengen prüfen.", values };
+    return { fieldErrors: errors, error: "Bitte die markierten Felder prüfen.", values };
   if (lines.length === 0)
     return { error: "Bitte mindestens eine gelieferte Menge eintragen.", values };
   const result = await run(tenant.tenantId, (tx) =>

@@ -27,6 +27,7 @@ export const IMPORT_FIELDS = {
   option3Value: { label: "Option 3 – Wert" },
   stock: { label: "Bestand", hint: "Wird als Korrektur ins Lagerjournal gebucht." },
   minStock: { label: "Mindestbestand" },
+  bin: { label: "Lagerplatz", hint: "Im Standard-Lager, z. B. A-03-2 (höchstens 40 Zeichen)." },
   weight: { label: "Gewicht (g)", hint: "Versandgewicht in Gramm, z. B. Shopify „Variant Grams“." },
   weightKg: { label: "Gewicht (kg)", hint: "Wird in Gramm umgerechnet, z. B. WooCommerce." },
 } as const;
@@ -106,6 +107,15 @@ const ALIASES: Record<ImportField, string[]> = {
     "inventoryquantity",
   ],
   minStock: ["mindestbestand", "minstock", "meldebestand", "lowstockamount"],
+  bin: [
+    "lagerplatz",
+    "lagerort",
+    "stellplatz",
+    "regalplatz",
+    "bin",
+    "binlocation",
+    "storagelocation",
+  ],
   weight: [
     "variantgrams",
     "gewichtg",

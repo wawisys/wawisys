@@ -16,7 +16,7 @@ test.beforeEach(async ({ context }) => {
 test("Kundengruppe: fester Nettopreis gilt angemeldet im Shop", async ({ page }, info) => {
   const suffix = unique(info);
   const who = buyer(suffix);
-  const group = `Händler ${suffix}`;
+  const group = `E2E Händler ${suffix}`;
 
   // Gruppe anlegen
   await page.goto("/kunden");

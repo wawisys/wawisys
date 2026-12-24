@@ -6,6 +6,8 @@ import {
   getPurchaseOrder,
   itemsOfSupplier,
   listWarehouses,
+  binsFor,
+  trackedVariants,
   PURCHASE_STATUS_LABELS,
   purchasableVariants,
   purchaseNumber,
@@ -51,6 +53,14 @@ export default async function PurchaseOrderPage({
     return {
       detail,
       warehouses: await listWarehouses(tx, context.tenant.tenantId),
+      bins: await binsFor(
+        tx,
+        detail.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
+      ),
+      tracked: await trackedVariants(
+        tx,
+        detail.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
+      ),
       supplierItems: draft && write ? await itemsOfSupplier(tx, detail.supplier.id) : [],
       variants: draft && write ? await purchasableVariants(tx) : [],
     };
@@ -61,11 +71,21 @@ export default async function PurchaseOrderPage({
     .int()
     .positive()
     .safeParse((await searchParams).geliefert);
-  const { detail, warehouses, supplierItems, variants } = data;
+  const { detail, warehouses, supplierItems, variants, bins, tracked } = data;
   const { order, supplier, lines } = detail;
   const draft = order.status === "draft";
   const open = order.status === "ordered" || order.status === "partial";
   const multi = warehouses.length > 1;
+  // Lagerplatz (M1) im Ziel-Lager; der Wareneingang sortiert danach – ein Weg durchs Lager
+  const target = order.warehouseId ?? warehouses.find((w) => w.isDefault)?.id;
+  const binOf = (variantId: string | null) =>
+    (variantId && target && bins.get(variantId)?.get(target)) || null;
+  const byBin = [...lines].sort((a, b) => {
+    const x = binOf(a.variantId);
+    const y = binOf(b.variantId);
+    if (x && y) return x.localeCompare(y, "de", { numeric: true });
+    return x ? -1 : y ? 1 : 0;
+  });
   const fromSupplier = new Set(supplierItems.map((i) => i.variantId));
   const others = variants.filter((v) => !fromSupplier.has(v.variantId));
 
@@ -138,13 +158,15 @@ export default async function PurchaseOrderPage({
             <StateForm action={receivePurchaseAction} className="space-y-3">
               <input type="hidden" name="orderId" value={order.id} />
               <ul className="divide-y divide-border">
-                {lines.map((l) => {
+                {byBin.map((l) => {
                   const rest = Math.max(l.quantity - l.received, 0);
+                  const bin = binOf(l.variantId);
                   return (
                     <li key={l.id} className="flex flex-wrap items-center gap-3 py-2">
                       <label htmlFor={`recv-${l.id}`} className="min-w-0 flex-1">
                         <span className="block font-medium">{l.title}</span>
                         <span className="block text-sm text-muted">
+                          {bin ? <span className="font-mono">Platz {bin} · </span> : null}
                           <span className="font-mono">{l.sku}</span> · bestellt {l.quantity} ·
                           erhalten {l.received}
                         </span>
@@ -157,6 +179,25 @@ export default async function PurchaseOrderPage({
                         disabled={!l.variantId}
                         className="w-24 text-right font-mono"
                       />
+                      {l.variantId && tracked.has(l.variantId) ? (
+                        // Chargenpflicht (M2): Charge und MHD je Position
+                        <div className="grid w-full gap-2 sm:grid-cols-2">
+                          <Input
+                            name={`batch-${l.id}`}
+                            aria-label={`Charge für ${l.sku}`}
+                            placeholder="Charge, z. B. L2412"
+                            maxLength={40}
+                            autoComplete="off"
+                          />
+                          <Input
+                            name={`mhd-${l.id}`}
+                            aria-label={`MHD für ${l.sku}`}
+                            placeholder="MHD, z. B. 31.12.2027"
+                            inputMode="numeric"
+                            autoComplete="off"
+                          />
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

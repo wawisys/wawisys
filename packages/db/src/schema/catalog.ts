@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -72,6 +73,8 @@ export const products = pgTable(
      * reichen; verkauft werden die Inhalte. Nur ohne Varianten, nie Box oder ohne Versand.
      */
     isSet: boolean().notNull().default(false),
+    /** Chargenpflicht (Phase M2): Wareneingang nur mit Charge und MHD */
+    batchTracked: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -186,6 +189,44 @@ export const warehouses = pgTable(
 );
 
 /**
+ * Charge mit Mindesthaltbarkeitsdatum (Phase M2) je Variante und Lager. Den Bestand führt der
+ * Trigger apply_stock_movement aus Buchungen mit `batch_id`; Bestand ohne Charge ist der Rest
+ * des Lagerbestands. `counted` = zählt im Shop-Bestand (false ab dem Tag nach dem MHD, setzt
+ * refresh_batch_expiry()). RLS und Trigger in Migration 0109.
+ */
+export const stockBatches = pgTable(
+  "stock_batches",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    variantId: uuid().notNull(),
+    warehouseId: uuid().notNull(),
+    number: text().notNull(),
+    bestBefore: date({ mode: "string" }),
+    onHand: integer().notNull().default(0),
+    counted: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("stock_batches_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "stock_batches_variant_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.warehouseId, t.tenantId],
+      foreignColumns: [warehouses.id, warehouses.tenantId],
+      name: "stock_batches_warehouse_same_tenant",
+    }).onDelete("cascade"),
+    uniqueIndex("stock_batches_number").on(t.variantId, t.warehouseId, sql`lower(${t.number})`),
+    index().on(t.tenantId, t.bestBefore),
+    check("stock_batches_not_negative", sql`${t.onHand} >= 0`),
+    check("stock_batches_number_length", sql`char_length(${t.number}) between 1 and 40`),
+  ],
+);
+
+/**
  * Lagerjournal (Sprint B3). Jede Bestandsänderung ist eine Zeile, nichts wird überschrieben.
  * Die App darf nur einfügen (UPDATE/DELETE entzogen, Migration 0009); den aktuellen Bestand
  * führt ein Trigger in stock_levels.
@@ -213,6 +254,8 @@ export const stockMovements = pgTable(
     note: text().notNull().default(""),
     /** Bestellung, die die Buchung ausgelöst hat (Fremdschlüssel ab Sprint C3) */
     orderId: uuid(),
+    /** Charge (M2); null = Bestand ohne Charge */
+    batchId: uuid(),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -227,6 +270,12 @@ export const stockMovements = pgTable(
       foreignColumns: [warehouses.id, warehouses.tenantId],
       name: "stock_movements_warehouse_same_tenant",
     }),
+    foreignKey({
+      columns: [t.batchId, t.tenantId],
+      foreignColumns: [stockBatches.id, stockBatches.tenantId],
+      name: "stock_movements_batch_same_tenant",
+    }),
+    index().on(t.batchId),
     index().on(t.variantId, t.createdAt),
     index().on(t.orderId),
     // Als Text verglichen: Ein neuer Enum-Wert darf in derselben Migration nicht benutzt werden
@@ -287,6 +336,36 @@ export const stockLevels = pgTable(
       name: "stock_levels_variant_same_tenant",
     }).onDelete("cascade"),
     check("stock_levels_not_negative", sql`${t.onHand} >= 0`),
+  ],
+);
+
+/**
+ * Lagerplatz je Variante und Lager (Phase M1), z. B. „A-03-2“. Packliste und Wareneingang
+ * sortieren danach. Kein Eintrag = kein Lagerplatz. RLS in Migration 0108.
+ */
+export const stockBins = pgTable(
+  "stock_bins",
+  {
+    variantId: uuid().notNull(),
+    warehouseId: uuid().notNull(),
+    tenantId: tenantId(),
+    bin: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.variantId, t.warehouseId] }),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "stock_bins_variant_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.warehouseId, t.tenantId],
+      foreignColumns: [warehouses.id, warehouses.tenantId],
+      name: "stock_bins_warehouse_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.warehouseId, t.bin),
+    check("stock_bins_bin", sql`char_length(${t.bin}) between 1 and 40`),
   ],
 );
 

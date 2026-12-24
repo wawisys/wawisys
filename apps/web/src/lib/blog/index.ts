@@ -15,6 +15,8 @@ import inhaltsseitenUndWeiterleitungen from "./posts/inhaltsseiten-und-weiterlei
 import kaufAufRechnungMahnwesen from "./posts/kauf-auf-rechnung-mahnwesen";
 import kundenkontoImOnlineShop from "./posts/kundenkonto-im-online-shop";
 import b2bPreiseImOnlineShop from "./posts/b2b-preise-im-online-shop";
+import lagerplaetzeVerwalten from "./posts/lagerplaetze-verwalten";
+import chargenUndMhd from "./posts/chargen-und-mhd";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import medienverwaltung from "./posts/medienverwaltung";
@@ -54,6 +56,8 @@ const ALL: BlogPost[] = [
   kaufAufRechnungMahnwesen,
   kundenkontoImOnlineShop,
   b2bPreiseImOnlineShop,
+  lagerplaetzeVerwalten,
+  chargenUndMhd,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   medienverwaltung,

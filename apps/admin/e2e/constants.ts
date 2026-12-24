@@ -66,6 +66,15 @@ export const E2E_PURCHASE = {
 } as const satisfies E2eProduct;
 export const E2E_SUPPLIER = "E2E Rösterei";
 
+/** Lagerplatz und Chargen (Phase M, lager-chargen.spec.ts): ohne Startbestand */
+export const E2E_BATCH_PRODUCT = {
+  slug: "e2e-chargenartikel",
+  title: "E2E Chargenkaffee",
+  sku: "E2E-CHARGE-1",
+  price: 1200,
+  stock: 0,
+} as const satisfies E2eProduct;
+
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {
   email: "e2e-betreiber@wawisys.test",

@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { z } from "zod";
-import { listStockOverview, listWarehouses, variantLabel, withTenant } from "@wawisys/db";
+import {
+  countExpiringBatches,
+  listStockOverview,
+  listWarehouses,
+  variantLabel,
+  withTenant,
+} from "@wawisys/db";
 import { Badge, buttonClass, Card, Input } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs } from "@/components/section-tabs";
@@ -27,12 +33,16 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const lowOnly = params.niedrig === "1";
   const warehouseId = z.uuid().safeParse(params.lager).data;
-  const { rows, warehouses } = await withTenant(db, tenant.tenantId, async (tx) => ({
+  const { rows, warehouses, expiring } = await withTenant(db, tenant.tenantId, async (tx) => ({
     rows: await listStockOverview(tx, { q: params.q, lowOnly, warehouseId }),
     warehouses: await listWarehouses(tx, tenant.tenantId),
+    expiring: await countExpiringBatches(tx),
   }));
   const multi = warehouses.length > 1;
   const selected = warehouses.find((w) => w.id === warehouseId);
+  // Lagerplatz (M1): im gewählten Lager, sonst im Standard-Lager
+  const binWarehouse = selected?.id ?? warehouses.find((w) => w.isDefault)?.id;
+  const binOf = (bins: Record<string, string>) => (binWarehouse ? bins[binWarehouse] : undefined);
   /** „Hauptlager 3 · Außenlager 2“ – nur mit mehreren Lagern */
   const breakdown = (byWarehouse: Record<string, number>) =>
     multi
@@ -46,6 +56,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <SectionTabs section="artikel" current="lager" />
       <PageHeader title="Lager">
+        <Link href="/lager/mhd" className={buttonClass("secondary")}>
+          MHD
+          {expiring > 0 ? <Badge tone="warning">{expiring}</Badge> : null}
+        </Link>
         {allowed(context, "settings:write") ? (
           <Link href="/einstellungen/lager" className={buttonClass("secondary")}>
             Lager verwalten
@@ -66,7 +80,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             name="q"
             type="search"
             defaultValue={params.q}
-            placeholder="Titel, SKU oder EAN"
+            placeholder="Titel, SKU, EAN oder Lagerplatz"
             aria-label="Suchen"
             className="pl-9"
           />
@@ -122,6 +136,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       <p className="truncate text-sm text-muted">
                         {label ? `${label} · ` : ""}
                         <span className="font-mono">{r.sku}</span>
+                        {binOf(r.bins) ? (
+                          <span className="font-mono"> · Platz {binOf(r.bins)}</span>
+                        ) : null}
                       </p>
                       <p className="mt-1 flex items-center gap-2 text-sm">
                         <span className="font-mono text-lg font-semibold">{r.onHand}</span>
@@ -142,6 +159,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                         sku: r.sku,
                         onHand: r.onHand,
                         stocks: stocksFor(warehouses, r.byWarehouse),
+                        batchTracked: r.batchTracked,
                       }}
                     />
                   </Card>
@@ -156,6 +174,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 <tr>
                   <th className="px-4 py-2 font-medium">Artikel</th>
                   <th className="px-4 py-2 font-medium">SKU</th>
+                  <th className="px-4 py-2 font-medium">Lagerplatz</th>
                   <th className="px-4 py-2 text-right font-medium">
                     {multi ? "Im Shop" : "Bestand"}
                   </th>
@@ -184,6 +203,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                         ) : null}
                       </td>
                       <td className="px-4 py-2 font-mono">{r.sku}</td>
+                      <td className="px-4 py-2 font-mono">{binOf(r.bins) ?? "–"}</td>
                       <td className="px-4 py-2 text-right font-mono font-semibold">{r.onHand}</td>
                       <td className="px-4 py-2 text-right font-mono text-muted">
                         {r.minStock ?? "–"}
@@ -201,6 +221,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                             sku: r.sku,
                             onHand: r.onHand,
                             stocks: stocksFor(warehouses, r.byWarehouse),
+                            batchTracked: r.batchTracked,
                           }}
                         />
                       </td>

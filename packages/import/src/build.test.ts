@@ -70,6 +70,28 @@ describe("suggestMapping", () => {
   });
 });
 
+describe("Lagerplatz (M1)", () => {
+  it("erkennt die Spalte und prüft die Länge", () => {
+    const headers = ["Artikelname", "Artikelnummer", "Preis", "Lagerplatz"];
+    const mapping = suggestMapping(headers);
+    expect(mapping.bin).toBe(3);
+    const result = buildGroups(
+      headers,
+      [
+        ["Kaffee", "K-1", "9", "  A-03   2 "],
+        ["Tee", "T-1", "5", ""],
+        ["Kakao", "C-1", "4", "x".repeat(41)],
+      ],
+      mapping,
+    );
+    expect(result.groups.flatMap((g) => g.variants.map((v) => [v.sku, v.bin]))).toEqual([
+      ["K-1", "A-03 2"],
+      ["T-1", null],
+    ]);
+    expect(result.errors[0]?.message).toMatch(/Lagerplatz .* mehr als 40 Zeichen/);
+  });
+});
+
 describe("buildGroups", () => {
   const headers = ["Artikelname", "Artikelnummer", "Größe", "Preis", "Bestand", "EAN"];
   const mapping = suggestMapping(headers);

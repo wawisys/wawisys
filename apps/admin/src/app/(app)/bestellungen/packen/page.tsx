@@ -34,8 +34,9 @@ export default async function PackPage() {
         <form method="get" action="/bestellungen/packen/pdf" target="_blank" className="space-y-4">
           <p className="text-sm text-muted">
             Bezahlte Bestellungen mit Versand, älteste zuerst. Die Packliste zählt alles zusammen,
-            was aus dem Lager kommt – Sets und Boxen mit ihrem Inhalt. Lieferscheine ohne Preise,
-            einer je Bestellung. Höchstens {MAX_PACKING_ORDERS} auf einmal.
+            was aus dem Lager kommt – Sets und Boxen mit ihrem Inhalt –, sortiert nach Lagerplatz.
+            Lieferscheine ohne Preise, einer je Bestellung. Höchstens {MAX_PACKING_ORDERS} auf
+            einmal.
           </p>
           <ul className="divide-y divide-border rounded-card border border-border bg-surface">
             {orders.map((o, i) => (

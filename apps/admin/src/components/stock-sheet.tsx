@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, X } from "lucide-react";
+import { formatBestBefore } from "@wawisys/db/batches";
 import { Alert, Button, buttonClass, cn, Input } from "@wawisys/ui";
 import { bookStockAction, transferStockAction } from "@/app/(app)/lager/actions";
 import { STOCK_REASON_LABELS } from "@/app/(app)/lager/rules";
@@ -19,6 +20,16 @@ export interface StockTarget {
    * Lager und kann umbuchen.
    */
   stocks?: { id: string; name: string; onHand: number }[];
+  /** Chargenpflicht (M2): Zugänge nur mit Charge und MHD */
+  batchTracked?: boolean;
+  /** Chargen mit Bestand – für Abgänge aus einer bestimmten Charge */
+  batches?: {
+    id: string;
+    warehouseId: string;
+    number: string;
+    bestBefore: string | null;
+    onHand: number;
+  }[];
 }
 
 const REASONS = ["receipt", "correction", "shrinkage", "transfer"] as const;
@@ -48,6 +59,9 @@ export function StockSheet({ target, onClose }: { target: StockTarget; onClose: 
   const multi = stocks.length > 1;
   const [warehouseId, setWarehouseId] = useState(stocks[0]?.id ?? "");
   const [toWarehouseId, setToWarehouseId] = useState(stocks[1]?.id ?? "");
+  const [batchNumber, setBatchNumber] = useState("");
+  const [bestBefore, setBestBefore] = useState("");
+  const [batchId, setBatchId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const panel = useRef<HTMLDivElement>(null);
@@ -74,11 +88,19 @@ export function StockSheet({ target, onClose }: { target: StockTarget; onClose: 
   // Mit mehreren Lagern rechnet „jetzt/danach“ im gewählten (Ausgangs-)Lager
   const now = multi ? (stocks.find((w) => w.id === warehouseId)?.onHand ?? 0) : target.onHand;
   const after = now + delta;
+  // Chargen (M2): Zugang mit Nummer und MHD, Abgang wahlweise aus einer bestimmten Charge
+  const incoming = delta > 0;
+  const askBatch = incoming && Boolean(target.batchTracked);
+  const fromWarehouse = multi ? warehouseId : (stocks[0]?.id ?? "");
+  const pickable = (target.batches ?? []).filter(
+    (b) => b.onHand > 0 && (!fromWarehouse || b.warehouseId === fromWarehouse),
+  );
   const invalid =
     delta === 0 ||
     after < 0 ||
     !Number.isInteger(amount) ||
-    (reason === "transfer" && (!toWarehouseId || toWarehouseId === warehouseId));
+    (reason === "transfer" && (!toWarehouseId || toWarehouseId === warehouseId)) ||
+    (askBatch && reason === "receipt" && !batchNumber.trim());
 
   function choose(next: Reason) {
     setReason(next);
@@ -97,6 +119,7 @@ export function StockSheet({ target, onClose }: { target: StockTarget; onClose: 
               toWarehouseId,
               quantity: Math.abs(amount),
               note,
+              batchId: batchId || null,
             })
           : await bookStockAction({
               variantId: target.variantId,
@@ -104,6 +127,9 @@ export function StockSheet({ target, onClose }: { target: StockTarget; onClose: 
               amount,
               note,
               warehouseId: multi ? warehouseId : null,
+              batchNumber: askBatch ? batchNumber : "",
+              bestBefore: askBatch ? bestBefore : "",
+              batchId: !incoming && batchId ? batchId : null,
             });
       if (!result.ok) return setError(result.error);
       router.refresh();
@@ -250,6 +276,46 @@ export function StockSheet({ target, onClose }: { target: StockTarget; onClose: 
             </Button>
           </div>
         </div>
+
+        {askBatch ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <span className="text-sm font-medium">
+                Charge{reason === "receipt" ? "" : " (optional)"}
+              </span>
+              <Input
+                value={batchNumber}
+                maxLength={40}
+                autoComplete="off"
+                placeholder="z. B. L2412"
+                onChange={(e) => setBatchNumber(e.target.value)}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-sm font-medium">MHD</span>
+              <Input
+                value={bestBefore}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="31.12.2027"
+                onChange={(e) => setBestBefore(e.target.value)}
+              />
+            </label>
+          </div>
+        ) : null}
+        {!incoming && pickable.length > 0 ? (
+          <label className="block space-y-1">
+            <span className="text-sm font-medium">Charge</span>
+            <select value={batchId} onChange={(e) => setBatchId(e.target.value)} className={SELECT}>
+              <option value="">Automatisch – früheste MHD zuerst</option>
+              {pickable.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.number} · {formatBestBefore(b.bestBefore)} ({b.onHand})
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         <div className="flex items-center justify-between rounded-control bg-surface-2 px-4 py-3">
           <span className="text-sm text-muted">

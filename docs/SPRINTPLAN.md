@@ -966,7 +966,7 @@ der Bestellung), denn der wird gepackt.
 
 ### Später
 
-- Lagerplätze (Sortierung der Packliste nach Lagerplatz statt Art.-Nr.)
+- ~~Lagerplätze (Sortierung der Packliste nach Lagerplatz statt Art.-Nr.)~~ – Sprint M1
 - Teillieferungen mit eigenem Lieferschein je Sendung
 - Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden
 
@@ -1019,4 +1019,29 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
 4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12
-5. Später: Chargen/MHD, Lagerplätze, Marktplätze
+5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2 (Phase M)
+6. Später: Marktplätze (Amazon, eBay – braucht Händler- und Entwicklerkonten, Len)
+
+## Phase M – Lagerplätze und Chargen/MHD (Len, 24.12.)
+
+Freigegeben am 24.12. („Lagerplätze und Chargen/MHD so bauen“). Marktplätze folgen später
+gesondert.
+
+### Sprint M1 – Lagerplätze ☑ (24.12.)
+
+- ☑ Lagerplatz je Variante und Lager (`stock_bins`, Migration 0108, RLS), freier Text bis 40 Zeichen, z. B. „A-03-2“; im Lagerjournal je Lager eintragen (speichert beim Verlassen des Feldes) oder per Import (Spalte „Lagerplatz“, Standard-Lager)
+- ☑ Lagerübersicht mit Spalte „Lagerplatz“ (gewähltes Lager, sonst Standard-Lager); die Suche findet auch Lagerplätze
+- ☑ Packliste sortiert nach Lagerplatz (Platz aus dem Lager, aus dem verkauft wurde), ohne Platz danach nach Art.-Nr.; eigene Spalte im PDF, nur wenn es Plätze gibt. Wareneingang beim Einkauf sortiert ebenfalls nach Platz und zeigt ihn
+- ☑ Tests: DB (Packliste mit Platz), PDF, Import (Spalte, Länge)
+  **Done:** Lagerplatz gesetzt → Suche findet ihn, Packliste beginnt mit dem Artikel mit Platz. ☑ im Browsertest und DB-Test
+
+### Sprint M2 – Chargen und MHD ☑ (24.12.)
+
+- ☑ Chargen je Variante und Lager (`stock_batches`, Migration 0109, RLS) mit Nummer und MHD; den Bestand führt der Lager-Trigger aus Buchungen mit `batch_id`. Bestand ohne Charge (Altbestand) bleibt möglich und kann nie aus einer Charge genommen werden (Trigger)
+- ☑ „Chargenpflicht“ am Artikel (`products.batch_tracked`): Wareneingang im Lager und beim Einkauf nur mit Charge und MHD (TT.MM.JJJJ, MM/JJJJ = Monatsende). Gleiche Nummer mit anderem MHD wird abgelehnt
+- ☑ Abgänge nach MHD (früheste zuerst, ohne MHD danach, zuletzt ohne Charge): Verkauf, Sets, Abo-Lieferungen, Schwund, Umbuchung (Charge wandert mit Nummer und MHD mit); wahlweise aus einer bestimmten Charge. Storno und Rücksendung zurück in dieselbe Charge
+- ☑ Ab dem Tag nach dem MHD (Zeit in Deutschland) zählt eine Charge nicht im Shop-Bestand und wird nicht verkauft; stündlicher Lauf `refresh_batch_expiry()` (SECURITY DEFINER), sofort nach einer MHD-Korrektur
+- ☑ Admin: Chargen im Lagerjournal mit Ampel, Lager → „MHD“ (abgelaufen oder in 30 Tagen, Ausbuchen als Schwund), Seite je Charge mit MHD-Korrektur und Rückverfolgung (Bestellungen mit Kunde und Menge, abzüglich Storno/Rücksendung). Packliste und Lieferschein nennen Charge und MHD
+- ☑ Tests: Regeln, DB (Verteilung nach MHD, Rückverfolgung, Storno, Ablauf, Lauf über Nacht, Schwund, Umbuchung, Rechte, RLS), PDF, Browsertest `e2e/lager-chargen.spec.ts`
+- Später: MHD im Shop anzeigen, Chargen beim Artikel-Import, Rückruf-Mail an alle Käufer einer Charge
+  **Done:** Chargenpflicht an, Charge „alt“ (MHD gestern) und „neu“ eingebucht → Shop verkauft nur „neu“, die Rückverfolgung nennt die Bestellung, „alt“ unter MHD ausgebucht. ☑ im Browsertest

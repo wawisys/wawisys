@@ -6,6 +6,7 @@ import {
   saveProduct,
   SetError,
   setMinStock,
+  setStockBin,
   defaultWarehouseId,
   warehouseStockFor,
   type ProductInput,
@@ -176,6 +177,7 @@ export async function applyGroup(
       }
     }
     if (v.minStock !== null) await setMinStock(tx, variantId, v.minStock);
+    if (v.bin) await setStockBin(tx, ctx.tenantId, { variantId, warehouseId, bin: v.bin });
   }
   return { outcome, productId };
 }

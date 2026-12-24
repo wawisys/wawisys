@@ -3,6 +3,7 @@ export * from "./tenants.js";
 export * from "./catalog.js";
 export * from "./images.js";
 export * from "./stock.js";
+export * from "./batches.js";
 export * from "./jobs.js";
 export * from "./customers.js";
 export * from "./webhooks.js";

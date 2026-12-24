@@ -3,6 +3,7 @@ import {
   CHATGPT_ADS_JOB,
   claimJob,
   deleteStaleCarts,
+  refreshBatchExpiry,
   deleteUnverifiedDomains,
   purgeConsentLog,
   deletePendingNewsletter,
@@ -91,6 +92,9 @@ async function cleanup(): Promise<void> {
     if (d > 0) console.log(`[jobs] ${d} unbestätigte Domains entfernt`);
     const c = await purgeConsentLog(db);
     if (c > 0) console.log(`[jobs] ${c} alte Cookie-Einwilligungen gelöscht`);
+    // Chargen (M2): ab dem Tag nach dem MHD nicht mehr im Shop-Bestand
+    const b = await refreshBatchExpiry(db);
+    if (b > 0) console.log(`[jobs] ${b} Chargen nach MHD neu gezählt`);
     const nl = await deletePendingNewsletter(db);
     if (nl > 0) console.log(`[jobs] ${nl} unbestätigte Newsletter-Anmeldungen gelöscht`);
     await runBillingChecks();
