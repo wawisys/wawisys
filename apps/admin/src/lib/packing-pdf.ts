@@ -1,8 +1,10 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import {
   CARRIERS,
+  formatBestBefore,
   pickList,
   SHIPPING_COUNTRIES,
+  type PackingBatch,
   type PackingOrder,
   type PackingSender,
 } from "@wawisys/db";
@@ -218,12 +220,24 @@ function drawDeliveryNote(w: Writer, sender: PackingSender, order: PackingOrder,
     w.text(String(line.quantity), cols.qty, w.y, { align: "right" });
     titleLines.forEach((l, j) => w.text(l, cols.item, w.y - j * 12));
     w.y -= 12 * titleLines.length;
+    const lineBatches = batchText(line.batches, true);
+    if (lineBatches)
+      for (const l of w.wrap(lineBatches, itemWidth, 7.5)) {
+        newPageIfNeeded(10);
+        w.text(l, cols.item, w.y, { size: 7.5, color: MUTED });
+        w.y -= 10;
+      }
     if (parts.length === 0) pieces += line.quantity;
     for (const p of parts) {
       newPageIfNeeded(11);
       pieces += p.quantity;
       w.text(sku(p.sku, 7.5), cols.sku, w.y, { size: 7.5, color: MUTED });
-      const lines = w.wrap(`${p.quantity} × ${p.title}`, itemWidth - 10, 7.5);
+      const partBatches = batchText(p.batches, true);
+      const lines = w.wrap(
+        `${p.quantity} × ${p.title}${partBatches ? ` · ${partBatches}` : ""}`,
+        itemWidth - 10,
+        7.5,
+      );
       lines.forEach((l, j) => w.text(l, cols.item + 10, w.y - j * 10, { size: 7.5, color: MUTED }));
       w.y -= 10 * lines.length + 1;
     }
@@ -259,6 +273,14 @@ export async function renderDeliveryNotes(
   return w.doc.save();
 }
 
+/** Chargen (M2) als Text: „Charge L1, MHD 31.12.2027 (6)“ – Menge nur bei mehreren */
+function batchText(batches: PackingBatch[] | undefined, withQuantity: boolean): string {
+  if (!batches || batches.length === 0) return "";
+  const one = (b: PackingBatch) =>
+    `${b.number}${b.bestBefore ? `, MHD ${formatBestBefore(b.bestBefore)}` : ""}${withQuantity && batches.length > 1 ? ` (${b.quantity})` : ""}`;
+  return `Charge ${batches.map(one).join("; ")}`;
+}
+
 /** Packliste: was aus dem Lager kommt, summiert, mit Kästchen; danach die Bestellungen */
 export async function renderPickList(
   sender: PackingSender,
@@ -275,11 +297,15 @@ export async function renderPickList(
     minute: "2-digit",
   })} Uhr`;
 
+  // Lagerplätze (M1): eigene Spalte vorn, nur wenn ein Artikel einen hat
+  const withBins = rows.some((r) => r.bin);
+  const shift = withBins ? 70 : 0;
   const cols = {
     box: MARGIN,
     qty: MARGIN + 50,
-    sku: MARGIN + 62,
-    item: MARGIN + 160,
+    bin: MARGIN + 62,
+    sku: MARGIN + 62 + shift,
+    item: MARGIN + 160 + shift,
     orders: A4.width - MARGIN - 130,
   };
   const itemWidth = cols.orders - cols.item - 12;
@@ -287,6 +313,7 @@ export async function renderPickList(
   const header = () => {
     w.text("Menge", cols.qty, w.y, { font: w.bold, size: 8, align: "right" });
     w.text("Art.-Nr.", cols.sku, w.y, { font: w.bold, size: 8 });
+    if (withBins) w.text("Lagerplatz", cols.bin, w.y, { font: w.bold, size: 8 });
     w.text("Artikel", cols.item, w.y, { font: w.bold, size: 8 });
     w.text("Bestellungen", cols.orders, w.y, { font: w.bold, size: 8 });
     w.y -= 6;
@@ -317,17 +344,25 @@ export async function renderPickList(
   header();
   for (const row of rows) {
     const titleLines = w.wrap(row.title, itemWidth);
+    const batchLines = row.batches.length
+      ? w.wrap(batchText(row.batches, true), itemWidth, 7.5)
+      : [];
     const orderLines = w.wrap(
       row.orders.map((o) => (o.quantity > 1 ? `${o.number} (${o.quantity})` : o.number)).join(", "),
       ordersWidth,
       8,
     );
-    const height = 12 * Math.max(titleLines.length, orderLines.length) + 8;
+    const height =
+      Math.max(12 * titleLines.length + 10 * batchLines.length, 12 * orderLines.length) + 8;
     if (w.y - height < BOTTOM) continueOn(header);
     w.box(cols.box, w.y);
     w.text(String(row.quantity), cols.qty, w.y, { font: w.bold, size: 10, align: "right" });
+    if (withBins) w.text(row.bin ?? "–", cols.bin, w.y, { font: w.bold });
     w.text(row.sku || "–", cols.sku, w.y);
     titleLines.forEach((l, j) => w.text(l, cols.item, w.y - j * 12));
+    batchLines.forEach((l, j) =>
+      w.text(l, cols.item, w.y - 12 * titleLines.length - j * 10, { size: 7.5, color: MUTED }),
+    );
     orderLines.forEach((l, j) => w.text(l, cols.orders, w.y - j * 12, { size: 8, color: MUTED }));
     w.y -= height;
   }

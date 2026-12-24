@@ -658,7 +658,12 @@ export async function receivePurchaseOrder(
   tenantId: string,
   id: string,
   input: {
-    lines: { lineId: string; quantity: number }[];
+    /** batch: Charge und MHD (M2), Pflicht bei Artikeln mit Chargenpflicht */
+    lines: {
+      lineId: string;
+      quantity: number;
+      batch?: { number: string; bestBefore: string | null } | null;
+    }[];
     warehouseId?: string | null;
     userId?: string | null;
   },
@@ -679,6 +684,10 @@ export async function receivePurchaseOrder(
   const booked = input.lines.filter((l) => l.quantity !== 0);
   if (booked.length === 0) throw new PurchaseError("Bitte mindestens eine Menge eintragen.");
   const warehouseId = input.warehouseId ?? order.warehouseId ?? null;
+  const tracked = await trackedVariants(
+    tx,
+    lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
+  );
   for (const entry of booked) {
     const line = byId.get(entry.lineId);
     if (!line) throw new PurchaseError("Position gehört nicht zu dieser Bestellung.");
@@ -686,11 +695,15 @@ export async function receivePurchaseOrder(
       throw new PurchaseError("Bitte nur ganze Mengen ab 0.");
     if (!line.variantId)
       throw new PurchaseError(`${line.sku}: Den Artikel gibt es nicht mehr – nicht einbuchbar.`);
+    if (entry.quantity === 0) continue;
+    if (tracked.has(line.variantId) && !entry.batch?.number.trim())
+      throw new PurchaseError(`${line.sku}: Bitte Charge und MHD angeben (Chargenpflicht).`);
     await bookStock(tx, tenantId, {
       variantId: line.variantId,
       quantity: entry.quantity,
       reason: "receipt",
       warehouseId,
+      batch: entry.batch?.number.trim() ? entry.batch : null,
       note: `Wareneingang ${purchaseNumber(order.number)}`,
       userId: input.userId ?? null,
     });
@@ -712,6 +725,17 @@ export async function receivePurchaseOrder(
     })
     .where(eq(purchaseOrders.id, id));
   return status;
+}
+
+/** Varianten mit Chargenpflicht (M2) */
+export async function trackedVariants(tx: Tx, variantIds: string[]): Promise<Set<string>> {
+  if (variantIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: variants.id })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(inArray(variants.id, variantIds), eq(products.batchTracked, true)));
+  return new Set(rows.map((r) => r.id));
 }
 
 // ------------------------------------------------------------------ Bestellvorschlag

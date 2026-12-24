@@ -37,9 +37,10 @@ const order = (number: number, extra: Partial<PackingOrder> = {}): PackingOrder 
       title: "Grillset",
       label: "1 × Grillzange, 2 × Grillgewürz",
       quantity: 2,
+      bin: null,
       contents: [
-        { variantId: "zange", sku: "ZANGE-1", title: "Grillzange", quantity: 2 },
-        { variantId: "gewuerz", sku: "GEW-1", title: "Grillgewürz", quantity: 4 },
+        { variantId: "zange", sku: "ZANGE-1", title: "Grillzange", quantity: 2, bin: "B-02" },
+        { variantId: "gewuerz", sku: "GEW-1", title: "Grillgewürz", quantity: 4, bin: "A-10" },
       ],
     },
     {
@@ -48,6 +49,8 @@ const order = (number: number, extra: Partial<PackingOrder> = {}): PackingOrder 
       title: "Grillschürze",
       label: "Größe L",
       quantity: 1,
+      bin: null,
+      batches: [{ number: "L7", bestBefore: "2027-03-31", quantity: 1 }],
       contents: null,
     },
   ],
@@ -58,6 +61,7 @@ describe("Lieferschein", () => {
   it("ohne Preise, mit Set-Inhalt, Anschrift und Teilezahl", async () => {
     const pdf = await renderDeliveryNotes(sender, [order(1001)], new Date("2026-12-22T09:00:00Z"));
     const text = await pdfText(pdf);
+    expect(text).toContain("Charge L7, MHD 31.03.2027");
     expect(text).toContain("Lieferschein");
     expect(text).toContain("Erika Mustermann");
     expect(text).toContain("Österreich");
@@ -101,6 +105,7 @@ describe("Lieferschein", () => {
         title: `Artikel ${i}`,
         label: "",
         quantity: 1,
+        bin: null,
         contents: null,
       })),
     });
@@ -124,8 +129,15 @@ describe("Packliste", () => {
     expect(text).toContain("22.12.2026, 10:30 Uhr");
     expect(text).toContain("2 Bestellungen · 14 Teile");
     // Gewürz: 4 je Bestellung → 8; Zange 4; Schürze 2
-    expect(text).toMatch(/8\s+GEW-1\s+Grillgewürz\s+1001 \(4\), 1002 \(4\)/);
-    expect(text).toMatch(/2\s+SCH-1\s+Grillschürze \(Größe L\)/);
+    // Mit Lagerplätzen (M1) eine eigene Spalte, sortiert nach Platz: A-10 vor B-02, ohne Platz zuletzt
+    expect(text).toContain("Lagerplatz");
+    expect(text).toMatch(/8\s+A-10\s+GEW-1\s+Grillgewürz\s+1001 \(4\), 1002 \(4\)/);
+    expect(text).toMatch(/4\s+B-02\s+ZANGE-1/);
+    expect(text).toMatch(/2\s+–\s+SCH-1\s+Grillschürze \(Größe L\)/);
+    expect(text.indexOf("GEW-1")).toBeLessThan(text.indexOf("ZANGE-1"));
+    expect(text.indexOf("ZANGE-1")).toBeLessThan(text.indexOf("SCH-1"));
+    // Charge mit MHD (M2) unter dem Artikel, Mengen summiert
+    expect(text).toContain("Charge L7, MHD 31.03.2027");
     expect(text).toContain("Geschenk: keine Rechnung ins Paket");
     expect(text).not.toMatch(/€|EUR/);
   });

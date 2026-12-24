@@ -1,8 +1,11 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
+import { formatBestBefore, normalizeBatchNumber } from "../batch-rules.js";
 import type { OptionValues, ProductOption } from "../catalog-rules.js";
 import {
   products,
+  stockBatches,
+  stockBins,
   stockLevels,
   stockMovements,
   user,
@@ -32,6 +35,9 @@ export class SetStockError extends Error {
   }
 }
 
+/** Charge ungültig oder passt nicht (Phase M2) */
+export class BatchError extends Error {}
+
 export class NegativeStockError extends Error {
   constructor() {
     super("Der Bestand würde negativ.");
@@ -58,6 +64,14 @@ export interface Booking {
    * zurück dorthin, woher verkauft wurde, alles andere ins Standard-Lager.
    */
   warehouseId?: string | null;
+  /**
+   * Charge (M2): bei einem Abgang genau aus dieser Charge, bei einem Zugang in diese. Ohne
+   * Angabe nimmt ein Abgang die Chargen mit dem frühesten MHD zuerst (der Verkauf nur nicht
+   * abgelaufene), dann den Bestand ohne Charge.
+   */
+  batchId?: string | null;
+  /** Zugang in eine Charge mit Nummer und MHD – angelegt, falls es sie im Lager nicht gibt */
+  batch?: { number: string; bestBefore: string | null } | null;
 }
 
 /** Standard-Lager der Firma; fehlt es (neue Firma), wird das „Hauptlager“ angelegt. */
@@ -77,12 +91,19 @@ export async function defaultWarehouseId(tx: Tx, tenantId: string): Promise<stri
   return created;
 }
 
-type Part = { warehouseId: string; quantity: number };
+/** batchId: undefined = noch zu verteilen, null = ohne Charge */
+type Part = { warehouseId: string; quantity: number; batchId?: string | null };
 
 /** Verkauf: aus den Shop-Lagern nehmen, Standard-Lager zuerst, dann nach Reihenfolge */
 async function saleParts(tx: Tx, tenantId: string, booking: Booking): Promise<Part[]> {
   const rows = await tx
-    .select({ warehouseId: warehouseStock.warehouseId, onHand: warehouseStock.onHand })
+    .select({
+      warehouseId: warehouseStock.warehouseId,
+      // Abgelaufene Chargen (M2) sind nicht verkäuflich
+      onHand: sql<number>`("warehouse_stock"."on_hand" - coalesce((select sum(b.on_hand)
+        from ${stockBatches} b where b.variant_id = "warehouse_stock"."variant_id"
+        and b.warehouse_id = "warehouse_stock"."warehouse_id" and not b.counted), 0))::int`,
+    })
     .from(warehouseStock)
     .innerJoin(warehouses, eq(warehouses.id, warehouseStock.warehouseId))
     .where(and(eq(warehouseStock.variantId, booking.variantId), eq(warehouses.sellable, true)))
@@ -108,6 +129,7 @@ async function returnParts(tx: Tx, tenantId: string, booking: Booking): Promise<
   const rows = await tx
     .select({
       warehouseId: stockMovements.warehouseId,
+      batchId: stockMovements.batchId,
       out: sql<number>`(-sum(${stockMovements.quantity}))::int`,
     })
     .from(stockMovements)
@@ -118,13 +140,15 @@ async function returnParts(tx: Tx, tenantId: string, booking: Booking): Promise<
         inArray(stockMovements.reason, ["sale", "cancellation", "return"]),
       ),
     )
-    .groupBy(stockMovements.warehouseId);
+    .groupBy(stockMovements.warehouseId, stockMovements.batchId)
+    // Erst in die Chargen zurück, aus denen verkauft wurde (M2)
+    .orderBy(sql`${stockMovements.batchId} is null`);
   let open = booking.quantity;
   const parts: Part[] = [];
   for (const row of rows) {
     const back = Math.min(open, row.out);
     if (back > 0) {
-      parts.push({ warehouseId: row.warehouseId, quantity: back });
+      parts.push({ warehouseId: row.warehouseId, quantity: back, batchId: row.batchId });
       open -= back;
     }
   }
@@ -133,6 +157,121 @@ async function returnParts(tx: Tx, tenantId: string, booking: Booking): Promise<
 }
 
 async function partsFor(tx: Tx, tenantId: string, booking: Booking): Promise<Part[]> {
+  // Offene Teile je Lager zusammenfassen, damit keine Charge doppelt verplant wird
+  const parts: Part[] = [];
+  for (const part of await warehouseParts(tx, tenantId, booking)) {
+    const same = parts.find(
+      (p) =>
+        p.batchId === undefined &&
+        part.batchId === undefined &&
+        p.warehouseId === part.warehouseId &&
+        Math.sign(p.quantity) === Math.sign(part.quantity),
+    );
+    if (same) same.quantity += part.quantity;
+    else parts.push({ ...part });
+  }
+  const result: Part[] = [];
+  for (const part of parts) {
+    if (part.batchId !== undefined) result.push(part);
+    else if (booking.batchId) result.push({ ...part, batchId: booking.batchId });
+    // Menge 0: unverändert durchreichen – die Datenbank lehnt sie ab
+    else if (part.quantity === 0) result.push({ ...part, batchId: null });
+    else if (part.quantity > 0)
+      result.push({
+        ...part,
+        batchId: booking.batch
+          ? await batchFor(tx, tenantId, booking.variantId, part.warehouseId, booking.batch)
+          : null,
+      });
+    else
+      result.push(
+        ...(await fefoParts(
+          tx,
+          booking.variantId,
+          part.warehouseId,
+          -part.quantity,
+          booking.reason === "sale",
+        )),
+      );
+  }
+  return result;
+}
+
+/**
+ * Abgang nach MHD (first expired, first out): Chargen mit dem frühesten MHD zuerst, ohne MHD
+ * danach, zuletzt der Bestand ohne Charge. `sellableOnly` = abgelaufene Chargen auslassen.
+ */
+async function fefoParts(
+  tx: Tx,
+  variantId: string,
+  warehouseId: string,
+  quantity: number,
+  sellableOnly: boolean,
+): Promise<Part[]> {
+  const conditions = [
+    eq(stockBatches.variantId, variantId),
+    eq(stockBatches.warehouseId, warehouseId),
+    gt(stockBatches.onHand, 0),
+  ];
+  if (sellableOnly) conditions.push(eq(stockBatches.counted, true));
+  const batches = await tx
+    .select({ id: stockBatches.id, onHand: stockBatches.onHand })
+    .from(stockBatches)
+    .where(and(...conditions))
+    .orderBy(sql`${stockBatches.bestBefore} asc nulls last`, asc(stockBatches.createdAt));
+  let open = quantity;
+  const parts: Part[] = [];
+  for (const b of batches) {
+    if (open === 0) break;
+    const take = Math.min(open, b.onHand);
+    parts.push({ warehouseId, quantity: -take, batchId: b.id });
+    open -= take;
+  }
+  // Rest ohne Charge – reicht er nicht, lehnt der Trigger ab
+  if (open > 0) parts.push({ warehouseId, quantity: -open, batchId: null });
+  return parts;
+}
+
+/** Charge im Lager finden oder anlegen. Wirft BatchError bei anderem MHD derselben Nummer. */
+export async function batchFor(
+  tx: Tx,
+  tenantId: string,
+  variantId: string,
+  warehouseId: string,
+  input: { number: string; bestBefore: string | null },
+): Promise<string> {
+  const number = normalizeBatchNumber(input.number);
+  if (!number) throw new BatchError("Chargennummer: 1 bis 40 Zeichen.");
+  const find = async () =>
+    (
+      await tx
+        .select({ id: stockBatches.id, bestBefore: stockBatches.bestBefore })
+        .from(stockBatches)
+        .where(
+          and(
+            eq(stockBatches.variantId, variantId),
+            eq(stockBatches.warehouseId, warehouseId),
+            sql`lower(${stockBatches.number}) = ${number.toLowerCase()}`,
+          ),
+        )
+    )[0];
+  let found = await find();
+  if (!found) {
+    await tx
+      .insert(stockBatches)
+      .values({ tenantId, variantId, warehouseId, number, bestBefore: input.bestBefore })
+      .onConflictDoNothing();
+    found = await find();
+  }
+  if (!found) throw new BatchError("Charge konnte nicht angelegt werden.");
+  if ((found.bestBefore ?? null) !== (input.bestBefore ?? null))
+    throw new BatchError(
+      `Charge „${number}“ gibt es schon mit ${formatBestBefore(found.bestBefore)} – bitte das MHD prüfen.`,
+    );
+  return found.id;
+}
+
+async function warehouseParts(tx: Tx, tenantId: string, booking: Booking): Promise<Part[]> {
   if (booking.warehouseId)
     return [{ warehouseId: booking.warehouseId, quantity: booking.quantity }];
   if (booking.reason === "sale" && booking.quantity < 0) return saleParts(tx, tenantId, booking);
@@ -170,6 +309,7 @@ async function insertBooking(tx: Tx, tenantId: string, booking: Booking): Promis
           reason: booking.reason,
           note: booking.note ?? "",
           orderId: booking.orderId ?? null,
+          batchId: part.batchId ?? null,
           createdBy: booking.userId ?? null,
         });
       }
@@ -206,7 +346,8 @@ export async function stockForVariants(tx: Tx, variantIds: string[]): Promise<Ma
 }
 
 /**
- * Umbuchen zwischen zwei Lagern: zwei Journalzeilen „Umbuchung“ (− im einen, + im anderen).
+ * Umbuchen zwischen zwei Lagern: Journalzeilen „Umbuchung“ (− im einen, + im anderen). Chargen
+ * (M2) wandern mit Nummer und MHD mit; ohne `batchId` nach MHD (früheste zuerst).
  * Wirft NegativeStockError, wenn im Ausgangslager zu wenig liegt.
  */
 export async function transferStock(
@@ -219,25 +360,47 @@ export async function transferStock(
     quantity: number;
     note?: string;
     userId?: string | null;
+    batchId?: string | null;
   },
 ): Promise<void> {
   if (input.fromWarehouseId === input.toWarehouseId || input.quantity <= 0)
     throw new Error("Ungültige Umbuchung.");
   try {
     await tx.transaction(async (inner) => {
-      for (const [warehouseId, quantity] of [
-        [input.fromWarehouseId, -input.quantity],
-        [input.toWarehouseId, input.quantity],
-      ] as const) {
-        await inner.insert(stockMovements).values({
-          tenantId,
-          variantId: input.variantId,
-          warehouseId,
-          quantity,
-          reason: "transfer",
-          note: input.note ?? "",
-          createdBy: input.userId ?? null,
-        });
+      const out = input.batchId
+        ? [
+            {
+              warehouseId: input.fromWarehouseId,
+              quantity: -input.quantity,
+              batchId: input.batchId,
+            },
+          ]
+        : await fefoParts(inner, input.variantId, input.fromWarehouseId, input.quantity, false);
+      for (const part of out) {
+        let target: string | null = null;
+        if (part.batchId) {
+          const [source] = await inner
+            .select({ number: stockBatches.number, bestBefore: stockBatches.bestBefore })
+            .from(stockBatches)
+            .where(eq(stockBatches.id, part.batchId));
+          if (!source) throw new BatchError("Charge nicht gefunden.");
+          target = await batchFor(inner, tenantId, input.variantId, input.toWarehouseId, source);
+        }
+        for (const [warehouseId, quantity, batchId] of [
+          [input.fromWarehouseId, part.quantity, part.batchId ?? null],
+          [input.toWarehouseId, -part.quantity, target],
+        ] as const) {
+          await inner.insert(stockMovements).values({
+            tenantId,
+            variantId: input.variantId,
+            warehouseId,
+            quantity,
+            reason: "transfer",
+            note: input.note ?? "",
+            batchId,
+            createdBy: input.userId ?? null,
+          });
+        }
       }
     });
   } catch (error) {
@@ -313,7 +476,16 @@ export interface StockOverviewRow {
   low: boolean;
   /** Bestand je Lager (Lager-ID → Stück), nur Lager mit Buchungen */
   byWarehouse: Record<string, number>;
+  /** Lagerplatz je Lager (Lager-ID → Platz), Phase M1 */
+  bins: Record<string, string>;
+  /** Chargenpflicht (M2) */
+  batchTracked: boolean;
 }
+
+const bins = sql<Record<string, string>>`coalesce((
+  select jsonb_object_agg(b.warehouse_id, b.bin) from ${stockBins} b
+  where b.variant_id = ${variants.id}
+), '{}'::jsonb)`;
 
 const byWarehouse = sql<Record<string, number>>`coalesce((
   select jsonb_object_agg(s.warehouse_id, s.on_hand) from ${warehouseStock} s
@@ -342,6 +514,7 @@ export async function listStockOverview(
         ilike(products.title, pattern),
         ilike(variants.sku, pattern),
         ilike(variants.ean, pattern),
+        sql`exists (select 1 from ${stockBins} b where b.variant_id = ${variants.id} and b.bin ilike ${pattern})`,
       )!,
     );
   }
@@ -358,6 +531,8 @@ export async function listStockOverview(
       minStock: variants.minStock,
       low: isLow,
       byWarehouse,
+      bins,
+      batchTracked: products.batchTracked,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
@@ -374,4 +549,55 @@ export async function countLowStock(tx: Tx): Promise<number> {
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
     .where(and(isLow, eq(products.isSet, false)));
   return row?.n ?? 0;
+}
+
+/* Lagerplätze (Phase M1) */
+
+export const MAX_BIN_LENGTH = 40;
+
+/** Lagerplatz normalisieren: Leerzeichen zusammenziehen; leer = keiner. null bei zu lang. */
+export function normalizeBin(input: string): string | null {
+  const bin = input.trim().replace(/\s+/g, " ");
+  return bin.length > MAX_BIN_LENGTH ? null : bin;
+}
+
+/** Lagerplatz setzen; leerer Text entfernt ihn */
+export async function setStockBin(
+  tx: Tx,
+  tenantId: string,
+  input: { variantId: string; warehouseId: string; bin: string },
+): Promise<void> {
+  const bin = normalizeBin(input.bin);
+  if (bin === null) throw new Error(`Lagerplatz höchstens ${MAX_BIN_LENGTH} Zeichen.`);
+  if (!bin) {
+    await tx
+      .delete(stockBins)
+      .where(
+        and(eq(stockBins.variantId, input.variantId), eq(stockBins.warehouseId, input.warehouseId)),
+      );
+    return;
+  }
+  await tx
+    .insert(stockBins)
+    .values({ tenantId, variantId: input.variantId, warehouseId: input.warehouseId, bin })
+    .onConflictDoUpdate({
+      target: [stockBins.variantId, stockBins.warehouseId],
+      set: { bin, updatedAt: new Date() },
+    });
+}
+
+/** Lagerplätze je Variante (Variante → Lager → Platz) */
+export async function binsFor(
+  tx: Tx,
+  variantIds: string[],
+): Promise<Map<string, Map<string, string>>> {
+  const result = new Map<string, Map<string, string>>();
+  if (variantIds.length === 0) return result;
+  const rows = await tx.select().from(stockBins).where(inArray(stockBins.variantId, variantIds));
+  for (const row of rows) {
+    const map = result.get(row.variantId) ?? new Map<string, string>();
+    map.set(row.warehouseId, row.bin);
+    result.set(row.variantId, map);
+  }
+  return result;
 }

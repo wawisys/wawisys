@@ -252,7 +252,7 @@ const WAWI: HelpSection = {
       title: "Lager",
       text: "Bestand je Variante, Mindestbestand und jede Buchung nachvollziehbar.",
       steps: [
-        "Unter „Lager“ nach „Titel, SKU oder EAN“ suchen; „Nur niedriger Bestand“ zeigt nur knappe Varianten.",
+        "Unter „Lager“ nach „Titel, SKU, EAN oder Lagerplatz“ suchen; „Nur niedriger Bestand“ zeigt nur knappe Varianten.",
         "Bei der Variante „Buchen“ tippen.",
         "Einen „Grund“ wählen – „Wareneingang“, „Korrektur“ (+ oder −) oder „Schwund“ – und Menge sowie optional eine Notiz eintragen.",
         "Mit „… buchen“ bestätigen, z. B. „Wareneingang buchen“.",
@@ -265,10 +265,14 @@ const WAWI: HelpSection = {
         "Mehrere Lager legst du unter Einstellungen → „Lager“ an. Dann wählst du beim Buchen das Lager, mit „Umbuchung“ bringst du Ware von einem Lager ins andere, und die Liste lässt sich nach Lager filtern.",
         "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe buchen zuerst vom Standard-Lager ab, dann von den anderen; ein Storno oder eine Rücksendung geht dorthin zurück, woher die Ware kam.",
         "Die Bestandsspalte beim Artikel-Import gilt für das Standard-Lager.",
+        "Lagerplätze: Im Lagerjournal der Variante unter „Lagerplatz“ den Platz je Lager eintragen, z. B. A-03-2 – oder beim Import in der Spalte „Lagerplatz“. Packliste und Wareneingang sortieren danach, die Suche findet ihn.",
+        "Chargen und MHD: Im Lagerjournal „Chargenpflicht“ anhaken – dann fragt jeder Wareneingang nach Charge und MHD, auch beim Einkauf. Verkäufe nehmen immer die früheste MHD zuerst; Packliste und Lieferschein nennen die Charge.",
+        "Ab dem Tag nach dem MHD verkauft der Shop eine Charge nicht mehr. Unter Lager → „MHD“ steht, was abgelaufen ist oder in 30 Tagen abläuft; dort buchst du abgelaufene Ware aus.",
+        "Rückruf: Auf eine Charge tippen – die Rückverfolgung zeigt jede Bestellung mit Kunde und Menge aus dieser Charge, auch aus Sets und Abo-Lieferungen.",
       ],
       href: "/lager",
       keywords:
-        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort umbuchen umbuchung standardlager",
+        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung lebensmittel fefo",
     },
     {
       title: "Einkauf",

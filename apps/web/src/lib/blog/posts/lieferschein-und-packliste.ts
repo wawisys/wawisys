@@ -48,5 +48,10 @@ export default {
       a: "Ja. Sets und Abo-Boxen erscheinen mit ihrem Inhalt.",
     },
   ],
-  related: ["versandetiketten-sendcloud-dhl", "sets-und-stuecklisten", "lager-und-mindestbestand"],
+  related: [
+    "lagerplaetze-verwalten",
+    "versandetiketten-sendcloud-dhl",
+    "sets-und-stuecklisten",
+    "lager-und-mindestbestand",
+  ],
 } satisfies BlogPost;

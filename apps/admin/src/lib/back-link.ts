@@ -89,6 +89,9 @@ export const ROUTES = [
   "/kunden/rabattcodes/neu",
   "/lager",
   "/lager/[variantId]",
+  "/lager/chargen",
+  "/lager/chargen/[id]",
+  "/lager/mhd",
   "/mehr",
   "/menue",
 ] as const;

@@ -62,5 +62,10 @@ export default {
       a: "Ja. Mehrere Lager mit Umbuchung sind möglich; im Shop zählt der Bestand der Lager mit „Für den Shop“.",
     },
   ],
-  related: ["einkauf-und-wareneingang", "sets-und-stuecklisten", "rollen-und-rechte"],
+  related: [
+    "chargen-und-mhd",
+    "einkauf-und-wareneingang",
+    "sets-und-stuecklisten",
+    "rollen-und-rechte",
+  ],
 } satisfies BlogPost;

@@ -18,6 +18,8 @@ export interface ImportVariant {
   optionValues: OptionValues;
   stock: number | null;
   minStock: number | null;
+  /** Lagerplatz im Standard-Lager (M1); fehlt/null = bleibt wie er ist */
+  bin?: string | null;
   /** Versandgewicht in Gramm; null = nicht angegeben (bleibt beim Aktualisieren) */
   weight: number | null;
 }
@@ -197,6 +199,8 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
     const minStock = parseCount(cell(row, "minStock"));
     if (minStock === "invalid")
       fail(`Mindestbestand „${cell(row, "minStock")}“ ist keine ganze Zahl ≥ 0.`);
+    const bin = cell(row, "bin").replace(/\s+/g, " ");
+    if (bin.length > 40) fail(`Lagerplatz „${bin}“ hat mehr als 40 Zeichen.`);
     const weight = parseWeight(cell(row, "weight"), cell(row, "weightKg"));
     if (weight === "invalid")
       fail(`Gewicht „${cell(row, "weight") || cell(row, "weightKg")}“ ist keine gültige Zahl.`);
@@ -237,6 +241,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       optionValues,
       stock: stock as number | null,
       minStock: minStock as number | null,
+      bin: bin || null,
       weight: weight as number | null,
     });
   });

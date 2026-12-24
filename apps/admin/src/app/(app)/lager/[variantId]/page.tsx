@@ -11,6 +11,10 @@ import {
   suppliersOfVariant,
   listWarehouses,
   warehouseStockFor,
+  binsFor,
+  listBatches,
+  unbatchedStock,
+  berlinToday,
   schema,
   stockForVariants,
   variantLabel,
@@ -27,6 +31,9 @@ import { stocksFor } from "@/lib/warehouses";
 import { STOCK_REASON_LABELS } from "../rules";
 import { removeSupplierItemAction } from "../../einkauf/actions";
 import { ItemForm, TargetStockInput } from "../../einkauf/forms";
+import { BatchTrackedForm } from "../batch-forms";
+import { BestBefore } from "../batch-badge";
+import { BinInput } from "./bin-input";
 import { MinStockInput } from "./min-stock-input";
 
 export const metadata: Metadata = { title: "Lagerjournal" };
@@ -52,6 +59,9 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
       product: product!,
       onHand: (await stockForVariants(tx, [variant.id])).get(variant.id) ?? 0,
       perWarehouse: (await warehouseStockFor(tx, [variant.id])).get(variant.id),
+      bins: (await binsFor(tx, [variant.id])).get(variant.id) ?? new Map<string, string>(),
+      batches: await listBatches(tx, variant.id),
+      unbatched: await unbatchedStock(tx, variant.id),
       warehouses: await listWarehouses(tx, tenant.tenantId),
       movements: await listMovements(tx, variant.id, 200),
       // Einkauf (Phase K): nicht für Sets und nicht versendete Artikel
@@ -71,6 +81,8 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
   const multi = warehouses.length > 1;
   const label = variantLabel(variant.optionValues, product.options);
   const low = variant.minStock !== null && onHand <= variant.minStock;
+  const stockWrite = allowed(context, "stock:write");
+  const today = berlinToday();
 
   return (
     <>
@@ -83,6 +95,8 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
             sku: variant.sku,
             onHand,
             stocks,
+            batchTracked: product.batchTracked,
+            batches: data.batches,
           }}
         />
       </PageHeader>
@@ -130,6 +144,72 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
             </ul>
           </Card>
         ) : null}
+
+        <Card className="space-y-3">
+          <div>
+            <h2 className="font-semibold">Lagerplatz</h2>
+            <p className="text-sm text-muted">
+              Packliste und Wareneingang sortieren nach dem Platz – ein Weg durchs Lager.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {warehouses.map((w) => (
+              <BinInput
+                key={w.id}
+                variantId={variant.id}
+                warehouseId={w.id}
+                label={multi ? `Lagerplatz in „${w.name}“` : "Lagerplatz"}
+                value={data.bins.get(w.id) ?? null}
+                disabled={!stockWrite}
+              />
+            ))}
+          </div>
+        </Card>
+
+        <Card className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Chargen und MHD</h2>
+            <Link href="/lager/mhd" className="text-sm text-brand hover:underline">
+              Alle ablaufenden Chargen
+            </Link>
+          </div>
+          <BatchTrackedForm
+            productId={product.id}
+            tracked={product.batchTracked}
+            disabled={!stockWrite}
+          />
+          {data.batches.length > 0 || (product.batchTracked && data.unbatched.size > 0) ? (
+            <ul className="divide-y divide-border">
+              {data.batches.map((b) => (
+                <li key={b.id}>
+                  <Link
+                    href={`/lager/chargen/${b.id}`}
+                    className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 hover:underline"
+                  >
+                    <span className="font-mono font-medium">{b.number}</span>
+                    <BestBefore value={b.bestBefore} today={today} />
+                    {multi ? <span className="text-sm text-muted">{b.warehouseName}</span> : null}
+                    <span className="ml-auto font-mono font-semibold">{b.onHand}</span>
+                  </Link>
+                </li>
+              ))}
+              {[...data.unbatched].map(([warehouseId, rest]) => (
+                <li key={warehouseId} className="flex min-h-11 items-center gap-3 py-2 text-sm">
+                  <span className="text-muted">
+                    Ohne Charge
+                    {multi ? ` · ${warehouses.find((w) => w.id === warehouseId)?.name ?? ""}` : ""}
+                  </span>
+                  <span className="ml-auto font-mono font-semibold">{rest}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">
+              Noch keine Chargen. Mit Chargenpflicht fragt jeder Wareneingang nach Charge und MHD;
+              Verkäufe nehmen dann immer die früheste MHD zuerst.
+            </p>
+          )}
+        </Card>
 
         {data.purchase ? (
           <PurchaseCard

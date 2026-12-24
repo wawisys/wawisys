@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseBestBefore } from "@wawisys/db/batches";
 
 /*
  * Buchung aus dem Formular → Menge mit Vorzeichen. Wareneingang und Schwund werden als positive
@@ -25,6 +26,10 @@ export const bookingSchema = z
     note: z.string().trim().max(200).default(""),
     /** Ohne Angabe das Standard-Lager */
     warehouseId: z.uuid().nullish(),
+    /** Chargen (M2): Zugang mit Nummer und MHD, Abgang aus einer bestimmten Charge */
+    batchNumber: z.string().trim().max(40, "Charge: höchstens 40 Zeichen.").default(""),
+    bestBefore: z.string().trim().max(20).default(""),
+    batchId: z.uuid().nullish(),
   })
   .transform((b, ctx) => {
     const quantity =
@@ -37,12 +42,27 @@ export const bookingSchema = z
       ctx.addIssue({ code: "custom", message: "Menge darf nicht 0 sein.", path: ["amount"] });
       return z.NEVER;
     }
+    const bestBefore = parseBestBefore(b.bestBefore);
+    if (bestBefore === "invalid") {
+      ctx.addIssue({
+        code: "custom",
+        message: "MHD bitte als Datum, z. B. 31.12.2027.",
+        path: ["bestBefore"],
+      });
+      return z.NEVER;
+    }
+    if (bestBefore && !b.batchNumber) {
+      ctx.addIssue({ code: "custom", message: "Zum MHD fehlt die Charge.", path: ["batchNumber"] });
+      return z.NEVER;
+    }
     return {
       variantId: b.variantId,
       reason: b.reason,
       quantity,
       note: b.note,
       warehouseId: b.warehouseId ?? null,
+      batch: quantity > 0 && b.batchNumber ? { number: b.batchNumber, bestBefore } : null,
+      batchId: quantity < 0 ? (b.batchId ?? null) : null,
     };
   });
 
@@ -60,6 +80,7 @@ export const transferSchema = z
       .min(1, "Menge muss mindestens 1 sein.")
       .max(MAX_BOOKING),
     note: z.string().trim().max(200).default(""),
+    batchId: z.uuid().nullish(),
   })
   .refine((t) => t.fromWarehouseId !== t.toWarehouseId, {
     message: "Bitte zwei verschiedene Lager wählen.",

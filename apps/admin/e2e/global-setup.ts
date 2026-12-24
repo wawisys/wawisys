@@ -19,6 +19,7 @@ import {
   E2E_MEMBER_PRODUCT,
   E2E_PRODUCT,
   E2E_PURCHASE,
+  E2E_BATCH_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
   type E2eProduct,
@@ -100,6 +101,10 @@ export async function cleanup(): Promise<void> {
       await sql`delete from import_sources where tenant_id = ${t} and shop_domain like '%e2e-archiv%'`;
       await sql`delete from orders where id in (${orders})`;
       await sql`delete from customers where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
+      // Kundengruppen der B2B-Tests (C12); ihre Kunden sind oben schon weg
+      await sql`update customers set customer_group_id = null where customer_group_id in
+        (select id from customer_groups where tenant_id = ${t} and name like 'E2E %')`;
+      await sql`delete from customer_groups where tenant_id = ${t} and name like 'E2E %'`;
       await sql`delete from review_questions where tenant_id = ${t} and label like 'E2E%'`;
       await sql`delete from reviews where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
       await sql`delete from discount_redemptions where discount_code_id in
@@ -294,6 +299,7 @@ export default async function globalSetup() {
   await createProduct(E2E_MEMBER_PRODUCT);
   for (const part of [...E2E_SET_PARTS, E2E_SET]) await createProduct(part);
   await createProduct(E2E_PURCHASE);
+  await createProduct(E2E_BATCH_PRODUCT);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

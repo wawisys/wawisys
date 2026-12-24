@@ -71,6 +71,10 @@
     "./groups": {
       "types": "./dist/group-price-rules.d.ts",
       "default": "./dist/group-price-rules.js"
+    },
+    "./batches": {
+      "types": "./dist/batch-rules.d.ts",
+      "default": "./dist/batch-rules.js"
     }
   },
   "files": [

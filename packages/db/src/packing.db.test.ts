@@ -9,7 +9,7 @@ import { getProduct, saveProduct } from "./queries/catalog.js";
 import { cancelOrder, markOrderPaid, placeOrder, shipOrder } from "./queries/orders.js";
 import { ordersToPack, packingOrders, packingSender, pickList } from "./queries/packing.js";
 import { saveSet } from "./queries/sets.js";
-import { bookStock } from "./queries/stock.js";
+import { bookStock, defaultWarehouseId, setStockBin } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
 import { orders, shops, tenants, user } from "./schema/index.js";
 
@@ -123,6 +123,14 @@ describe("Lieferschein und Packliste", () => {
       [s.rezept.variant, 1],
     ]);
     const b = await buy(s, [[s.gewuerz.variant, 3]]);
+    // Lagerplatz (M1) nur für die Zange: sie steht in der Packliste vorn
+    await s.inTenant(async (tx) =>
+      setStockBin(tx, s.tenant, {
+        variantId: s.zange.variant,
+        warehouseId: await defaultWarehouseId(tx, s.tenant),
+        bin: "  A-01 ",
+      }),
+    );
     const packing = await s.inTenant((tx) => packingOrders(tx, [b.id, a.id]));
 
     // Reihenfolge wie angefragt, der Download fehlt
@@ -134,13 +142,37 @@ describe("Lieferschein und Packliste", () => {
     ]);
     // Inhalt mal Menge, mit Artikelnummer
     expect(first.lines[0]!.contents).toEqual([
-      { variantId: s.zange.variant, sku: `ZANGE-${run}`, title: "Grillzange", quantity: 2 },
-      { variantId: s.gewuerz.variant, sku: `GEW-${run}`, title: "Grillgewürz", quantity: 4 },
+      {
+        variantId: s.zange.variant,
+        sku: `ZANGE-${run}`,
+        title: "Grillzange",
+        quantity: 2,
+        bin: "A-01",
+        batches: [],
+      },
+      {
+        variantId: s.gewuerz.variant,
+        sku: `GEW-${run}`,
+        title: "Grillgewürz",
+        quantity: 4,
+        bin: null,
+        batches: [],
+      },
     ]);
     expect(first.lines[1]!.contents).toBeNull();
 
     expect(pickList(packing)).toEqual([
       {
+        bin: "A-01",
+        batches: [],
+        sku: `ZANGE-${run}`,
+        title: "Grillzange",
+        quantity: 3,
+        orders: [{ number: a.number, quantity: 3 }],
+      },
+      {
+        bin: null,
+        batches: [],
         sku: `GEW-${run}`,
         title: "Grillgewürz",
         quantity: 7,
@@ -148,12 +180,6 @@ describe("Lieferschein und Packliste", () => {
           { number: b.number, quantity: 3 },
           { number: a.number, quantity: 4 },
         ],
-      },
-      {
-        sku: `ZANGE-${run}`,
-        title: "Grillzange",
-        quantity: 3,
-        orders: [{ number: a.number, quantity: 3 }],
       },
     ]);
   });

@@ -1,10 +1,11 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { products, variants } from "../schema/catalog.js";
+import { products, stockBins, stockMovements, variants, warehouses } from "../schema/catalog.js";
 import type { Address } from "../schema/customers.js";
 import { orderItems, orders } from "../schema/orders.js";
 import { companyProfiles } from "../schema/tenant.js";
 import type { GiftInfo } from "../subscription-rules.js";
+import { orderBatches } from "./batches.js";
 
 /*
  * Lieferschein und Packliste (Phase L). Beides zeigt, was ins Paket gehört – ohne Preise. Sets
@@ -18,6 +19,16 @@ export interface PackingPart {
   variantId: string | null;
   sku: string;
   title: string;
+  quantity: number;
+  /** Lagerplatz (M1) im Lager, aus dem die Bestellung den Artikel nimmt; null = keiner */
+  bin: string | null;
+  /** Chargen (M2), aus denen die Bestellung gebucht wurde; leer = ohne Charge */
+  batches?: PackingBatch[];
+}
+
+export interface PackingBatch {
+  number: string;
+  bestBefore: string | null;
   quantity: number;
 }
 
@@ -109,6 +120,19 @@ export async function packingOrders(tx: Tx, ids: string[]): Promise<PackingOrder
       .where(inArray(variants.id, partIds)))
       skus.set(v.id, v.sku);
 
+  const binOf = await packingBins(
+    tx,
+    heads.map((h) => h.id),
+    [...new Set([...items.flatMap((i) => (i.variantId ? [i.variantId] : [])), ...partIds])],
+  );
+
+  const batches = await orderBatches(
+    tx,
+    heads.map((h) => h.id),
+  );
+  const batchesOf = (orderId: string, variantId: string | null) =>
+    (variantId && batches.get(`${orderId}:${variantId}`)) || [];
+
   const byOrder = new Map<string, PackingLine[]>();
   for (const i of items) {
     // Ohne Variante und ohne Artikelnummer: Gebühr o. Ä.; gelöschte Artikel behalten die SKU
@@ -121,6 +145,8 @@ export async function packingOrders(tx: Tx, ids: string[]): Promise<PackingOrder
       title: i.title,
       label: i.label,
       quantity: i.quantity,
+      bin: i.variantId ? binOf(i.orderId, i.variantId) : null,
+      batches: batchesOf(i.orderId, i.variantId),
       contents:
         i.selection && i.selection.length > 0
           ? i.selection.map((s) => ({
@@ -128,6 +154,8 @@ export async function packingOrders(tx: Tx, ids: string[]): Promise<PackingOrder
               sku: skus.get(s.variantId) ?? "",
               title: s.title,
               quantity: s.quantity * i.quantity,
+              bin: binOf(i.orderId, s.variantId),
+              batches: batchesOf(i.orderId, s.variantId),
             }))
           : null,
     });
@@ -149,6 +177,59 @@ export async function packingOrders(tx: Tx, ids: string[]): Promise<PackingOrder
       lines: byOrder.get(h.id) ?? [],
     }))
     .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+}
+
+/**
+ * Lagerplatz je Bestellung und Variante: im Lager, aus dem der Verkauf gebucht wurde (bei
+ * mehreren das mit der größten Menge), sonst im Standard-Lager.
+ */
+async function packingBins(
+  tx: Tx,
+  orderIds: string[],
+  variantIds: string[],
+): Promise<(orderId: string, variantId: string) => string | null> {
+  if (variantIds.length === 0) return () => null;
+  const bins = await tx
+    .select({
+      variantId: stockBins.variantId,
+      warehouseId: stockBins.warehouseId,
+      bin: stockBins.bin,
+    })
+    .from(stockBins)
+    .where(inArray(stockBins.variantId, variantIds));
+  if (bins.length === 0) return () => null;
+  const sold = await tx
+    .select({
+      orderId: stockMovements.orderId,
+      variantId: stockMovements.variantId,
+      warehouseId: stockMovements.warehouseId,
+      quantity: sql<number>`(-sum(${stockMovements.quantity}))::int`,
+    })
+    .from(stockMovements)
+    .where(
+      and(
+        inArray(stockMovements.orderId, orderIds),
+        inArray(stockMovements.variantId, variantIds),
+        inArray(stockMovements.reason, ["sale", "cancellation"]),
+      ),
+    )
+    .groupBy(stockMovements.orderId, stockMovements.variantId, stockMovements.warehouseId);
+  const [main] = await tx
+    .select({ id: warehouses.id })
+    .from(warehouses)
+    .where(eq(warehouses.isDefault, true));
+  const binAt = new Map(bins.map((b) => [`${b.variantId}:${b.warehouseId}`, b.bin]));
+  const from = new Map<string, { warehouseId: string; quantity: number }>();
+  for (const row of sold) {
+    const key = `${row.orderId}:${row.variantId}`;
+    const best = from.get(key);
+    if (row.quantity > 0 && (!best || row.quantity > best.quantity))
+      from.set(key, { warehouseId: row.warehouseId, quantity: row.quantity });
+  }
+  return (orderId, variantId) => {
+    const warehouseId = from.get(`${orderId}:${variantId}`)?.warehouseId ?? main?.id;
+    return (warehouseId && binAt.get(`${variantId}:${warehouseId}`)) || null;
+  };
 }
 
 /** Bezahlt, mit Versand, noch nicht versendet – älteste zuerst */
@@ -175,6 +256,9 @@ export async function ordersToPack(tx: Tx, limit = 200) {
 }
 
 export interface PickRow {
+  bin: string | null;
+  /** Chargen (M2) summiert über die Bestellungen, früheste MHD zuerst */
+  batches: PackingBatch[];
   sku: string;
   title: string;
   quantity: number;
@@ -185,7 +269,9 @@ export interface PickRow {
 /**
  * Packliste: was aus dem Lager geholt wird, über alle Bestellungen summiert. Sets und Boxen
  * zählen mit ihrem Inhalt, gleiche Artikel aus Sets und Einzelkäufen landen in einer Zeile.
- * Sortiert nach Artikelnummer (Lagerplätze gibt es noch nicht), ohne Nummer nach Titel.
+ * Sortiert nach Lagerplatz (M1) – ein Weg durchs Lager –, ohne Platz danach nach Artikelnummer,
+ * ohne Nummer nach Titel. Liegt ein Artikel für verschiedene Bestellungen an zwei Plätzen,
+ * stehen zwei Zeilen da.
  */
 export function pickList(packing: PackingOrder[]): PickRow[] {
   const rows = new Map<string, PickRow>();
@@ -195,9 +281,21 @@ export function pickList(packing: PackingOrder[]): PickRow[] {
         { ...line, title: line.label ? `${line.title} (${line.label})` : line.title },
       ];
       for (const p of parts) {
-        const key = p.variantId ?? `sku:${p.sku}:${p.title}`;
-        const row = rows.get(key) ?? { sku: p.sku, title: p.title, quantity: 0, orders: [] };
+        const key = `${p.variantId ?? `sku:${p.sku}:${p.title}`}@${p.bin ?? ""}`;
+        const row = rows.get(key) ?? {
+          bin: p.bin,
+          batches: [],
+          sku: p.sku,
+          title: p.title,
+          quantity: 0,
+          orders: [],
+        };
         row.quantity += p.quantity;
+        for (const b of p.batches ?? []) {
+          const same = row.batches.find((x) => x.number === b.number);
+          if (same) same.quantity += b.quantity;
+          else row.batches.push({ ...b });
+        }
         const entry = row.orders.find((e) => e.number === o.number);
         if (entry) entry.quantity += p.quantity;
         else row.orders.push({ number: o.number, quantity: p.quantity });
@@ -205,7 +303,12 @@ export function pickList(packing: PackingOrder[]): PickRow[] {
       }
     }
   }
+  for (const row of rows.values())
+    row.batches.sort((a, b) => (a.bestBefore ?? "9999").localeCompare(b.bestBefore ?? "9999"));
   return [...rows.values()].sort((a, b) => {
+    if (a.bin && b.bin && a.bin !== b.bin)
+      return a.bin.localeCompare(b.bin, "de", { numeric: true });
+    if (Boolean(a.bin) !== Boolean(b.bin)) return a.bin ? -1 : 1;
     if (a.sku && b.sku) return a.sku.localeCompare(b.sku, "de", { numeric: true });
     if (a.sku !== b.sku) return a.sku ? -1 : 1;
     return a.title.localeCompare(b.title, "de");

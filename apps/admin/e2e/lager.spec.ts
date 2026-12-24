@@ -98,8 +98,8 @@ test("zweites Lager: Wareneingang, Umbuchung, Testkauf und Storno", async ({ pag
 
   // Lager → Testartikel → Journal
   await openSection(page, "Lager");
-  await page.getByPlaceholder("Titel, SKU oder EAN").fill(E2E_PRODUCT.sku);
-  await page.getByPlaceholder("Titel, SKU oder EAN").press("Enter");
+  await page.getByPlaceholder("Titel, SKU, EAN oder Lagerplatz").fill(E2E_PRODUCT.sku);
+  await page.getByPlaceholder("Titel, SKU, EAN oder Lagerplatz").press("Enter");
   await page
     .getByRole("link", { name: new RegExp(E2E_PRODUCT.title) })
     .filter({ visible: true })
