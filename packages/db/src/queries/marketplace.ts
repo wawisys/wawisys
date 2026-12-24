@@ -1,0 +1,730 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import type { Executor, Tx } from "../client.js";
+import type { MarketplaceOrder } from "../ebay.js";
+import { includedTax, taxBreakdown } from "../order-rules.js";
+import { open, seal, sealContext, type SecretKeys } from "../secret-box.js";
+import {
+  companyProfiles,
+  customers,
+  marketplaceConnections,
+  marketplaceListings,
+  orderItems,
+  orders,
+  productImages,
+  products,
+  shops,
+  stockLevels,
+  tenants,
+  variants,
+  type ListingStatus,
+  type MarketplaceChannel,
+  type MarketplaceSettings,
+} from "../schema/index.js";
+import { createCustomer } from "./customers.js";
+import { cancelOrder, nextOrderNumber, noteOrderLimit, type Order } from "./orders.js";
+import { bookStock } from "./stock.js";
+import { enqueueEvent } from "./webhooks.js";
+
+/* Marktplätze (Phase N). Alle Funktionen erwarten withTenant, außer wo Executor steht. */
+
+export class MarketplaceError extends Error {}
+
+export type { ListingStatus, MarketplaceChannel, MarketplaceSettings };
+
+export type MarketplaceConnection = typeof marketplaceConnections.$inferSelect;
+export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
+
+const TOKEN_FIELD = "marketplace_connections.refresh_token_encrypted" as const;
+
+export const CHANNEL_LABELS: Record<MarketplaceChannel | "shop", string> = {
+  shop: "Shop",
+  ebay: "eBay",
+};
+
+/* ---------- Verbindung ---------- */
+
+export async function getMarketplaceConnection(
+  tx: Tx,
+  channel: MarketplaceChannel,
+): Promise<MarketplaceConnection | null> {
+  const [row] = await tx
+    .select()
+    .from(marketplaceConnections)
+    .where(eq(marketplaceConnections.channel, channel));
+  return row ?? null;
+}
+
+/**
+ * Verbindung speichern (nach der Zustimmung beim Marktplatz). Ein anderes Konto als bisher:
+ * Die alten Angebote gehören zu dem anderen Konto – sie werden vergessen, nicht übertragen.
+ */
+export async function saveMarketplaceConnection(
+  tx: Tx,
+  tenantId: string,
+  input: {
+    channel: MarketplaceChannel;
+    accountId: string;
+    accountName: string;
+    refreshToken: string;
+    refreshTokenExpiresIn?: number | undefined;
+  },
+  keys: SecretKeys,
+): Promise<void> {
+  const previous = await getMarketplaceConnection(tx, input.channel);
+  if (previous && previous.accountId !== input.accountId) {
+    await tx.delete(marketplaceListings).where(eq(marketplaceListings.channel, input.channel));
+  }
+  const values = {
+    accountId: input.accountId,
+    accountName: input.accountName,
+    refreshTokenEncrypted: seal(input.refreshToken, keys, sealContext(TOKEN_FIELD, tenantId)),
+    refreshTokenExpiresAt: input.refreshTokenExpiresIn
+      ? new Date(Date.now() + input.refreshTokenExpiresIn * 1000)
+      : null,
+    lastError: null,
+    updatedAt: new Date(),
+  };
+  await tx
+    .insert(marketplaceConnections)
+    .values({ tenantId, channel: input.channel, ...values })
+    .onConflictDoUpdate({
+      target: [marketplaceConnections.tenantId, marketplaceConnections.channel],
+      set:
+        previous && previous.accountId !== input.accountId
+          ? { ...values, settings: {}, ordersSyncedAt: null, connectedAt: new Date() }
+          : values,
+    });
+}
+
+export function openRefreshToken(connection: MarketplaceConnection, keys: SecretKeys): string {
+  return open(
+    connection.refreshTokenEncrypted,
+    keys,
+    sealContext(TOKEN_FIELD, connection.tenantId),
+  );
+}
+
+export async function updateMarketplaceSettings(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  patch: MarketplaceSettings,
+): Promise<boolean> {
+  const current = await getMarketplaceConnection(tx, channel);
+  if (!current) return false;
+  await tx
+    .update(marketplaceConnections)
+    .set({ settings: { ...current.settings, ...patch }, updatedAt: new Date() })
+    .where(eq(marketplaceConnections.channel, channel));
+  return true;
+}
+
+/** Trennen: Verbindung löschen. Angebote bleiben als Verlauf, der Abgleich ruht. */
+export async function disconnectMarketplace(tx: Tx, channel: MarketplaceChannel): Promise<void> {
+  await tx.delete(marketplaceConnections).where(eq(marketplaceConnections.channel, channel));
+}
+
+/** Ergebnis eines Abgleichs festhalten; `error` null = alles gut */
+export async function recordMarketplaceSync(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  result: { error: string | null; ordersSyncedAt?: Date },
+): Promise<void> {
+  await tx
+    .update(marketplaceConnections)
+    .set({
+      lastSyncAt: new Date(),
+      lastError: result.error,
+      ...(result.ordersSyncedAt ? { ordersSyncedAt: result.ordersSyncedAt } : {}),
+    })
+    .where(eq(marketplaceConnections.channel, channel));
+}
+
+/** Firmen mit einer Verbindung (SECURITY DEFINER, Migration 0110) */
+export async function marketplaceTenants(
+  db: Executor,
+  channel: MarketplaceChannel,
+): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(sql`select marketplace_tenants(${channel}) as id`);
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Ein Konto beim Marktplatz wurde geschlossen (Benachrichtigung): Verbindung des Verkäufers und
+ * Mitgliedsname als Käufer entfernen – über alle Firmen (SECURITY DEFINER, Migration 0110).
+ */
+export async function marketplaceAccountDeleted(
+  db: Executor,
+  channel: MarketplaceChannel,
+  account: { userId: string; username: string },
+): Promise<number> {
+  const [row] = await db.execute<{ n: number }>(
+    sql`select marketplace_account_deleted(${channel}, ${account.userId}, ${account.username}) as n`,
+  );
+  return Number(row?.n ?? 0);
+}
+
+/** Shop (für Bild-Adressen) und Firmenadresse (Versandort beim Marktplatz) */
+export async function marketplaceContext(tx: Tx): Promise<{
+  shopSlug: string | null;
+  company: {
+    name: string;
+    street: string;
+    postalCode: string;
+    city: string;
+    country: string;
+    phone: string;
+  };
+}> {
+  const [shop] = await tx
+    .select({ slug: shops.slug })
+    .from(shops)
+    .orderBy(asc(shops.createdAt))
+    .limit(1);
+  const [profile] = await tx.select().from(companyProfiles).limit(1);
+  return {
+    shopSlug: shop?.slug ?? null,
+    company: {
+      name: profile?.legalName ?? "",
+      street: profile?.street ?? "",
+      postalCode: profile?.postalCode ?? "",
+      city: profile?.city ?? "",
+      country: profile?.country ?? "DE",
+      phone: profile?.phone ?? "",
+    },
+  };
+}
+
+/* ---------- Angebote ---------- */
+
+export interface ListingRow extends MarketplaceListing {
+  sku: string;
+  productId: string;
+  productTitle: string;
+  label: string;
+  shopPrice: number;
+  onHand: number;
+}
+
+const variantLabel = (values: Record<string, string>) =>
+  Object.values(values).filter(Boolean).join(" / ");
+
+/** Angebote eines Kanals, auf Wunsch nur eines Artikels */
+export async function listListings(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  options: { productId?: string } = {},
+): Promise<ListingRow[]> {
+  const rows = await tx
+    .select({
+      listing: marketplaceListings,
+      sku: variants.sku,
+      productId: variants.productId,
+      productTitle: products.title,
+      optionValues: variants.optionValues,
+      shopPrice: variants.priceGross,
+      onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+    })
+    .from(marketplaceListings)
+    .innerJoin(variants, eq(variants.id, marketplaceListings.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(
+      and(
+        eq(marketplaceListings.channel, channel),
+        options.productId ? eq(variants.productId, options.productId) : undefined,
+      ),
+    )
+    .orderBy(asc(products.title), asc(variants.position));
+  return rows.map((r) => ({
+    ...r.listing,
+    sku: r.sku,
+    productId: r.productId,
+    productTitle: r.productTitle,
+    label: variantLabel(r.optionValues),
+    shopPrice: r.shopPrice,
+    onHand: Number(r.onHand),
+  }));
+}
+
+export async function getListing(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  variantId: string,
+): Promise<MarketplaceListing | null> {
+  const [row] = await tx
+    .select()
+    .from(marketplaceListings)
+    .where(
+      and(eq(marketplaceListings.channel, channel), eq(marketplaceListings.variantId, variantId)),
+    );
+  return row ?? null;
+}
+
+/** Entwurf anlegen oder ändern (Kategorie, Preis, Merkmale) – übertragen wird erst beim Einstellen */
+export async function saveListingDraft(
+  tx: Tx,
+  tenantId: string,
+  input: {
+    channel: MarketplaceChannel;
+    variantId: string;
+    categoryId: string;
+    categoryName: string;
+    price: number | null;
+    aspects: Record<string, string[]>;
+  },
+): Promise<MarketplaceListing> {
+  const [variant] = await tx
+    .select({ id: variants.id })
+    .from(variants)
+    .where(eq(variants.id, input.variantId));
+  if (!variant) throw new MarketplaceError("Variante nicht gefunden.");
+  const values = {
+    categoryId: input.categoryId,
+    categoryName: input.categoryName,
+    price: input.price,
+    aspects: input.aspects,
+    updatedAt: new Date(),
+  };
+  const [row] = await tx
+    .insert(marketplaceListings)
+    .values({ tenantId, channel: input.channel, variantId: input.variantId, ...values })
+    .onConflictDoUpdate({
+      target: [
+        marketplaceListings.tenantId,
+        marketplaceListings.channel,
+        marketplaceListings.variantId,
+      ],
+      set: values,
+    })
+    .returning();
+  return row!;
+}
+
+/** Nach dem Einstellen bzw. einem Fehler dabei */
+export async function setListingResult(
+  tx: Tx,
+  id: string,
+  result:
+    | { status: "active"; offerId: string; listingId: string; quantity: number; price: number }
+    | { status: "error"; error: string; offerId?: string | null }
+    | { status: "ended" },
+): Promise<void> {
+  const now = new Date();
+  const set =
+    result.status === "active"
+      ? {
+          status: "active" as ListingStatus,
+          offerId: result.offerId,
+          listingId: result.listingId,
+          pushedQuantity: result.quantity,
+          pushedPrice: result.price,
+          pushedAt: now,
+          error: null,
+        }
+      : result.status === "error"
+        ? {
+            status: "error" as ListingStatus,
+            error: result.error.slice(0, 1000),
+            ...(result.offerId ? { offerId: result.offerId } : {}),
+          }
+        : { status: "ended" as ListingStatus, pushedQuantity: 0, pushedAt: now, error: null };
+  await tx
+    .update(marketplaceListings)
+    .set({ ...set, updatedAt: now })
+    .where(eq(marketplaceListings.id, id));
+}
+
+export async function deleteListing(tx: Tx, id: string): Promise<void> {
+  await tx.delete(marketplaceListings).where(eq(marketplaceListings.id, id));
+}
+
+/** Was ein Angebot aus dem Artikel braucht: Texte, Bilder, Bestand, Preis */
+export interface ListingSource {
+  variantId: string;
+  sku: string;
+  ean: string | null;
+  title: string;
+  description: string;
+  shopPrice: number;
+  onHand: number;
+  weight: number | null;
+  /** Bilder der Variante zuerst, dann die des Artikels */
+  images: { basePath: string; widths: number[] }[];
+}
+
+export async function listingSource(tx: Tx, variantId: string): Promise<ListingSource | null> {
+  const [row] = await tx
+    .select({
+      variantId: variants.id,
+      productId: variants.productId,
+      sku: variants.sku,
+      ean: variants.ean,
+      optionValues: variants.optionValues,
+      priceGross: variants.priceGross,
+      weight: variants.weight,
+      title: products.title,
+      description: products.description,
+      onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(eq(variants.id, variantId));
+  if (!row) return null;
+  const images = await tx
+    .select({
+      basePath: productImages.basePath,
+      widths: productImages.widths,
+      variantId: productImages.variantId,
+    })
+    .from(productImages)
+    .where(eq(productImages.productId, row.productId))
+    .orderBy(asc(productImages.position));
+  const label = variantLabel(row.optionValues);
+  return {
+    variantId: row.variantId,
+    sku: row.sku,
+    ean: row.ean,
+    title: label ? `${row.title} – ${label}` : row.title,
+    description: row.description,
+    shopPrice: row.priceGross,
+    onHand: Number(row.onHand),
+    weight: row.weight,
+    images: [
+      ...images.filter((i) => i.variantId === variantId),
+      ...images.filter((i) => i.variantId === null),
+    ].map(({ basePath, widths }) => ({ basePath, widths })),
+  };
+}
+
+export interface ListingPush {
+  id: string;
+  sku: string;
+  offerId: string;
+  quantity: number;
+  price: number;
+}
+
+/**
+ * Aktive Angebote, deren Bestand oder Preis sich seit der letzten Übertragung geändert hat –
+ * der Abgleich schickt nur diese. Bestand = verkaufbarer Bestand wie im Shop (stock_levels).
+ */
+export async function listingsToPush(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  limit = 500,
+): Promise<ListingPush[]> {
+  const quantity = sql<number>`coalesce(${stockLevels.onHand}, 0)`;
+  const price = sql<number>`coalesce(${marketplaceListings.price}, ${variants.priceGross})`;
+  const rows = await tx
+    .select({
+      id: marketplaceListings.id,
+      sku: variants.sku,
+      offerId: marketplaceListings.offerId,
+      quantity,
+      price,
+    })
+    .from(marketplaceListings)
+    .innerJoin(variants, eq(variants.id, marketplaceListings.variantId))
+    .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .where(
+      and(
+        eq(marketplaceListings.channel, channel),
+        eq(marketplaceListings.status, "active"),
+        isNotNull(marketplaceListings.offerId),
+        sql`(${marketplaceListings.pushedQuantity} is distinct from ${quantity} or ${marketplaceListings.pushedPrice} is distinct from ${price})`,
+      ),
+    )
+    .orderBy(asc(marketplaceListings.pushedAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    sku: r.sku,
+    offerId: r.offerId!,
+    quantity: Number(r.quantity),
+    price: Number(r.price),
+  }));
+}
+
+export async function markListingPushed(
+  tx: Tx,
+  id: string,
+  result: { quantity: number; price: number } | { error: string },
+): Promise<void> {
+  const now = new Date();
+  await tx
+    .update(marketplaceListings)
+    .set(
+      "error" in result
+        ? { error: result.error.slice(0, 1000), updatedAt: now }
+        : {
+            pushedQuantity: result.quantity,
+            pushedPrice: result.price,
+            pushedAt: now,
+            error: null,
+            updatedAt: now,
+          },
+    )
+    .where(eq(marketplaceListings.id, id));
+}
+
+/* ---------- Bestellungen ---------- */
+
+export type ImportResult =
+  { status: "created"; order: Order; shortages: string[] } | { status: "exists"; orderId: string };
+
+/**
+ * Bestellung eines Marktplatzes anlegen – bezahlt (der Marktplatz hat das Geld eingezogen),
+ * mit Positionen, Steuer und Bestandsbuchung. Schon da (gleiche Nummer beim Marktplatz): nichts.
+ * Reicht der Bestand nicht (zeitgleich im Shop verkauft), geht nur ab, was da ist – die
+ * Bestellung kommt trotzdem, mit Hinweis, denn verkauft ist verkauft.
+ * Keine Bestellbestätigung: die schickt der Marktplatz. Rechnung und Versandmail wie im Shop.
+ */
+export async function importMarketplaceOrder(
+  tx: Tx,
+  tenantId: string,
+  channel: MarketplaceChannel,
+  input: MarketplaceOrder,
+): Promise<ImportResult> {
+  const [existing] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.channel, channel), eq(orders.channelOrderId, input.orderId)));
+  if (existing) return { status: "exists", orderId: existing.id };
+  if (input.lines.length === 0) throw new MarketplaceError("Die Bestellung hat keine Positionen.");
+
+  const [shop] = await tx
+    .select({ id: shops.id })
+    .from(shops)
+    .orderBy(asc(shops.createdAt))
+    .limit(1);
+  if (!shop) throw new MarketplaceError("Die Firma hat keinen Shop.");
+  const [tenant] = await tx
+    .select({ taxMode: tenants.taxMode })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  const smallBusiness = tenant?.taxMode === "small_business";
+  const rate = (r: number) => (smallBusiness ? 0 : r);
+
+  const skus = [...new Set(input.lines.map((l) => l.sku).filter(Boolean))];
+  const found =
+    skus.length > 0
+      ? await tx
+          .select({
+            id: variants.id,
+            sku: variants.sku,
+            taxRate: variants.taxRate,
+            optionValues: variants.optionValues,
+          })
+          .from(variants)
+          .where(inArray(variants.sku, skus))
+      : [];
+  const bySku = new Map(found.map((v) => [v.sku, v]));
+
+  const number = await nextOrderNumber(tx, tenantId);
+  const email = input.email.toLowerCase();
+  let customerId: string | null = null;
+  if (email) {
+    const [known] = await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.email, email));
+    const nameParts = input.billingAddress.name.trim().split(/\s+/);
+    customerId =
+      known?.id ??
+      (
+        await createCustomer(tx, tenantId, {
+          email,
+          firstName: nameParts.length > 1 ? nameParts.slice(0, -1).join(" ") : "",
+          lastName: nameParts.at(-1) ?? "",
+          company: input.billingAddress.company ?? null,
+          phone: input.phone,
+          billingAddress: input.billingAddress,
+          shippingAddress: null,
+          note: "",
+        })
+      ).id;
+  }
+
+  const lines = input.lines.map((l) => {
+    const variant = bySku.get(l.sku);
+    const taxRate = rate(variant?.taxRate ?? 19);
+    return {
+      variant,
+      line: l,
+      taxRate,
+      taxAmount: includedTax(l.lineTotal, taxRate),
+      unitPrice: Math.round(l.lineTotal / Math.max(1, l.quantity)),
+    };
+  });
+  const subtotal = lines.reduce((sum, l) => sum + l.line.lineTotal, 0);
+  const notes = [
+    `${CHANNEL_LABELS[channel]}-Bestellung ${input.orderId}`,
+    input.buyer ? `Käufer: ${input.buyer}` : "",
+    input.note ? `Nachricht: ${input.note}` : "",
+  ].filter(Boolean);
+  const unknown = lines.filter((l) => !l.variant).map((l) => l.line.sku || l.line.title);
+  if (unknown.length > 0)
+    notes.push(`Ohne passende Variante in wawisys (kein Bestand gebucht): ${unknown.join(", ")}`);
+
+  const now = new Date();
+  const [order] = await tx
+    .insert(orders)
+    .values({
+      tenantId,
+      shopId: shop.id,
+      number,
+      status: "paid",
+      customerId,
+      email,
+      phone: input.phone,
+      billingAddress: input.billingAddress,
+      shippingAddress: input.shippingAddress,
+      subtotal,
+      shippingCost: input.shippingCost,
+      total: subtotal + input.shippingCost,
+      taxes: smallBusiness
+        ? {}
+        : taxBreakdown(
+            lines.map((l) => ({ lineTotal: l.line.lineTotal, taxRate: l.taxRate })),
+            input.shippingCost,
+          ),
+      smallBusiness,
+      paymentProvider: channel,
+      paymentStatus: "paid",
+      paidAt: now,
+      note: notes.join("\n"),
+      ships: true,
+      statusToken: randomBytes(24).toString("base64url"),
+      channel,
+      channelOrderId: input.orderId,
+      channelBuyer: input.buyer || null,
+      createdAt: input.createdAt,
+    })
+    .returning();
+
+  await tx.insert(orderItems).values(
+    lines.map((l) => ({
+      tenantId,
+      orderId: order!.id,
+      variantId: l.variant?.id ?? null,
+      sku: l.line.sku,
+      title: l.line.title,
+      label: l.variant ? variantLabel(l.variant.optionValues) : "",
+      quantity: l.line.quantity,
+      unitPrice: l.unitPrice,
+      taxRate: l.taxRate,
+      taxAmount: l.taxAmount,
+      lineTotal: l.line.lineTotal,
+      discount: 0,
+    })),
+  );
+
+  const shortages: string[] = [];
+  for (const l of lines) {
+    if (!l.variant) continue;
+    const [level] = await tx
+      .select({ onHand: stockLevels.onHand })
+      .from(stockLevels)
+      .where(eq(stockLevels.variantId, l.variant.id));
+    // Verkauft der Shop zeitgleich, scheitert bookStock – der nächste Abgleich versucht es erneut
+    const take = Math.min(l.line.quantity, level?.onHand ?? 0);
+    if (take < l.line.quantity) shortages.push(`${l.line.sku}: ${l.line.quantity - take} fehlen`);
+    if (take <= 0) continue;
+    await bookStock(tx, tenantId, {
+      variantId: l.variant.id,
+      quantity: -take,
+      reason: "sale",
+      orderId: order!.id,
+      note: `Bestellung ${number} (${CHANNEL_LABELS[channel]})`,
+    });
+  }
+  if (shortages.length > 0) {
+    await tx
+      .update(orders)
+      .set({
+        note: `${order!.note}\nBestand reichte nicht – bitte prüfen: ${shortages.join(", ")}`,
+      })
+      .where(eq(orders.id, order!.id));
+  }
+
+  await enqueueEvent(tx, tenantId, "order.created", {
+    order_id: order!.id,
+    number,
+    total: order!.total,
+    discount: 0,
+    discount_code: null,
+    test: false,
+    channel,
+  });
+  await noteOrderLimit(tx, tenantId);
+  return { status: "created", order: order!, shortages };
+}
+
+/**
+ * Beim Marktplatz storniert: noch nicht versendet → in wawisys stornieren (Bestand zurück).
+ * Die Erstattung macht der Marktplatz. Schon versendet: bleibt, der Händler klärt es dort.
+ */
+export async function cancelMarketplaceOrder(
+  tx: Tx,
+  tenantId: string,
+  channel: MarketplaceChannel,
+  channelOrderId: string,
+): Promise<boolean> {
+  const [order] = await tx
+    .select({ id: orders.id, status: orders.status })
+    .from(orders)
+    .where(and(eq(orders.channel, channel), eq(orders.channelOrderId, channelOrderId)));
+  if (!order || order.status !== "paid") return false;
+  return cancelOrder(tx, tenantId, order.id);
+}
+
+export interface ShipmentToReport {
+  orderId: string;
+  number: number;
+  channelOrderId: string;
+  carrier: string | null;
+  trackingNumber: string | null;
+  shippedAt: Date;
+}
+
+/** Versendete Bestellungen, die der Marktplatz noch nicht als versendet kennt */
+export async function shipmentsToReport(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  limit = 50,
+): Promise<ShipmentToReport[]> {
+  const rows = await tx
+    .select({
+      orderId: orders.id,
+      number: orders.number,
+      channelOrderId: orders.channelOrderId,
+      carrier: orders.carrier,
+      trackingNumber: orders.trackingNumber,
+      shippedAt: orders.shippedAt,
+    })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.channel, channel),
+        eq(orders.status, "shipped"),
+        isNull(orders.channelReportedAt),
+        isNotNull(orders.channelOrderId),
+      ),
+    )
+    .orderBy(asc(orders.shippedAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    orderId: r.orderId,
+    number: r.number,
+    channelOrderId: r.channelOrderId!,
+    carrier: r.carrier,
+    trackingNumber: r.trackingNumber,
+    shippedAt: r.shippedAt ?? new Date(),
+  }));
+}
+
+export async function markShipmentReported(tx: Tx, orderId: string): Promise<void> {
+  await tx.update(orders).set({ channelReportedAt: new Date() }).where(eq(orders.id, orderId));
+}

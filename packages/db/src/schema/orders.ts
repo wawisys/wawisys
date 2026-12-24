@@ -115,6 +115,15 @@ export const orders = pgTable(
      */
     subscriptionContractId: uuid(),
     subscriptionCycle: integer(),
+    /**
+     * Verkaufskanal (Phase N): „shop“ oder ein Marktplatz. Bei Marktplätzen die Bestellnummer
+     * dort, der Mitgliedsname des Käufers (gelöscht, wenn er sein Konto dort schließt) und wann
+     * die Sendungsnummer an den Marktplatz ging.
+     */
+    channel: text().notNull().default("shop"),
+    channelOrderId: text(),
+    channelBuyer: text(),
+    channelReportedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -125,6 +134,10 @@ export const orders = pgTable(
     index().on(t.tenantId, t.createdAt),
     index().on(t.paymentRef),
     index().on(t.subscriptionContractId),
+    uniqueIndex("orders_channel_order")
+      .on(t.tenantId, t.channel, t.channelOrderId)
+      .where(sql`${t.channelOrderId} is not null`),
+    check("orders_channel", sql`${t.channel} in ('shop', 'ebay')`),
     check(
       "orders_amounts",
       sql`${t.subtotal} >= 0 and ${t.shippingCost} >= 0 and ${t.discount} between 0 and ${t.subtotal} and ${t.total} = ${t.subtotal} + ${t.shippingCost} - ${t.discount}`,

@@ -104,6 +104,13 @@ export async function cancelAction(
   if (!order || !["new", "paid"].includes(order.status)) {
     return { error: "Diese Bestellung lässt sich nicht mehr stornieren." };
   }
+  // Marktplatz (Phase N): Storno und Erstattung beim Marktplatz, wawisys übernimmt sie beim Abgleich
+  if (order.channel !== "shop") {
+    return {
+      error:
+        "eBay-Bestellungen stornierst du bei eBay. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück.",
+    };
+  }
   let refundRef: string | null = null;
   if (order.status === "paid" && order.paymentProvider === "mollie" && order.paymentRef) {
     try {

@@ -17,6 +17,7 @@ import kundenkontoImOnlineShop from "./posts/kundenkonto-im-online-shop";
 import b2bPreiseImOnlineShop from "./posts/b2b-preise-im-online-shop";
 import lagerplaetzeVerwalten from "./posts/lagerplaetze-verwalten";
 import chargenUndMhd from "./posts/chargen-und-mhd";
+import ebayAnbindung from "./posts/ebay-anbindung";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import medienverwaltung from "./posts/medienverwaltung";
@@ -58,6 +59,7 @@ const ALL: BlogPost[] = [
   b2bPreiseImOnlineShop,
   lagerplaetzeVerwalten,
   chargenUndMhd,
+  ebayAnbindung,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   medienverwaltung,

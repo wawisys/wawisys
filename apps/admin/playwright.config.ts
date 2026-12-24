@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
+import { EBAY_FAKE, OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
 
 /*
  * Browsertests der Abnahmen (Verwaltung auf 3100, Demo-Shop im Pfad-Modus auf 3101/s/demo) gegen
@@ -38,6 +38,11 @@ export default defineConfig({
         OPERATOR_EMAILS: [process.env.OPERATOR_EMAILS, OPERATOR.email].filter(Boolean).join(","),
         // weclapp-Nachbau für das Archiv (e2e/archiv.spec.ts startet ihn)
         WECLAPP_TEST_URL: WECLAPP_FAKE,
+        // eBay-Nachbau (e2e/ebay.spec.ts startet ihn) mit Schlüsseln nur für den Test
+        EBAY_TEST_URL: EBAY_FAKE,
+        EBAY_CLIENT_ID: "e2e-client",
+        EBAY_CLIENT_SECRET: "e2e-secret",
+        EBAY_RUNAME: "e2e-runame",
       },
       reuseExistingServer: true,
       timeout: 120_000,

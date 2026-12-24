@@ -1,0 +1,281 @@
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import { expect, test } from "@playwright/test";
+import { ADMIN, E2E_EBAY_PRODUCT, EBAY_FAKE } from "./constants";
+import { withOwner } from "./db";
+import { blockForeignHosts } from "./helpers";
+
+/*
+ * Abnahme Phase N (eBay) gegen einen Nachbau der eBay-APIs – die echten prüfen wir mit Lens
+ * Sandbox-Schlüsseln: verbinden, Versandort einrichten, Richtlinien wählen, Artikel einstellen,
+ * abgleichen (eBay-Bestellung kommt herein, Bestand sinkt), versenden → Sendungsnummer an eBay.
+ * Nur Desktop: ein Konto, ein Testartikel. Der Teardown räumt Verbindung, Artikel und Bestellung.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+const ORDER_ID = "E2E-12-34567-89012";
+const BUYER_EMAIL = "e2e-ebay-kaeufer@wawisys.test";
+let server: Server;
+let productId = "";
+let previousPhone: string | null = null;
+let ordersOpen = false;
+let locationExists = false;
+const received: { method: string; path: string; body: unknown }[] = [];
+
+const order = {
+  orderId: ORDER_ID,
+  creationDate: new Date().toISOString(),
+  orderPaymentStatus: "PAID",
+  cancelStatus: { cancelState: "NONE_REQUESTED" },
+  buyer: {
+    username: "e2e_kaeufer",
+    buyerRegistrationAddress: {
+      fullName: "Erika Ebay",
+      email: BUYER_EMAIL,
+      contactAddress: {
+        addressLine1: "Marktweg 1",
+        city: "Köln",
+        postalCode: "50667",
+        countryCode: "DE",
+      },
+    },
+  },
+  pricingSummary: { deliveryCost: { value: "4.90", currency: "EUR" } },
+  fulfillmentStartInstructions: [
+    {
+      shippingStep: {
+        shipTo: {
+          fullName: "Erika Ebay",
+          email: BUYER_EMAIL,
+          contactAddress: {
+            addressLine1: "Marktweg 1",
+            city: "Köln",
+            postalCode: "50667",
+            countryCode: "DE",
+          },
+        },
+      },
+    },
+  ],
+  lineItems: [
+    {
+      lineItemId: "e2e-line-1",
+      sku: E2E_EBAY_PRODUCT.sku,
+      title: E2E_EBAY_PRODUCT.title,
+      quantity: 2,
+      lineItemCost: { value: "24.00", currency: "EUR" },
+    },
+  ],
+};
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString("utf8");
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return text;
+  }
+}
+
+function route(method: string, path: string, query: URLSearchParams): [number, unknown] | string {
+  if (method === "GET" && path === "/oauth2/authorize")
+    return `${ADMIN}/api/ebay/verbinden?state=${encodeURIComponent(query.get("state") ?? "")}&code=e2e-code`;
+  if (path === "/identity/v1/oauth2/token")
+    return [
+      200,
+      {
+        access_token: "e2e-access",
+        expires_in: 7200,
+        refresh_token: "e2e-refresh",
+        refresh_token_expires_in: 47304000,
+      },
+    ];
+  if (path === "/commerce/identity/v1/user/")
+    return [200, { userId: "e2e-ebay-user", username: "e2e_laden" }];
+  if (path === "/sell/account/v1/program/opt_in") return [200, {}];
+  if (path === "/sell/inventory/v1/location/wawisys") {
+    if (method === "POST") {
+      locationExists = true;
+      return [204, null];
+    }
+    return locationExists
+      ? [200, { merchantLocationKey: "wawisys" }]
+      : [404, { errors: [{ errorId: 25805 }] }];
+  }
+  if (path === "/sell/account/v1/fulfillment_policy")
+    return [200, { fulfillmentPolicies: [{ fulfillmentPolicyId: "111", name: "E2E Versand" }] }];
+  if (path === "/sell/account/v1/payment_policy")
+    return [200, { paymentPolicies: [{ paymentPolicyId: "222", name: "E2E Zahlung" }] }];
+  if (path === "/sell/account/v1/return_policy")
+    return [200, { returnPolicies: [{ returnPolicyId: "333", name: "E2E Rücknahme" }] }];
+  if (path === "/commerce/taxonomy/v1/get_default_category_tree_id")
+    return [200, { categoryTreeId: "77" }];
+  if (path.endsWith("/get_category_suggestions"))
+    return [
+      200,
+      {
+        categorySuggestions: [
+          {
+            category: { categoryId: "179185", categoryName: "Kaffee" },
+            categoryTreeNodeAncestors: [{ categoryName: "Lebensmittel", categoryTreeNodeLevel: 1 }],
+          },
+        ],
+      },
+    ];
+  if (path === `/sell/inventory/v1/inventory_item/${E2E_EBAY_PRODUCT.sku}`) return [204, null];
+  if (method === "GET" && path === "/sell/inventory/v1/offer")
+    return [404, { errors: [{ errorId: 25713 }] }];
+  if (method === "POST" && path === "/sell/inventory/v1/offer")
+    return [201, { offerId: "e2e-offer" }];
+  if (path === "/sell/inventory/v1/offer/e2e-offer/publish")
+    return [200, { listingId: "110000000001" }];
+  if (path === "/sell/inventory/v1/bulk_update_price_quantity")
+    return [
+      200,
+      { responses: [{ sku: E2E_EBAY_PRODUCT.sku, offerId: "e2e-offer", statusCode: 200 }] },
+    ];
+  if (path === "/sell/fulfillment/v1/order")
+    return [200, ordersOpen ? { orders: [order], total: 1 } : { orders: [], total: 0 }];
+  if (path === `/sell/fulfillment/v1/order/${ORDER_ID}`) return [200, order];
+  if (path === `/sell/fulfillment/v1/order/${ORDER_ID}/shipping_fulfillment`) return [201, null];
+  return [404, { errors: [{ errorId: 1, longMessage: `Nachbau kennt ${method} ${path} nicht` }] }];
+}
+
+test.beforeEach(async ({ context }, info) => {
+  test.skip(info.project.name !== "desktop", "Ein eBay-Konto, ein Testartikel – einmal reicht");
+  await blockForeignHosts(context);
+});
+
+test.beforeAll(async () => {
+  server = createServer((req, res) => {
+    void (async () => {
+      const url = new URL(req.url ?? "/", EBAY_FAKE);
+      const body = await readBody(req);
+      received.push({ method: req.method ?? "GET", path: url.pathname, body });
+      const answer = route(req.method ?? "GET", url.pathname, url.searchParams);
+      if (typeof answer === "string") {
+        res.writeHead(302, { location: answer }).end();
+        return;
+      }
+      const [status, json] = answer;
+      if (json === null) res.writeHead(status).end();
+      else res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(Number(new URL(EBAY_FAKE).port), resolve));
+  await withOwner(async (sql) => {
+    const [row] = await sql<{ id: string; tenant_id: string }[]>`
+      select p.id, p.tenant_id from products p join tenants t on t.id = p.tenant_id
+      where t.slug = 'demo' and p.slug = ${E2E_EBAY_PRODUCT.slug}`;
+    if (!row) throw new Error("Testartikel fehlt – global-setup.ts");
+    productId = row.id;
+    // eBay braucht ein Bild; die Datei lädt nur eBay selbst, der Nachbau nicht
+    await sql`insert into product_images (tenant_id, product_id, base_path, widths, width, height)
+      values (${row.tenant_id}, ${row.id}, 'e2e/ebay-kaffee', ${[960]}, 960, 960)`;
+    const [profile] = await sql<{ phone: string | null }[]>`
+      select phone from company_profiles where tenant_id = ${row.tenant_id}`;
+    previousPhone = profile?.phone ?? null;
+    // Ohne Telefon kein Versandort bei eBay – der Test prüft erst den Hinweis
+    await sql`update company_profiles set phone = null where tenant_id = ${row.tenant_id}`;
+  });
+});
+
+test.afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await withOwner(
+    (sql) => sql`update company_profiles set phone = ${previousPhone}
+      where tenant_id = (select id from tenants where slug = 'demo')`,
+  );
+});
+
+test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", async ({
+  page,
+}) => {
+  await page.goto("/einstellungen/marktplaetze");
+  await page.getByRole("button", { name: "Mit eBay verbinden" }).click();
+  await expect(page.getByText("der Versandort fehlt noch")).toBeVisible();
+  await expect(page.getByText("Verbunden mit e2e_laden")).toBeVisible();
+
+  await withOwner(
+    (sql) => sql`update company_profiles set phone = '040 123456'
+      where tenant_id = (select id from tenants where slug = 'demo')`,
+  );
+  await page.getByRole("button", { name: "Versandort einrichten" }).click();
+  await expect(
+    page.getByText("Versandort und Richtlinien bei eBay sind eingerichtet."),
+  ).toBeVisible();
+  const location = received.find(
+    (r) => r.method === "POST" && r.path.endsWith("/location/wawisys"),
+  );
+  expect(location?.body).toMatchObject({
+    phone: "040 123456",
+    location: { address: { city: "Hamburg" } },
+  });
+
+  await page.getByLabel("Versand", { exact: true }).selectOption({ label: "E2E Versand" });
+  await page.getByLabel("Zahlung", { exact: true }).selectOption({ label: "E2E Zahlung" });
+  await page.getByLabel("Rücknahme").selectOption({ label: "E2E Rücknahme" });
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(
+    page.getByText("Gespeichert. Neue Angebote nutzen diese Richtlinien."),
+  ).toBeVisible();
+
+  // Artikel einstellen
+  await page.goto(`/artikel/${productId}`);
+  await page.getByRole("link", { name: "Bei eBay verkaufen" }).click();
+  await page.getByLabel("eBay-Kategorie").selectOption({ label: "Lebensmittel › Kaffee" });
+  await page.getByLabel("Artikelmerkmale").fill("Marke: E2E Rösterei");
+  await page.getByRole("button", { name: "Bei eBay einstellen" }).click();
+  await expect(page.getByText("Bei eBay eingestellt.")).toBeVisible();
+  await expect(page.getByText("Aktiv bei eBay")).toBeVisible();
+  const item = received.find((r) => r.method === "PUT" && r.path.includes("/inventory_item/"));
+  expect(item?.body).toMatchObject({
+    availability: { shipToLocationAvailability: { quantity: 5 } },
+    product: { title: E2E_EBAY_PRODUCT.title, aspects: { Marke: ["E2E Rösterei"] } },
+  });
+  const offer = received.find((r) => r.method === "POST" && r.path === "/sell/inventory/v1/offer");
+  expect(offer?.body).toMatchObject({
+    categoryId: "179185",
+    listingPolicies: { fulfillmentPolicyId: "111", paymentPolicyId: "222", returnPolicyId: "333" },
+    pricingSummary: { price: { value: "12.00", currency: "EUR" } },
+  });
+
+  // eBay-Bestellung abholen
+  ordersOpen = true;
+  await page.goto("/einstellungen/marktplaetze");
+  await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
+  await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
+  await expect(page.getByText("Beim letzten Abgleich")).toHaveCount(0);
+  const imported = await withOwner(
+    (sql) => sql<{ id: string; total: number; status: string }[]>`
+      select id, total, status from orders where channel = 'ebay' and channel_order_id = ${ORDER_ID}`,
+  );
+  expect(imported).toHaveLength(1);
+  expect(imported[0]).toMatchObject({ total: 2890, status: "paid" });
+
+  await page.goto(`/bestellungen/${imported[0]!.id}`);
+  await expect(page.getByText(`eBay-Bestellung ${ORDER_ID}`).first()).toBeVisible();
+  await expect(page.getByText("Bei eBay bezahlt")).toBeVisible();
+  await page.getByLabel("Versanddienst").selectOption("dhl");
+  await page.getByLabel("Sendungsnummer (optional)").fill("00340434161094042557");
+  await page.getByRole("button", { name: "Als versendet markieren" }).click();
+  await expect(page.getByRole("button", { name: "Sendungsnummer speichern" })).toBeVisible();
+
+  // Nächster Abgleich: Versand und neuer Bestand (5 − 2) zu eBay
+  await page.goto("/einstellungen/marktplaetze");
+  await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
+  await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
+  const shipped = received.find((r) => r.path.endsWith("/shipping_fulfillment"));
+  expect(shipped?.body).toMatchObject({
+    lineItems: [{ lineItemId: "e2e-line-1", quantity: 2 }],
+    shippingCarrierCode: "DHL",
+    trackingNumber: "00340434161094042557",
+  });
+  const stock = received.filter((r) => r.path.endsWith("/bulk_update_price_quantity")).at(-1);
+  expect(stock?.body).toMatchObject({
+    requests: [{ sku: E2E_EBAY_PRODUCT.sku, shipToLocationAvailability: { quantity: 3 } }],
+  });
+  expect(received.filter((r) => r.path.endsWith("/shipping_fulfillment"))).toHaveLength(1);
+});

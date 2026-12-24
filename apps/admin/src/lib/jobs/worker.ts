@@ -22,6 +22,7 @@ import {
 import { runBillingChecks } from "../billing";
 import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
+import { runEbaySync } from "../ebay";
 import { reconcileOnlinePayments } from "../online-payment";
 import { runDunning, runPaymentReminders } from "../payment-reminders";
 import {
@@ -82,6 +83,7 @@ let lastCleanup = 0;
  */
 async function cleanup(): Promise<void> {
   await reconcilePayments();
+  syncEbay();
   if (Date.now() - lastCleanup < CLEANUP_MS) return;
   lastCleanup = Date.now();
   trackDhl();
@@ -182,6 +184,33 @@ function trackDhl(): void {
     )
     .finally(() => {
       trackingDhl = false;
+    });
+}
+
+const EBAY_MS = 5 * 60 * 1000;
+let lastEbay = 0;
+let syncingEbay = false;
+
+/** Alle fünf Minuten nebenher: eBay-Abgleich (Phase N) – Bestand hin, Bestellungen her, Versand hin */
+function syncEbay(): void {
+  if (syncingEbay || Date.now() - lastEbay < EBAY_MS) return;
+  syncingEbay = true;
+  lastEbay = Date.now();
+  runEbaySync()
+    .then((r) => {
+      if (r.pushed + r.imported + r.cancelled + r.reported > 0)
+        console.log(
+          `[jobs] eBay: ${r.pushed} Bestände, ${r.imported} Bestellungen neu, ${r.cancelled} storniert, ${r.reported} Versand gemeldet`,
+        );
+    })
+    .catch((error) =>
+      console.error(
+        "[jobs] eBay-Abgleich fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      ),
+    )
+    .finally(() => {
+      syncingEbay = false;
     });
 }
 

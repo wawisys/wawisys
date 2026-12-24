@@ -1,0 +1,286 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, withTenant } from "./client.js";
+import type { MarketplaceOrder } from "./ebay.js";
+import { runMigrations } from "./migrations.js";
+import { getProduct, saveProduct } from "./queries/catalog.js";
+import {
+  cancelMarketplaceOrder,
+  getMarketplaceConnection,
+  importMarketplaceOrder,
+  listingsToPush,
+  listListings,
+  marketplaceAccountDeleted,
+  marketplaceTenants,
+  markListingPushed,
+  markShipmentReported,
+  openRefreshToken,
+  saveListingDraft,
+  saveMarketplaceConnection,
+  setListingResult,
+  shipmentsToReport,
+} from "./queries/marketplace.js";
+import { shipOrder } from "./queries/orders.js";
+import { bookStock, stockForVariants } from "./queries/stock.js";
+import { createTenant } from "./queries/tenants.js";
+import { derivedKeyring } from "./secret-box.js";
+import { marketplaceConnections, orders, tenants, user } from "./schema/index.js";
+
+/* Marktplätze (Phase N): Verbindung, Bestandsabgleich, Bestell-Import, Versand, Kontolöschung. */
+const owner = createDb(
+  process.env.TEST_MIGRATION_DATABASE_URL ??
+    "postgres://wawisys_owner:wawisys_owner@localhost:5462/wawisys_test",
+  { max: 1 },
+);
+const app = createDb(
+  process.env.TEST_DATABASE_URL ?? "postgres://wawisys_app:wawisys_app@localhost:5462/wawisys_test",
+  { max: 4 },
+);
+const run = randomUUID().slice(0, 8);
+const created: string[] = [];
+const keys = { keyring: derivedKeyring("test-geheimnis-mindestens-32-zeichen"), legacy: [] };
+const address = {
+  name: "Mia Empfänger",
+  street: "Allee 5",
+  postalCode: "53111",
+  city: "Bonn",
+  country: "DE",
+};
+
+beforeAll(async () => {
+  await runMigrations(owner);
+});
+
+afterAll(async () => {
+  if (created.length > 0)
+    await owner.delete(tenants).where(
+      sql`${tenants.id} in (${sql.join(
+        created.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    );
+  await owner.delete(user).where(sql`${user.email} like ${`%-${run}@wawisys.test`}`);
+  await owner.$client.end();
+  await app.$client.end();
+});
+
+async function setup() {
+  const userId = randomUUID();
+  const label = `ebay-${created.length}`;
+  await app.insert(user).values({ id: userId, name: label, email: `${label}-${run}@wawisys.test` });
+  const tenant = await createTenant(app, {
+    ownerUserId: userId,
+    companyName: label,
+    slug: `${label}-${run}`,
+  });
+  created.push(tenant);
+  const inTenant = <T>(fn: Parameters<typeof withTenant<T>>[2]) => withTenant(app, tenant, fn);
+  const sku = `E-${run}-${label}`;
+  const variant = await inTenant(async (tx) => {
+    const id = await saveProduct(tx, tenant, {
+      title: "Kaffee",
+      description: "Kräftig",
+      categoryId: null,
+      active: true,
+      options: [],
+      variants: [{ optionValues: {}, sku, ean: null, priceGross: 1290, taxRate: 7 }],
+    });
+    return (await getProduct(tx, id))!.variants[0]!.id;
+  });
+  await inTenant((tx) =>
+    bookStock(tx, tenant, { variantId: variant, quantity: 5, reason: "receipt" }),
+  );
+  return { tenant, inTenant, variant, sku };
+}
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+const ebayOrder = (s: Setup, id: string, quantity: number): MarketplaceOrder => ({
+  orderId: id,
+  createdAt: new Date("2026-12-24T08:00:00Z"),
+  buyer: `kaeufer-${run}`,
+  email: `abc-${run}@members.ebay.com`,
+  phone: null,
+  billingAddress: address,
+  shippingAddress: address,
+  note: "",
+  lines: [{ lineItemId: "1", sku: s.sku, title: "Kaffee", quantity, lineTotal: 1290 * quantity }],
+  shippingCost: 490,
+});
+
+const connect = (s: Setup, accountId = `u-${s.tenant}`) =>
+  s.inTenant((tx) =>
+    saveMarketplaceConnection(
+      tx,
+      s.tenant,
+      {
+        channel: "ebay",
+        accountId,
+        accountName: "laden_1",
+        refreshToken: "v^1.1#erneuern",
+        refreshTokenExpiresIn: 3600,
+      },
+      keys,
+    ),
+  );
+
+describe("Marktplätze", () => {
+  it("speichert das Token verschlüsselt und findet die Firma für den Abgleich", async () => {
+    const s = await setup();
+    await connect(s);
+    const connection = (await s.inTenant((tx) => getMarketplaceConnection(tx, "ebay")))!;
+    expect(connection.refreshTokenEncrypted).not.toContain("erneuern");
+    expect(openRefreshToken(connection, keys)).toBe("v^1.1#erneuern");
+    expect(await marketplaceTenants(app, "ebay")).toContain(s.tenant);
+    // Andere Firma sieht die Verbindung nicht
+    const other = await setup();
+    expect(await other.inTenant((tx) => getMarketplaceConnection(tx, "ebay"))).toBeNull();
+  });
+
+  it("schickt nur geänderten Bestand und Preis", async () => {
+    const s = await setup();
+    await connect(s);
+    const listing = await s.inTenant((tx) =>
+      saveListingDraft(tx, s.tenant, {
+        channel: "ebay",
+        variantId: s.variant,
+        categoryId: "179185",
+        categoryName: "Kaffee",
+        price: null,
+        aspects: {},
+      }),
+    );
+    // Entwurf: nichts zu übertragen
+    expect(await s.inTenant((tx) => listingsToPush(tx, "ebay"))).toEqual([]);
+    await s.inTenant((tx) =>
+      setListingResult(tx, listing.id, {
+        status: "active",
+        offerId: "o-1",
+        listingId: "l-1",
+        quantity: 5,
+        price: 1290,
+      }),
+    );
+    expect(await s.inTenant((tx) => listingsToPush(tx, "ebay"))).toEqual([]);
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, { variantId: s.variant, quantity: -2, reason: "shrinkage" }),
+    );
+    const due = await s.inTenant((tx) => listingsToPush(tx, "ebay"));
+    expect(due).toEqual([{ id: listing.id, sku: s.sku, offerId: "o-1", quantity: 3, price: 1290 }]);
+    await s.inTenant((tx) => markListingPushed(tx, listing.id, { quantity: 3, price: 1290 }));
+    expect(await s.inTenant((tx) => listingsToPush(tx, "ebay"))).toEqual([]);
+    // Eigener eBay-Preis zählt als Änderung
+    await s.inTenant((tx) =>
+      saveListingDraft(tx, s.tenant, {
+        channel: "ebay",
+        variantId: s.variant,
+        categoryId: "179185",
+        categoryName: "Kaffee",
+        price: 1490,
+        aspects: {},
+      }),
+    );
+    expect((await s.inTenant((tx) => listingsToPush(tx, "ebay")))[0]?.price).toBe(1490);
+    const rows = await s.inTenant((tx) => listListings(tx, "ebay"));
+    expect(rows[0]).toMatchObject({ sku: s.sku, status: "active", onHand: 3, shopPrice: 1290 });
+  });
+
+  it("legt eine eBay-Bestellung einmal an, bezahlt und mit Bestandsbuchung", async () => {
+    const s = await setup();
+    const first = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-1`, 2)),
+    );
+    expect(first.status).toBe("created");
+    if (first.status !== "created") return;
+    expect(first.order).toMatchObject({
+      status: "paid",
+      channel: "ebay",
+      channelOrderId: `o-${run}-1`,
+      channelBuyer: `kaeufer-${run}`,
+      paymentProvider: "ebay",
+      subtotal: 2580,
+      shippingCost: 490,
+      total: 3070,
+    });
+    expect(first.order.taxes).toHaveProperty("7");
+    expect(first.shortages).toEqual([]);
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(3);
+    const again = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-1`, 2)),
+    );
+    expect(again).toEqual({ status: "exists", orderId: first.order.id });
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(3);
+  });
+
+  it("nimmt die Bestellung auch an, wenn der Bestand nicht reicht", async () => {
+    const s = await setup();
+    const result = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-2`, 7)),
+    );
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(result.shortages).toEqual([`${s.sku}: 2 fehlen`]);
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(0);
+    const [order] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, result.order.id)),
+    );
+    expect(order!.note).toContain("Bestand reichte nicht");
+  });
+
+  it("storniert vor dem Versand und meldet den Versand genau einmal", async () => {
+    const s = await setup();
+    const a = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-3`, 1)),
+    );
+    const b = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-4`, 1)),
+    );
+    if (a.status !== "created" || b.status !== "created") throw new Error("nicht angelegt");
+    expect(
+      await s.inTenant((tx) => cancelMarketplaceOrder(tx, s.tenant, "ebay", `o-${run}-3`)),
+    ).toBe(true);
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(4);
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "ebay"))).toEqual([]);
+    await s.inTenant((tx) =>
+      shipOrder(tx, s.tenant, b.order.id, { carrier: "dhl", trackingNumber: "00340434" }),
+    );
+    const due = await s.inTenant((tx) => shipmentsToReport(tx, "ebay"));
+    expect(due).toMatchObject([
+      {
+        orderId: b.order.id,
+        channelOrderId: `o-${run}-4`,
+        carrier: "dhl",
+        trackingNumber: "00340434",
+      },
+    ]);
+    // Versendet lässt sich nicht mehr über den Marktplatz stornieren
+    expect(
+      await s.inTenant((tx) => cancelMarketplaceOrder(tx, s.tenant, "ebay", `o-${run}-4`)),
+    ).toBe(false);
+    await s.inTenant((tx) => markShipmentReported(tx, b.order.id));
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "ebay"))).toEqual([]);
+  });
+
+  it("löscht bei Kontoschließung Verbindung und Mitgliedsname, die Bestellung bleibt", async () => {
+    const s = await setup();
+    const account = `u-${run}-del`;
+    await connect(s, account);
+    const imported = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-5`, 1)),
+    );
+    if (imported.status !== "created") throw new Error("nicht angelegt");
+    // Die App darf die Tabelle nur über die Funktion firmenübergreifend ändern
+    expect(
+      await marketplaceAccountDeleted(app, "ebay", { userId: account, username: `kaeufer-${run}` }),
+    ).toBeGreaterThanOrEqual(2);
+    expect(await s.inTenant((tx) => getMarketplaceConnection(tx, "ebay"))).toBeNull();
+    const [order] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, imported.order.id)),
+    );
+    expect(order!.channelBuyer).toBeNull();
+    expect(order!.total).toBe(1780);
+    const rows = await app.select().from(marketplaceConnections);
+    expect(rows).toEqual([]);
+  });
+});

@@ -60,6 +60,25 @@ const schema = z.object({
         .filter(Boolean),
     ),
   /**
+   * eBay (Phase N, docs/MARKTPLAETZE.md): Schlüsselsatz der App „wawisys“ im eBay Developers
+   * Program, RuName mit der Rücksprung-Adresse /api/ebay/verbinden und das Prüfwort (32–80
+   * Zeichen) für den Pflicht-Endpunkt /api/ebay/konto-loeschung. Ohne Schlüssel kein eBay.
+   */
+  EBAY_CLIENT_ID: z.string().optional(),
+  EBAY_CLIENT_SECRET: z.string().optional(),
+  EBAY_RUNAME: z.string().optional(),
+  EBAY_ENVIRONMENT: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["production", "sandbox"]).default("production"),
+  ),
+  EBAY_VERIFICATION_TOKEN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{32,80}$/, "EBAY_VERIFICATION_TOKEN: 32–80 Zeichen A–Z, 0–9, _ und -")
+      .optional(),
+  ),
+  /**
    * DHL direkt (P1b): App „wawisys“ auf developer.dhl.com (Parcel DE Shipping). Ohne Schlüssel ist
    * DHL direkt im Admin nicht verfügbar. Sandbox und Betrieb nutzen denselben Schlüssel.
    */
@@ -81,6 +100,8 @@ const schema = z.object({
   SHOPWARE_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebaute weclapp-Instanz statt https://<firma>.weclapp.com */
   WECLAPP_TEST_URL: z.url().optional(),
+  /** Nur für Tests: nachgebauter eBay-Server für Anmeldung und alle APIs (e2e/ebay.spec.ts) */
+  EBAY_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebautes plentyONE-System (ohne SSRF-Prüfung, auch Bilder) */
   PLENTY_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebaute Billbee-API statt https://api.billbee.io/api/v1 */

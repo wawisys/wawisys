@@ -117,6 +117,13 @@ export interface PlaceOrderInput {
   reviewConsent?: boolean;
 }
 
+/** Nächste Bestellnummer; gesperrt bis zum Commit, damit zwei Bestellungen nie dieselbe bekommen */
+export async function nextOrderNumber(tx: Tx, tenantId: string): Promise<number> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`order_number:${tenantId}`}))`);
+  const [max] = await tx.select({ n: sql<number | null>`max(${orders.number})` }).from(orders);
+  return Math.max((max?.n ?? 0) + 1, FIRST_ORDER_NUMBER);
+}
+
 /**
  * Bestellung aus dem Warenkorb – alles in der Transaktion des Aufrufers: Bestellung und Positionen
  * anlegen, Bestand als Verkauf buchen (scheitert, wenn er nicht reicht), Kunde anlegen oder
@@ -184,11 +191,7 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
   if (onInvoice && cart.lines.some((l) => l.plan))
     throw new OrderError("Abos gehen nicht auf Rechnung.");
 
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`order_number:${input.tenantId}`}))`,
-  );
-  const [max] = await tx.select({ n: sql<number | null>`max(${orders.number})` }).from(orders);
-  const number = Math.max((max?.n ?? 0) + 1, FIRST_ORDER_NUMBER);
+  const number = await nextOrderNumber(tx, input.tenantId);
 
   const email = input.email.toLowerCase();
   const [existing] = await tx
