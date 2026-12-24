@@ -117,7 +117,7 @@ const SETTINGS = [
   { href: "/einstellungen/versand", label: "Versand", icon: Truck, permission: "settings:write" },
   {
     href: "/einstellungen/marktplaetze",
-    label: "Marktplätze (eBay)",
+    label: "Marktplätze (eBay, Amazon)",
     icon: Store,
     permission: "settings:write",
   },

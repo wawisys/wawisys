@@ -22,7 +22,7 @@ export default {
 
     ## Wie richte ich die eBay-Anbindung ein?
 
-    1. Unter Einstellungen → „Marktplätze (eBay)“ auf „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen. Dein eBay-Passwort sieht wawisys nicht.
+    1. Unter Einstellungen → „Marktplätze (eBay, Amazon)“ auf „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen. Dein eBay-Passwort sieht wawisys nicht.
     2. wawisys legt den Versandort aus deiner Firmenadresse an. Dafür braucht die Firma Straße, PLZ, Ort und Telefon.
     3. Deine Geschäftsrichtlinien von eBay für Versand, Zahlung und Rücknahme wählen und speichern.
 
@@ -56,9 +56,5 @@ export default {
       a: "wawisys gleicht dann nichts mehr ab. Deine Angebote bei eBay bleiben bestehen, bis du sie dort oder vorher im Artikel beendest.",
     },
   ],
-  related: [
-    "lager-und-mindestbestand",
-    "versandetiketten-sendcloud-dhl",
-    "warenwirtschaft-und-online-shop",
-  ],
+  related: ["amazon-anbindung", "lager-und-mindestbestand", "versandetiketten-sendcloud-dhl"],
 } satisfies BlogPost;

@@ -6,11 +6,20 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
+  amazonConsentUrl,
   disconnectMarketplace,
   ebayConsentUrl,
   updateMarketplaceSettings,
   withTenant,
 } from "@wawisys/db";
+import {
+  AMAZON_COOKIE_PATH,
+  AMAZON_STATE_COOKIE,
+  amazonConfig,
+  amazonConfigured,
+  forgetAmazonToken,
+  syncAmazonTenant,
+} from "@/lib/amazon";
 import { db } from "@/lib/db";
 import {
   EBAY_REDIRECT_PATH,
@@ -96,4 +105,35 @@ export async function disconnectEbayAction(): Promise<void> {
   await withTenant(db, tenant.tenantId, (tx) => disconnectMarketplace(tx, "ebay"));
   forgetEbayToken(tenant.tenantId);
   redirect(`${PAGE}?hinweis=ebay-getrennt`);
+}
+
+/* ---------- Amazon ---------- */
+
+/** Freigabe starten: weiter zu Seller Central, dort stimmt der Händler zu */
+export async function connectAmazonAction(): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  if (!amazonConfigured()) redirect(`${PAGE}?hinweis=amazon-nicht-eingerichtet`);
+  const state = randomBytes(24).toString("base64url");
+  (await cookies()).set(AMAZON_STATE_COOKIE, `${state}.${tenant.tenantId}`, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: AMAZON_COOKIE_PATH,
+    maxAge: 600,
+  });
+  redirect(amazonConsentUrl(amazonConfig(), state));
+}
+
+export async function syncAmazonAction(): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  await syncAmazonTenant(tenant.tenantId);
+  revalidatePath(PAGE);
+  redirect(`${PAGE}?hinweis=amazon-abgeglichen`);
+}
+
+export async function disconnectAmazonAction(): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  await withTenant(db, tenant.tenantId, (tx) => disconnectMarketplace(tx, "amazon"));
+  forgetAmazonToken(tenant.tenantId);
+  redirect(`${PAGE}?hinweis=amazon-getrennt`);
 }

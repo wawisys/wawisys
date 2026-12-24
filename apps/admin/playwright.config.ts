@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { EBAY_FAKE, OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
+import { AMAZON_FAKE, EBAY_FAKE, OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
 
 /*
  * Browsertests der Abnahmen (Verwaltung auf 3100, Demo-Shop im Pfad-Modus auf 3101/s/demo) gegen
@@ -43,6 +43,10 @@ export default defineConfig({
         EBAY_CLIENT_ID: "e2e-client",
         EBAY_CLIENT_SECRET: "e2e-secret",
         EBAY_RUNAME: "e2e-runame",
+        AMAZON_TEST_URL: AMAZON_FAKE,
+        AMAZON_APP_ID: "amzn1.sellerapps.app.e2e",
+        AMAZON_CLIENT_ID: "e2e-amazon-client",
+        AMAZON_CLIENT_SECRET: "e2e-amazon-secret",
       },
       reuseExistingServer: true,
       timeout: 120_000,

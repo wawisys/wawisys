@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
+import { AMAZON_LOGIN_PATH, AMAZON_REDIRECT_PATH, amazonConfigured } from "@/lib/amazon";
 import { db } from "@/lib/db";
 import {
   EBAY_DELETION_PATH,
@@ -16,9 +17,12 @@ import {
 import { env } from "@/lib/env";
 import { requirePermission } from "@/lib/session";
 import {
+  connectAmazonAction,
   connectEbayAction,
+  disconnectAmazonAction,
   disconnectEbayAction,
   setupEbayAction,
+  syncAmazonAction,
   syncEbayAction,
 } from "./actions";
 import { PolicyForm } from "./policy-form";
@@ -49,7 +53,37 @@ const HINTS: Record<string, { tone: "success" | "info" | "danger"; text: string 
     tone: "info",
     text: "eBay ist getrennt. Laufende Angebote bei eBay bleiben bestehen, bis du sie dort beendest.",
   },
+  "amazon-verbunden": {
+    tone: "success",
+    text: "Amazon ist verbunden. Stelle Artikel jetzt im Artikel unter „Amazon“ ein.",
+  },
+  "amazon-abgebrochen": {
+    tone: "info",
+    text: "Abgebrochen – bei Amazon wurde nichts freigegeben.",
+  },
+  "amazon-fehler": {
+    tone: "danger",
+    text: "Die Verbindung mit Amazon hat nicht geklappt. Bitte noch einmal versuchen.",
+  },
+  "amazon-nicht-de": {
+    tone: "danger",
+    text: "Dieses Amazon-Konto verkauft nicht auf Amazon.de. wawisys verbindet nur Amazon.de.",
+  },
+  "amazon-nicht-eingerichtet": {
+    tone: "danger",
+    text: "Amazon ist in dieser wawisys-Installation noch nicht eingerichtet.",
+  },
+  "amazon-abgeglichen": { tone: "success", text: "Abgleich mit Amazon ist gelaufen." },
+  "amazon-getrennt": {
+    tone: "info",
+    text: "Amazon ist getrennt. Angebote bei Amazon bleiben bestehen, bis du sie in Seller Central löschst.",
+  },
 };
+
+/** Amazon verlangt die Erneuerung der Freigabe nach einem Jahr – 30 Tage vorher erinnern */
+function renewSoon(expires: Date): boolean {
+  return expires.getTime() - Date.now() < 30 * 24 * 60 * 60 * 1000;
+}
 
 export default async function MarketplacesPage({
   searchParams,
@@ -60,10 +94,19 @@ export default async function MarketplacesPage({
   const { hinweis } = await searchParams;
   const hint = hinweis ? HINTS[hinweis] : undefined;
   const configured = ebayConfigured();
-  const { connection, listings } = await withTenant(db, tenant.tenantId, async (tx) => ({
-    connection: await getMarketplaceConnection(tx, "ebay"),
-    listings: await listListings(tx, "ebay"),
-  }));
+  const amazonReady = amazonConfigured();
+  const { connection, listings, amazon, amazonListings } = await withTenant(
+    db,
+    tenant.tenantId,
+    async (tx) => ({
+      connection: await getMarketplaceConnection(tx, "ebay"),
+      listings: await listListings(tx, "ebay"),
+      amazon: await getMarketplaceConnection(tx, "amazon"),
+      amazonListings: await listListings(tx, "amazon"),
+    }),
+  );
+  const amazonActive = amazonListings.filter((l) => l.status === "active").length;
+  const amazonFailing = amazonListings.filter((l) => l.status === "error" || l.error).length;
   let policies: EbayPolicies | null = null;
   let policyError: string | null = null;
   if (configured && connection) {
@@ -89,9 +132,9 @@ export default async function MarketplacesPage({
       <div className="space-y-6">
         {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
         <p className="text-sm text-muted">
-          Verkaufe deine Artikel zusätzlich auf eBay. Es gibt einen Bestand für alle Kanäle: Was im
-          Shop verkauft wird, ist bei eBay weg – und umgekehrt. eBay-Bestellungen landen als normale
-          Bestellungen in wawisys.
+          Verkaufe deine Artikel zusätzlich auf eBay und Amazon. Es gibt einen Bestand für alle
+          Kanäle: Was im Shop verkauft wird, ist auf dem Marktplatz weg – und umgekehrt.
+          Bestellungen vom Marktplatz landen als normale Bestellungen in wawisys.
         </p>
 
         <Card className="space-y-4">
@@ -211,6 +254,97 @@ export default async function MarketplacesPage({
               <li>
                 Umgebung: {env.EBAY_ENVIRONMENT === "sandbox" ? "Sandbox (Test)" : "Produktion"}
               </li>
+            </ul>
+          </details>
+        ) : null}
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">Amazon.de</h2>
+            {amazon ? <Badge tone="brand">Verbunden</Badge> : <Badge>Nicht verbunden</Badge>}
+          </div>
+
+          {!amazonReady ? (
+            <Alert tone="info">
+              Amazon ist in dieser wawisys-Installation noch nicht eingerichtet. Der Betreiber trägt
+              dafür die App aus dem Solution Provider Portal von Amazon ein (Anleitung in
+              docs/MARKTPLAETZE.md).
+            </Alert>
+          ) : null}
+
+          {amazonReady && !amazon ? (
+            <form action={connectAmazonAction} className="space-y-2">
+              <p className="text-sm">
+                Du meldest dich in Seller Central an und gibst wawisys frei: Angebote zu vorhandenen
+                Amazon-Produkten, Bestand und Preis, Bestellungen und Versand. Dein Amazon-Passwort
+                sieht wawisys nicht.
+              </p>
+              <Button type="submit">Mit Amazon verbinden</Button>
+              <p className="text-xs text-muted">
+                Voraussetzung: ein professionelles Verkäuferkonto bei Amazon.de mit Versandvorlage.
+                Angebote hängen sich an Produkte, die es bei Amazon schon gibt (per EAN).
+              </p>
+            </form>
+          ) : null}
+
+          {amazon ? (
+            <>
+              <p className="text-sm">
+                Verbunden mit <b>{amazon.accountName || "deinem Amazon-Konto"}</b>.{" "}
+                {amazonActive === 1 ? "1 aktives Angebot" : `${amazonActive} aktive Angebote`}
+                {amazonFailing > 0 ? `, ${amazonFailing} mit Fehler` : ""}.{" "}
+                {amazon.lastSyncAt
+                  ? `Zuletzt abgeglichen: ${formatDate(amazon.lastSyncAt)}.`
+                  : "Noch nicht abgeglichen."}
+              </p>
+              {amazon.lastError ? (
+                <Alert tone="danger">Beim letzten Abgleich: {amazon.lastError}</Alert>
+              ) : null}
+              {amazon.refreshTokenExpiresAt && renewSoon(amazon.refreshTokenExpiresAt) ? (
+                <Alert tone="info">
+                  Amazon verlangt, die Freigabe einmal im Jahr zu erneuern – sie läuft am{" "}
+                  {formatDate(amazon.refreshTokenExpiresAt)} ab. Trenne und verbinde dafür neu.
+                </Alert>
+              ) : null}
+              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                <form action={syncAmazonAction}>
+                  <Button type="submit" variant="secondary">
+                    Jetzt abgleichen
+                  </Button>
+                </form>
+                <form action={disconnectAmazonAction}>
+                  <ConfirmButton
+                    type="submit"
+                    variant="secondary"
+                    question="Amazon trennen? Angebote bei Amazon bleiben bestehen, wawisys gleicht Bestand und Bestellungen aber nicht mehr ab."
+                  >
+                    Trennen
+                  </ConfirmButton>
+                </form>
+              </div>
+              <p className="text-sm text-muted">
+                Artikel stellst du im Artikel unter „Amazon“ ein. wawisys gleicht alle fünf Minuten
+                ab: Bestand und Preis zu Amazon, Bestellungen zu wawisys, Versand mit Sendungsnummer
+                zu Amazon.
+              </p>
+            </>
+          ) : null}
+        </Card>
+
+        {amazonReady ? (
+          <details className="text-sm text-muted">
+            <summary className="min-h-11 cursor-pointer py-3">
+              Angaben für das Solution Provider Portal von Amazon
+            </summary>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                Anmelde-Adresse (OAuth Login URI):{" "}
+                <code>{`${env.APP_URL}${AMAZON_LOGIN_PATH}`}</code>
+              </li>
+              <li>
+                Rücksprung-Adresse (OAuth Redirect URI):{" "}
+                <code>{`${env.APP_URL}${AMAZON_REDIRECT_PATH}`}</code>
+              </li>
+              <li>App-Stand: {env.AMAZON_APP_DRAFT ? "Entwurf (Test)" : "Veröffentlicht"}</li>
             </ul>
           </details>
         ) : null}

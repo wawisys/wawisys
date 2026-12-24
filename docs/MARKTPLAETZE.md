@@ -1,7 +1,8 @@
 # Marktplätze (Phase N)
 
-wawisys stellt Artikel bei eBay.de ein, gleicht den Bestand ab, holt bezahlte Bestellungen und
-meldet den Versand zurück. Amazon folgt (siehe unten). Plan und Stand: `docs/SPRINTPLAN.md`, Phase N.
+wawisys stellt Artikel bei eBay.de und Amazon.de ein, gleicht den Bestand ab, holt bezahlte
+Bestellungen und meldet den Versand zurück. eBay steht in den ersten Abschnitten, Amazon ab
+„Amazon“. Plan und Stand: `docs/SPRINTPLAN.md`, Phase N.
 
 ## Wie es zusammenhängt
 
@@ -94,16 +95,95 @@ Aus der Doku gebaut, gegen nachgebaute Antworten getestet – mit Sandbox- oder 
 - Produktsicherheit (GPSR): Hersteller und verantwortliche Person verlangt eBay in der EU je nach
   Kategorie; die Felder (`regulatory`) gibt es im Angebot, wawisys füllt sie noch nicht
 
-## Amazon (danach)
+## Amazon
 
-Aus der SP-API-Doku (developer-docs.amazon/sp-api):
+Gebaut nach Amazons API-Modellen (github.com/amzn/selling-partner-api-models) und der SP-API-Doku
+(developer-docs.amazon.com/sp-api). Aufrufe in `packages/db/src/amazon.ts`, Ablauf in
+`apps/admin/src/lib/amazon.ts`.
 
-- Anmeldung mit Login with Amazon: Erneuerungs-Token gegen Zugangs-Token (1 Stunde) unter
-  `https://api.amazon.com/auth/o2/token`; EU-Endpunkt `https://sellingpartnerapi-eu.amazon.com`,
-  Amazon.de `A1PA6795UKMFR9`
-- Für viele Händler muss die App öffentlich sein: Entwicklerprofil als öffentlicher Entwickler,
-  Datenschutz-Fragebogen, Freigabe über `sellercentral…/apps/authorize/consent` mit state
-- Angebote: Listings Items API 2021-08-01 mit `LISTING_OFFER_ONLY` auf vorhandene Produkte (per
-  EAN); Bestellungen: Orders API; Versand: `confirmShipment`
-- Lieferadressen nur mit Restricted Data Token und der Rolle für Adressdaten, die Amazon gesondert
-  prüft
+### Wie es zusammenhängt
+
+- **Eine App je Installation** im Solution Provider Portal (SPP) von Amazon, per Env eingetragen.
+  Damit fremde Firmen sie freigeben können, ist sie eine **öffentliche App** (Website-Freigabe);
+  im Entwurf geht das schon zum Testen mit `AMAZON_APP_DRAFT=true` (Freigabe mit `version=beta`).
+- **Ein Verkäuferkonto je Firma.** Freigabe über Seller Central Deutschland: Zustimmung →
+  Amazon ruft die **Anmelde-Adresse** `/api/amazon/anmelden` auf → wawisys schickt mit seinem
+  state zurück → Amazon kommt mit `spapi_oauth_code` an der **Rücksprung-Adresse**
+  `/api/amazon/verbinden` an (Code 5 Minuten gültig). Das Erneuerungs-Token liegt verschlüsselt
+  in `marketplace_connections`, das Zugangs-Token (1 Stunde) nur im Speicher. Amazon verlangt,
+  die Freigabe einmal im Jahr zu erneuern; die Einstellungsseite erinnert 30 Tage vorher.
+- **Nur Amazon.de** (`A1PA6795UKMFR9`), EU-Endpunkt `sellingpartnerapi-eu.amazon.com`. Seit 2023
+  ohne AWS-Signatur, nur `x-amz-access-token`.
+- **Angebote auf vorhandene Produkte** (Listings Items 2021-08-01, `LISTING_OFFER_ONLY`,
+  Produkttyp `PRODUCT`): ASIN (wawisys sucht sie per EAN im Katalog), Zustand neu, Preis mit
+  Steuer, Bestand vom Händler versendet. Texte und Bilder kommen vom Amazon-Produkt. Neue
+  Produkte bei Amazon anlegen kann wawisys nicht.
+- **Abgleich alle fünf Minuten** wie bei eBay: geänderter Bestand und Preis per `PATCH` (merge, je
+  Angebot ein Aufruf, 5 je Sekunde erlaubt); Bestellungen über **Orders 2026-01-01**
+  (`searchOrders`, `lastUpdatedAfter`, nur `fulfilledBy=MERCHANT`, mit Käufer, Adresse und
+  Beträgen – ohne Restricted Data Token); Versand über **Orders v0** `confirmShipment` (dafür
+  gibt es in 2026-01-01 keinen Ersatz).
+
+### Einrichtung durch den Betreiber (einmalig)
+
+1. **Solution Provider Portal** (solutionproviderportal.amazon.com) mit dem Seller-Central-Konto
+   der Firma anmelden, **Entwicklerprofil** als öffentlicher Entwickler ausfüllen: Firmendaten wie
+   im Impressum, Datenschutz-Fragen (wawisys speichert Erneuerungs-Tokens verschlüsselt,
+   Käuferdaten nur in der Bestellung, Löschung mit der Firma).
+2. **Rollen** beantragen: „Product Listing“, „Inventory and Order Tracking“ und „Direct-to-Consumer
+   Shipping“ (die Rolle für Lieferadressen – Amazon prüft sie gesondert, ohne sie kommen
+   Bestellungen ohne Adresse).
+3. **App registrieren** („Add new app client“), Typ SP-API, die drei Rollen wählen:
+   - OAuth Login URI: `<APP_URL>/api/amazon/anmelden` (wawisys Cloud:
+     `https://app.wawisys.com/api/amazon/anmelden`)
+   - OAuth Redirect URI: `<APP_URL>/api/amazon/verbinden`
+4. Notieren: **App ID** (`amzn1.sellerapps.app.…`) und unter „LWA credentials“ **Client ID** und
+   **Client Secret**.
+5. Env setzen (Admin-Container, `.env.example`) und ausrollen:
+
+   ```
+   AMAZON_APP_ID=amzn1.sellerapps.app.…
+   AMAZON_CLIENT_ID=amzn1.application-oa2-client.…
+   AMAZON_CLIENT_SECRET=…
+   AMAZON_APP_DRAFT=true   # bis Amazon die App veröffentlicht hat
+   ```
+
+6. Mit dem eigenen Seller-Central-Konto unter Einstellungen → Marktplätze „Mit Amazon verbinden“
+   testen. Für fremde Firmen die App bei Amazon zur Veröffentlichung einreichen; danach
+   `AMAZON_APP_DRAFT=false`. Die LWA-Zugangsdaten muss der Betreiber alle 180 Tage im SPP
+   erneuern (Amazon erinnert per Mail).
+
+### Was der Händler tut
+
+1. Professionelles Verkäuferkonto bei Amazon.de mit Versandvorlage (Seller Central)
+2. Einstellungen → Marktplätze → „Mit Amazon verbinden“, in Seller Central zustimmen
+3. Im Artikel „Bei Amazon verkaufen“: je Variante ASIN (vorgeschlagen per EAN), Preis (leer =
+   Shop-Preis); „Bei Amazon einstellen“
+
+### Regeln
+
+- **Bestand und Preis** wie bei eBay; Preis mit Steuer (`value_with_tax`).
+- **Bestellungen:** UNSHIPPED, PARTIALLY_SHIPPED und SHIPPED kommen als „bezahlt“ mit Kanal
+  `amazon`, Zahlart „Bei Amazon bezahlt“; PENDING (noch nicht bezahlt) wartet, CANCELLED vor dem
+  Versand storniert in wawisys. Beträge aus `proceeds` je Position: Ware nach Rabatt und
+  Versandanteil, brutto. Rechnungsadresse = Lieferadresse (Amazon nennt keine andere).
+- **Käuferdaten:** Amazons Regeln für Entwickler (Data Protection Policy) erlauben Käuferdaten nur
+  für die Bestellung. wawisys legt deshalb **kein Kundenkonto** an; Adresse und Amazons
+  Weiterleitungs-E-Mail stehen nur an Bestellung und Rechnung (Aufbewahrungspflicht).
+- **Versand:** Amazon verlangt eine Sendungsnummer. Mit Nummer meldet wawisys sie mit dem
+  Versanddienst (DHL → `DHL`, Deutsche Post → `Deutsche Post`, DPD, GLS, UPS, Hermes; sonst
+  `Other` mit Namen). Ohne Nummer meldet wawisys nichts und schreibt in die Notiz, dass der Händler
+  den Versand in Seller Central bestätigt.
+- **Storno und Erstattung** nur in Seller Central.
+
+### Noch zu prüfen mit der App im Entwurf
+
+- Ob Amazon für `LISTING_OFFER_ONLY` in Kategorien weitere Pflichtangaben verlangt (z. B.
+  Versandvorlage `merchant_shipping_group`, Bearbeitungszeit, GPSR) – Amazons Meldung steht dann am
+  Angebot
+- Ob `ITEM` in `proceeds` für Amazon.de brutto ist (so erwartet; wawisys erkennt getrennte Steuer
+  an der Summe)
+- Versanddienst-Namen in Amazons Liste (vor allem Deutsche Post und Hermes)
+- Amazon-Business-Bestellungen (Nettopreise) und Rechnungen über Amazons Umsatzsteuer-
+  Berechnungsservice (VCS): Erstellt Amazon die Rechnung, schickt wawisys trotzdem eine eigene –
+  dann in den Einstellungen klären, wer die Rechnung stellt
