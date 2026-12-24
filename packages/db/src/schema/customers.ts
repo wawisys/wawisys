@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -12,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns.js";
+import { customerGroups } from "./customer-groups.js";
 import { tenantId } from "./tenant.js";
 
 /** Postanschrift (Rechnung oder Lieferung). Land als ISO-Code (DE, AT, CH, …). */
@@ -63,6 +65,8 @@ export const customers = pgTable(
      */
     passwordHash: text(),
     passwordSetAt: timestamp({ withTimezone: true }),
+    /** B2B-Preise (C12): Kundengruppe; null = Preise für alle */
+    customerGroupId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -70,6 +74,12 @@ export const customers = pgTable(
     uniqueIndex().on(t.tenantId, t.number),
     uniqueIndex().on(t.tenantId, t.email),
     index().on(t.tenantId, t.lastName),
+    index().on(t.tenantId, t.customerGroupId),
+    foreignKey({
+      name: "customers_group_same_tenant",
+      columns: [t.customerGroupId, t.tenantId],
+      foreignColumns: [customerGroups.id, customerGroups.tenantId],
+    }),
     check("customers_email_lowercase", sql`${t.email} is null or ${t.email} = lower(${t.email})`),
     check(
       "customers_invoice_terms",

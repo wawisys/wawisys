@@ -338,11 +338,12 @@ const WAWI: HelpSection = {
         "Den Export darf nur, wer das Recht „Kunden exportieren“ hat – er enthält alle personenbezogenen Daten.",
         "„Kunde löschen“ ist für Löschanfragen nach DSGVO gedacht.",
         "Kundenkonto: Im Shop legen Kunden unter „Mein Konto“ selbst ein Konto mit Passwort an und sehen dort alle Bestellungen mit ihrer Adresse, auch frühere Gastbestellungen. Gespeicherte Adressen füllen die Kasse vor. Beim Kunden steht dann „Kundenkonto seit …“ – das Passwort siehst du nie.",
+        "B2B-Preise: Unter Kunden → Gruppen eine Kundengruppe anlegen (z. B. Händler) mit Rabatt in Prozent und bei Bedarf festen Preisen je Artikelnummer; „Preise netto zeigen“ für Geschäftskunden. Beim Kunden unter „B2B-Preise“ die Gruppe wählen. Die Preise gelten, sobald der Kunde im Shop unter „Mein Konto“ angemeldet ist – nie teurer als der normale Preis, Abos behalten ihre Preise.",
         "Kauf auf Rechnung: Im Kunden unter „Kauf auf Rechnung“ „Darf auf Rechnung kaufen“ anhaken, bei Bedarf Zahlungsziel und Kreditlimit eintragen. Im Shop meldet sich der Kunde per Mail-Link an („Melde dich an“ in der Kasse) – dann steht die Zahlart zur Wahl. Die Zahlart selbst schaltest du unter Einstellungen → Zahlung ein.",
       ],
       href: "/kunden",
       keywords:
-        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort mitglied rechnungskauf kauf auf rechnung b2b kreditlimit zahlungsziel",
+        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel",
     },
     {
       title: "Bewertungen",

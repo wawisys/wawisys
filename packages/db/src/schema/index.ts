@@ -28,4 +28,5 @@ export * from "./accounting.js";
 export * from "./archive.js";
 export * from "./purchasing.js";
 export * from "./returns.js";
+export * from "./customer-groups.js";
 export * from "./dunning.js";

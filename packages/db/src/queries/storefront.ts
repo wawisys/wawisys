@@ -126,6 +126,8 @@ export interface StorefrontProductCard {
   title: string;
   minPrice: number;
   maxPrice: number;
+  /** Preise netto (B2B-Gruppe mit Nettopreisen, C12) – setzt die Storefront */
+  net?: boolean;
   inStock: boolean;
   /** Bewertungen (Phase R): nur, wenn sie eingeschaltet sind und es welche gibt */
   rating: { average: number; count: number } | null;

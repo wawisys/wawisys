@@ -218,8 +218,18 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Im Konto: alle Bestellungen der Adresse in diesem Shop, auch frühere Gastbestellungen (Status, Betrag, Link zur Bestellseite mit Rechnung, Gutschrift, Sendung, Widerruf), Link zu den Abos, Name/Telefon/Rechnungs- und Lieferadresse, Passwort ändern, Abmelden, Konto schließen (Passwort weg, überall abgemeldet; Bestellungen bleiben wegen der Aufbewahrung)
 - ☑ Kasse: „Schon ein Konto? Anmelden“, angemeldet sind E-Mail, Telefon und Adressen vorausgefüllt (das Lieferland bleibt das des Korbs). Admin: Abzeichen „Kundenkonto seit …“; der Hash verlässt die Datenbankschicht nie (Liste, Detail, REST-API, Export)
 - ☑ Tests: DB (Ablauf Link → Passwort → Anmeldung, 30 Tage, Ändern, Vergessen, Schließen, fremde Adresse und anderer Shop), Browsertest `e2e/kundenkonto.spec.ts`
-- Später: B2B-Preise für angemeldete Kunden (nächster Sprint), Merkliste, „Erneut bestellen“
+- Später: ~~B2B-Preise~~ (Sprint C12), Merkliste, „Erneut bestellen“
   **Done:** Gastbestellung, dann Konto per Link angelegt und Passwort gesetzt → Bestellung steht im Konto, Adresse gespeichert, mit Passwort angemeldet, Kasse vorausgefüllt. ☑ im Browsertest
+
+### Sprint C12 – B2B-Preise ☑ (Len, 23.12.: Gruppen mit Rabatt und festen Preisen, netto)
+
+- ☑ Kundengruppen (`customer_groups`, Migration 0107, RLS) unter Kunden → Gruppen: Name, Rabatt 0–90 % auf alle Einmalkäufe, „Preise netto zeigen (zzgl. MwSt.)“; feste Preise je Variante per Artikelnummer (`customer_group_prices`), bei Nettogruppen netto eingegeben und brutto gespeichert
+- ☑ Am Kunden „B2B-Preise“: Gruppe wählen (`customers.customer_group_id`, Fremdschlüssel nur innerhalb der Firma). Gruppe löschen → Kunden zahlen wieder normale Preise, Bestellungen bleiben
+- ☑ Preise gelten nur angemeldet (Kundenkonto C11) und nur, wenn die Adresse in der Kasse die angemeldete ist; Preis = kleinster aus Listenpreis, Mitgliederpreis (S8) und Gruppenpreis – nie teurer als der Listenpreis. Abos behalten ihre eigenen Preise
+- ☑ Shop: Kacheln, Produktseite („Dein Preis für „…““, Listenpreis durchgestrichen), Warenkorb und Kasse zeigen bei Nettogruppen netto mit „zzgl. MwSt.“, Warenwert netto und MwSt.; Gesamtbetrag, Rechnung und DATEV weiter brutto je Steuersatz. Kleinunternehmer (§ 19) zeigen nie netto
+- ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (Rabatt, fester Preis, nur angemeldet, nie über Liste, Spannen netto, Löschen, fremde Firma), Browsertest `e2e/b2b-preise.spec.ts`
+- Später: Staffelpreise, Gruppenpreise in der REST-API, Gruppe per Import
+  **Done:** Gruppe „Händler“ mit 10 % und Nettoanzeige angelegt, fester Nettopreis für den Testartikel, Kunde zugeordnet → ohne Anmeldung Listenpreis, angemeldet 10,00 € netto auf der Produktseite, Kasse netto mit Gesamt 11,90 € brutto. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 
@@ -1008,5 +1018,5 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
-4. ~~Kundenkonto im Shop~~ – Sprint C11; als Nächstes B2B-Preise (Len, 23.12.)
+4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12
 5. Später: Chargen/MHD, Lagerplätze, Marktplätze

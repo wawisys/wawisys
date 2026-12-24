@@ -58,7 +58,10 @@ export function ProductCard({
             <span className="tabular-nums">({product.rating.count})</span>
           </p>
         ) : null}
-        <Price min={product.minPrice} max={product.maxPrice} className="text-sm font-semibold" />
+        <p className="text-sm font-semibold">
+          <Price min={product.minPrice} max={product.maxPrice} />
+          {product.net ? <span className="text-xs font-normal text-muted"> netto</span> : null}
+        </p>
       </div>
     </Link>
   );

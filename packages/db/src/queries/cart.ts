@@ -13,9 +13,10 @@ import {
   variants,
 } from "../schema/index.js";
 import { boxLabel, type BoxItem } from "../box-rules.js";
-import { applyDiscount, prepaidPrice, type PlanTerms } from "../subscription-rules.js";
+import { prepaidPrice, type PlanTerms } from "../subscription-rules.js";
 import { boxOfVariant, packBox, resolveSelection } from "./boxes.js";
 import type { Membership } from "./membership.js";
+import { oneTimePrice, type PriceGroup } from "../group-price-rules.js";
 import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.js";
 import { membersOnlyProduct, type StoredImageRef } from "./storefront.js";
 
@@ -140,6 +141,8 @@ export interface Cart {
   discountCode: string | null;
   /** Mitgliedschaft der angemeldeten Adresse (S8); null = kein Mitglied oder nicht angemeldet */
   member: Membership | null;
+  /** Kundengruppe der angemeldeten Adresse (B2B-Preise, C12); null = keine */
+  group: PriceGroup | null;
 }
 
 /**
@@ -152,6 +155,8 @@ export async function getCart(
   cartId: string,
   shopId: string,
   member: Membership | null = null,
+  /** Kundengruppe (C12): fester Gruppenpreis bzw. Gruppenrabatt auf Einmalkäufe */
+  group: PriceGroup | null = null,
 ): Promise<Cart | null> {
   const [cart] = await tx
     .select()
@@ -208,9 +213,8 @@ export async function getCart(
       plan: terms,
       priceGross: terms
         ? prepaidPrice(r.listPrice, terms, 1, perPlan.get(terms.id))
-        : member
-          ? applyDiscount(r.listPrice, { type: "percent", value: member.percent })
-          : r.listPrice,
+        : // Einmalkauf: der niedrigste aus Liste, Mitgliederrabatt (S8) und Gruppe (C12)
+          oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group),
       // Gesperrt für Nicht-Mitglieder zuerst, dann Box nicht packbar (Inhalt nicht geplant, …)
       subscriptionProblem:
         r.membersOnly && !member
@@ -240,7 +244,14 @@ export async function getCart(
       line.subscriptionProblem = `Im Abo „${line.plan!.name}“ mindestens ${formatPrice(min)} je Lieferung`;
     }
   }
-  return { id: cart.id, country: cart.country, lines, discountCode: cart.discountCode, member };
+  return {
+    id: cart.id,
+    country: cart.country,
+    lines,
+    discountCode: cart.discountCode,
+    member,
+    group,
+  };
 }
 
 async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | null = null) {

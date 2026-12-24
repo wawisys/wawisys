@@ -28,7 +28,7 @@ import { EditorBridge } from "@/components/editor-bridge";
 import { SectionList } from "@/sections/section-list";
 import { loadCartView } from "@/lib/cart";
 import { adminOrigin } from "@/lib/editor";
-import { shopMember } from "@/lib/portal";
+import { shopGroup, shopMember } from "@/lib/portal";
 import { db } from "@/lib/db";
 import { SOURCE_CODE_URL } from "@/lib/env";
 import {
@@ -90,10 +90,12 @@ export default async function SiteLayout({ children, params }: Params & { childr
   const ext = (l: MenuLink) => (l.external ? { target: "_blank", rel: "noopener noreferrer" } : {});
   // Handy: Chips in einer Zeile, Untermenüs flach dahinter
   const mobileLinks = header.flatMap((l) => [l, ...l.children]);
-  const cart = await loadCartView(front, member);
+  const cart = await loadCartView(front, member, await shopGroup(front));
   const taxNote = front.smallBusiness
     ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
-    : "Alle Preise inkl. MwSt.";
+    : cart.priceGroup?.showNet
+      ? `Preise netto für „${cart.priceGroup.name}“ zzgl. MwSt.; Gesamt inkl. MwSt.`
+      : "Alle Preise inkl. MwSt.";
   const logo = front.company?.logoPath;
   // App „Cookie-Banner“: nur, wenn ein Dienst eine Einwilligung braucht (K2) – ohne Tracking kein
   // Banner. Relative Links der Banner-Texte gelten im Shop (auch im Pfad-Modus)

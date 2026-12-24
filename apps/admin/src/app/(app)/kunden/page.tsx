@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Percent, Plus, Search } from "lucide-react";
+import { Download, Percent, Plus, Search, Users } from "lucide-react";
 import {
   listCustomers,
   withTenant,
@@ -65,6 +65,10 @@ export default async function CustomersPage({
       <SectionTabs section="kunden" current="kunden" />
       <PageHeader title="Kunden">
         <div className="flex flex-wrap gap-2">
+          <Link href="/kunden/gruppen" className={buttonClass("secondary")}>
+            <Users aria-hidden className="size-4" />
+            Kundengruppen
+          </Link>
           {allowed(context, "discounts:write") ? (
             <Link href="/kunden/rabattcodes" className={buttonClass("secondary")}>
               <Percent aria-hidden className="size-4" />

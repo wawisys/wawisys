@@ -13,6 +13,7 @@ import { Picture } from "@/components/picture";
 import { Price } from "@/components/price";
 import { ProductCard } from "@/components/product-card";
 import { db } from "@/lib/db";
+import { withGroupPrices } from "@/lib/group-prices";
 import { newestProducts, pickedProducts, shopCategories } from "./data";
 import type { Renderer } from "./types";
 
@@ -44,6 +45,8 @@ export const renderProductGrid: Renderer<"product-grid"> = async (
   } else {
     products = await newestProducts(tenantId, member, s.count);
   }
+  // B2B-Preise (C12)
+  products = await withGroupPrices(front, products);
   if (products.length === 0) return null;
   if (s.display === "slider") {
     return (
@@ -90,7 +93,9 @@ export const renderBoxTiles: Renderer<"box-tiles"> = async (
   const boxes = blocksOf(boxTilesSection, section, "box");
   const ids = boxes.flatMap((b) => (b.settings.product ? [b.settings.product] : []));
   const found = new Map(
-    (await pickedProducts(front.shop.tenantId, member, ids)).map((p) => [p.id, p]),
+    (await withGroupPrices(front, await pickedProducts(front.shop.tenantId, member, ids))).map(
+      (p) => [p.id, p],
+    ),
   );
   const tiles = boxes.flatMap((box) => {
     const product = box.settings.product ? found.get(box.settings.product) : undefined;
@@ -150,7 +155,9 @@ export const renderShowcase: Renderer<"product-showcase"> = async (
   const items = blocksOf(showcaseSection, section, "item");
   const ids = items.flatMap((b) => (b.settings.product ? [b.settings.product] : []));
   const found = new Map(
-    (await pickedProducts(front.shop.tenantId, member, ids)).map((p) => [p.id, p]),
+    (await withGroupPrices(front, await pickedProducts(front.shop.tenantId, member, ids))).map(
+      (p) => [p.id, p],
+    ),
   );
   const rows = items.flatMap((item) => {
     const product = item.settings.product ? found.get(item.settings.product) : undefined;
