@@ -298,7 +298,8 @@ Katalog, Oberfläche und Installation der eigenen Apps (ENTSCHEIDUNGEN.md, Punkt
 ### Sprint F3 – Shop-Blöcke
 
 - ☐ Block-Stellen im Template, serverseitig abgerufene HTML-Blöcke mit Cache, App-Embeds mit Tempo-Budget
-  **Done:** Bewertungs-App zeigt Sterne auf der Produktseite, Lighthouse unverändert.
+  **Done:** Eine Partner-App zeigt einen Block auf der Produktseite (z. B. Größenberater oder
+  Lieferzeit-Hinweis), Lighthouse unverändert. (Bewertungen sind seit Phase R eingebaut.)
 
 ### Sprint F4 – Marktplatz `apps.wawisys.com`
 
@@ -688,13 +689,13 @@ Schritt 1 ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 85) · Schritt 2 ☑ (01.11., Pun
 - ☐ Seite „Alle Bewertungen“ mit Filter nach Sternen und Artikel; Shopbewertungen ohne Rich Result (Google: self-serving)
   **Done:** Frage stellen → Antwort im Admin → Mail und Anzeige im Shop; Seite „Alle Bewertungen“ im Menü.
 
-### Sprint R5 – Bausteine, Feeds, Schnittstellen
+### Sprint R5 – Bausteine, Feeds, Schnittstellen ☑ (24.12., Len: „3 ist gut“; Einzelheiten in BEWERTUNGEN.md)
 
-- ☐ Startseiten-Sektion „Kundenstimmen“ (Karussell, auch Raster) und schwebendes Siegel mit Durchschnitt, wählbar unter Shop gestalten
-- ☐ Google-Merchant-Feed für Produktbewertungen (XML), Bewertungen im ChatGPT-Feed
-- ☐ REST-API (`/api/v1/reviews`), Webhooks `review.created`/`review.published`, Claude-Werkzeuge (Bewertungen lesen, antworten – mit Rückfrage)
-- ☐ App „Bewertungen“ im Katalog als eingebaut; F3 bekommt ein anderes Beispiel
-  **Done:** Feed-URL in Google Merchant Center eingetragen ohne Fehler; Karussell auf der Demo-Startseite.
+- ☑ Abschnitt „Bewertungen“ (echte Bewertungen, Karussell oder Raster, mit Durchschnitt aller) im Seiten-Editor und schwebendes Siegel mit Durchschnitt, wählbar unter Shop gestalten → Aufbau
+- ☑ Google-Feed für Produktbewertungen (`/google-bewertungen.xml`, Schema 2.5, gegen das XSD geprüft), `review_count`/`star_rating` im ChatGPT-Feed
+- ☑ REST-API (`/api/v1/reviews`, Antworten per `POST …/reply`), Webhooks `review.created`/`review.published`, Claude-Werkzeuge `wawisys_list_reviews` und `wawisys_reply_review` (mit Rückfrage); Recht und Scope `reviews:read`
+- ☑ App „Bewertungen“ im Katalog als eingebaut (war schon so); F3 hat ein anderes Beispiel
+  **Done:** ☐ Feed-URL in Google Merchant Center eingetragen ohne Fehler (Len, braucht ein Merchant-Center-Konto); ☐ Karussell auf der Demo-Startseite (Len, im Seiten-Editor einfügen und veröffentlichen).
 
 Nicht geplant (Len, 01.11.): KI-Funktionen (Zusammenfassung, Antwortvorschläge, Übersetzung), Video-Bewertungen, SMS, Import von Amazon/AliExpress/Etsy, Medaillen und
 Netzwerk-Siegel, Instagram-UGC, TikTok-Shop, Fremddienste wie Klaviyo.

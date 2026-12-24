@@ -192,3 +192,10 @@
     display: none;
   }
 }
+
+/* Bewertungs-Siegel (R5): auf dem Handy über der fixierten Kaufleiste der Produktseite */
+@media (max-width: 47.99rem) {
+  .shop:has([data-kaufleiste]) .review-badge {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}

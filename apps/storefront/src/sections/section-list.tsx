@@ -13,6 +13,7 @@ import {
   renderWordRotator,
   renderNewsletter,
 } from "./content";
+import { renderReviews } from "./reviews";
 import type { Renderer, SectionContext } from "./types";
 
 /**
@@ -37,6 +38,7 @@ const RENDERERS: { [K in SectionType]: Renderer<K> } = {
   steps: renderSteps,
   logos: renderLogos,
   testimonials: renderTestimonials,
+  reviews: renderReviews,
 };
 
 const render = (section: SectionInstance, ctx: SectionContext) =>

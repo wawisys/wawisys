@@ -8,6 +8,7 @@ import {
   HOME_LAYOUTS,
   PRODUCT_LAYOUTS,
   RADII,
+  REVIEW_BADGES,
   readableOn,
   SPACINGS,
   themeProblems,
@@ -115,6 +116,22 @@ export function ThemeForm({
             detail: l.description,
           }))}
         />
+        {/* Schwebendes Bewertungs-Siegel (R5) */}
+        <OptionGroup
+          name="reviewBadge"
+          legend="Bewertungs-Siegel"
+          columns="sm:grid-cols-3"
+          value={v("reviewBadge", theme.reviewBadge)}
+          options={Object.entries(REVIEW_BADGES).map(([value, l]) => ({
+            value,
+            label: l.label,
+            detail: l.description,
+          }))}
+        />
+        <p className="-mt-3 text-sm text-muted">
+          Das Siegel zeigt den Durchschnitt aller Bewertungen auf jeder Seite und erscheint erst,
+          wenn Bewertungen eingeschaltet sind und es mindestens eine gibt.
+        </p>
         {/* Abschnitte, Texte und Bilder der Seiten: im Seiten-Editor (Phase W) */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border p-4">
           <p className="text-sm">

@@ -43,6 +43,7 @@ function formInput(form: FormData) {
     fontPair: text("fontPair"),
     homeLayout: text("homeLayout"),
     productLayout: text("productLayout"),
+    reviewBadge: text("reviewBadge"),
     radius: text("radius"),
     spacing: text("spacing"),
     // Theme v3 nur, wenn das Formular den Bereich zeigt (Tarif Shop und Team)

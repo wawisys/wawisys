@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { productReviewStats } from "./review-api.js";
+import { getReviewSettings } from "./reviews.js";
 import type { Tx } from "../client.js";
 import { primaryDomain } from "./domains.js";
 import {
@@ -339,6 +341,8 @@ export interface FeedProduct {
   box: boolean;
   variants: FeedVariant[];
   images: FeedImage[];
+  /** Veröffentlichte Bewertungen (R5); fehlt ohne Bewertungen oder wenn sie im Shop aus sind */
+  reviews?: { count: number; average: number };
 }
 
 /** Alle aktiven Artikel mit Varianten, Bestand und Bildern – Auswahl und Felder macht der Feed */
@@ -389,8 +393,11 @@ export async function listFeedProducts(tx: Tx): Promise<FeedProduct[]> {
     .from(productImages)
     .where(inArray(productImages.productId, ids))
     .orderBy(asc(productImages.position), asc(productImages.createdAt));
+  // Bewertungen (R5) nur, wenn der Shop sie zeigt
+  const stats = (await getReviewSettings(tx)).enabled ? await productReviewStats(tx) : new Map();
   return rows.map(({ categoryMembersOnly, ...p }) => ({
     ...p,
+    ...(stats.has(p.id) ? { reviews: stats.get(p.id) } : {}),
     membersOnly: p.membersOnly || Boolean(categoryMembersOnly),
     variants: variantRows
       .filter((v) => v.productId === p.id)

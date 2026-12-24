@@ -30,6 +30,13 @@ import {
   type Carrier,
   type Order,
   LimitError,
+  getReviewJson,
+  listReviewsJson,
+  REVIEW_REPLY_MAX,
+  replyToReview,
+  ReviewError,
+  shopReviewSummary,
+  type ReviewJson,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { ImportGroupError } from "@wawisys/import";
@@ -599,6 +606,86 @@ export const TOOLS = {
           started: args.action,
           provider: args.provider,
           hint: "Fortschritt mit action status abfragen.",
+        };
+      });
+    },
+  }),
+
+  wawisys_list_reviews: tool({
+    title: "Bewertungen",
+    description:
+      "Produktbewertungen lesen (bestätigte, neueste zuerst) oder eine per id: Sterne, Titel, Text, Name wie im Shop („Vorname N.“), Artikel, Status (pending = wartet auf Prüfung, published, hidden), verifizierter Kauf, mit Dankeschön bewertet, Antwort des Shops. Dazu Durchschnitt und Anzahl aller veröffentlichten. Ohne E-Mail-Adressen.",
+    permission: "reviews:read",
+    readOnly: true,
+    input: {
+      id: z.uuid().optional().describe("Eine Bewertung per id"),
+      status: z.enum(["pending", "published", "hidden"]).optional(),
+      rating: z.number().int().min(1).max(5).optional().describe("Nur mit genau diesen Sternen"),
+      unanswered: z.boolean().optional().describe("true = nur ohne Antwort des Shops"),
+      product_sku: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("Nur zu diesem Artikel (SKU einer Variante)"),
+      limit: z.number().int().min(1).max(50).default(20),
+      offset: z.number().int().min(0).default(0),
+    },
+    async run(actor, args) {
+      return withTenant(db, actor.tenantId, async (tx) => {
+        const strip = ({ email: _e, ...r }: ReviewJson) => r;
+        if (args.id) {
+          const one = await getReviewJson(tx, args.id);
+          if (!one) throw new ToolError("Diese Bewertung gibt es nicht.");
+          return { review: strip(one) };
+        }
+        let productId: string | undefined;
+        if (args.product_sku) {
+          const [variant] = await findVariantsBySkus(tx, [args.product_sku]);
+          if (!variant) throw new ToolError(`Keinen Artikel mit SKU ${args.product_sku} gefunden.`);
+          productId = variant.productId;
+        }
+        const reviews = await listReviewsJson(tx, {
+          status: args.status,
+          stars: args.rating,
+          unanswered: args.unanswered,
+          productId,
+          limit: args.limit,
+          offset: args.offset,
+        });
+        const summary = await shopReviewSummary(tx);
+        return {
+          published: { count: summary.count, average: summary.average },
+          count: reviews.length,
+          reviews: reviews.map(strip),
+        };
+      });
+    },
+  }),
+  wawisys_reply_review: tool({
+    title: "Auf Bewertung antworten",
+    description:
+      "Öffentliche Antwort des Shops auf eine Bewertung setzen, ändern oder mit leerem Text entfernen. Die Antwort steht im Shop unter der Bewertung; mit notify (Standard) bekommt die Person eine Mail. Vorher immer den genauen Text mit der Person abstimmen – sachlich, ohne Kundendaten, ohne Rabatt gegen Änderung der Bewertung.",
+    permission: "reviews:write",
+    readOnly: false,
+    input: {
+      id: z.uuid().describe("id der Bewertung (aus wawisys_list_reviews)"),
+      reply: z.string().max(REVIEW_REPLY_MAX).describe("Antworttext; leer = Antwort entfernen"),
+      notify: z.boolean().default(true).describe("Person per Mail benachrichtigen"),
+    },
+    async run(actor, args) {
+      return withTenant(db, actor.tenantId, async (tx) => {
+        let result: "saved" | "removed";
+        try {
+          result = await replyToReview(tx, args.id, args.reply, { notify: args.notify });
+        } catch (error) {
+          if (error instanceof ReviewError) throw new ToolError(error.message);
+          throw error;
+        }
+        const review = await getReviewJson(tx, args.id);
+        return {
+          result,
+          mail: result === "saved" && args.notify,
+          review: review ? { id: review.id, rating: review.rating, reply: review.reply } : null,
         };
       });
     },

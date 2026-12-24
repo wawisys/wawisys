@@ -14,6 +14,7 @@ import {
   type ReviewAnswerInput,
   type ReviewSort,
 } from "../review-rules.js";
+import { enqueueReviewEvents } from "./review-api.js";
 import { answersFor, saveReviewAnswers, type ShownAnswer } from "./review-questions.js";
 import {
   companyProfiles,
@@ -280,6 +281,9 @@ export async function finalizeReview(
     })
     .where(eq(reviews.id, review.id));
   await queueReviewNotice(tx, review, options.settings, options.now);
+  // Webhooks (R5): eingegangen, und – wenn gleich sichtbar – veröffentlicht
+  await enqueueReviewEvents(tx, review.tenantId, "review.created", [review.id]);
+  if (publish) await enqueueReviewEvents(tx, review.tenantId, "review.published", [review.id]);
   return { outcome: publish ? "published" : "pending", removed };
 }
 
@@ -665,6 +669,8 @@ export async function moderateReview(
       .update(reviews)
       .set({ status: "published", flag: null, publishedAt: review.publishedAt ?? now })
       .where(eq(reviews.id, id));
+    if (review.status !== "published")
+      await enqueueReviewEvents(tx, review.tenantId, "review.published", [id]);
   } else {
     if (!action.reason.trim()) throw new ReviewError("Bitte einen Grund angeben.");
     await tx
@@ -710,7 +716,12 @@ export async function bulkReviewAction(
   const where = and(inArray(reviews.id, ids), ne(reviews.status, "unconfirmed"))!;
   let rows: { id: string }[];
   switch (action.kind) {
-    case "publish":
+    case "publish": {
+      // Nur wer vorher nicht sichtbar war, meldet sich als veröffentlicht (R5)
+      const before = await tx
+        .select({ id: reviews.id, tenantId: reviews.tenantId })
+        .from(reviews)
+        .where(and(where, ne(reviews.status, "published")));
       rows = await tx
         .update(reviews)
         .set({
@@ -720,7 +731,15 @@ export async function bulkReviewAction(
         })
         .where(where)
         .returning({ id: reviews.id });
+      if (before[0])
+        await enqueueReviewEvents(
+          tx,
+          before[0].tenantId,
+          "review.published",
+          before.map((r) => r.id),
+        );
       return { count: rows.length, removed: [] };
+    }
     case "hide": {
       const reason = action.reason.trim();
       if (!reason) throw new ReviewError("Bitte einen Grund angeben.");

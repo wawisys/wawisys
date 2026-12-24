@@ -23,6 +23,7 @@ export * from "./review-requests.js";
 export * from "./newsletter.js";
 export * from "./review-questions.js";
 export * from "./review-reports.js";
+export * from "./review-api.js";
 export * from "./payments.js";
 export * from "./invoices.js";
 export * from "./legal.js";

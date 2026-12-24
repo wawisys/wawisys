@@ -13,6 +13,8 @@ export const API_SCOPES = {
   "shop:design": "Shop-Design entwerfen (veröffentlicht wird im Admin)",
   "subscriptions:read": "Kundenabos lesen",
   "subscriptions:write": "Kundenabos pausieren, fortsetzen, Lieferung überspringen, kündigen",
+  "reviews:read": "Bewertungen lesen",
+  "reviews:write": "Auf Bewertungen öffentlich antworten",
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;

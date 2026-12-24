@@ -61,5 +61,5 @@ export default {
       a: "Ja. Der CSV-Export aus Judge.me, Shopify Product Reviews oder WooCommerce lässt sich mit Datum, Antworten und Fotos importieren, ohne Doppelte anzulegen.",
     },
   ],
-  related: ["rabattcodes", "seiten-baukasten", "shop-umzug"],
+  related: ["bewertungen-in-google-shopping", "rabattcodes", "seiten-baukasten", "shop-umzug"],
 } satisfies BlogPost;

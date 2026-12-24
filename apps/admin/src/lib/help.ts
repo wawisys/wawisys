@@ -373,10 +373,14 @@ const WAWI: HelpSection = {
         "Unter Einstellungen → Bewertungen → „Eigene Fragen“ legst du Zusatzfragen an, z. B. „Wie fällt die Größe aus?“ – als Auswahl, Skala 0 bis 10 oder kurzer Text, für alle Artikel oder bestimmte Kategorien. Nach Auswahl-Antworten können Kunden im Shop filtern.",
         "Unter „Import und Export“ übernimmst du Bewertungen aus Judge.me, Shopify Product Reviews oder WooCommerce: CSV-Export hochladen, Probelauf ansehen (welche Artikel fehlen), Import starten. Datum, Antworten und Fotos ziehen mit; im Shop steht „Übernommen von …“. Dieselbe Datei noch einmal hochladen legt nichts doppelt an.",
         "„CSV herunterladen“ unter „Import und Export“ liefert alle Bewertungen im Judge.me-Format – für eine Sicherung oder einen Wechsel.",
+        "Auf der Startseite oder einer Landingpage zeigst du echte Bewertungen mit dem Abschnitt „Bewertungen“: unter Shop gestalten → „Seiten gestalten“ → „Abschnitt hinzufügen“ → Vertrauen. Wählbar sind Karussell oder Raster und ab wie vielen Sternen; Durchschnitt und Anzahl aller Bewertungen stehen immer dabei.",
+        "Das schwebende „Bewertungs-Siegel“ mit Sternen und Durchschnitt schaltest du unter Shop gestalten → Aufbau ein (unten links oder rechts). Ein Tipp darauf zeigt die drei neuesten Bewertungen.",
+        "Für Sterne in Google Shopping trägst du die Feed-Adresse unter Einstellungen → Bewertungen → „Sterne in Google Shopping“ in Google Merchant Center ein. Google zeigt Sterne ab 50 Bewertungen.",
+        "Über die API (Berechtigungen „Bewertungen lesen“ und „Auf Bewertungen öffentlich antworten“) und die Webhooks „Neue Bewertung“ und „Bewertung im Shop veröffentlicht“ verbindest du andere Programme. Claude kann Bewertungen lesen und – nach deiner Zustimmung zum Text – antworten.",
       ],
       href: "/bewertungen",
       keywords:
-        "bewertung bewertungen rezension review sterne kundenmeinung feedback verifiziert antwort antworten schlagwort spam melden meldung frage fragen passform import export umzug judge.me csv",
+        "bewertung bewertungen rezension review sterne kundenmeinung feedback verifiziert antwort antworten schlagwort spam melden meldung frage fragen passform import export umzug judge.me csv siegel karussell google shopping merchant center feed webhook api claude",
     },
     {
       title: "Rabattcodes",

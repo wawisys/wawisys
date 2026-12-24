@@ -113,6 +113,16 @@ describe("Produktfeed", () => {
     expect(rows[1]!.gtin).toBe("");
   });
 
+  it("trägt Bewertungen des Artikels ein, ohne Bewertungen bleiben die Spalten leer (R5)", () => {
+    const [withReviews] = buildFeed(
+      [product({ reviews: { count: 12, average: 4.4166 } })],
+      ctx,
+    ).rows;
+    expect(withReviews).toMatchObject({ review_count: "12", star_rating: "4.42" });
+    const [none] = buildFeed([product()], ctx).rows;
+    expect(none).toMatchObject({ review_count: "", star_rating: "" });
+  });
+
   it("schließt Mitglieder-, Abo- und Box-Artikel aus und überspringt ohne Bild", () => {
     const result = buildFeed(
       [

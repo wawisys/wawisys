@@ -192,6 +192,7 @@ verfeinert.
 | Wort-Wechsler     | Wort-Wechsler                       | `word-rotator`     | Wort    | ☑ W4                         |
 | Newsletter        | Newsletter                          | `newsletter`       | –       | ☑ W4 (NEWSLETTER.md)         |
 | Testimonials      | Kundenstimmen                       | `testimonials`     | Stimme  | ☑ W4                         |
+| Reviews           | Bewertungen (echte aus dem Shop)    | `reviews`          | –       | ☑ R5 (BEWERTUNGEN.md)        |
 
 Abweichungen von der ersten Liste (W4, 09.12.):
 

@@ -25,6 +25,7 @@ import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
 import produktbewertungen from "./posts/produktbewertungen";
+import bewertungenInGoogleShopping from "./posts/bewertungen-in-google-shopping";
 import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
@@ -62,6 +63,7 @@ const ALL: BlogPost[] = [
   chargenUndMhd,
   ebayAnbindung,
   amazonAnbindung,
+  bewertungenInGoogleShopping,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   medienverwaltung,

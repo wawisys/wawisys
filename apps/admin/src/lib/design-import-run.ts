@@ -29,6 +29,7 @@ const LABELS: Record<string, string> = {
   fontPair: "Schriftpaar",
   homeLayout: "Startseite",
   productLayout: "Produktseite",
+  reviewBadge: "Bewertungs-Siegel",
   radius: "Ecken",
   spacing: "Abstände",
   heroTitle: "Banner-Überschrift",
