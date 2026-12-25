@@ -920,8 +920,8 @@ Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
 ## Phase K – Einkauf (21.12.)
 
 Ware beim Lieferanten nachbestellen und den Wareneingang gegen die Bestellung buchen. Bestellt
-wird aus dem eigenen Postfach (mailto mit fertigem Text) – wawisys schickt nichts selbst an
-Lieferanten.
+wird seit K2 direkt aus wawisys (Mail mit PDF, Antworten an die Firma) oder weiter aus dem
+eigenen Postfach (mailto mit fertigem Text).
 
 ### Sprint K1 – Lieferanten, Bestellvorschlag, Bestellung, Wareneingang
 
@@ -941,11 +941,33 @@ Lieferanten.
 - ☑ Tests: DB (Vorschlagsmenge, Ablauf bis Wareneingang, Regeln, RLS), Browsertest
   `e2e/einkauf.spec.ts`
 
+### Sprint K2 – Einkauf ausbauen ☑ (25.12., Len: „ja“)
+
+- ☑ Bestellung als PDF (`/einkauf/[id]/pdf`): Lieferant mit Anschrift (neue Felder, freiwillig),
+  Kundennummer, Liefertermin, Lieferanschrift (Ziel-Lager, sonst Firma), Artikelnummer dort und
+  eigene, Menge, EK und Summe netto – Preise je Bestellung abschaltbar (`show_prices`)
+- ☑ „An Lieferanten senden“: Mail mit PDF von der wawisys-Adresse im Namen der Firma, Antwort an
+  und Kopie an die Firmenadresse; Entwurf wird damit bestellt, `sent_at`/`sent_to` festgehalten,
+  erneut senden geht; „Aus eigenem Postfach bestellen“ bleibt
+- ☑ EK je Bestellposition (`order_items.unit_cost`, Trigger `order_items_cost`, Migration 0114):
+  Hauptlieferant, sonst letzter Wareneingang, sonst günstigster Lieferant; Sets und Abo-Boxen als
+  Summe der Inhalte; alte Positionen einmalig mit dem EK vom Tag der Migration (`cost_estimated`)
+- ☑ Bestellungen → Auswertung (Rechte `reports:read` und `purchasing:read`): Umsatz netto,
+  Wareneinsatz, Rohertrag, Marge für 7/30/90 Tage oder frei, Vergleich zum Zeitraum davor, Artikel
+  nach Rohertrag, Liste „Verkauft ohne Einkaufspreis“; Rücksendungen und Rabatte abgezogen;
+  Dashboard-Kachel „Rohertrag 30 Tage“; `wawisys_sales_report` nennt den Rohertrag
+- ☑ Statt Wareneingangsbuchungen im DATEV-Export (Len, 25.12.: doppelt gebucht, die Rechnung des
+  Lieferanten fehlt): Einkauf → Lagerwert zum Stichtag aus dem Lagerjournal × EK netto, als CSV und
+  PDF, verlinkt unter Einstellungen → Buchhaltung
+- ☑ Tests: Regeln, DB (`margin.db.test.ts`: EK-Quellen, Set, Box, RLS, Rücksendung, Testbestellung,
+  Stichtag, Senden), PDF/CSV, Browsertest `e2e/einkauf.spec.ts` (PDF, Versand mit Anhang in
+  Mailpit, Lagerwert, Auswertung)
+
 ### Später
 
-- Bestellung als PDF und Versand direkt aus wawisys; Lieferanten-Import beim Umzug
-- Einkaufspreis in Auswertungen (Marge) und im DATEV-Export (Wareneingangsbuchungen)
+- Lieferanten-Import beim Umzug
 - Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand
+- Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)
 
 ## Phase L – Lieferschein und Packliste (Len, 22.12.)
 

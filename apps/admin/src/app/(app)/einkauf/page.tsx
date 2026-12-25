@@ -50,6 +50,9 @@ export default async function PurchasingPage({
           <Link href="/einkauf/lieferanten" className={buttonClass("secondary")}>
             Lieferanten
           </Link>
+          <Link href="/einkauf/lagerwert" className={buttonClass("secondary")}>
+            Lagerwert
+          </Link>
           {write ? (
             <Link href="/einkauf/neu" className={buttonClass("secondary")}>
               Neue Bestellung

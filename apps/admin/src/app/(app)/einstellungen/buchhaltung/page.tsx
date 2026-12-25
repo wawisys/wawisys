@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   defaultAccountingSettings,
@@ -6,7 +7,7 @@ import {
   REVENUE_ACCOUNTS,
   withTenant,
 } from "@wawisys/db";
-import { Alert, Button, Card, Field, Input } from "@wawisys/ui";
+import { Alert, Button, buttonClass, Card, Field, Input } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requireTenant } from "@/lib/session";
@@ -91,6 +92,21 @@ export default async function AccountingPage({
                   : "Die Angaben für DATEV fehlen noch – das kann der Inhaber unter Buchhaltung eintragen."}
               </p>
             )}
+          </Card>
+        ) : null}
+
+        {allowed(context, "purchasing:read") ? (
+          <Card className="space-y-3">
+            <h2 className="font-medium">Lagerwert zum Stichtag</h2>
+            <p className="text-sm text-muted">
+              Für die Inventur: Bestand je Artikel und Lager an einem Tag, bewertet mit dem
+              Einkaufspreis netto – als CSV oder PDF für den Steuerberater. Den Einkauf bucht der
+              Steuerberater aus den Rechnungen der Lieferanten, deshalb steht er nicht im
+              DATEV-Stapel.
+            </p>
+            <Link href="/einkauf/lagerwert" className={buttonClass("secondary")}>
+              Lagerwert öffnen
+            </Link>
           </Card>
         ) : null}
 

@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { E2E_PURCHASE, E2E_SUPPLIER } from "./constants";
-import { blockForeignHosts } from "./helpers";
+import { E2E_PURCHASE, E2E_SUPPLIER, MAILPIT } from "./constants";
+import { acceptNextDialog, blockForeignHosts, pdfText, waitForMail } from "./helpers";
 
 /*
  * Abnahme Phase K „Einkauf“: Lieferant anlegen und den Testkaffee (2 Stück) mit EK und
  * Mindestmenge 6 zuordnen, Mindestbestand 5 → Bestellvorschlag 8 (bis 2 × 5). Daraus wird ein
- * Entwurf, er wird bestellt, und zwei Wareneingänge (5, dann 3) bringen den Bestand auf 10.
+ * Entwurf; wawisys schickt ihn als PDF an den Lieferanten (damit bestellt), und zwei
+ * Wareneingänge (5, dann 3) bringen den Bestand auf 10. Danach: Lagerwert 10 × 4,50 €.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -27,6 +28,9 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   await page.getByLabel("E-Mail für Bestellungen").fill("e2e-lieferant@wawisys.test");
   await page.getByLabel("Deine Kundennummer dort").fill("K-4711");
   await page.getByLabel("Lieferzeit in Tagen").fill("5");
+  await page.getByLabel("Straße und Hausnummer").fill("Bohnenweg 3");
+  await page.getByLabel("PLZ", { exact: true }).fill("28195");
+  await page.getByLabel("Ort", { exact: true }).fill("Bremen");
   await page.getByRole("button", { name: "Lieferant anlegen" }).click();
   await expect(page.getByRole("heading", { level: 1, name: E2E_SUPPLIER })).toBeVisible();
 
@@ -61,14 +65,51 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   await expect(page.getByRole("heading", { level: 1, name: /^EK-\d+$/ })).toBeVisible();
   const status = page.locator("main header");
   await expect(status.getByText("Entwurf", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Per E-Mail bestellen" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Aus eigenem Postfach bestellen" })).toHaveAttribute(
     "href",
     /^mailto:e2e-lieferant@wawisys\.test\?subject=Bestellung%20EK-\d+&body=.*8%20%C3%97%20RN-500/,
   );
 
-  // Bestellen, dann zwei Wareneingänge
-  await page.getByRole("button", { name: "Als bestellt markieren" }).click();
+  const number = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
+
+  // PDF: Lieferant mit Anschrift, Artikelnummer dort, EK und Summe
+  const pdfLink = page.getByRole("link", { name: "PDF öffnen" });
+  const pdf = await page.request.get((await pdfLink.getAttribute("href"))!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  const pdfContent = await pdfText(new Uint8Array(await pdf.body()));
+  for (const part of [number, E2E_SUPPLIER, "28195 Bremen", "K-4711", "RN-500", "4,50", "36,00"])
+    expect(pdfContent).toContain(part);
+
+  // An den Lieferanten senden: Mail mit PDF, Kopie an die Firma; danach „Bestellt“
+  acceptNextDialog(page);
+  await page.getByRole("button", { name: "An Lieferanten senden" }).click();
+  await expect(page.getByText(/Bestellung an e2e-lieferant@wawisys\.test geschickt/)).toBeVisible();
   await expect(status.getByText("Bestellt", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Gesendet .* an e2e-lieferant@wawisys\.test/)).toBeVisible();
+  const mail = await waitForMail("e2e-lieferant@wawisys.test", new RegExp(`Bestellung ${number}`));
+  expect(mail.text).toContain("8 × RN-500");
+  expect(mail.text).toContain("Kundennummer K-4711");
+  const search = (await (
+    await fetch(
+      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`subject:"Bestellung ${number}"`)}&limit=1`,
+    )
+  ).json()) as { messages: { ID: string }[] };
+  const message = (await (
+    await fetch(`${MAILPIT}/api/v1/message/${search.messages[0]!.ID}`)
+  ).json()) as {
+    Attachments: { FileName: string; ContentType: string }[];
+    Cc: { Address: string }[];
+    ReplyTo: { Address: string }[];
+  };
+  expect(message.Attachments).toEqual([
+    expect.objectContaining({
+      FileName: `Bestellung-${number}.pdf`,
+      ContentType: "application/pdf",
+    }),
+  ]);
+  expect(message.Cc.length).toBe(message.ReplyTo.length);
+
+  // Zwei Wareneingänge
   const received = page.getByRole("textbox", { name: new RegExp(E2E_PURCHASE.title) });
   await expect(received).toHaveValue("8");
   await received.fill("5");
@@ -85,4 +126,36 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   await expect(page.getByText(/Wareneingang EK-\d+/)).toHaveCount(2);
   await expect(page.getByText("+3", { exact: true })).toBeVisible();
   await expect(page.locator("main span.text-3xl")).toHaveText("10");
+
+  // Lagerwert heute: 10 × 4,50 € = 45,00 €, auch als CSV
+  await page.goto("/einkauf/lagerwert");
+  await expect(page.getByRole("heading", { level: 1, name: "Lagerwert" })).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: E2E_PURCHASE.sku });
+  await expect(row).toContainText("10");
+  await expect(row).toContainText(/45,00\s€/);
+  const csv = await page.request.get(
+    (await page.getByRole("link", { name: "CSV herunterladen" }).getAttribute("href"))!,
+  );
+  expect(await csv.text()).toContain(`${E2E_PURCHASE.sku};${E2E_PURCHASE.title};10;4,50;45,00`);
+  const future = await page.request.get("/einkauf/lagerwert/export?tag=2999-01-01&format=csv");
+  expect(future.status()).toBe(400);
+});
+
+test("Auswertung mit Rohertrag", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Ein Lauf genügt");
+  await page.goto("/bestellungen");
+  await page.getByRole("link", { name: "Auswertung" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Auswertung" })).toBeVisible();
+  for (const label of ["Umsatz netto", "Wareneinsatz", "Rohertrag", "Marge"])
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name: "7 Tage" }).click();
+  await expect(page.getByRole("link", { name: "7 Tage" })).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Von").fill("2026-03-01");
+  await page.getByLabel("Bis").fill("2026-02-01");
+  await page.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page.getByText("Der Zeitraum endet vor seinem Beginn.")).toBeVisible();
+  // Kachel auf dem Dashboard führt hierher
+  await page.goto("/");
+  await page.getByRole("link", { name: /Rohertrag 30 Tage/ }).click();
+  await expect(page).toHaveURL(/\/bestellungen\/auswertung$/);
 });

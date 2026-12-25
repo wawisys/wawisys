@@ -279,13 +279,13 @@ const WAWI: HelpSection = {
     },
     {
       title: "Einkauf",
-      text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag ab Mindestbestand, Bestellungen beim Lieferanten und Wareneingang gegen die Bestellung.",
+      text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag ab Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
       steps: [
-        "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer und Lieferzeit eintragen.",
+        "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer, Lieferzeit und – für das Bestell-PDF – die Anschrift eintragen.",
         "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“.",
         "Im Lager beim Artikel den „Mindestbestand“ und optional „Auffüllen bis“ setzen.",
         "Unter „Einkauf“ → „Bestellvorschlag“ die Mengen prüfen und je Lieferant „Bestellung anlegen“ tippen – es entsteht ein Entwurf.",
-        "Im Entwurf Positionen ändern oder ergänzen, mit „Per E-Mail bestellen“ die fertige Mail öffnen und „Als bestellt markieren“ tippen.",
+        "Im Entwurf Positionen ändern oder ergänzen, mit „PDF öffnen“ prüfen und „An Lieferanten senden“ tippen: wawisys schickt die Bestellung mit PDF, die Bestellung steht danach auf „Bestellt“.",
         "Kommt die Ware, bei der Bestellung unter „Wareneingang“ die gelieferten Mengen eintragen und „Wareneingang buchen“ tippen.",
       ],
       tips: [
@@ -293,12 +293,33 @@ const WAWI: HelpSection = {
         "Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet.",
         "Teillieferungen gehen: Die Bestellung steht dann auf „Teilweise geliefert“. Kommt der Rest nicht mehr, „Rest nicht mehr erwarten“ tippen. Mehr als bestellt einzubuchen geht auch.",
         "Der Wareneingang erscheint im Lagerjournal als „Wareneingang EK-…“. Bei mehreren Lagern wählst du das Ziel-Lager.",
+        "Die Bestell-Mail geht von wawisys im Namen deiner Firma; Antworten des Lieferanten landen in deinem Postfach (Firmenadresse unter Einstellungen → Firma), das auch eine Kopie bekommt. Lieber aus dem eigenen Postfach? „Aus eigenem Postfach bestellen“ öffnet eine fertige Mail, danach „Als bestellt markieren“.",
+        "„Einkaufspreise im PDF zeigen“ ist je Bestellung an; ohne Häkchen stehen nur Artikel und Mengen drin. Positionen ohne Preis bleiben leer – es gilt die Preisliste des Lieferanten.",
+        "„Lagerwert“ zeigt den Bestand an einem Stichtag je Artikel und Lager × Einkaufspreis netto – als CSV und PDF für die Inventur. Zurückgerechnet wird aus dem Lagerjournal, bewertet mit dem EK von heute.",
         "Sets werden nicht eingekauft – nur ihre Inhalte.",
         "Ansehen dürfen die Rollen Lager und Buchhaltung; Wareneingang buchen darf, wer Bestand buchen darf. Lieferanten und Bestellungen anlegen dürfen Inhaber und Verwaltung.",
       ],
       href: "/einkauf",
       keywords:
-        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition",
+        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition pdf lagerwert inventur stichtag bewertung",
+    },
+    {
+      title: "Auswertung: Umsatz und Marge",
+      text: "Umsatz netto, Wareneinsatz, Rohertrag und Marge für 7, 30 oder 90 Tage oder einen frei gewählten Zeitraum – mit den Artikeln mit dem höchsten und niedrigsten Rohertrag.",
+      steps: [
+        "Unter „Bestellungen“ auf „Auswertung“ tippen – oder auf dem Dashboard auf die Kachel „Rohertrag 30 Tage“.",
+        "Oben 7, 30 oder 90 Tage wählen oder „Von“ und „Bis“ eintragen und „Anzeigen“ tippen.",
+        "Unter „Verkauft ohne Einkaufspreis“ stehen Artikel, denen der EK fehlt – beim Lieferanten eintragen, dann zählen künftige Verkäufe mit.",
+      ],
+      tips: [
+        "Gezählt werden bezahlte und versendete Bestellungen nach Zahlungstag, netto ohne Versandkosten. Rabatte und Rücksendungen sind abgezogen; kommt Ware zurück ins Lager, sinkt auch der Wareneinsatz.",
+        "Den Einkaufspreis merkt sich jede Bestellposition beim Kauf: vom Hauptlieferanten, sonst vom letzten Wareneingang. Spätere Preisänderungen verändern alte Zahlen nicht. Sets und Abo-Boxen kosten die Summe ihrer Inhalte.",
+        "Bestellungen von vor dem Update haben einmalig den EK vom Tag des Updates bekommen – sie sind als „EK geschätzt“ gekennzeichnet.",
+        "Die Marge rechnet nur über Artikel mit Einkaufspreis. Sehen dürfen die Seite Inhaber, Verwaltung und Buchhaltung – Versand und Kundenservice sehen keine Einkaufspreise.",
+      ],
+      href: "/bestellungen/auswertung",
+      keywords:
+        "auswertung marge rohertrag wareneinsatz deckungsbeitrag gewinn umsatz netto einkaufspreis ek statistik bericht",
     },
     {
       title: "Bestellungen",

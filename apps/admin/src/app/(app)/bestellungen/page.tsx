@@ -9,7 +9,7 @@ import {
   type Order,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Archive, ClipboardList, Printer, ReceiptText } from "lucide-react";
+import { Archive, ChartColumn, ClipboardList, Printer, ReceiptText } from "lucide-react";
 import { buttonClass, Card, cn } from "@wawisys/ui";
 import { formatDate, OrderBadges, PAYMENT_LABELS } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
@@ -52,6 +52,12 @@ export default async function OrdersPage({
   return (
     <>
       <PageHeader title="Bestellungen">
+        {allowed(context, "reports:read") && allowed(context, "purchasing:read") ? (
+          <Link href="/bestellungen/auswertung" className={buttonClass("secondary")}>
+            <ChartColumn aria-hidden className="size-4" />
+            Auswertung
+          </Link>
+        ) : null}
         {archive ? (
           <Link href="/bestellungen/archiv" className={buttonClass("secondary")}>
             <Archive aria-hidden className="size-4" />

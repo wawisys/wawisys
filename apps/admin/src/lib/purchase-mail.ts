@@ -1,10 +1,14 @@
 import { purchaseNumber, type PurchaseOrderDetail } from "@wawisys/db";
 
 /**
- * Bestellung als E-Mail-Text (mailto:) – wawisys verschickt nichts selbst an den Lieferanten,
- * die Mail geht aus dem eigenen Postfach. Preise stehen nicht drin: sie gelten laut Lieferant.
+ * Text der Bestellung an den Lieferanten. Preise stehen nicht drin – sie stehen im PDF (wenn die
+ * Bestellung sie zeigt) bzw. gelten laut Lieferant.
  */
-export function orderMail(detail: PurchaseOrderDetail, companyName: string): string {
+export function orderMailText(
+  detail: PurchaseOrderDetail,
+  companyName: string,
+  options: { attachment?: boolean } = {},
+): { subject: string; body: string } {
   const { order, supplier, lines } = detail;
   const subject = `Bestellung ${purchaseNumber(order.number)}`;
   const body = [
@@ -17,11 +21,18 @@ export function orderMail(detail: PurchaseOrderDetail, companyName: string): str
     ),
     "",
     ...(order.note ? [order.note, ""] : []),
+    ...(options.attachment ? ["Die Bestellung finden Sie auch als PDF im Anhang.", ""] : []),
     "Bitte bestätigen Sie uns die Bestellung und den Liefertermin.",
     "",
     "Viele Grüße",
     companyName,
   ].join("\n");
-  const to = supplier.email ?? "";
+  return { subject, body };
+}
+
+/** Bestellung als E-Mail aus dem eigenen Postfach (mailto:) */
+export function orderMail(detail: PurchaseOrderDetail, companyName: string): string {
+  const { subject, body } = orderMailText(detail, companyName);
+  const to = detail.supplier.email ?? "";
   return `mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

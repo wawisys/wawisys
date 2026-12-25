@@ -11,6 +11,7 @@ import eRechnungZugferdXrechnung from "./posts/e-rechnung-zugferd-xrechnung";
 import gutschriftBeiRuecksendung from "./posts/gutschrift-bei-ruecksendung";
 import eigeneDomain from "./posts/eigene-domain";
 import einkaufUndWareneingang from "./posts/einkauf-und-wareneingang";
+import margeBerechnen from "./posts/marge-berechnen";
 import inhaltsseitenUndWeiterleitungen from "./posts/inhaltsseiten-und-weiterleitungen";
 import kaufAufRechnungMahnwesen from "./posts/kauf-auf-rechnung-mahnwesen";
 import kundenkontoImOnlineShop from "./posts/kundenkonto-im-online-shop";
@@ -56,6 +57,7 @@ const ALL: BlogPost[] = [
   eRechnungZugferdXrechnung,
   eigeneDomain,
   einkaufUndWareneingang,
+  margeBerechnen,
   gutschriftBeiRuecksendung,
   inhaltsseitenUndWeiterleitungen,
   kaufAufRechnungMahnwesen,
