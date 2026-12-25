@@ -25,6 +25,8 @@ export interface InvoiceData {
     bankAccountHolder: string | null;
     iban: string | null;
     bic: string | null;
+    /** Handelsregister und Vertretung (§ 35a GmbHG), z. B. für Rechnungen von wawisys (T3) */
+    register?: string[] | null;
   };
   buyer: InvoiceParty;
   shipTo: InvoiceParty;
@@ -54,6 +56,11 @@ export interface InvoiceData {
    * Nur bei Gutschriften (C8): die korrigierte Rechnung, wie der Betrag zurückkommt und warum.
    * Bei einer Gutschrift heißt `payment.paidAt` „erstattet am“.
    */
+  /**
+   * Nur bei Leistungen statt Waren, etwa dem wawisys-Tarif (T3): Leistungszeitraum (ISO-Daten)
+   * statt Lieferdatum, Bezug (z. B. Abo-Nummer) statt Bestellnummer, kein Versand.
+   */
+  service?: { periodStart: string; periodEnd: string; reference: string } | null;
   creditNote?: {
     invoiceNumber: string;
     invoiceDate: string;

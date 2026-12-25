@@ -7,9 +7,11 @@ import {
   uuid,
   integer,
   check,
+  jsonb,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { InvoiceData } from "../invoice-rules.js";
 import type { Billing, PlanId } from "../plans.js";
 import { user } from "./auth.js";
 import { createdAt } from "./columns.js";
@@ -71,3 +73,58 @@ export const subscriptions = pgTable(
     ),
   ],
 );
+
+/*
+ * Rechnungen von wawisys an die Händler (Sprint T3): je Zahlung bei PayPal eine Rechnung, je
+ * Erstattung eine Gutschrift. Nummern WS-<Jahr>-<lfd. Nr.> über alle Firmen hinweg – vergeben von
+ * next_billing_invoice_number() (SECURITY DEFINER, Zähler ohne Zugriff der App). Die Daten sind
+ * beim Anlegen eingefroren; geändert wird danach nur `mailed_at`.
+ */
+export type BillingInvoiceKind = "invoice" | "credit";
+
+export const billingInvoices = pgTable(
+  "billing_invoices",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    subscriptionId: uuid()
+      .notNull()
+      .references(() => subscriptions.id, { onDelete: "cascade" }),
+    kind: text().$type<BillingInvoiceKind>().notNull(),
+    year: integer().notNull(),
+    number: integer().notNull(),
+    displayNumber: text().notNull(),
+    /** Anlass, genau einmal: `payment:<PayPal-Zahlung>` bzw. `refund:<Schlüssel>` */
+    sourceKey: text().notNull(),
+    /** Zahlung bei PayPal (bei Gutschriften die korrigierte) */
+    paypalTransactionId: text().notNull(),
+    /** Gutschrift: die korrigierte Rechnung */
+    creditForId: uuid().references((): AnyPgColumn => billingInvoices.id, {
+      onDelete: "cascade",
+    }),
+    issuedAt: timestamp({ withTimezone: true }).notNull(),
+    netCents: integer().notNull(),
+    taxCents: integer().notNull(),
+    grossCents: integer().notNull(),
+    data: jsonb().$type<InvoiceData>().notNull(),
+    /** Unter STORAGE_DIR, nie öffentlich ausgeliefert */
+    filePath: text().notNull(),
+    mailedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex().on(t.displayNumber),
+    uniqueIndex().on(t.year, t.number),
+    uniqueIndex().on(t.sourceKey),
+    index().on(t.tenantId, t.issuedAt),
+    index().on(t.paypalTransactionId),
+    check("billing_invoices_kind", sql`${t.kind} in ('invoice', 'credit')`),
+    check("billing_invoices_amounts", sql`${t.grossCents} = ${t.netCents} + ${t.taxCents}`),
+  ],
+);
+
+/** Zähler je Jahr für next_billing_invoice_number() – ohne Mandant, die App hat keinen Zugriff */
+export const billingInvoiceNumbers = pgTable("billing_invoice_numbers", {
+  year: integer().primaryKey(),
+  last: integer().notNull().default(0),
+});

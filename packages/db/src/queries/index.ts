@@ -36,6 +36,7 @@ export * from "./oauth.js";
 export * from "./team.js";
 export * from "./apps.js";
 export * from "./billing.js";
+export * from "./billing-invoices.js";
 export * from "./limits.js";
 export * from "./usage.js";
 export * from "./design.js";

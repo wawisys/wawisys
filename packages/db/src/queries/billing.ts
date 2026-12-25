@@ -9,7 +9,9 @@ import {
   type Billing,
   type PlanId,
 } from "../plans.js";
+import { TARIFF_COUNTRIES, TARIFF_COUNTRY_NOTE } from "../billing-invoice-rules.js";
 import {
+  companyProfiles,
   jobs,
   memberships,
   shops,
@@ -138,6 +140,24 @@ export async function createPendingSubscription(
   await tx.execute(sql`select 1 from tenants where id = ${tenantId} for update`);
   const billing = await tenantBilling(tx, now);
   if (billing.internal) throw new BillingError("Diese Firma ist kostenlos und braucht kein Abo.");
+  // Rechnungen gibt es vorerst nur mit 19 % deutscher USt (T3, Weg A – Len, 25.12.)
+  const [profile] = await tx
+    .select({
+      street: companyProfiles.street,
+      postalCode: companyProfiles.postalCode,
+      city: companyProfiles.city,
+      country: companyProfiles.country,
+    })
+    .from(companyProfiles)
+    .limit(1);
+  if (profile && !(TARIFF_COUNTRIES as readonly string[]).includes(profile.country)) {
+    throw new BillingError(TARIFF_COUNTRY_NOTE);
+  }
+  if (!profile?.street?.trim() || !profile.postalCode?.trim() || !profile.city?.trim()) {
+    throw new BillingError(
+      "Für deine Rechnung brauchen wir die Anschrift deiner Firma – bitte zuerst unter Einstellungen → Firma ergänzen.",
+    );
+  }
   let replacesId: string | null = null;
   let startsAt: Date | null = null;
   const current = billing.current;

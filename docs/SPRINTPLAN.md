@@ -362,11 +362,15 @@ Projekte.
 - ☑ Start-Shop zeigt in der Fußzeile „Shop mit wawisys“ (Link auf wawisys.com); ab Tarif Shop ausgeblendet; Demo und nordfaden („intern“) ohne Hinweis
   **Done:** ☑ Tests: 51. Artikel abgelehnt, Shop hebt die Grenze sofort auf; Einladung über der Grenze abgelehnt; Wechsel einmalig. ☑ lokal gegen einen PayPal-Nachbau: Start jährlich → Upgrade auf Team mit Erstattung → Downgrade auf Shop zum Laufzeitende. ☐ (Len) erster echter Wechsel bei PayPal Live.
 
-### Sprint T3 – Rechnungen an Händler
+### Sprint T3 – Rechnungen an Händler ☑ (25.12., Len: „ja, nur Deutschland erstmal“)
 
-- ☐ Rechnung der Studio Luy UG je Zahlung (eigene Nummernfolge, PDF, Mail), USt 19 %; ⚠ EU-Händler mit USt-ID (Reverse Charge) und Kleinunternehmer-Händler klären (Len, Steuerberater)
-- ☐ Rechnungen unter Mehr → Tarif zum Herunterladen
-  **Done:** Jede PayPal-Zahlung in der Sandbox erzeugt eine Rechnung mit richtiger Steuer.
+- ☑ Rechnung der Studio Luy UG je Zahlung bei PayPal: Nummern `WS-<Jahr>-<lfd. Nr.>` über alle Firmen, lückenlos (`next_billing_invoice_number`, Migration 0113, RLS), Leistungszeitraum statt Lieferdatum, 19 % USt, Aussteller aus `@wawisys/legal` mit Register und Geschäftsführer; PDF/A-3 mit ZUGFeRD EN 16931 (KoSIT: Schema und Schematron in Ordnung), Mail mit PDF an den Inhaber. Zahlungen holen Webhook, Rückkehr und der stündliche Lauf bei PayPal; doppelt entsteht nichts. Unveränderbar: die App darf nur den Versandvermerk setzen
+- ☑ Gutschrift (Rechnungskorrektur) über den Rest beim Upgrade und bei voller Erstattung oder Rückbuchung bei PayPal; nie mehr als die Rechnung
+- ☑ Rechnungen unter Einstellungen → Abo-Tarif zum Öffnen als PDF
+- ☑ Weg A (Len, 25.12.): Tarife vorerst nur für Firmen mit Sitz in Deutschland und mit Anschrift im Firmenprofil; Kleinunternehmer als Empfänger bekommen die Rechnung wie alle mit 19 %
+- ☐ ⚠ Später: EU-Händler mit USt-ID (Reverse Charge, VIES-Prüfung, PayPal-Abo ohne Steuer) und Firmen außerhalb der EU – erst nach Rücksprache mit dem Steuerberater (Len)
+- ☐ ⚠ Teilerstattungen, die jemand von Hand in PayPal auslöst, erkennt der Abgleich nicht (PayPal nennt den Betrag dort nicht) – Gutschrift dann von Hand
+  **Done:** ☑ DB-Tests (Nummern, einmal je Zahlung, Gutschrift gedeckelt, RLS, unveränderbar, nur Deutschland), Browsertest (Liste, PDF, Mail mit Anhang). ☐ (Len) erste echte PayPal-Zahlung → Rechnung kommt an.
 
 **Entschieden vor T1 (Len, 26.10.):**
 

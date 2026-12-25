@@ -176,9 +176,12 @@ const START: HelpSection = {
         "Ein größerer Tarif gilt sofort, der Rest des bisherigen Beitrags wird anteilig erstattet; ein kleinerer gilt ab dem Ende des bezahlten Zeitraums. Preise sind netto, PayPal zieht sie mit 19 % USt ein.",
         "Start: bis 20 Bestellungen im Monat (darüber laufen sie weiter), 50 Artikel, 1 Nutzer. REST-API, Webhooks, Claude und mehr Gestaltung ab Shop.",
         "Scheitert eine Abbuchung, wird der Shop nach 30 Tagen ohne Zahlung geschlossen – die Daten bleiben. Den Tarif verwaltet nur der Inhaber.",
+        "Zu jeder Zahlung kommt eine Rechnung der Studio Luy UG per Mail, als PDF mit E-Rechnung (ZUGFeRD); alle stehen unter „Rechnungen“ bei „PDF öffnen“. Eine Erstattung beim Wechsel ergibt eine Gutschrift.",
+        "Tarife gibt es vorerst nur für Firmen mit Sitz in Deutschland. Vorher unter Einstellungen → „Firma“ die Anschrift eintragen – sie steht auf der Rechnung.",
       ],
       href: "/einstellungen/tarif",
-      keywords: "abo preis rechnung kündigen upgrade paypal",
+      keywords:
+        "abo preis rechnung rechnungen gutschrift e-rechnung zugferd beleg kündigen upgrade paypal",
     },
   ],
 };

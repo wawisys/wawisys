@@ -14,7 +14,7 @@ import {
   tenantBilling,
 } from "./queries/billing.js";
 import { createTenant } from "./queries/tenants.js";
-import { subscriptions, tenants, user } from "./schema/index.js";
+import { companyProfiles, subscriptions, tenants, user } from "./schema/index.js";
 
 /* Abos (Phase T) gegen wawisys_test, als App-Rolle. */
 const owner = createDb(
@@ -50,6 +50,14 @@ beforeAll(async () => {
     companyName: "Abo B",
     slug: `abo-b-${run}`,
   });
+  // Ein Tarif braucht die Anschrift der Firma (T3)
+  for (const t of [tenantA, tenantB]) {
+    await withTenant(app, t, (tx) =>
+      tx
+        .update(companyProfiles)
+        .set({ street: "Teststraße 1", postalCode: "20095", city: "Hamburg" }),
+    );
+  }
 });
 
 afterAll(async () => {

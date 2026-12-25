@@ -21,7 +21,16 @@ import { LimitError, tenantLimits } from "./queries/limits.js";
 import { createInvitation } from "./queries/team.js";
 import { createTenant } from "./queries/tenants.js";
 import { countOrdersThisMonth, usage } from "./queries/usage.js";
-import { jobs, orders, products, shops, subscriptions, tenants, user } from "./schema/index.js";
+import {
+  companyProfiles,
+  jobs,
+  orders,
+  products,
+  shops,
+  subscriptions,
+  tenants,
+  user,
+} from "./schema/index.js";
 
 /* Grenzen und Tarifwechsel (Sprint T2) gegen wawisys_test, als App-Rolle. */
 const owner = createDb(
@@ -47,6 +56,12 @@ async function makeTenant(label: string) {
     slug: `${label}-${run}`,
   });
   ids.push(tenant);
+  // Ein Tarif braucht die Anschrift der Firma (T3)
+  await withTenant(app, tenant, (tx) =>
+    tx
+      .update(companyProfiles)
+      .set({ street: "Teststraße 1", postalCode: "20095", city: "Hamburg" }),
+  );
   return tenant;
 }
 

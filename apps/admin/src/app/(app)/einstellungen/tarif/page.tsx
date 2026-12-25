@@ -5,13 +5,18 @@ import {
   grossCents,
   isBilling,
   isPlanId,
+  listBillingInvoices,
   planOf,
   PLAN_LIMITS,
+  TARIFF_COUNTRIES,
+  TARIFF_COUNTRY_NOTE,
+  tariffBuyerProfile,
   tenantBilling,
   usage,
   withTenant,
   type Subscription,
 } from "@wawisys/db";
+import { OPERATOR } from "@wawisys/legal";
 import { Alert, Badge, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
@@ -69,11 +74,20 @@ export default async function TariffPage({ searchParams }: Props) {
   if (env.SELF_HOSTED) notFound();
   const { tenant } = await requirePermission("billing:write");
   const params = await searchParams;
-  const [billing, used] = await withTenant(
+  const [billing, used, invoices, profile] = await withTenant(
     db,
     tenant.tenantId,
-    async (tx) => [await tenantBilling(tx), await usage(tx)] as const,
+    async (tx) =>
+      [
+        await tenantBilling(tx),
+        await usage(tx),
+        await listBillingInvoices(tx),
+        await tariffBuyerProfile(tx),
+      ] as const,
   );
+  // Weg A (Len, 25.12.): Tarife vorerst nur für Firmen mit Sitz in Deutschland
+  const abroad =
+    profile !== null && !(TARIFF_COUNTRIES as readonly string[]).includes(profile.country);
   const current = billing.current;
   const upcoming = billing.upcoming;
   // Ohne Abo gelten die Grenzen von Start (ENTSCHEIDUNGEN.md, Punkt 42)
@@ -222,7 +236,9 @@ export default async function TariffPage({ searchParams }: Props) {
         {!billing.internal && !current ? (
           <Card className="space-y-4">
             <h2 className="text-lg font-semibold">Tarif wählen</h2>
-            {paypalConfigured() ? (
+            {abroad ? (
+              <Alert tone="info">{TARIFF_COUNTRY_NOTE}</Alert>
+            ) : paypalConfigured() ? (
               <TariffForm
                 plan={isPlanId(params.plan) ? params.plan : "shop"}
                 billing={isBilling(params.billing) ? params.billing : "yearly"}
@@ -235,9 +251,58 @@ export default async function TariffPage({ searchParams }: Props) {
             )}
           </Card>
         ) : null}
+
+        {invoices.length > 0 ? (
+          <Card className="space-y-3" id="rechnungen">
+            <h2 className="text-lg font-semibold">Rechnungen</h2>
+            <p className="text-sm text-muted">
+              Je Zahlung bei PayPal eine Rechnung der {BILLING_ISSUER}, als PDF mit E-Rechnung
+              (ZUGFeRD). Sie kommt auch per Mail an den Inhaber.
+            </p>
+            <ul className="divide-y divide-border">
+              {invoices.map((invoice) => (
+                <li
+                  key={invoice.id}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {invoice.kind === "credit" ? "Gutschrift" : "Rechnung"}{" "}
+                      {invoice.displayNumber}
+                    </p>
+                    <p className="text-sm text-muted">
+                      {DATE.format(invoice.issuedAt)} ·{" "}
+                      {EURO.format(
+                        ((invoice.kind === "credit" ? -1 : 1) * invoice.grossCents) / 100,
+                      )}
+                      {invoice.data.service
+                        ? ` · ${periodLabel(invoice.data.service.periodStart, invoice.data.service.periodEnd)}`
+                        : ""}
+                    </p>
+                  </div>
+                  <a
+                    href={`/einstellungen/tarif/rechnungen/${invoice.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-2"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    PDF öffnen
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
       </div>
     </>
   );
+}
+
+const BILLING_ISSUER = OPERATOR.name;
+
+const SHORT = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" });
+function periodLabel(start: string, end: string): string {
+  return `${SHORT.format(new Date(`${start}T00:00:00Z`))} – ${SHORT.format(new Date(`${end}T00:00:00Z`))}`;
 }
 
 function UsageRow({

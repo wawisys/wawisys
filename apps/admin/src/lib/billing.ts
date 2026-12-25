@@ -23,6 +23,7 @@ import {
   type PlanId,
   type Subscription,
 } from "@wawisys/db";
+import { collectTariffInvoices, creditSwitchRefund } from "./billing-invoices";
 import { db } from "./db";
 import { env } from "./env";
 import {
@@ -124,6 +125,13 @@ async function sync(tenantId: string, row: Subscription): Promise<Subscription> 
   const updated = await withTenant(db, tenantId, (tx) =>
     applyPaypalState(tx, row.id, { status, nextBilling: state.nextBilling, reversed }),
   );
+  // Rechnungen (T3) dürfen den Abgleich nicht scheitern lassen – der stündliche Lauf holt sie nach
+  await collectTariffInvoices(tenantId, updated).catch((error) =>
+    console.error("Rechnungen zum Tarif ließen sich nicht anlegen", {
+      subscriptionId: updated.id,
+      reason: error instanceof Error ? error.message : "unbekannt",
+    }),
+  );
   if (updated.replacesId && updated.status === "active") {
     // Der Wechsel darf den Abgleich nicht scheitern lassen – der stündliche Lauf holt ihn nach
     await completeSwitch(tenantId, updated).catch((error) =>
@@ -167,6 +175,9 @@ async function completeSwitch(tenantId: string, row: Subscription): Promise<void
             cents: refund,
             requestId: `wechsel-${old.id}`,
           });
+          // Gutschrift über den erstatteten Rest (T3); scheitert sie, wiederholt der nächste Lauf
+          // den ganzen Wechsel – Erstattung (gleiche requestId) und Gutschrift bleiben einmalig
+          await creditSwitchRefund(tenantId, old, payment, refund, now);
         }
       }
     }
@@ -203,6 +214,9 @@ async function checkTenant(tenantId: string, now: Date): Promise<void> {
     for (const row of await withTenant(db, tenantId, (tx) => pendingSwitches(tx))) {
       await completeSwitch(tenantId, row);
     }
+    // Verlängerungen melden sich nicht immer per Webhook: Rechnungen zum laufenden Abo nachziehen
+    const { current } = await withTenant(db, tenantId, (tx) => tenantBilling(tx, now));
+    if (current) await collectTariffInvoices(tenantId, current);
   }
   await withTenant(db, tenantId, async (tx) => {
     const billing = await tenantBilling(tx, now);

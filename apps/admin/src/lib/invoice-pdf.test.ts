@@ -2,6 +2,8 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStre
 import { describe, expect, it } from "vitest";
 import type { InvoiceData } from "@wawisys/db";
 import { pdfText } from "../../e2e/pdf-text";
+import { tariffInvoiceData } from "@wawisys/db";
+import { BILLING_SELLER } from "./billing-invoices";
 import { pdfSafe, renderInvoicePdf } from "./invoice-pdf";
 
 const data: InvoiceData = {
@@ -189,5 +191,51 @@ describe("Rechnungs-PDF", () => {
     expect(text).not.toContain("kostenlos");
     // Die eingebettete E-Rechnung ist eine Gutschrift (381)
     expect(Buffer.from(pdf).toString("latin1")).toContain("factur-x.xml");
+  });
+
+  it("Tarif-Rechnung von wawisys (T3): Leistungszeitraum, Abo-Nummer, kein Versand, Register", async () => {
+    const data = tariffInvoiceData({
+      seller: BILLING_SELLER,
+      buyer: {
+        name: "Strickstube GmbH",
+        company: "Strickstube GmbH",
+        street: "Wollweg 3",
+        postalCode: "20095",
+        city: "Hamburg",
+        country: "DE",
+        email: "inhaber@strickstube.test",
+      },
+      plan: "shop",
+      billing: "monthly",
+      grossCents: 1535,
+      paidAt: new Date("2026-12-25T09:00:00Z"),
+      period: { periodStart: "2026-12-25", periodEnd: "2027-01-24" },
+      reference: "I-ABC123",
+    });
+    const pdf = await renderInvoicePdf({
+      displayNumber: "WS-2026-00001",
+      issuedAt: new Date("2026-12-25T09:00:00Z"),
+      test: false,
+      data,
+    });
+    if (process.env.TARIFF_PDF_OUT) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(process.env.TARIFF_PDF_OUT, pdf);
+    }
+    const text = await pdfText(pdf);
+    expect(text).toContain("Studio Luy UG (haftungsbeschränkt)");
+    expect(text).toContain("WS-2026-00001");
+    expect(text).toContain("Leistung vom");
+    expect(text).toContain("24.01.2027");
+    expect(text).toContain("I-ABC123");
+    expect(text).toContain("wawisys Tarif Shop, monatlich");
+    expect(text).toContain("Umsatzsteuer 19 %");
+    expect(text).toContain("USt-IdNr.: DE459298622");
+    expect(text).toContain("Amtsgericht Hamburg, HRB 195975");
+    expect(text).toContain("per PayPal bezahlt");
+    expect(text).not.toContain("Lieferdatum");
+    expect(text).not.toContain("Bestellnummer");
+    expect(text).not.toContain("Versand");
+    expect(text).not.toContain("kostenlos");
   });
 });

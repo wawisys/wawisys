@@ -301,7 +301,9 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
     data.creditNote
       ? `Gutschrift zu Rechnung ${data.creditNote.invoiceNumber}: ${data.creditNote.reason}`
       : null,
-    `Bestellung ${data.orderNumber} vom ${data.orderDate.split("-").reverse().join(".")}`,
+    data.service
+      ? `Leistungszeitraum ${data.service.periodStart.split("-").reverse().join(".")} bis ${data.service.periodEnd.split("-").reverse().join(".")}`
+      : `Bestellung ${data.orderNumber} vom ${data.orderDate.split("-").reverse().join(".")}`,
   ]
     .filter(Boolean)
     .map((n) => el("ram:IncludedNote", text("ram:Content", n)))
@@ -370,6 +372,20 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
     el("ram:InvoiceCurrencyCode", "EUR") +
       paymentMeans(data) +
       taxes +
+      // BT-73/74: Leistungszeitraum bei Leistungen (T3) statt eines Lieferdatums
+      (data.service
+        ? el(
+            "ram:BillingSpecifiedPeriod",
+            el(
+              "ram:StartDateTime",
+              el("udt:DateTimeString", date102(data.service.periodStart), ' format="102"'),
+            ) +
+              el(
+                "ram:EndDateTime",
+                el("udt:DateTimeString", date102(data.service.periodEnd), ' format="102"'),
+              ),
+          )
+        : "") +
       allowancesCharges +
       el(
         "ram:SpecifiedTradePaymentTerms",
@@ -430,13 +446,15 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
       el(
         "ram:ApplicableHeaderTradeAgreement",
         // BT-10 (in XRechnung Pflicht): ohne Leitweg-ID die Bestellnummer
-        text("ram:BuyerReference", String(data.orderNumber)) +
+        text("ram:BuyerReference", data.service?.reference ?? String(data.orderNumber)) +
           sellerParty +
           buyerParty +
-          el(
-            "ram:BuyerOrderReferencedDocument",
-            text("ram:IssuerAssignedID", String(data.orderNumber)),
-          ),
+          (data.service
+            ? ""
+            : el(
+                "ram:BuyerOrderReferencedDocument",
+                text("ram:IssuerAssignedID", String(data.orderNumber)),
+              )),
       ) +
       el(
         "ram:ApplicableHeaderTradeDelivery",
@@ -444,13 +462,15 @@ export function buildCiiXml(invoice: EInvoiceInput, profile: EInvoiceProfile): s
           "ram:ShipToTradeParty",
           text("ram:Name", partyName(data.shipTo)) + address(data.shipTo),
         ) +
-          el(
-            "ram:ActualDeliverySupplyChainEvent",
-            el(
-              "ram:OccurrenceDateTime",
-              el("udt:DateTimeString", date102(data.deliveryDate), ' format="102"'),
-            ),
-          ),
+          (data.service
+            ? ""
+            : el(
+                "ram:ActualDeliverySupplyChainEvent",
+                el(
+                  "ram:OccurrenceDateTime",
+                  el("udt:DateTimeString", date102(data.deliveryDate), ' format="102"'),
+                ),
+              )),
       ) +
       settlement,
   );
