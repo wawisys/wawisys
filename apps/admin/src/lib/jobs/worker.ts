@@ -1,4 +1,5 @@
 import {
+  BILLING_INVOICE_JOB,
   BILLING_MAIL_JOB,
   CHATGPT_ADS_JOB,
   claimJob,
@@ -32,7 +33,7 @@ import {
   runSubscriptionCharge,
   runSubscriptionPlanner,
 } from "../subscriptions";
-import { sendBillingMail } from "./billing-mail";
+import { sendBillingInvoiceMail, sendBillingMail } from "./billing-mail";
 import { sendChatgptAdsConversion } from "./chatgpt-ads";
 import { runDomainCheck } from "./domain-check";
 import { runInvoiceJob } from "./invoice";
@@ -61,6 +62,7 @@ const HANDLERS: Record<string, (job: ClaimedJob) => Promise<void>> = {
   [ARCHIVE_IMPORT_JOB]: runArchiveImport,
   [CONTENT_IMPORT_JOB]: runContentImport,
   [BILLING_MAIL_JOB]: sendBillingMail,
+  [BILLING_INVOICE_JOB]: sendBillingInvoiceMail,
   [SUBSCRIPTION_CHARGE_JOB]: runSubscriptionCharge,
   [MANDATE_REFUND_JOB]: runMandateRefund,
   [SUBSCRIPTION_BULK_JOB]: runSubscriptionBulk,

@@ -36,6 +36,7 @@ export {
   type SecretKeys,
 } from "./secret-box.js";
 export * from "./invoice-rules.js";
+export * from "./billing-invoice-rules.js";
 export * from "./return-rules.js";
 export * from "./group-price-rules.js";
 export * from "./batch-rules.js";

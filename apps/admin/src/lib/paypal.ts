@@ -237,6 +237,45 @@ export async function lastCompletedPayment(
   return { id: latest.id!, grossCents: cents, time: new Date(latest.time!) };
 }
 
+export interface PaypalTransaction extends PaypalPayment {
+  /** COMPLETED, PARTIALLY_REFUNDED, REFUNDED, REVERSED, PENDING, DECLINED … */
+  status: string;
+}
+
+/**
+ * Alle Zahlungen eines Abos seit `since` (T3: je Zahlung eine Rechnung). Nur Euro; Zahlungen in
+ * anderer Währung gibt es bei wawisys nicht und werden übergangen.
+ */
+export async function listSubscriptionTransactions(
+  paypalId: string,
+  since: Date,
+  until = new Date(),
+): Promise<PaypalTransaction[]> {
+  const query = new URLSearchParams({
+    start_time: since.toISOString(),
+    end_time: until.toISOString(),
+  });
+  const raw = await request<{
+    transactions?: {
+      id?: string;
+      status?: string;
+      time?: string;
+      amount_with_breakdown?: { gross_amount?: { value?: string; currency_code?: string } };
+    }[];
+  }>(`/v1/billing/subscriptions/${encodeURIComponent(paypalId)}/transactions?${query}`, {
+    method: "GET",
+  });
+  const result: PaypalTransaction[] = [];
+  for (const t of raw?.transactions ?? []) {
+    const gross = t.amount_with_breakdown?.gross_amount;
+    if (!t.id || !t.time || !t.status || gross?.currency_code !== "EUR" || !gross.value) continue;
+    const cents = Math.round(Number(gross.value) * 100);
+    if (!Number.isFinite(cents)) continue;
+    result.push({ id: t.id, status: t.status, grossCents: cents, time: new Date(t.time) });
+  }
+  return result.sort((a, b) => a.time.getTime() - b.time.getTime());
+}
+
 /**
  * Teil einer Zahlung erstatten. Der Schlüssel macht Wiederholungen harmlos: Unter derselben
  * Kennung erstattet PayPal nur einmal.

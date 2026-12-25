@@ -10,7 +10,14 @@ import { createPendingSubscription, BillingError } from "./queries/billing.js";
 import { findApiKeyByHash } from "./queries/lookup.js";
 import { createTenant } from "./queries/tenants.js";
 import { can, ROLES, scopesWithinRole, type Role } from "./roles.js";
-import { apiKeys, customers, memberships, subscriptions, user } from "./schema/index.js";
+import {
+  apiKeys,
+  companyProfiles,
+  customers,
+  memberships,
+  subscriptions,
+  user,
+} from "./schema/index.js";
 
 /*
  * Die Fragen aus der Sicherheitsprüfung vom 26.10.2026 als Test – sie werden bei jedem CI-Lauf
@@ -84,6 +91,12 @@ beforeAll(async () => {
     slug: `sb-${run}`,
     ownerUserId: ownerB,
   });
+  // Ein Tarif braucht die Anschrift der Firma (T3)
+  await withTenant(app, tenantA, (tx) =>
+    tx
+      .update(companyProfiles)
+      .set({ street: "Teststraße 1", postalCode: "20095", city: "Hamburg" }),
+  );
   await withTenant(app, tenantA, (tx) =>
     tx.insert(memberships).values({ tenantId: tenantA, userId: staffA, role: "admin" }),
   );

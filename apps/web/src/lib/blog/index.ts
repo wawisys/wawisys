@@ -27,6 +27,7 @@ import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
 import produktbewertungen from "./posts/produktbewertungen";
 import bewertungenInGoogleShopping from "./posts/bewertungen-in-google-shopping";
 import shopbewertungen from "./posts/shopbewertungen";
+import wawisysRechnung from "./posts/wawisys-rechnung";
 import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
@@ -66,6 +67,7 @@ const ALL: BlogPost[] = [
   amazonAnbindung,
   bewertungenInGoogleShopping,
   shopbewertungen,
+  wawisysRechnung,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   medienverwaltung,

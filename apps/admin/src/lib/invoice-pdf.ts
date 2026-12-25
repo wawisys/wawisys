@@ -128,6 +128,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
         s.iban ? `Kontoinhaber: ${s.bankAccountHolder || s.name}` : null,
         s.iban ? `IBAN: ${s.iban.replace(/(.{4})/g, "$1 ").trim()}` : null,
         s.bic ? `BIC: ${s.bic}` : null,
+        ...(s.register ?? []),
       ],
     ].map((c) => c.filter((l): l is string => Boolean(l)));
     rule(78);
@@ -183,9 +184,17 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
           ["Rechnungsnummer", invoice.displayNumber],
           ["Rechnungsdatum", issued],
         ] as [string, string][])),
-    ["Lieferdatum", germanDate(data.deliveryDate)],
-    ["Bestellnummer", String(data.orderNumber)],
-    ["Bestelldatum", germanDate(data.orderDate)],
+    ...((data.service
+      ? [
+          ["Leistung vom", germanDate(data.service.periodStart)],
+          ["bis", germanDate(data.service.periodEnd)],
+          ["Abo-Nummer", data.service.reference],
+        ]
+      : [
+          ["Lieferdatum", germanDate(data.deliveryDate)],
+          ["Bestellnummer", String(data.orderNumber)],
+          ["Bestelldatum", germanDate(data.orderDate)],
+        ]) as [string, string][]),
   ];
   info.forEach(([label, value], i) => {
     const y = A4.height - 160 - i * 13;
@@ -233,7 +242,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   const itemWidth = cols.qty - cols.item - 30;
   const header = () => {
     text("Pos.", cols.pos, y, { font: bold, size: 8 });
-    text("Artikel", cols.item, y, { font: bold, size: 8 });
+    text(data.service ? "Leistung" : "Artikel", cols.item, y, { font: bold, size: 8 });
     text("Menge", cols.qty, y, { font: bold, size: 8, align: "right" });
     text("Einzelpreis", cols.unit, y, { font: bold, size: 8, align: "right" });
     if (!data.smallBusiness) text("USt.", cols.rate, y, { font: bold, size: 8, align: "right" });
@@ -276,30 +285,33 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
           },
         ]
       : []),
-    ...(data.shipping.gross > 0
-      ? [
-          {
-            title: data.shipping.label,
-            detail: "",
-            quantity: "1",
-            unit: formatPrice(data.shipping.gross),
-            rate: "anteilig",
-            total: formatPrice(data.shipping.gross),
-          },
-        ]
-      : credit
-        ? []
-        : [
+    // Leistungen (T3) haben keinen Versand
+    ...(data.service
+      ? []
+      : data.shipping.gross > 0
+        ? [
             {
               title: data.shipping.label,
-              detail:
-                data.discount && data.discount.gross === 0 ? `Code ${data.discount.code}` : "",
+              detail: "",
               quantity: "1",
-              unit: "kostenlos",
-              rate: "",
-              total: formatPrice(0),
+              unit: formatPrice(data.shipping.gross),
+              rate: "anteilig",
+              total: formatPrice(data.shipping.gross),
             },
-          ]),
+          ]
+        : credit
+          ? []
+          : [
+              {
+                title: data.shipping.label,
+                detail:
+                  data.discount && data.discount.gross === 0 ? `Code ${data.discount.code}` : "",
+                quantity: "1",
+                unit: "kostenlos",
+                rate: "",
+                total: formatPrice(0),
+              },
+            ]),
   ];
   rows.forEach((row, i) => {
     const titleLines = wrap(row.title, regular, 9, itemWidth);
@@ -350,7 +362,9 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
   }
   if (credit) {
     notes.push(
-      "Mit dieser Gutschrift korrigieren wir die oben genannte Rechnung um die zurückgesandten Positionen.",
+      data.service
+        ? "Mit dieser Gutschrift korrigieren wir die oben genannte Rechnung um den erstatteten Betrag."
+        : "Mit dieser Gutschrift korrigieren wir die oben genannte Rechnung um die zurückgesandten Positionen.",
       refundSentence(credit.refund, data.payment.provider, data.payment.paidAt),
     );
   } else if (data.payment.paidAt) {
@@ -375,7 +389,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf): Promise<Uint8Arr
       `Bitte überweise den Betrag bis ${germanDate(data.payment.dueDate)} ohne Abzug${bank}. Verwendungszweck: Rechnung ${invoice.displayNumber}.`,
     );
   }
-  notes.push("Das Lieferdatum entspricht dem Versandtag.");
+  if (!data.service) notes.push("Das Lieferdatum entspricht dem Versandtag.");
   newPageIfNeeded(14 * notes.length);
   for (const note of notes) {
     for (const l of wrap(note, regular, 9, A4.width - 2 * MARGIN)) {

@@ -1,11 +1,14 @@
 import {
   billingMailContext,
   finishJob,
+  getBillingInvoice,
+  markBillingInvoiceMailed,
   withTenant,
   type BillingMail,
   type ClaimedJob,
 } from "@wawisys/db";
 import { TARIFF_PATH } from "../billing";
+import { billingInvoiceFileName, billingInvoicePdf } from "../billing-invoices";
 import { db } from "../db";
 import { env } from "../env";
 import { buttonMail, sendMail } from "../mail";
@@ -77,4 +80,56 @@ export async function sendBillingMail(job: ClaimedJob): Promise<void> {
       result: ctx.owner ? { template: mail.template } : { skipped: "Kein Inhaber" },
     }),
   );
+}
+
+const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+
+/** Rechnung bzw. Gutschrift zum Tarif als PDF an den Inhaber (Sprint T3); genau einmal */
+export async function sendBillingInvoiceMail(job: ClaimedJob): Promise<void> {
+  const { invoiceId } = job.payload as { invoiceId: string };
+  const [invoice, ctx] = await withTenant(
+    db,
+    job.tenantId,
+    async (tx) => [await getBillingInvoice(tx, invoiceId), await billingMailContext(tx)] as const,
+  );
+  if (!invoice || invoice.mailedAt || !ctx.owner) {
+    await withTenant(db, job.tenantId, (tx) =>
+      finishJob(tx, job.id, {
+        status: "done",
+        result: {
+          skipped: !invoice
+            ? "Beleg fehlt"
+            : invoice.mailedAt
+              ? "schon verschickt"
+              : "Kein Inhaber",
+        },
+      }),
+    );
+    return;
+  }
+  const pdf = await billingInvoicePdf(invoice);
+  const credit = invoice.kind === "credit";
+  const amount = EURO.format(invoice.grossCents / 100);
+  await sendMail({
+    to: ctx.owner.email,
+    subject: credit
+      ? `Gutschrift ${invoice.displayNumber} von wawisys`
+      : `Deine Rechnung ${invoice.displayNumber} von wawisys`,
+    ...buttonMail({
+      heading: credit ? "Deine Gutschrift" : "Deine Rechnung",
+      intro: credit
+        ? `Anbei die Gutschrift ${invoice.displayNumber} über ${amount} zu Rechnung ${invoice.data.creditNote?.invoiceNumber ?? ""}. PayPal erstattet den Betrag auf dein Konto.`
+        : `Danke für deine Zahlung! Anbei die Rechnung ${invoice.displayNumber} über ${amount} für deinen wawisys-Tarif. Bezahlt ist sie schon – über PayPal.`,
+      button: "Alle Rechnungen ansehen",
+      url: `${env.APP_URL}${TARIFF_PATH}#rechnungen`,
+      outro: "Die PDF enthält die Rechnung auch als E-Rechnung (ZUGFeRD) für deine Buchhaltung.",
+    }),
+    attachments: [
+      { filename: billingInvoiceFileName(invoice), content: pdf, contentType: "application/pdf" },
+    ],
+  });
+  await withTenant(db, job.tenantId, async (tx) => {
+    await markBillingInvoiceMailed(tx, invoice.id);
+    await finishJob(tx, job.id, { status: "done", result: { invoice: invoice.displayNumber } });
+  });
 }
