@@ -22,6 +22,7 @@ import amazonAnbindung from "./posts/amazon-anbindung";
 import ebayAnbindung from "./posts/ebay-anbindung";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
+import teillieferungImOnlineShop from "./posts/teillieferung-im-online-shop";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -72,6 +73,7 @@ const ALL: BlogPost[] = [
   wawisysRechnung,
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
+  teillieferungImOnlineShop,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,

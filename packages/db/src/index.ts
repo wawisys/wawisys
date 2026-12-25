@@ -45,6 +45,7 @@ export * from "./amazon.js";
 export * from "./e-invoice.js";
 export * from "./datev.js";
 export * from "./margin-rules.js";
+export * from "./shipment-rules.js";
 export * from "./legal-rules.js";
 export * from "./content-rules.js";
 export * from "./menu-rules.js";

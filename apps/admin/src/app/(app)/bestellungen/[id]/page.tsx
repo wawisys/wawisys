@@ -5,6 +5,7 @@ import {
   cancelDeadline,
   CARRIERS,
   daysOverdue,
+  eq,
   dunningLabel,
   getInvoiceSettings,
   listDunningNotices,
@@ -13,7 +14,9 @@ import {
   reminderCount,
   getOrder,
   listReturns,
+  listShipments,
   listWithdrawals,
+  shippableItems,
   missingInvoiceFields,
   REFUND_STATUS_LABELS,
   remaining,
@@ -48,6 +51,7 @@ import { dhlOptionsFor, sendcloudFor } from "@/lib/shipping";
 import { allowed, requirePermission } from "@/lib/session";
 import { markPaidAction } from "../actions";
 import { CancelLabelForm, CreateLabelForm } from "./label-forms";
+import { PartialShipForm, ShipmentTrackingForm } from "./shipment-forms";
 import {
   CancelForm,
   CreateInvoiceForm,
@@ -125,10 +129,21 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       invoiceSettings: await getInvoiceSettings(tx),
       notices: await listDunningNotices(tx, id),
       returns: await listReturns(tx, id),
+      // Teillieferungen (Versand ausbauen)
+      shipments: await listShipments(tx, id),
+      shippable: order?.ships ? await shippableItems(tx, id) : [],
+      openAfterShip: order
+        ? ((
+            await tx
+              .select({ value: schema.shops.deliveryNoteAfterShip })
+              .from(schema.shops)
+              .where(eq(schema.shops.id, order.shopId))
+          )[0]?.value ?? false)
+        : false,
     };
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
-  const { reminders, invoiceSettings, notices, returns } = data;
+  const { reminders, invoiceSettings, notices, returns, shipments, shippable } = data;
   if (!order) notFound();
   // Kauf auf Rechnung (O2): offen, solange nicht bezahlt und nicht ganz gutgeschrieben (C8)
   const openInvoice =
@@ -201,10 +216,25 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     .filter((l) => l.quantity > 0);
   const shippingLeft = order.shippingCost - returns.reduce((a, r) => a + r.shippingAmount, 0);
   const tracking = trackingUrl(order.carrier, order.trackingNumber);
+  // Teillieferungen (Versand ausbauen): nur Shop-Bestellungen, solange mehr als ein Stück offen ist
+  const openLines = shippable.filter((i) => i.open > 0);
+  const mayShipPartial =
+    mayShip &&
+    order.status === "paid" &&
+    order.ships &&
+    order.channel === "shop" &&
+    openLines.reduce((a, i) => a + i.open, 0) > 1;
+  const deliveryNoteUrl = data.openAfterShip ? `/bestellungen/${order.id}/lieferschein` : null;
   const steps: [string, Date | null][] = [
     ["Eingegangen", order.createdAt],
     ["Bezahlt", order.paidAt],
-    [order.ships ? "Versendet" : "Erledigt", order.shippedAt],
+    ...shipments
+      .filter((sh) => !sh.final)
+      .map((sh): [string, Date] => [`Teillieferung ${sh.number}`, sh.createdAt]),
+    [
+      order.ships ? (shipments.length > 0 ? "Vollständig versendet" : "Versendet") : "Erledigt",
+      order.shippedAt,
+    ],
     // Zustellung meldet Sendcloud (P1 Schritt 3), nur wenn ein Etikett zugestellt ist
     ...(labels.some((l) => l.deliveredAt)
       ? [["Zugestellt", labels.find((l) => l.deliveredAt)!.deliveredAt] as [string, Date | null]]
@@ -314,7 +344,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
               >
                 <Printer aria-hidden className="size-4" />
-                Lieferschein (PDF)
+                {order.status === "paid" && order.partiallyShippedAt
+                  ? "Lieferschein für den Rest (PDF)"
+                  : "Lieferschein (PDF)"}
               </a>
               {order.giftInfo ? (
                 <span className="block text-xs text-muted">Ohne Preise, mit dem Gruß.</span>
@@ -503,9 +535,41 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 }
                 trackingNumber={order.trackingNumber ?? activeLabel?.trackingNumber ?? null}
                 shipped={order.status === "shipped"}
+                deliveryNoteUrl={deliveryNoteUrl}
               />
             ) : null}
-            {mayCancel && order.status !== "shipped" ? (
+            {mayShipPartial ? (
+              <details className="border-t border-border pt-4" open={!!order.partiallyShippedAt}>
+                <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+                  {order.partiallyShippedAt ? "Nächste Teillieferung" : "Teilweise versenden"}
+                </summary>
+                <div className="pt-3">
+                  <PartialShipForm
+                    id={order.id}
+                    carriers={Object.entries(CARRIERS)}
+                    lines={openLines.map((i) => ({
+                      orderItemId: i.orderItemId,
+                      sku: i.sku,
+                      title: i.label ? `${i.title} (${i.label})` : i.title,
+                      open: i.open,
+                      quantity: i.quantity,
+                    }))}
+                    carrier={
+                      activeLabel?.trackingNumber ? carrierFromCode(activeLabel.carrierCode) : null
+                    }
+                    trackingNumber={activeLabel?.trackingNumber ?? null}
+                    deliveryNoteUrl={deliveryNoteUrl}
+                  />
+                </div>
+              </details>
+            ) : null}
+            {mayCancel && order.status !== "shipped" && order.partiallyShippedAt ? (
+              <p className="border-t border-border pt-4 text-sm text-muted">
+                Stornieren geht nicht mehr – ein Teil ist schon verschickt. Verschick den Rest und
+                erfasse danach eine Rücksendung für das, was zurückkommt.
+              </p>
+            ) : null}
+            {mayCancel && order.status !== "shipped" && !order.partiallyShippedAt ? (
               <div className="border-t border-border pt-4">
                 <CancelForm
                   id={order.id}
@@ -522,6 +586,85 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </Card>
         ) : null}
       </div>
+
+      {shipments.length > 0 ? (
+        <Card id="sendungen" className="mb-4 space-y-4 p-4">
+          <h2 className="font-medium">Sendungen</h2>
+          <ul className="divide-y divide-border text-sm">
+            {shipments.map((sh) => {
+              const link = trackingUrl(sh.carrier, sh.trackingNumber);
+              return (
+                <li key={sh.id} className="space-y-2 py-3 first:pt-0">
+                  <p>
+                    <span className="font-medium">
+                      {sh.final ? "Letzte Sendung" : `Teillieferung ${sh.number}`}
+                    </span>{" "}
+                    · {formatDate(sh.createdAt)}
+                    {sh.carrier
+                      ? ` · ${CARRIERS[sh.carrier as keyof typeof CARRIERS] ?? sh.carrier}`
+                      : ""}
+                    {sh.trackingNumber ? (
+                      link ? (
+                        <>
+                          {" · "}
+                          <a
+                            href={link}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-brand hover:underline"
+                          >
+                            {sh.trackingNumber}
+                          </a>
+                        </>
+                      ) : (
+                        <span className="font-mono"> · {sh.trackingNumber}</span>
+                      )
+                    ) : null}
+                  </p>
+                  <ul className="text-muted">
+                    {sh.items.map((i) => (
+                      <li key={i.orderItemId}>
+                        {i.quantity} × {i.title}
+                        {i.label ? ` (${i.label})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>
+                    <a
+                      href={`/bestellungen/${order.id}/lieferschein?sendung=${sh.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
+                    >
+                      <Printer aria-hidden className="size-4" />
+                      Lieferschein {sh.final
+                        ? "der letzten Sendung"
+                        : `Teillieferung ${sh.number}`}{" "}
+                      (PDF)
+                    </a>
+                  </p>
+                  {mayShip && !sh.final ? (
+                    <details>
+                      <summary className="flex min-h-11 cursor-pointer items-center text-brand">
+                        Sendungsnummer ändern
+                      </summary>
+                      <div className="pt-2">
+                        <ShipmentTrackingForm
+                          id={order.id}
+                          shipmentId={sh.id}
+                          carriers={Object.entries(CARRIERS)}
+                          carrier={sh.carrier}
+                          trackingNumber={sh.trackingNumber}
+                        />
+                      </div>
+                    </details>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
 
       {order.status === "shipped" && (returns.length > 0 || mayShip) ? (
         <Card id="ruecksendungen" className="mb-4 space-y-4 p-4">

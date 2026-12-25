@@ -114,6 +114,9 @@ export const shops = pgTable(
     /** Vorschau-Link auf den Entwurf: SHA-256 des Tokens, gültig bis */
     previewTokenHash: text(),
     previewExpiresAt: timestamp({ withTimezone: true }),
+    /** Versand ausbauen: Lieferschein (PDF) an die Versandmail hängen bzw. nach dem Versenden öffnen */
+    deliveryNoteInMail: boolean().notNull().default(false),
+    deliveryNoteAfterShip: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

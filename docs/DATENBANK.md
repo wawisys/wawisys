@@ -27,6 +27,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Trigger `order_items_cost` über `order_item_unit_cost(variant, selection)` bzw.
   `variant_unit_cost(variant)` (Migration 0114). Die Funktionen laufen als Aufrufer, RLS gilt
   also wie für jede Abfrage – eine fremde Variante hat keinen EK.
+- `shipments` und `shipment_items` (Teillieferungen, Migration 0115) sind ein Nachweis: die
+  App-Rolle legt Sendungen an, ändert bei `shipments` nur `carrier` und `tracking_number` und bei
+  `shipment_items` nichts. Die letzte Sendung (`final`) legt `shipOrder` an, wenn es vorher
+  Teilsendungen gab (`orders.partially_shipped_at`).
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

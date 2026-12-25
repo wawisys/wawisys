@@ -11,6 +11,7 @@ import {
   isOnlineProvider,
   mollieUsable,
   getOrderByToken,
+  listShipments,
   trackingUrl,
   withTenant,
   type Address,
@@ -75,7 +76,7 @@ export default async function OrderStatusPage({ params }: Params) {
   const { key, token } = await params;
   const front = await getFront(key);
   if (!front || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) notFound();
-  const { order, invoice, renewal, downloads } = await withTenant(
+  const { order, invoice, renewal, downloads, shipments } = await withTenant(
     db,
     front.shop.tenantId,
     async (tx) => {
@@ -92,6 +93,8 @@ export default async function OrderStatusPage({ params }: Params) {
         invoice: order ? await getInvoiceForOrder(tx, order.id) : null,
         // Digitale Artikel (S8): erst nach der Zahlung
         downloads: order ? await downloadsForOrder(tx, order.id) : [],
+        // Teillieferungen (Versand ausbauen): alle Sendungen mit Inhalt
+        shipments: order?.partiallyShippedAt ? await listShipments(tx, order.id) : [],
         renewal:
           state && (state.order.subscriptionCycle ?? 0) > 1
             ? {
@@ -161,9 +164,11 @@ export default async function OrderStatusPage({ params }: Params) {
               ? "Zahlung wird geprüft"
               : order.status === "shipped" && !order.ships
                 ? "Erledigt"
-                : onInvoice && order.status === "paid"
-                  ? "Auf Rechnung – wird vorbereitet"
-                  : STATUS[order.status]}
+                : order.status === "paid" && order.partiallyShippedAt
+                  ? "Teilweise versendet"
+                  : onInvoice && order.status === "paid"
+                    ? "Auf Rechnung – wird vorbereitet"
+                    : STATUS[order.status]}
           </p>
         )}
         <h1 className="font-display text-3xl font-semibold tracking-tight">
@@ -207,6 +212,60 @@ export default async function OrderStatusPage({ params }: Params) {
             })}
             . Die Bankverbindung steht auf der Rechnung, die mit der Versandmail kam.
           </p>
+        </section>
+      ) : null}
+      {shipments.length > 0 ? (
+        <section className="space-y-3 rounded-card border border-border p-4 text-sm">
+          <h2 className="font-display text-lg font-semibold">
+            {order.status === "shipped" ? "Deine Sendungen" : "Ein Teil ist schon unterwegs"}
+          </h2>
+          {order.status === "paid" ? (
+            <p className="text-muted">
+              Den Rest schicken wir dir in einer weiteren Sendung, die Rechnung kommt mit der
+              letzten.
+            </p>
+          ) : null}
+          <ul className="divide-y divide-border">
+            {shipments.map((sh) => {
+              const link = trackingUrl(sh.carrier, sh.trackingNumber);
+              return (
+                <li key={sh.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+                  <p className="font-medium">
+                    Sendung {sh.number} vom{" "}
+                    {sh.createdAt.toLocaleDateString("de-DE", {
+                      dateStyle: "long",
+                      timeZone: "Europe/Berlin",
+                    })}
+                  </p>
+                  <ul className="text-muted">
+                    {sh.items.map((i) => (
+                      <li key={i.orderItemId}>
+                        {i.quantity} × {i.title}
+                        {i.label ? ` (${i.label})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  {sh.trackingNumber ? (
+                    <p>
+                      Sendungsnummer{" "}
+                      {link ? (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-brand underline"
+                        >
+                          {sh.trackingNumber}
+                        </a>
+                      ) : (
+                        <span className="font-mono">{sh.trackingNumber}</span>
+                      )}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
       {order.status === "shipped" && order.ships ? (

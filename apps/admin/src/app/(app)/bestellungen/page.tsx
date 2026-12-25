@@ -19,10 +19,12 @@ import { allowed, requirePermission } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Bestellungen" };
 
-const FILTERS: [Order["status"] | "abo" | "", string][] = [
+const FILTERS: [Order["status"] | "abo" | "teilweise" | "", string][] = [
   ["", "Alle"],
   ["new", "Neu"],
   ["paid", "Zu versenden"],
+  // Teillieferungen (Versand ausbauen): ein Teil ist raus, der Rest fehlt noch
+  ["teilweise", "Teilweise versendet"],
   ["shipped", "Versendet"],
   ["cancelled", "Storniert"],
   // Abo-Bestellungen: erste Lieferung und Verlängerungen (Sprint S5)
@@ -40,8 +42,9 @@ export default async function OrdersPage({
   const status = FILTERS.find(([value]) => value && value === requested)?.[0] || undefined;
   const { orders, abos, archive, invoice } = await withTenant(db, tenant.tenantId, async (tx) => ({
     orders: await listOrders(tx, {
-      status: status === "abo" ? undefined : status,
+      status: status === "abo" || status === "teilweise" ? undefined : status,
       subscription: status === "abo",
+      partial: status === "teilweise",
       limit: 200,
     }),
     abos: allowed(context, "subscriptions:read") && (await subscriptionsInUse(tx)),

@@ -44,6 +44,9 @@ export function OrderBadges({ order }: { order: Order & { subscription?: boolean
   return (
     <span className="flex flex-wrap gap-1">
       <Badge tone={status.tone}>{status.label}</Badge>
+      {order.status === "paid" && order.partiallyShippedAt ? (
+        <Badge tone="info">Teilweise versendet</Badge>
+      ) : null}
       {openInvoice && order.status === "shipped" ? (
         <Badge tone={overdue ? "danger" : "warning"}>
           {overdue ? "Rechnung überfällig" : "Rechnung offen"}

@@ -11,6 +11,7 @@ import {
   shipAction,
   type OrderActionState,
 } from "../actions";
+import { useOpenAfterShip } from "./shipment-forms";
 
 const SELECT =
   "min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:text-sm";
@@ -21,14 +22,18 @@ export function ShipForm({
   carrier,
   trackingNumber,
   shipped,
+  deliveryNoteUrl = null,
 }: {
   id: string;
   carriers: [string, string][];
   carrier: string | null;
   trackingNumber: string | null;
   shipped: boolean;
+  /** gesetzt, wenn der Lieferschein nach dem Versenden aufgehen soll (Einstellungen → Versand) */
+  deliveryNoteUrl?: string | null;
 }) {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(shipAction, {});
+  useOpenAfterShip(state, shipped ? null : deliveryNoteUrl);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />

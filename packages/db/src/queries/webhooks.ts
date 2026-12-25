@@ -16,6 +16,7 @@ export const WEBHOOK_EVENTS = {
   "customer.updated": "Kunde angelegt oder geändert",
   "order.created": "Neue Bestellung",
   "order.paid": "Bestellung bezahlt",
+  "order.partially_shipped": "Teil einer Bestellung versendet (Teillieferung)",
   "order.shipped": "Bestellung versendet",
   "order.cancelled": "Bestellung storniert",
   "subscription.created": "Abo abgeschlossen",
