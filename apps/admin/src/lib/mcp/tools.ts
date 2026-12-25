@@ -37,6 +37,12 @@ import {
   ReviewError,
   shopReviewSummary,
   type ReviewJson,
+  answerQuestion,
+  listQuestionsJson,
+  productReviewSummary,
+  QUESTION_ANSWER_MAX,
+  QuestionError,
+  questionStatusCounts,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { ImportGroupError } from "@wawisys/import";
@@ -614,7 +620,7 @@ export const TOOLS = {
   wawisys_list_reviews: tool({
     title: "Bewertungen",
     description:
-      "Produktbewertungen lesen (bestätigte, neueste zuerst) oder eine per id: Sterne, Titel, Text, Name wie im Shop („Vorname N.“), Artikel, Status (pending = wartet auf Prüfung, published, hidden), verifizierter Kauf, mit Dankeschön bewertet, Antwort des Shops. Dazu Durchschnitt und Anzahl aller veröffentlichten. Ohne E-Mail-Adressen.",
+      "Bewertungen lesen (bestätigte, neueste zuerst) oder eine per id: Sterne, Titel, Text, Name wie im Shop („Vorname N.“), Artikel, Status (pending = wartet auf Prüfung, published, hidden), verifizierter Kauf, mit Dankeschön bewertet, Antwort des Shops. type product = Artikelbewertung, shop = Shopbewertung (Service, Versand; product ist dann null). Dazu Durchschnitt und Anzahl aller veröffentlichten Artikel- und Shopbewertungen. Ohne E-Mail-Adressen.",
     permission: "reviews:read",
     readOnly: true,
     input: {
@@ -622,6 +628,10 @@ export const TOOLS = {
       status: z.enum(["pending", "published", "hidden"]).optional(),
       rating: z.number().int().min(1).max(5).optional().describe("Nur mit genau diesen Sternen"),
       unanswered: z.boolean().optional().describe("true = nur ohne Antwort des Shops"),
+      type: z
+        .enum(["product", "shop"])
+        .optional()
+        .describe("Nur Artikel- bzw. nur Shopbewertungen"),
       product_sku: z
         .string()
         .max(100)
@@ -649,12 +659,15 @@ export const TOOLS = {
           stars: args.rating,
           unanswered: args.unanswered,
           productId,
+          kind: args.type,
           limit: args.limit,
           offset: args.offset,
         });
         const summary = await shopReviewSummary(tx);
+        const shop = await productReviewSummary(tx, null);
         return {
           published: { count: summary.count, average: summary.average },
+          published_shop_reviews: { count: shop.count, average: shop.average },
           count: reviews.length,
           reviews: reviews.map(strip),
         };
@@ -686,6 +699,74 @@ export const TOOLS = {
           result,
           mail: result === "saved" && args.notify,
           review: review ? { id: review.id, rating: review.rating, reply: review.reply } : null,
+        };
+      });
+    },
+  }),
+  wawisys_list_questions: tool({
+    title: "Kundenfragen",
+    description:
+      "Kundenfragen zu Artikeln lesen, offene zuerst: Frage, Name wie im Shop, Artikel, Status (open = wartet auf Antwort, answered = mit Antwort im Shop, hidden = verborgen), Antwort. Im Shop stehen nur beantwortete Fragen. Ohne E-Mail-Adressen.",
+    permission: "reviews:read",
+    readOnly: true,
+    input: {
+      status: z.enum(["open", "answered", "hidden"]).optional(),
+      product_sku: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("Nur zu diesem Artikel (SKU einer Variante)"),
+      limit: z.number().int().min(1).max(50).default(20),
+    },
+    async run(actor, args) {
+      return withTenant(db, actor.tenantId, async (tx) => {
+        let productId: string | undefined;
+        if (args.product_sku) {
+          const [variant] = await findVariantsBySkus(tx, [args.product_sku]);
+          if (!variant) throw new ToolError(`Keinen Artikel mit SKU ${args.product_sku} gefunden.`);
+          productId = variant.productId;
+        }
+        const questions = await listQuestionsJson(tx, {
+          status: args.status,
+          productId,
+          limit: args.limit,
+        });
+        const counts = await questionStatusCounts(tx);
+        return {
+          open: counts.open,
+          answered: counts.answered,
+          // Ohne E-Mail-Adressen (undefined fällt im JSON weg)
+          questions: questions.map((q) => ({ ...q, email: undefined })),
+        };
+      });
+    },
+  }),
+  wawisys_answer_question: tool({
+    title: "Kundenfrage beantworten",
+    description:
+      "Antwort des Shops auf eine Kundenfrage setzen, ändern oder mit leerem Text entfernen (dann ist die Frage wieder offen und nicht mehr im Shop). Mit Antwort erscheint die Frage beim Artikel; bei der ersten Antwort bekommt die Person mit notify (Standard) eine Mail. Vorher immer den genauen Text mit der Person abstimmen – sachlich, ohne Kundendaten.",
+    permission: "reviews:write",
+    readOnly: false,
+    input: {
+      id: z.uuid().describe("id der Frage (aus wawisys_list_questions)"),
+      answer: z.string().max(QUESTION_ANSWER_MAX).describe("Antworttext; leer = Antwort entfernen"),
+      notify: z.boolean().default(true).describe("Person per Mail benachrichtigen"),
+    },
+    async run(actor, args) {
+      return withTenant(db, actor.tenantId, async (tx) => {
+        let result: "answered" | "removed";
+        try {
+          result = await answerQuestion(tx, args.id, args.answer, { notify: args.notify });
+        } catch (error) {
+          if (error instanceof QuestionError) throw new ToolError(error.message);
+          throw error;
+        }
+        const [question] = await listQuestionsJson(tx, { ids: [args.id], limit: 1 });
+        return {
+          result,
+          question: question
+            ? { id: question.id, status: question.status, answer: question.answer }
+            : null,
         };
       });
     },

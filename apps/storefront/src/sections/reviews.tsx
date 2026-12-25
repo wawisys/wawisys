@@ -101,7 +101,10 @@ export const renderReviews: Renderer<"reviews"> = async (section, { front, base 
       </ul>
       {choice ? (
         <p className="text-center text-sm text-muted">
-          Auswahl: die neuesten Bewertungen {choice}. Alle Bewertungen stehen bei den Artikeln.
+          Auswahl: die neuesten Bewertungen {choice}.{" "}
+          <Link href={`${base}/bewertungen`} className="text-brand underline">
+            Alle Bewertungen ansehen
+          </Link>
         </p>
       ) : null}
     </section>

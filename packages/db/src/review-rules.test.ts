@@ -48,6 +48,10 @@ describe("Bewertungen ohne Datenbank", () => {
     ]);
     expect(moved).toHaveLength(4);
     expect(moved[3]).toMatch(/früheren Shop \(Judge\.me\)/);
+    // Shopbewertungen (R4): Kauf im Shop statt des Artikels
+    const shop = reviewTransparency({ whoCanReview: "buyers", publish: "instant" }, [], "shop");
+    expect(shop[0]).toMatch(/die bei uns bestellt haben/);
+    expect(shop[2]).toMatch(/ohne Bezug zum Einkauf\.$/);
   });
 
   it("Schlagworte: getrimmt, Leerraum zusammengefasst, höchstens 30 Zeichen", () => {

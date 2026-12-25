@@ -3,6 +3,7 @@ import { checkCustomerTerms } from "../dunning-rules.js";
 import type { Tx } from "../client.js";
 import { customers, type Address } from "../schema/index.js";
 import { customerIsMember } from "./membership.js";
+import { anonymizeQuestions } from "./product-questions.js";
 import { anonymizeReviews, type ReviewImage } from "./reviews.js";
 import { enqueueEvent } from "./webhooks.js";
 
@@ -145,6 +146,7 @@ export async function deleteCustomer(tx: Tx, id: string): Promise<{ removed: Rev
     .where(eq(customers.id, id))
     .returning({ email: customers.email });
   if (!row?.email) return { removed: [] };
+  await anonymizeQuestions(tx, row.email);
   return { removed: (await anonymizeReviews(tx, row.email)).removed };
 }
 

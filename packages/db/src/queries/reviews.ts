@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
   nextDigestAt,
@@ -83,6 +83,10 @@ export async function saveReviewSettings(
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/** Bedingung „gehört zu diesem Artikel“ bzw. bei null „ist eine Shopbewertung“ (R4) */
+export const reviewTarget = (productId: string | null): SQL =>
+  productId ? eq(reviews.productId, productId) : isNull(reviews.productId);
+
 export interface ReviewImage {
   basePath: string;
   widths: number[];
@@ -91,7 +95,8 @@ export interface ReviewImage {
 }
 
 export interface NewReview {
-  productId: string;
+  /** null = Shopbewertung (R4) */
+  productId: string | null;
   variantLabel: string;
   email: string;
   name: string;
@@ -178,6 +183,26 @@ export async function boughtProduct(tx: Tx, email: string, productId: string): P
   return Boolean(row);
 }
 
+/**
+ * Hat diese Adresse im Shop bezahlt eingekauft? Für Shopbewertungen (R4); Testbestellungen wie bei
+ * boughtProduct.
+ */
+export async function boughtFromShop(tx: Tx, email: string): Promise<boolean> {
+  const [shop] = await tx.select({ status: shops.status }).from(shops).limit(1);
+  const [row] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.email, email.toLowerCase()),
+        inArray(orders.status, ["paid", "shipped"]),
+        shop?.status === "live" ? eq(orders.test, false) : undefined,
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 /** Unbestätigte Bewertung zum Link (für die Bestätigungsseite); null, wenn ungültig oder abgelaufen */
 export async function reviewForToken(tx: Tx, token: string, now = new Date()) {
   const [row] = await tx
@@ -189,7 +214,7 @@ export async function reviewForToken(tx: Tx, token: string, now = new Date()) {
       productSlug: products.slug,
     })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(
       and(
         eq(reviews.confirmTokenHash, hashToken(token)),
@@ -200,9 +225,10 @@ export async function reviewForToken(tx: Tx, token: string, now = new Date()) {
   return row ?? null;
 }
 
+/** `productSlug` null = Shopbewertung (R4) */
 export type ConfirmOutcome =
-  | { outcome: "published" | "pending"; productSlug: string; removed: ReviewImage[] }
-  | { outcome: "not_buyer"; productSlug: string; removed: ReviewImage[] }
+  | { outcome: "published" | "pending"; productSlug: string | null; removed: ReviewImage[] }
+  | { outcome: "not_buyer"; productSlug: string | null; removed: ReviewImage[] }
   | { outcome: "invalid" };
 
 /**
@@ -221,7 +247,9 @@ export async function confirmReview(
   const [review] = await tx.select().from(reviews).where(eq(reviews.id, found.id)).for("update");
   if (!review || review.status !== "unconfirmed") return { outcome: "invalid" };
   const settings = await getReviewSettings(tx);
-  const verified = await boughtProduct(tx, review.email, review.productId);
+  const verified = review.productId
+    ? await boughtProduct(tx, review.email, review.productId)
+    : await boughtFromShop(tx, review.email);
 
   if (settings.whoCanReview === "buyers" && !verified) {
     const removed = await reviewImagesWhere(tx, eq(reviews.id, review.id));
@@ -259,7 +287,7 @@ export async function finalizeReview(
   options: { verified: boolean; settings: ReviewSettings; now: Date; incentivized?: boolean },
 ): Promise<{ outcome: "published" | "pending"; removed: ReviewImage[] }> {
   const older = and(
-    eq(reviews.productId, review.productId),
+    reviewTarget(review.productId),
     eq(reviews.email, review.email),
     ne(reviews.status, "unconfirmed"),
     ne(reviews.id, review.id),
@@ -339,12 +367,21 @@ export interface ReviewSummary {
   distribution: [number, number, number, number, number];
 }
 
-export async function productReviewSummary(tx: Tx, productId: string): Promise<ReviewSummary> {
+/** Zusammenfassung eines Artikels bzw. (null) der Shopbewertungen */
+export async function productReviewSummary(
+  tx: Tx,
+  productId: string | null,
+): Promise<ReviewSummary> {
   const rows = await tx
     .select({ rating: reviews.rating, n: sql<number>`count(*)::int` })
     .from(reviews)
-    .where(and(eq(reviews.productId, productId), eq(reviews.status, "published")))
+    .where(and(reviewTarget(productId), eq(reviews.status, "published")))
     .groupBy(reviews.rating);
+  return summaryFromCounts(rows);
+}
+
+/** Durchschnitt und Verteilung aus der Anzahl je Sterne */
+export function summaryFromCounts(rows: { rating: number; n: number }[]): ReviewSummary {
   const distribution: ReviewSummary["distribution"] = [0, 0, 0, 0, 0];
   let sum = 0;
   let count = 0;
@@ -396,10 +433,10 @@ const SORTS: Record<ReviewSort, SQL[]> = {
   hilfreich: [sql`${reviews.helpfulUp} desc`, desc(reviews.publishedAt)],
 };
 
-/** Veröffentlichte Bewertungen eines Artikels für den Shop */
+/** Veröffentlichte Bewertungen eines Artikels bzw. (null) des Shops für den Shop */
 export async function listProductReviews(
   tx: Tx,
-  productId: string,
+  productId: string | null,
   options: {
     stars?: number | null;
     sort?: ReviewSort;
@@ -407,9 +444,10 @@ export async function listProductReviews(
     photosOnly?: boolean;
     /** Nur Bewertungen mit dieser Antwort auf eine Auswahl-Frage (R3) */
     answer?: { questionId: string; value: string } | null;
+    offset?: number;
   } = {},
 ): Promise<PublicReview[]> {
-  const conditions: SQL[] = [eq(reviews.productId, productId), eq(reviews.status, "published")];
+  const conditions: SQL[] = [reviewTarget(productId), eq(reviews.status, "published")];
   if (options.stars) conditions.push(eq(reviews.rating, options.stars));
   if (options.answer)
     conditions.push(
@@ -421,7 +459,16 @@ export async function listProductReviews(
     .from(reviews)
     .where(and(...conditions))
     .orderBy(...SORTS[options.sort ?? "relevant"])
-    .limit(options.limit ?? 10);
+    .limit(options.limit ?? 10)
+    .offset(options.offset ?? 0);
+  return toPublicReviews(tx, rows);
+}
+
+/** Zeilen in die Form für den Shop bringen (mit Fotos und Antworten auf eigene Fragen) */
+export async function toPublicReviews(
+  tx: Tx,
+  rows: (typeof reviews.$inferSelect)[],
+): Promise<PublicReview[]> {
   const ids = rows.map((r) => r.id);
   const media = await mediaFor(tx, ids);
   const answers = await answersFor(tx, ids);
@@ -521,9 +568,10 @@ export type AdminReviewStatus = "pending" | "published" | "hidden";
 
 export interface AdminReview {
   id: string;
-  productId: string;
-  productTitle: string;
-  productSlug: string;
+  /** null = Shopbewertung (R4) */
+  productId: string | null;
+  productTitle: string | null;
+  productSlug: string | null;
   name: string;
   email: string;
   rating: number;
@@ -553,6 +601,8 @@ export interface AdminReviewFilter {
   /** true = mit offener Meldung (R3, Melden) */
   reported?: boolean;
   productId?: string;
+  /** Nur Artikel- bzw. nur Shopbewertungen (R4) */
+  kind?: "product" | "shop";
   tag?: string;
   /** Suche in Titel, Text, Name und E-Mail */
   query?: string;
@@ -573,6 +623,8 @@ export async function listReviews(tx: Tx, filter: AdminReviewFilter = {}): Promi
       sql`exists (select 1 from ${reviewReports} r where r.review_id = ${reviews.id} and r.status = 'open')`,
     );
   if (filter.productId) conditions.push(eq(reviews.productId, filter.productId));
+  if (filter.kind === "shop") conditions.push(isNull(reviews.productId));
+  if (filter.kind === "product") conditions.push(sql`${reviews.productId} is not null`);
   if (filter.tag) conditions.push(sql`${reviews.tags} @> array[${filter.tag}]::text[]`);
   if (filter.query) {
     const like = `%${filter.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -587,7 +639,7 @@ export async function listReviews(tx: Tx, filter: AdminReviewFilter = {}): Promi
       productSlug: products.slug,
     })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(and(...conditions))
     .orderBy(desc(reviews.createdAt))
     .limit(filter.limit ?? 200);
@@ -690,7 +742,7 @@ export async function reviewMailContext(tx: Tx, reviewId: string) {
       productTitle: products.title,
     })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(eq(reviews.id, reviewId));
   return row && row.status === "unconfirmed" ? row : null;
 }
@@ -829,7 +881,7 @@ export async function reviewReplyContext(tx: Tx, reviewId: string) {
       productSlug: products.slug,
     })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(eq(reviews.id, reviewId));
   return row?.reply && !isAnonymized(row.email) ? { ...row, reply: row.reply } : null;
 }
@@ -854,7 +906,8 @@ export interface ReviewNotice {
   body: string;
   name: string;
   status: string;
-  productTitle: string;
+  /** null = Shopbewertung (R4) */
+  productTitle: string | null;
 }
 
 /**
@@ -877,7 +930,7 @@ export async function takeReviewNotices(
       productTitle: products.title,
     })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(
       and(
         reviewId ? eq(reviews.id, reviewId) : undefined,

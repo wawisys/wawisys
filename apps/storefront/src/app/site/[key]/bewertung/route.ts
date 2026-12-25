@@ -29,14 +29,18 @@ import { getFront } from "@/lib/front";
  * deren 1-MB-Grenze. Der Browser verkleinert die Fotos vorher; hier wird alles noch einmal geprüft.
  * Zwei Wege: über die Produktseite (mit E-Mail, Bestätigung per Mail) oder über den Link aus der
  * Bitte um Bewertung (`requestToken`, ohne zweite Bestätigung). Dazu Antworten auf eigene Fragen (R3).
+ * `productId=shop` ist eine Shopbewertung (R4): ohne Fotos, Variante und eigene Fragen.
  */
 
 const HOUR = 60 * 60_000;
 const ROOT = path.resolve(env.STORAGE_DIR);
 const TOO_MANY = "Zu viele Bewertungen in kurzer Zeit. Bitte versuche es später noch einmal.";
 
+/** Artikel oder „shop“ für eine Shopbewertung (R4) */
+const target = z.union([z.literal("shop"), z.uuid()]);
+
 const common = {
-  productId: z.uuid(),
+  productId: target,
   rating: z.coerce.number().int().min(1, "Bitte wähle 1 bis 5 Sterne.").max(5),
   title: z.string().trim().max(REVIEW_TITLE_MAX).default(""),
   body: z
@@ -92,9 +96,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ key
 
   /** Eigene Fragen des Artikels prüfen (R3); Fehler zusammen mit denen der übrigen Felder */
   const checkAnswers = async (productId: string, error?: z.ZodError) => {
-    const questions = z.uuid().safeParse(productId).success
-      ? await withTenant(db, tenantId, (tx) => questionsForProduct(tx, productId))
-      : [];
+    // Shopbewertungen haben keine eigenen Fragen und keine Fotos
+    const shopReview = productId === "shop";
+    if (shopReview && form.getAll("photos").some((f) => f instanceof File && f.size > 0)) {
+      const message = "Shopbewertungen haben keine Fotos.";
+      return {
+        answers: [],
+        response: json({ error: message, fieldErrors: { photos: message } }, 422),
+      };
+    }
+    const questions =
+      !shopReview && z.uuid().safeParse(productId).success
+        ? await withTenant(db, tenantId, (tx) => questionsForProduct(tx, productId))
+        : [];
     const { answers, errors } = parseReviewAnswers(questions, values);
     const fieldErrors: Record<string, string> = { ...errors };
     for (const issue of error?.issues ?? []) fieldErrors[String(issue.path[0])] ??= issue.message;
@@ -122,7 +136,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ key
             tenantId,
             data.requestToken,
             {
-              productId: data.productId,
+              productId: data.productId === "shop" ? null : data.productId,
               name: data.name,
               rating: data.rating,
               title: data.title,
@@ -157,11 +171,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ key
     HOUR,
   );
   if (byIp !== true || byMail !== true) return json({ error: TOO_MANY }, 429);
+  if (data.productId === "shop") {
+    await withTenant(db, tenantId, (tx) =>
+      submitReview(tx, tenantId, {
+        productId: null,
+        variantLabel: "",
+        email: data.email,
+        name: data.name,
+        rating: data.rating,
+        title: data.title,
+        body: data.body,
+      }),
+    );
+    return json({ ok: true });
+  }
+  const productId = data.productId;
   const product = await withTenant(db, tenantId, async (tx) => {
     const [row] = await tx
       .select({ id: schema.products.id })
       .from(schema.products)
-      .where(and(eq(schema.products.id, data.productId), eq(schema.products.active, true)));
+      .where(and(eq(schema.products.id, productId), eq(schema.products.active, true)));
     return row ?? null;
   });
   if (!product) return json({ error: "Diesen Artikel gibt es nicht mehr." }, 404);

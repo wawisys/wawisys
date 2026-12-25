@@ -1,10 +1,10 @@
-import { listContentSitemap, listSitemap, withTenant } from "@wawisys/db";
+import { getReviewSettings, listContentSitemap, listSitemap, withTenant } from "@wawisys/db";
 import { db } from "@/lib/db";
 import { getFront, primaryRedirect, shopOrigin } from "@/lib/front";
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-/** sitemap.xml je Shop: Start, Kategorien, Artikel (nur aktive), Inhaltsseiten und Blog */
+/** sitemap.xml je Shop: Start, Kategorien, Artikel (nur aktive), Inhaltsseiten, Blog und Bewertungen */
 export async function GET(_request: Request, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const front = await getFront(key);
@@ -12,14 +12,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   const target = await primaryRedirect(front, key);
   if (target) return Response.redirect(target, 308);
   const origin = await shopOrigin();
-  const { data, content } = await withTenant(db, front.shop.tenantId, async (tx) => ({
+  const { data, content, reviews } = await withTenant(db, front.shop.tenantId, async (tx) => ({
     data: await listSitemap(tx),
     // Inhaltsseiten und Blog (U3)
     content: await listContentSitemap(tx),
+    // Seite „Alle Bewertungen“ (R4)
+    reviews: (await getReviewSettings(tx)).enabled,
   }));
   const urls = [
     `<url><loc>${escape(origin)}/</loc></url>`,
     `<url><loc>${escape(origin)}/alle</loc></url>`,
+    ...(reviews ? [`<url><loc>${escape(origin)}/bewertungen</loc></url>`] : []),
     ...data.categories.map(
       (slug) => `<url><loc>${escape(`${origin}/kategorie/${slug}`)}</loc></url>`,
     ),

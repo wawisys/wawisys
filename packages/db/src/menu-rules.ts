@@ -3,7 +3,8 @@ import { LEGAL_PAGES, WITHDRAW_PATH } from "./legal-rules.js";
 
 /*
  * Menüs des Shops (Phase N, N2): Kopfzeile, Fußzeile 1 und Fußzeile 2, vom Händler zusammengestellt.
- * Ein Eintrag verweist auf eine Kategorie, Seite, einen Beitrag, den Blog, „Alle Artikel“, eine
+ * Ein Eintrag verweist auf eine Kategorie, Seite, einen Beitrag, den Blog, „Alle Artikel“,
+ * „Alle Bewertungen“ (R4), eine
  * Rechtsseite, die Vertragsfunktionen (Widerruf, Kündigung, Mein Abo) oder einen eigenen Link. Die
  * Kopfzeile erlaubt eine Ebene Untermenü. Gibt es kein gespeichertes Menü, gilt das Standardmenü.
  * Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier
@@ -26,6 +27,7 @@ export const MENU_KINDS = [
   "post",
   "blog",
   "all",
+  "reviews",
   "link",
   "legal",
   "withdraw",
@@ -64,6 +66,7 @@ export const MENU_KIND_LABELS: Record<MenuKind, string> = {
   post: "Beitrag",
   blog: "Blog",
   all: "Alle Artikel",
+  reviews: "Alle Bewertungen",
   link: "Eigener Link",
   legal: "Rechtsseite",
   withdraw: "Widerruf",
@@ -101,6 +104,8 @@ export interface MenuSources {
   posts: { id: string; title: string; slug: string }[];
   /** Shop hat Abos: dann „Verträge hier kündigen“ und „Mein Abo“ */
   subscriptions: boolean;
+  /** Bewertungen im Shop an: dann „Alle Bewertungen“ (R4) */
+  reviews?: boolean;
 }
 
 export interface MenuLink {
@@ -166,6 +171,10 @@ function resolveOne(item: MenuItem, sources: MenuSources): Omit<MenuLink, "child
         : null;
     case "all":
       return { label: own || "Alle Artikel", href: "/alle", external: false };
+    case "reviews":
+      return sources.reviews
+        ? { label: own || "Alle Bewertungen", href: "/bewertungen", external: false }
+        : null;
     case "link": {
       const href = item.href ? safeHref(item.href) : null;
       if (!href || !own) return null;

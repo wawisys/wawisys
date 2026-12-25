@@ -162,3 +162,20 @@ describe("withRequired", () => {
     expect(withRequired("footer", defaultMenu("footer", sources))).toHaveLength(7);
   });
 });
+
+describe("Alle Bewertungen (R4)", () => {
+  it("verlinkt /bewertungen nur, wenn Bewertungen an sind; eigene Beschriftung zählt", () => {
+    const items: MenuItem[] = [{ id: "r", kind: "reviews" }];
+    expect(hrefs(items)).toEqual([]);
+    expect(resolveMenu(items, { ...sources, reviews: true })).toEqual([
+      { label: "Alle Bewertungen", href: "/bewertungen", external: false, children: [] },
+    ]);
+    expect(
+      resolveMenu([{ id: "r", kind: "reviews", label: "Kundenstimmen" }], {
+        ...sources,
+        reviews: true,
+      })[0]!.label,
+    ).toBe("Kundenstimmen");
+    expect(checkMenu("header", items)).toBeNull();
+  });
+});

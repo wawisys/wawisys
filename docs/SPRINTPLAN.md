@@ -682,12 +682,12 @@ Schritt 1 ☑ (01.11., ENTSCHEIDUNGEN.md Punkt 85) · Schritt 2 ☑ (01.11., Pun
 - ☑ CSV-Import (Judge.me-Export, Shopify Product Reviews, WooCommerce; Zuordnung per SKU oder Handle, Quelle bleibt sichtbar, kein doppelter Import, Fotos von den URLs) und Export
   **Done:** Judge.me-Export eines Shops mit 500 Bewertungen samt Fotos übernommen, Antwort auf eine 2-Sterne-Bewertung erscheint im Shop und kommt per Mail an.
 
-### Sprint R4 – Shopbewertungen, Fragen und Antworten, „Alle Bewertungen“
+### Sprint R4 – Shopbewertungen, Fragen und Antworten, „Alle Bewertungen“ ☑ (25.12., Len: „ja“; Einzelheiten in BEWERTUNGEN.md)
 
-- ☐ Shopbewertung (Service, Versand) in der Anfrage-Mail und auf der Seite „Bewertungen“; Reiter „Produkte · Shop · Fragen“ im Bewertungsbereich
-- ☐ Fragen zum Artikel: Kunde fragt (E-Mail bestätigen), Händler antwortet im Admin, Mail an den Fragenden, Anzeige mit Antwort
-- ☐ Seite „Alle Bewertungen“ mit Filter nach Sternen und Artikel; Shopbewertungen ohne Rich Result (Google: self-serving)
-  **Done:** Frage stellen → Antwort im Admin → Mail und Anzeige im Shop; Seite „Alle Bewertungen“ im Menü.
+- ☑ Shopbewertung (Service, Versand) auf der Seite zur Bewertungsanfrage, im Reiter „Shop“ der Produktseite und auf der Seite „Bewertungen“; Reiter „Bewertungen · Shop · Fragen“ im Bewertungsbereich
+- ☑ Fragen zum Artikel: Kunde fragt (E-Mail bestätigen), Händler antwortet im Admin unter Bewertungen → Kundenfragen, Mail an den Fragenden, Anzeige mit Antwort; Webhooks `question.created`/`question.answered`, Claude-Werkzeuge `wawisys_list_questions` und `wawisys_answer_question`
+- ☑ Seite „Alle Bewertungen“ (`/bewertungen`) mit Filter nach Sternen und Artikel, Menü-Art „Alle Bewertungen“; Shopbewertungen ohne Rich Result (Google: self-serving)
+  **Done:** Frage stellen → Antwort im Admin → Mail und Anzeige im Shop (e2e); Seite „Alle Bewertungen“ im Menü.
 
 ### Sprint R5 – Bausteine, Feeds, Schnittstellen ☑ (24.12., Len: „3 ist gut“; Einzelheiten in BEWERTUNGEN.md)
 

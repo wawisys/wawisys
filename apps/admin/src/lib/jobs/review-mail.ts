@@ -35,6 +35,13 @@ import { render } from "./order-mail";
 
 type Shop = { name: string; slug: string };
 
+/** Worum es geht: „zu „Schal““ bzw. bei einer Shopbewertung (R4) „zu deinem Einkauf bei …“ */
+const about = (shop: Shop, productTitle: string | null) =>
+  productTitle ? `zu „${productTitle}“` : `zu deinem Einkauf bei ${shop.name}`;
+
+/** Platzhalter {artikel}: Titel bzw. bei Shopbewertungen „Einkauf“ */
+const articleOf = (productTitle: string | null) => productTitle ?? "Einkauf";
+
 /** „Schal“, „Schal und Mütze“, „Schal, Mütze und Handschuhe“ */
 function listTitles(titles: string[]): string {
   if (titles.length <= 1) return titles[0] ?? "";
@@ -43,7 +50,7 @@ function listTitles(titles: string[]): string {
 
 function confirmParts(
   shop: Shop,
-  review: { name: string; productTitle: string },
+  review: { name: string; productTitle: string | null },
   template: MailTemplateText | null,
 ): MailParts {
   return applyMailTemplate(
@@ -51,12 +58,12 @@ function confirmParts(
       subject: `Bitte bestätige deine Bewertung bei ${shop.name}`,
       heading: "Bewertung bestätigen",
       paragraphs: [
-        `Danke für deine Bewertung zu „${review.productTitle}“! Bitte bestätige mit dem Knopf, dass sie von dir stammt. Der Link gilt 7 Tage.`,
+        `Danke für deine Bewertung ${about(shop, review.productTitle)}! Bitte bestätige mit dem Knopf, dass sie von dir stammt. Der Link gilt 7 Tage.`,
         "Hast du keine Bewertung geschrieben, kannst du diese Mail einfach ignorieren – dann wird nichts veröffentlicht.",
       ],
     },
     template,
-    { kunde: review.name, shop: shop.name, artikel: review.productTitle },
+    { kunde: review.name, shop: shop.name, artikel: articleOf(review.productTitle) },
   );
 }
 
@@ -98,7 +105,7 @@ function requestMail(shop: Shop, parts: MailParts, products: string[], token: st
       parts.heading,
       [
         ...parts.paragraphs,
-        `Zu bewerten: ${listTitles(products)}.`,
+        `Zu bewerten: ${listTitles(products)}. Auf derselben Seite kannst du auch uns als Shop bewerten – Service und Versand.`,
         `Keine Bitten um Bewertung mehr? Hier abmelden: ${base}/bewertungen/abmelden/${token}`,
       ],
       [],
@@ -117,7 +124,7 @@ async function shopData(tenantId: string, key: ReviewMailKey) {
 
 function replyParts(
   shop: Shop,
-  review: { name: string; productTitle: string; reply: string },
+  review: { name: string; productTitle: string | null; reply: string },
   template: MailTemplateText | null,
 ): MailParts {
   return applyMailTemplate(
@@ -125,19 +132,24 @@ function replyParts(
       subject: `${shop.name} hat auf deine Bewertung geantwortet`,
       heading: "Antwort auf deine Bewertung",
       paragraphs: [
-        `Danke noch einmal für deine Bewertung zu „${review.productTitle}“. ${shop.name} hat öffentlich darauf geantwortet:`,
+        `Danke noch einmal für deine Bewertung ${about(shop, review.productTitle)}. ${shop.name} hat öffentlich darauf geantwortet:`,
         review.reply,
       ],
     },
     template,
-    { kunde: review.name, shop: shop.name, artikel: review.productTitle },
+    { kunde: review.name, shop: shop.name, artikel: articleOf(review.productTitle) },
   );
 }
 
-const reviewLink = (shop: Shop, productSlug: string) => ({
+const reviewLink = (shop: Shop, productSlug: string | null) => ({
   label: "Bewertung ansehen",
-  url: `${shopUrl(shop.slug)}/produkt/${productSlug}#bewertungen`,
+  url: productSlug
+    ? `${shopUrl(shop.slug)}/produkt/${productSlug}#bewertungen`
+    : `${shopUrl(shop.slug)}/bewertungen?art=shop`,
 });
+
+/** Titel im Hinweis an den Händler */
+const noticeTitle = (productTitle: string | null) => productTitle ?? "Shopbewertung";
 
 /** Mails zu Bewertungen – je nach Vorlage im Job */
 export async function sendReviewMail(job: ClaimedJob): Promise<void> {
@@ -252,9 +264,9 @@ function noticeMail(notices: ReviewNotice[], single: boolean, pending: boolean) 
   if (single) {
     const n = notices[0]!;
     return {
-      subject: `Neue Bewertung mit ${n.rating} ${n.rating === 1 ? "Stern" : "Sternen"}: ${n.productTitle}`,
+      subject: `Neue Bewertung mit ${n.rating} ${n.rating === 1 ? "Stern" : "Sternen"}: ${noticeTitle(n.productTitle)}`,
       ...render(
-        `${STARS(n.rating)} ${n.productTitle}`,
+        `${STARS(n.rating)} ${noticeTitle(n.productTitle)}`,
         [
           `${n.name} hat bewertet (${STATUS_LABEL[n.status] ?? n.status}).`,
           [n.title, n.body.length > 600 ? `${n.body.slice(0, 600).trimEnd()} …` : n.body]
@@ -275,7 +287,7 @@ function noticeMail(notices: ReviewNotice[], single: boolean, pending: boolean) 
     ...render(
       "Neue Bewertungen",
       [pending ? "Einige warten auf deine Prüfung." : "Alle sind schon im Shop zu sehen."],
-      notices.map((n) => [`${n.productTitle} – ${n.name}`, STARS(n.rating)]),
+      notices.map((n) => [`${noticeTitle(n.productTitle)} – ${n.name}`, STARS(n.rating)]),
       link,
     ),
   };
@@ -296,11 +308,11 @@ async function sendReportMail(job: ClaimedJob): Promise<void> {
   }));
   let sent = false;
   if (report && shop) {
-    const review = `„${report.productTitle}“ von ${report.reviewName} (${STARS(report.reviewRating)})`;
+    const review = `„${noticeTitle(report.productTitle)}“ von ${report.reviewName} (${STARS(report.reviewRating)})`;
     if (!decision && to && report.status === "open") {
       await sendMail({
         to,
-        subject: `Bewertung gemeldet: ${report.productTitle}`,
+        subject: `Bewertung gemeldet: ${noticeTitle(report.productTitle)}`,
         ...render(
           "Eine Bewertung wurde gemeldet",
           [

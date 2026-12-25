@@ -75,19 +75,22 @@ export interface ReviewSettingsRule {
  * Regel, dass nicht nach Sternen aussortiert wird (UWG Anhang Nr. 23b/23c).
  */
 /** `importedFrom`: Quellen übernommener Bewertungen, die gerade zu sehen sind (Umzug, R3) */
+/** `kind`: Hinweis für Artikel- oder für Shopbewertungen (R4) */
 export function reviewTransparency(
   settings: ReviewSettingsRule,
   importedFrom: string[] = [],
+  kind: "product" | "shop" = "product",
 ): string[] {
   const sources = [...new Set(importedFrom)];
+  const bought = kind === "shop" ? "bei uns bestellt haben" : "den Artikel bei uns gekauft haben";
   return [
     settings.whoCanReview === "buyers"
-      ? "Bewerten können nur Kundinnen und Kunden, die den Artikel bei uns gekauft haben. Wir prüfen das anhand der E-Mail-Adresse der Bestellung, die vor der Veröffentlichung bestätigt werden muss."
-      : "Bewerten kann jede Person mit bestätigter E-Mail-Adresse. Bewertungen von Kundinnen und Kunden, die den Artikel bei uns gekauft haben, tragen den Hinweis „Verifizierter Kauf“.",
+      ? `Bewerten können nur Kundinnen und Kunden, die ${bought}. Wir prüfen das anhand der E-Mail-Adresse der Bestellung, die vor der Veröffentlichung bestätigt werden muss.`
+      : `Bewerten kann jede Person mit bestätigter E-Mail-Adresse. Bewertungen von Kundinnen und Kunden, die ${bought}, tragen den Hinweis „Verifizierter Kauf“.`,
     settings.publish === "review"
       ? "Wir sehen jede Bewertung vor der Veröffentlichung an."
       : "Bewertungen erscheinen nach der Bestätigung sofort.",
-    "Wir veröffentlichen Bewertungen unabhängig von der Sternezahl. Verborgen werden nur Beiträge mit Beleidigungen, Werbung, persönlichen Daten oder ohne Bezug zum Artikel.",
+    `Wir veröffentlichen Bewertungen unabhängig von der Sternezahl. Verborgen werden nur Beiträge mit Beleidigungen, Werbung, persönlichen Daten oder ${kind === "shop" ? "ohne Bezug zum Einkauf" : "ohne Bezug zum Artikel"}.`,
     ...(sources.length > 0
       ? [
           `Bewertungen mit dem Hinweis „Übernommen von …“ stammen aus unserem früheren Shop (${sources.join(", ")}) und wurden dort abgegeben. Sie wurden nicht nach den Regeln oben geprüft; „Verifizierter Kauf“ steht nur dort, wo der frühere Shop den Kauf bestätigt hat.`,
@@ -103,6 +106,30 @@ export const REVIEW_TERMS = [
   "Der Shop darf Bewertung, Fotos und meinen gekürzten Namen im Shop und in Suchmaschinen zeigen. Meine E-Mail-Adresse wird nicht veröffentlicht.",
   "Ich kann die Löschung jederzeit beim Shop verlangen.",
 ];
+
+/** Nutzungsbedingungen für Shopbewertungen (R4) – ohne Fotos */
+export const SHOP_REVIEW_TERMS = [
+  "Die Bewertung gibt meine eigene Erfahrung mit diesem Shop wieder (Service, Versand, Einkauf).",
+  "Der Shop darf die Bewertung und meinen gekürzten Namen im Shop zeigen. Meine E-Mail-Adresse wird nicht veröffentlicht.",
+  "Ich kann die Löschung jederzeit beim Shop verlangen.",
+];
+
+/* Kundenfragen zum Artikel (R4) */
+
+export const QUESTION_MIN = 10;
+export const QUESTION_MAX = 1000;
+export const QUESTION_ANSWER_MAX = 2000;
+export const QUESTION_CONFIRM_DAYS = 7;
+
+/** Nutzungsbedingungen für Fragen */
+export const QUESTION_TERMS = [
+  "Der Shop darf meine Frage mit seiner Antwort und meinem gekürzten Namen beim Artikel zeigen. Meine E-Mail-Adresse wird nicht veröffentlicht.",
+  "Ich kann die Löschung jederzeit beim Shop verlangen.",
+];
+
+/** Hinweis zu Fragen im Shop: was erscheint und wann */
+export const QUESTION_NOTE =
+  "Fragen erscheinen hier, sobald der Shop sie beantwortet hat. Die Antwort bekommst du auch per Mail.";
 
 /* Verwalten (R3) */
 

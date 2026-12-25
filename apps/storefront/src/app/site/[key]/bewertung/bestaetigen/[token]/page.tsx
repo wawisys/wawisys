@@ -29,7 +29,11 @@ export default async function ConfirmReviewPage({ params }: Props) {
       {review ? (
         <>
           <div className="space-y-2 rounded-card bg-surface-2 p-4">
-            <p className="text-sm text-muted">Deine Bewertung zu „{review.productTitle}“</p>
+            <p className="text-sm text-muted">
+              {review.productTitle
+                ? `Deine Bewertung zu „${review.productTitle}“`
+                : `Deine Bewertung von ${front.shop.name}`}
+            </p>
             <Stars value={review.rating} size="size-5" />
             {review.title ? <p className="font-semibold">{review.title}</p> : null}
           </div>

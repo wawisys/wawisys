@@ -25,6 +25,8 @@ export const WEBHOOK_EVENTS = {
   "subscription.payment_failed": "Abo-Zahlung fehlgeschlagen",
   "review.created": "Neue Bewertung (bestätigt, auch wenn sie noch geprüft wird)",
   "review.published": "Bewertung im Shop veröffentlicht",
+  "question.created": "Neue Kundenfrage zu einem Artikel (bestätigt)",
+  "question.answered": "Kundenfrage beantwortet",
 } as const;
 
 export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;

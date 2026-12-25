@@ -30,6 +30,7 @@ import { shopUrl } from "../urls";
 import { isAccountMail, sendAccountMail } from "./account-mail";
 import { sendCancellationMail } from "./cancellation-mail";
 import { sendNewsletterMail } from "./newsletter-mail";
+import { sendQuestionMail } from "./question-mail";
 import { sendReviewMail } from "./review-mail";
 import { isSubscriptionMail, sendSubscriptionMail } from "./subscription-mail";
 import { sendWithdrawalMail } from "./withdrawal-mail";
@@ -539,6 +540,7 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isAccountMail(job.payload)) return sendAccountMail(job);
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
+  if (String(job.payload.template ?? "").startsWith("question_")) return sendQuestionMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
   const { template, orderId, last, noticeId, returnId } = job.payload as {
     template: string;

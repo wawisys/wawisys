@@ -50,9 +50,9 @@ Spalte „Judge.me“: Free bzw. Awesome (A). In wawisys ist alles frei.
 | Karte: Sterne, Name (gekürzt), „Verifiziert“, Datum, Variante, Titel, Text mit „Mehr“, Fotos          | Free     | R1     |
 | „Hilfreich?“ mit Daumen hoch/runter und Zähler                                                        | Free     | R1     |
 | Antwort des Händlers unter der Bewertung                                                              | Free     | R3     |
-| Reiter „Produktbewertungen · Shopbewertungen · Fragen“                                                | Free     | R4     |
-| Fragen und Antworten („Ask a question“)                                                               | Free     | R4     |
-| Seite „Alle Bewertungen“ (Happy Customers Page)                                                       | Free     | R4     |
+| Reiter „Produktbewertungen · Shopbewertungen · Fragen“                                                | Free     | R4 ☑   |
+| Fragen und Antworten („Ask a question“)                                                               | Free     | R4 ☑   |
+| Seite „Alle Bewertungen“ (Happy Customers Page)                                                       | Free     | R4 ☑   |
 | Abschnitt „Bewertungen“: echte Bewertungen als Karussell oder Raster (Cards, Testimonial)             | Free     | R5 ☑   |
 | Schwebendes Siegel („4,4 ★“) am Rand, öffnet die drei neuesten; kein Pop-up, das von selbst aufgeht   | Free     | R5 ☑   |
 | Foto-Galerie aller Kundenbilder, Bildansicht groß                                                     | A        | R1     |
@@ -74,7 +74,7 @@ Spalte „Judge.me“: Free bzw. Awesome (A). In wawisys ist alles frei.
 | Erinnerung(en), eigene Vorlage je Schritt                                                  | A        | R2     |
 | Wiederholungskäufe und Varianten: nicht erneut fragen, wenn schon bewertet                 | Free     | R2     |
 | Links und QR-Code (z. B. Beileger im Paket), Anfrage für frühere Bestellungen und Listen   | Free     | R2     |
-| Shopbewertung in derselben Anfrage                                                         | A        | R4     |
+| Shopbewertung in derselben Anfrage                                                         | A        | R4 ☑   |
 | Rabattcode als Dank für eine Bewertung (mit Foto)                                          | A        | R2     |
 | Abo-Lieferungen: nur nach der ersten (bzw. alle n Lieferungen) fragen                      | –        | R2     |
 | SMS, Shop-App, Bündel                                                                      | A/Free   | –      |
@@ -147,6 +147,29 @@ Vor dem Livegang anwaltlich prüfen lassen (Eintrag in `LEGAL_TODO.md`).
   antworten); Einstellungen unter Einstellungen → Bewertungen.
 - **Bezug zum App-Marktplatz:** Bewertungen sind eingebaut (App im Katalog „eingebaut“); F3 hat
   seit R5 ein anderes Beispiel.
+
+## Sprint R4 – Shopbewertungen, Kundenfragen, „Alle Bewertungen“ (25.12.)
+
+- **Shopbewertungen** stehen in `reviews` mit `product_id` null – eine Gesamtnote (1–5 Sterne,
+  Text), keine getrennten Noten für Service und Versand (Len, 25.12.). Je E-Mail-Adresse eine
+  (eine neue ersetzt die alte, eindeutiger Teilindex). Gleiche Regeln wie Produktbewertungen
+  (Wer darf bewerten, Prüfung, Melden, Antwort); „Verifizierter Kauf“, wenn unter der Adresse
+  eine bezahlte Bestellung liegt. Keine Fotos, keine eigenen Fragen, kein Dankeschön-Code.
+  Über die Bewertungsanfrage: freiwilliger Block „Wie war dein Einkauf?“, verifiziert, die
+  Anfrage zählt dadurch nicht als erledigt.
+- **Nur Produktbewertungen** in Google-Feed, ChatGPT-Feed, Abschnitt, Siegel, JSON-LD und Export:
+  Google zeigt Sterne für Bewertungen des eigenen Shops nicht (self-serving). Admin, API
+  (`type=product|shop`), Hinweis-Mails, Antwort und Melden umfassen beide.
+- **Kundenfragen** in `product_questions` (Status `unconfirmed|open|answered|hidden`): Frage mit
+  Name und E-Mail, Bestätigung per Mail unter `/bewertungen/frage/<token>` (7 Tage), danach
+  Hinweis an den Händler. Im Shop **nur mit Antwort** (Len, 25.12.). Die erste Antwort geht per
+  Mail an die Person (abschaltbar). Mails mit festen Texten, nicht im Mail-Editor. Fragen mit
+  Links werden markiert; „Kunde löschen“ anonymisiert auch Fragen.
+- **Produktseite:** Reiter über `?reiter=bewertungen|shop|fragen`, ohne JavaScript.
+- **Seite „Alle Bewertungen“** `/bewertungen`: Reiter Artikel/Shop, Durchschnitt, Verteilung,
+  Filter nach Sternen und Artikel (`?art=shop&sterne=&artikel=&seite=`), 20 je Seite; gefilterte
+  Ansichten `noindex`, kein JSON-LD; in der Sitemap. Menü-Art „Alle Bewertungen“ erscheint nur
+  mit eingeschalteten Bewertungen. Abschnitt und Siegel verlinken darauf.
 
 ## Sprint R5 – Bausteine, Feeds, Schnittstellen (24.12.)
 

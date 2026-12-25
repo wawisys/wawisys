@@ -2,12 +2,15 @@ import {
   answerFilters,
   getReviewSettings,
   isReviewSort,
+  listProductQuestions,
   listProductReviews,
+  productQuestionCount,
   productReviewPhotos,
   productReviewSummary,
   questionsForProduct,
   withTenant,
   type AnswerFilter,
+  type PublicQuestion,
   type PublicReview,
   type ReviewQuestionRule,
   type ReviewSettings,
@@ -17,7 +20,13 @@ import {
 import { db } from "./db";
 import type { Front } from "./front";
 
-/* Bewertungen eines Artikels für die Produktseite (Phase R1). Filter kommen aus der Adresse. */
+/*
+ * Bewertungen eines Artikels für die Produktseite (Phase R1). Filter kommen aus der Adresse. Seit
+ * R4 dazu die Shopbewertungen und die beantworteten Kundenfragen für die Reiter.
+ */
+
+export const REVIEW_TABS = ["bewertungen", "shop", "fragen"] as const;
+export type ReviewTab = (typeof REVIEW_TABS)[number];
 
 export interface ReviewQuery {
   sterne?: string;
@@ -27,6 +36,8 @@ export interface ReviewQuery {
   /** Filter nach einer Antwort auf eine eigene Frage (R3) */
   frage?: string;
   antwort?: string;
+  /** Reiter (R4): bewertungen (Standard), shop, fragen */
+  reiter?: string;
 }
 
 export interface ProductReviews {
@@ -42,10 +53,16 @@ export interface ProductReviews {
   answerFilters: AnswerFilter[];
   answer: { questionId: string; value: string } | null;
   /** Rückmeldung nach der Bestätigung (?bewertung=…) */
-  notice: "veroeffentlicht" | "pruefung" | "kein-kauf" | null;
+  notice: (typeof NOTICES)[number] | null;
+  tab: ReviewTab;
+  /** Shopbewertungen für den Reiter „Shop“ (R4): Zusammenfassung und die neuesten fünf */
+  shop: { summary: ReviewSummary; reviews: PublicReview[] };
+  /** Beantwortete Kundenfragen (R4) */
+  customerQuestions: PublicQuestion[];
+  questionCount: number;
 }
 
-const NOTICES = ["veroeffentlicht", "pruefung", "kein-kauf"] as const;
+const NOTICES = ["veroeffentlicht", "pruefung", "kein-kauf", "frage"] as const;
 
 /** null, wenn Bewertungen im Shop aus sind */
 export async function loadProductReviews(
@@ -71,12 +88,19 @@ export async function loadProductReviews(
       query.antwort
         ? { questionId: query.frage, value: query.antwort }
         : null;
+    const tab = REVIEW_TABS.find((t) => t === query.reiter) ?? "bewertungen";
     const [summary, reviews, photos, questions] = await Promise.all([
       productReviewSummary(tx, productId),
       listProductReviews(tx, productId, { stars, sort, limit, answer }),
       productReviewPhotos(tx, productId),
       questionsForProduct(tx, productId),
     ]);
+    // Die Reiter brauchen nur ihre Anzahl; die Listen lädt nur der gewählte
+    const shopSummary = await productReviewSummary(tx, null);
+    const shopReviews =
+      tab === "shop" ? await listProductReviews(tx, null, { sort: "neueste", limit: 5 }) : [];
+    const questionCount = await productQuestionCount(tx, productId);
+    const customerQuestions = tab === "fragen" ? await listProductQuestions(tx, productId, 50) : [];
     const notice = NOTICES.find((n) => n === query.bewertung) ?? null;
     return {
       settings,
@@ -90,6 +114,10 @@ export async function loadProductReviews(
       answerFilters: filters,
       answer,
       notice,
+      tab,
+      shop: { summary: shopSummary, reviews: shopReviews },
+      customerQuestions,
+      questionCount,
     };
   });
 }

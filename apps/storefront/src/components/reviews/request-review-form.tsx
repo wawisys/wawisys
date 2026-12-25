@@ -8,6 +8,7 @@ import {
   REVIEW_BODY_MIN,
   REVIEW_TERMS,
   REVIEW_TITLE_MAX,
+  SHOP_REVIEW_TERMS,
   type ReviewQuestionRule,
 } from "@wawisys/db/reviews";
 import { cx } from "@/lib/cx";
@@ -16,7 +17,8 @@ import { shrink } from "./review-form";
 
 /**
  * Ein Artikel auf der Seite aus der Bitte um Bewertung (R2): direkt im Seitenfluss, ohne E-Mail –
- * die Adresse kennt der Link. Danach Dank und ggf. der Dankeschön-Code.
+ * die Adresse kennt der Link. Danach Dank und ggf. der Dankeschön-Code. Mit `productId` null die
+ * freiwillige Shopbewertung (R4): ohne Fotos und eigene Fragen.
  */
 export function RequestReviewForm({
   token,
@@ -26,11 +28,13 @@ export function RequestReviewForm({
   questions,
 }: {
   token: string;
-  productId: string;
+  productId: string | null;
   name: string;
   base: string;
   questions: ReviewQuestionRule[];
 }) {
+  const shopReview = productId === null;
+  const key = productId ?? "shop";
   const [rating, setRating] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +74,7 @@ export function RequestReviewForm({
     setPending(true);
     try {
       const data = new FormData(form);
-      data.set("productId", productId);
+      data.set("productId", key);
       data.set("rating", String(rating));
       data.set("requestToken", token);
       data.delete("photos");
@@ -144,7 +148,9 @@ export function RequestReviewForm({
         <input name="title" maxLength={REVIEW_TITLE_MAX} className={input} />
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">Deine Erfahrung</span>
+        <span className="text-sm font-medium">
+          {shopReview ? "Wie waren Service und Versand?" : "Deine Erfahrung"}
+        </span>
         <textarea
           name="body"
           minLength={REVIEW_BODY_MIN}
@@ -154,21 +160,23 @@ export function RequestReviewForm({
         />
         {fieldError("body")}
       </label>
-      <QuestionFields questions={questions} errors={fieldErrors} idPrefix={productId} />
-      <div className="space-y-1">
-        <label htmlFor={`photos-${productId}`} className="text-sm font-medium">
-          Fotos (optional, bis {MAX_REVIEW_PHOTOS})
-        </label>
-        <input
-          id={`photos-${productId}`}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif"
-          multiple
-          onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, MAX_REVIEW_PHOTOS))}
-          className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-button file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
-        />
-        {fieldError("photos")}
-      </div>
+      <QuestionFields questions={questions} errors={fieldErrors} idPrefix={key} />
+      {shopReview ? null : (
+        <div className="space-y-1">
+          <label htmlFor={`photos-${key}`} className="text-sm font-medium">
+            Fotos (optional, bis {MAX_REVIEW_PHOTOS})
+          </label>
+          <input
+            id={`photos-${key}`}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            multiple
+            onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, MAX_REVIEW_PHOTOS))}
+            className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-button file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
+          />
+          {fieldError("photos")}
+        </div>
+      )}
       <label className="block space-y-1">
         <span className="text-sm font-medium">Name</span>
         <input
@@ -193,7 +201,7 @@ export function RequestReviewForm({
           <span>Ich stimme den Nutzungsbedingungen für Bewertungen zu:</span>
         </label>
         <ul className="list-disc space-y-0.5 pl-12 text-xs text-muted">
-          {REVIEW_TERMS.map((t) => (
+          {(shopReview ? SHOP_REVIEW_TERMS : REVIEW_TERMS).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>

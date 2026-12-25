@@ -177,7 +177,7 @@ export async function reportMailContext(tx: Tx, reportId: string) {
     })
     .from(reviewReports)
     .innerJoin(reviews, eq(reviews.id, reviewReports.reviewId))
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(eq(reviewReports.id, reportId));
   return row ?? null;
 }

@@ -377,10 +377,13 @@ const WAWI: HelpSection = {
         "Das schwebende „Bewertungs-Siegel“ mit Sternen und Durchschnitt schaltest du unter Shop gestalten → Aufbau ein (unten links oder rechts). Ein Tipp darauf zeigt die drei neuesten Bewertungen.",
         "Für Sterne in Google Shopping trägst du die Feed-Adresse unter Einstellungen → Bewertungen → „Sterne in Google Shopping“ in Google Merchant Center ein. Google zeigt Sterne ab 50 Bewertungen.",
         "Über die API (Berechtigungen „Bewertungen lesen“ und „Auf Bewertungen öffentlich antworten“) und die Webhooks „Neue Bewertung“ und „Bewertung im Shop veröffentlicht“ verbindest du andere Programme. Claude kann Bewertungen lesen und – nach deiner Zustimmung zum Text – antworten.",
+        "Shopbewertungen: Neben den Artikeln bewerten Kunden auch deinen Shop (Service, Versand) – freiwillig auf der Seite aus der Bitte um Bewertung, im Reiter „Shop“ auf jeder Produktseite und auf der Seite „Bewertungen“. Du findest sie unter „Bewertungen“ mit dem Filter Art → „Shopbewertungen“ und antwortest wie gewohnt. In Google erscheinen sie nicht als Sterne.",
+        "Kundenfragen: Kunden stellen auf der Produktseite im Reiter „Fragen“ eine Frage und bestätigen sie per Mail. Du bekommst einen Hinweis und antwortest unter „Bewertungen“ → „Kundenfragen“. Erst mit Antwort erscheint die Frage im Shop; die Antwort geht auch per Mail an die Person.",
+        "Die Seite „Alle Bewertungen“ zeigt alle Artikel- und Shopbewertungen mit Filter nach Sternen und Artikel. In dein Shop-Menü kommt sie über den Menüpunkt „Menü“ → „Eintrag hinzufügen“ → Art „Alle Bewertungen“.",
       ],
       href: "/bewertungen",
       keywords:
-        "bewertung bewertungen rezension review sterne kundenmeinung feedback verifiziert antwort antworten schlagwort spam melden meldung frage fragen passform import export umzug judge.me csv siegel karussell google shopping merchant center feed webhook api claude",
+        "bewertung bewertungen rezension review sterne kundenmeinung feedback verifiziert antwort antworten schlagwort spam melden meldung frage fragen passform import export umzug judge.me csv siegel karussell google shopping merchant center feed webhook api claude shopbewertung shop service versand kundenfrage kundenfragen fragen und antworten alle bewertungen menü",
     },
     {
       title: "Rabattcodes",
@@ -635,7 +638,7 @@ const SHOP: HelpSection = {
       text: "Kopfzeile, Fußzeile 1 und Fußzeile 2 zusammenstellen: Kategorien, Seiten, Beiträge, Blog und eigene Links, oben mit Untermenüs.",
       steps: [
         "Unter „Menü“ „Kopfzeile“, „Fußzeile 1“ oder „Fußzeile 2“ wählen.",
-        "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
+        "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Alle Bewertungen, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
         "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken.",
         "Einen Eintrag bearbeiten, um die „Beschriftung“ oder bei eigenen Links die „Adresse“ zu ändern.",
         "„Menü speichern“ tippen – der Shop zeigt es sofort.",
@@ -646,7 +649,7 @@ const SHOP: HelpSection = {
         "„Standardmenü wiederherstellen“ löscht dein eigenes Menü für diesen Bereich.",
       ],
       href: "/menue",
-      keywords: "navigation kopfzeile fußzeile link untermenü widerruf kündigen",
+      keywords: "navigation kopfzeile fußzeile link untermenü widerruf kündigen bewertungen",
     },
     {
       title: "Rechtstexte",
