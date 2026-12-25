@@ -67,6 +67,10 @@ export interface SupplierFormValues {
   email: string | null;
   phone: string;
   customerNumber: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
   leadTimeDays: number | null;
   notes: string;
   active: boolean;
@@ -98,7 +102,7 @@ export function SupplierForm({ supplier }: { supplier?: SupplierFormValues }) {
           label="E-Mail für Bestellungen"
           htmlFor="email"
           error={errors.email}
-          hint="Damit öffnet „Per E-Mail bestellen“ eine fertige Mail."
+          hint="An diese Adresse schickt wawisys die Bestellung mit PDF."
         >
           <Input
             id="email"
@@ -141,6 +145,46 @@ export function SupplierForm({ supplier }: { supplier?: SupplierFormValues }) {
           />
         </Field>
       </div>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">Anschrift (für das Bestell-PDF, freiwillig)</legend>
+        <Field label="Straße und Hausnummer" htmlFor="street" error={errors.street}>
+          <Input
+            id="street"
+            name="street"
+            autoComplete="off"
+            defaultValue={text("street", supplier?.street ?? "")}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-[8rem_1fr_8rem]">
+          <Field label="PLZ" htmlFor="postalCode" error={errors.postalCode}>
+            <Input
+              id="postalCode"
+              name="postalCode"
+              inputMode="numeric"
+              autoComplete="off"
+              defaultValue={text("postalCode", supplier?.postalCode ?? "")}
+            />
+          </Field>
+          <Field label="Ort" htmlFor="city" error={errors.city}>
+            <Input
+              id="city"
+              name="city"
+              autoComplete="off"
+              defaultValue={text("city", supplier?.city ?? "")}
+            />
+          </Field>
+          <Field label="Land" htmlFor="country" error={errors.country} hint="z. B. DE, AT, CN">
+            <Input
+              id="country"
+              name="country"
+              maxLength={2}
+              autoComplete="off"
+              className="font-mono uppercase"
+              defaultValue={text("country", supplier?.country ?? "DE")}
+            />
+          </Field>
+        </div>
+      </fieldset>
       <Field label="Notizen" htmlFor="notes" error={errors.notes}>
         <Textarea
           id="notes"

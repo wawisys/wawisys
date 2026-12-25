@@ -64,5 +64,10 @@ export default {
       a: "wawisys öffnet mit „Per E-Mail bestellen“ eine fertige Mail an die Bestelladresse des Lieferanten, die du aus deinem Postfach sendest.",
     },
   ],
-  related: ["lager-und-mindestbestand", "sets-und-stuecklisten", "abo-kennzahlen"],
+  related: [
+    "marge-berechnen",
+    "lager-und-mindestbestand",
+    "sets-und-stuecklisten",
+    "abo-kennzahlen",
+  ],
 } satisfies BlogPost;

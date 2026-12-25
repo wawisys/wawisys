@@ -21,6 +21,8 @@ import {
   NegativeStockError,
   SetStockError,
   salesReport,
+  lastDays,
+  marginReport,
   schema,
   shipOrder,
   withTenant,
@@ -334,15 +336,18 @@ export const TOOLS = {
   wawisys_sales_report: tool({
     title: "Umsatzbericht",
     description:
-      "Umsatz (bezahlt/versendet, brutto) der letzten N Tage, Anzahl Bestellungen, Durchschnitt, Vergleich zum gleich langen Zeitraum davor und die zehn umsatzstärksten Artikel. Vor der Eröffnung des Shops mit Testbestellungen.",
+      "Umsatz (bezahlt/versendet, brutto) der letzten N Tage, Anzahl Bestellungen, Durchschnitt, Vergleich zum gleich langen Zeitraum davor und die zehn umsatzstärksten Artikel. Mit Recht „Einkauf ansehen“ zusätzlich Umsatz netto, Wareneinsatz, Rohertrag und Marge (netto ohne Versand, Rückgaben abgezogen). Vor der Eröffnung des Shops mit Testbestellungen.",
     permission: "reports:read",
     readOnly: true,
     input: { days: z.number().int().min(1).max(365).default(30) },
     async run(actor, args) {
       const includeTest = !(await shopIsLive(actor.tenantId));
-      const r = await withTenant(db, actor.tenantId, (tx) =>
-        salesReport(tx, args.days, { includeTest }),
-      );
+      const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+      const withMargin = actor.permissions.includes("purchasing:read");
+      const [r, m] = await withTenant(db, actor.tenantId, async (tx) => [
+        await salesReport(tx, args.days, { includeTest }),
+        withMargin ? await marginReport(tx, lastDays(today, args.days), { includeTest }) : null,
+      ]);
       const change = (now: number, before: number) =>
         before === 0 ? null : Math.round(((now - before) / before) * 1000) / 10;
       return {
@@ -362,6 +367,19 @@ export const TOOLS = {
           quantity: p.quantity,
           revenue: money(p.revenue),
         })),
+        ...(m
+          ? {
+              margin: {
+                revenue_net: money(m.totals.revenue),
+                cost_of_goods: money(m.totals.cost),
+                gross_profit: money(m.totals.profit),
+                margin_percent: m.totals.margin,
+                revenue_without_purchase_price: money(m.totals.revenue - m.totals.costedRevenue),
+                purchase_price_partly_estimated: m.totals.estimated,
+                previous_gross_profit: money(m.previous.profit),
+              },
+            }
+          : {}),
       };
     },
   }),

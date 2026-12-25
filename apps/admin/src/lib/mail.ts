@@ -35,6 +35,8 @@ export interface Mail {
   /** Anzeigename statt „wawisys“, z. B. der Shop; die Absenderadresse bleibt die eigene */
   fromName?: string;
   replyTo?: string;
+  /** Kopie, z. B. an die Firma bei der Bestellung an einen Lieferanten */
+  cc?: string;
   attachments?: { filename: string; content: Uint8Array; contentType: string }[];
   /** Zusätzliche Kopfzeilen, z. B. List-Unsubscribe beim Newsletter */
   headers?: Record<string, string>;

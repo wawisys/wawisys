@@ -57,6 +57,11 @@ export interface SupplierInput {
   email: string | null;
   phone: string;
   customerNumber: string;
+  /** Anschrift fürs Bestell-PDF; fehlt sie, bleibt sie leer */
+  street?: string;
+  postalCode?: string;
+  city?: string;
+  country?: string;
   leadTimeDays: number | null;
   notes: string;
   active: boolean;
@@ -114,6 +119,10 @@ export async function saveSupplier(
     email: input.email?.trim().toLowerCase() || null,
     phone: input.phone.trim(),
     customerNumber: input.customerNumber.trim(),
+    street: input.street?.trim() ?? "",
+    postalCode: input.postalCode?.trim() ?? "",
+    city: input.city?.trim() ?? "",
+    country: input.country?.trim().toUpperCase() || "DE",
     leadTimeDays: input.leadTimeDays,
     notes: input.notes.trim(),
     active: input.active,
@@ -582,7 +591,12 @@ export async function removePurchaseLine(tx: Tx, lineId: string): Promise<void> 
 export async function setPurchaseOrderDetails(
   tx: Tx,
   id: string,
-  values: { note: string; expectedAt: string | null; warehouseId: string | null },
+  values: {
+    note: string;
+    expectedAt: string | null;
+    warehouseId: string | null;
+    showPrices?: boolean;
+  },
 ): Promise<void> {
   const order = await lockedOrder(tx, id);
   if (order.status === "done" || order.status === "cancelled")
@@ -597,6 +611,26 @@ export async function setPurchaseOrderDetails(
   await tx
     .update(purchaseOrders)
     .set({ ...values, note: values.note.trim(), updatedAt: new Date() })
+    .where(eq(purchaseOrders.id, id));
+}
+
+/**
+ * Bestellung ist aus wawisys an den Lieferanten gegangen (Mail mit PDF): Zeitpunkt und Empfänger
+ * festhalten; ein Entwurf gilt damit als bestellt. Erneut senden geht, solange sie offen ist.
+ */
+export async function markPurchaseSent(
+  tx: Tx,
+  id: string,
+  to: string,
+  now = new Date(),
+): Promise<void> {
+  const order = await lockedOrder(tx, id);
+  if (order.status === "done" || order.status === "cancelled")
+    throw new PurchaseError("Die Bestellung ist abgeschlossen.");
+  if (order.status === "draft") await markPurchaseOrdered(tx, id, now);
+  await tx
+    .update(purchaseOrders)
+    .set({ sentAt: now, sentTo: to, updatedAt: now })
     .where(eq(purchaseOrders.id, id));
 }
 

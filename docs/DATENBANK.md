@@ -23,6 +23,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
 - Ein neuer Tenant entsteht im eigenen Kontext: Die ID wird in der App erzeugt, dann gesetzt,
   dann eingefügt (`createTenant`). Es gibt keine Hintertür für „noch kein Tenant“.
 - `domains` darf nur auf einen Shop desselben Tenants zeigen (Trigger).
+- `order_items.unit_cost` (Einkaufspreis je Stück beim Kauf, für Marge und Rohertrag) setzt der
+  Trigger `order_items_cost` über `order_item_unit_cost(variant, selection)` bzw.
+  `variant_unit_cost(variant)` (Migration 0114). Die Funktionen laufen als Aufrufer, RLS gilt
+  also wie für jede Abfrage – eine fremde Variante hat keinen EK.
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

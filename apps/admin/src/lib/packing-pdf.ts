@@ -32,8 +32,8 @@ const countryName = (code: string) =>
 
 type TextOpts = { size?: number; font?: PDFFont; color?: typeof INK; align?: "left" | "right" };
 
-/** Seiten mit laufender Schreibposition */
-class Writer {
+/** Seiten mit laufender Schreibposition (auch für das Bestell-PDF im Einkauf) */
+export class Writer {
   page!: PDFPage;
   y = 0;
   constructor(
@@ -90,7 +90,7 @@ class Writer {
   }
 }
 
-function senderFooter(w: Writer, s: PackingSender) {
+export function senderFooter(w: Writer, s: PackingSender) {
   const cols = [
     [s.name, s.street, [s.postalCode, s.city].filter(Boolean).join(" ")],
     [s.email ? `E-Mail: ${s.email}` : null, s.phone ? `Telefon: ${s.phone}` : null],

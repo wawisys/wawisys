@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import {
   countLowStock,
+  lastDays,
+  marginReport,
   orderStats,
   schema,
   shopReadiness,
@@ -28,7 +30,10 @@ export default async function DashboardPage() {
   const mayReports = allowed(context, "reports:read");
   const mayOrders = allowed(context, "orders:read");
   const mayAbos = allowed(context, "subscriptions:read");
-  const { shop, lowStock, stats, readiness, plan, used, abos } = await withTenant(
+  // Rohertrag nur für alle, die auch Einkaufspreise sehen dürfen
+  const mayMargin = mayReports && allowed(context, "purchasing:read");
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  const { shop, lowStock, stats, readiness, plan, used, abos, margin } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => {
@@ -43,6 +48,9 @@ export default async function DashboardPage() {
         used: await usage(tx),
         // Kachel „Abos“ (Sprint S5), sobald es Pläne oder Abos gibt
         abos: mayAbos && (await subscriptionsInUse(tx)) ? await subscriptionStats(tx) : null,
+        margin: mayMargin
+          ? await marginReport(tx, lastDays(today, 30), { includeTest: shop?.status !== "live" })
+          : null,
       };
     },
   );
@@ -85,6 +93,21 @@ export default async function DashboardPage() {
               </p>
             </Card>
           </>
+        ) : null}
+        {margin ? (
+          <Link href="/bestellungen/auswertung" className="block">
+            <Card className="h-full space-y-1 hover:bg-surface-2">
+              <p className="text-sm text-muted">Rohertrag 30 Tage</p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {formatPrice(margin.totals.profit)}
+              </p>
+              <p className="text-xs text-muted">
+                {margin.totals.margin === null
+                  ? "noch keine Verkäufe mit Einkaufspreis"
+                  : `Marge ${String(margin.totals.margin).replace(".", ",")} %`}
+              </p>
+            </Card>
+          </Link>
         ) : null}
         {mayOrders ? (
           <>

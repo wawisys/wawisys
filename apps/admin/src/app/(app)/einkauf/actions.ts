@@ -29,6 +29,7 @@ import {
 } from "@wawisys/db";
 import type { FormState } from "../../(auth)/actions";
 import { db } from "@/lib/db";
+import { sendPurchaseOrder } from "@/lib/purchase-orders";
 import { requirePermission } from "@/lib/session";
 
 /*
@@ -127,6 +128,14 @@ const supplierSchema = z.object({
     .pipe(z.email("Bitte eine gültige E-Mail-Adresse eingeben.").nullable()),
   phone: z.string().trim().max(50, "Höchstens 50 Zeichen."),
   customerNumber: z.string().trim().max(100, "Höchstens 100 Zeichen."),
+  street: z.string().trim().max(200, "Höchstens 200 Zeichen."),
+  postalCode: z.string().trim().max(20, "Höchstens 20 Zeichen."),
+  city: z.string().trim().max(100, "Höchstens 100 Zeichen."),
+  country: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? "DE" : v.toUpperCase()))
+    .pipe(z.string().regex(/^[A-Z]{2}$/, "Ländercode mit zwei Buchstaben, z. B. DE oder AT.")),
   leadTimeDays: optionalInt(0, 365, "Ganze Tage von 0 bis 365 oder leer lassen."),
   notes: z.string().trim().max(5000, "Höchstens 5.000 Zeichen."),
   active: z.boolean(),
@@ -142,6 +151,10 @@ export async function saveSupplierAction(_prev: FormState, form: FormData): Prom
     email: values.email ?? "",
     phone: values.phone ?? "",
     customerNumber: values.customerNumber ?? "",
+    street: values.street ?? "",
+    postalCode: values.postalCode ?? "",
+    city: values.city ?? "",
+    country: values.country ?? "",
     leadTimeDays: values.leadTimeDays ?? "",
     notes: values.notes ?? "",
     active: values.active === "on",
@@ -327,12 +340,14 @@ export async function savePurchaseDetailsAction(
         .string()
         .transform((v) => (v === "" ? null : v))
         .pipe(z.uuid().nullable()),
+      showPrices: z.boolean(),
     })
     .safeParse({
       orderId: values.orderId,
       note: values.note ?? "",
       expectedAt: values.expectedAt ?? "",
       warehouseId: values.warehouseId ?? "",
+      showPrices: values.showPrices === "on",
     });
   if (!parsed.success) return fieldErrors(parsed.error, values);
   const { orderId, ...details } = parsed.data;
@@ -359,6 +374,25 @@ export async function purchaseStepAction(_prev: FormState, form: FormData): Prom
   revalidateOrder(orderId);
   if (step === "delete") redirect("/einkauf");
   return {};
+}
+
+/** Bestellung mit PDF per Mail an den Lieferanten; ein Entwurf gilt danach als bestellt */
+export async function sendPurchaseOrderAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { tenant } = await requirePermission("purchasing:write");
+  const orderId = z.uuid().safeParse(form.get("orderId"));
+  if (!orderId.success) return { error: "Bestellung nicht gefunden." };
+  try {
+    const to = await sendPurchaseOrder(tenant.tenantId, tenant.name, orderId.data);
+    revalidateOrder(orderId.data);
+    return { notice: `Bestellung an ${to} geschickt – eine Kopie geht an deine Firmenadresse.` };
+  } catch (error) {
+    if (error instanceof PurchaseError) return { error: error.message };
+    console.error("[einkauf] Bestellung senden fehlgeschlagen", error);
+    return { error: "Die Mail ließ sich nicht verschicken. Bitte später noch einmal versuchen." };
+  }
 }
 
 /** Wareneingang: Felder `recv-<lineId>` mit der gelieferten Menge (leer/0 = nichts) */

@@ -24,10 +24,11 @@ import {
   receivePurchaseAction,
   removePurchaseLineAction,
   savePurchaseDetailsAction,
+  sendPurchaseOrderAction,
   updatePurchaseLineAction,
 } from "../actions";
 import { StateForm } from "../forms";
-import { orderMail } from "../mail";
+import { orderMail } from "@/lib/purchase-mail";
 import { formatDay, selectClass, STATUS_TONES } from "../ui";
 
 export const metadata: Metadata = { title: "Bestellung beim Lieferanten" };
@@ -125,6 +126,12 @@ export default async function PurchaseOrderPage({
               <p>
                 <span className="text-muted">Bestellt </span>
                 {dateFormat.format(order.orderedAt)}
+              </p>
+            ) : null}
+            {order.sentAt ? (
+              <p>
+                <span className="text-muted">Gesendet </span>
+                {dateFormat.format(order.sentAt)} an {order.sentTo}
               </p>
             ) : null}
             <p>
@@ -392,9 +399,18 @@ export default async function PurchaseOrderPage({
                   <input type="hidden" name="warehouseId" value={order.warehouseId ?? ""} />
                 )}
               </div>
-              <Field label="Notiz" htmlFor="note" hint="Steht auch in der Bestell-Mail.">
+              <Field label="Notiz" htmlFor="note" hint="Steht auch in der Bestell-Mail und im PDF.">
                 <Textarea id="note" name="note" rows={2} defaultValue={order.note} />
               </Field>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="showPrices"
+                  defaultChecked={order.showPrices}
+                  className="size-5 accent-brand"
+                />
+                Einkaufspreise im PDF zeigen
+              </label>
               <Button type="submit" variant="secondary">
                 Speichern
               </Button>
@@ -402,10 +418,52 @@ export default async function PurchaseOrderPage({
           </Card>
         ) : null}
 
+        {write && (draft || open) && lines.length > 0 ? (
+          <Card className="space-y-3">
+            <h2 className="font-semibold">An den Lieferanten</h2>
+            {supplier.email ? (
+              <>
+                <p className="text-sm text-muted">
+                  wawisys schickt die Bestellung als PDF an {supplier.email}. Antworten gehen an
+                  deine Firmenadresse, die auch eine Kopie bekommt.
+                  {draft ? " Danach steht die Bestellung auf „bestellt“." : ""}
+                </p>
+                <StateForm
+                  action={sendPurchaseOrderAction}
+                  confirm={`Bestellung an ${supplier.email} senden?`}
+                >
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <Button type="submit">
+                    {order.sentAt ? "Erneut an Lieferanten senden" : "An Lieferanten senden"}
+                  </Button>
+                </StateForm>
+              </>
+            ) : (
+              <Alert tone="info">
+                Beim Lieferanten fehlt die E-Mail-Adresse.{" "}
+                <Link href={`/einkauf/lieferanten/${supplier.id}`} className="underline">
+                  Adresse ergänzen
+                </Link>
+                , dann kann wawisys die Bestellung schicken.
+              </Alert>
+            )}
+          </Card>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
+          {lines.length > 0 ? (
+            <a
+              href={`/einkauf/${order.id}/pdf`}
+              target="_blank"
+              rel="noopener"
+              className={buttonClass("secondary")}
+            >
+              PDF öffnen
+            </a>
+          ) : null}
           {(draft || open) && supplier.email && lines.length > 0 ? (
             <a href={orderMail(detail, context.tenant.name)} className={buttonClass("secondary")}>
-              Per E-Mail bestellen
+              Aus eigenem Postfach bestellen
             </a>
           ) : null}
           {write && draft ? (

@@ -38,6 +38,11 @@ export const suppliers = pgTable(
     phone: text().notNull().default(""),
     /** Unsere Kundennummer beim Lieferanten – steht in der Bestellung */
     customerNumber: text().notNull().default(""),
+    /** Anschrift für das Bestell-PDF (alles freiwillig) */
+    street: text().notNull().default(""),
+    postalCode: text().notNull().default(""),
+    city: text().notNull().default(""),
+    country: text().notNull().default("DE"),
     /** Lieferzeit in Tagen (für das erwartete Lieferdatum) */
     leadTimeDays: integer(),
     notes: text().notNull().default(""),
@@ -112,6 +117,11 @@ export const purchaseOrders = pgTable(
     note: text().notNull().default(""),
     expectedAt: date({ mode: "string" }),
     orderedAt: timestamp({ withTimezone: true }),
+    /** Einkaufspreise im Bestell-PDF und in der Mail zeigen */
+    showPrices: boolean().notNull().default(true),
+    /** Zuletzt aus wawisys an den Lieferanten geschickt (Mail mit PDF) und an wen */
+    sentAt: timestamp({ withTimezone: true }),
+    sentTo: text(),
     closedAt: timestamp({ withTimezone: true }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),

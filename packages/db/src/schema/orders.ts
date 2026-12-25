@@ -180,6 +180,13 @@ export const orderItems = pgTable(
     selection: jsonb().$type<BoxItem[]>(),
     /** Gratis-Geschenk eines Abo-Plans (S6): 0 €, kommt nicht zurück in den Korb */
     gift: boolean().notNull().default(false),
+    /**
+     * Einkaufspreis netto je Stück in Cent zum Kaufzeitpunkt (für Marge und Rohertrag); setzt der
+     * Trigger `order_items_cost` (Migration 0114), null = unbekannt. `costEstimated`: nachträglich
+     * mit dem EK vom Tag der Migration gefüllt, nicht beim Kauf festgehalten.
+     */
+    unitCost: integer(),
+    costEstimated: boolean().notNull().default(false),
   },
   (t) => [
     foreignKey({
