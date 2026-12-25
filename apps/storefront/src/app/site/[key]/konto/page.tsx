@@ -6,14 +6,16 @@ import { formatPrice } from "@wawisys/db/catalog";
 import { loadCartView } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
+import { ReorderButton } from "@/components/reorder-button";
 import { accountSession, freshLinkSession, isReturnPath } from "@/lib/portal";
+import { savedProductIds } from "@/lib/wishlist";
 import { logoutAction } from "./actions";
 import { CloseAccountForm, LinkForm, LoginForm, PasswordForm, ProfileForm } from "./forms";
 
 /*
  * Kundenkonto im Shop (Sprint C11). Abgemeldet: Anmelden mit Passwort oder Link per Mail.
  * Angemeldet ohne Passwort (erster Link): erst das Passwort festlegen. Sonst Bestellungen, Abos,
- * Adressen, Passwort, Abmelden und Konto schließen.
+ * Adressen, Passwort, Abmelden und Konto schließen. Merkliste und „Erneut bestellen“: C13.
  */
 
 export const metadata: Metadata = {
@@ -131,6 +133,7 @@ export default async function AccountPage({
   }
 
   const countries = (await loadCartView(front, null)).countries;
+  const saved = (await savedProductIds(front)).length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
@@ -159,10 +162,10 @@ export default async function AccountPage({
         ) : (
           <ul className="divide-y divide-border">
             {orders.map((o) => (
-              <li key={o.number}>
+              <li key={o.number} className="space-y-1 pb-3">
                 <Link
                   href={`${base}/bestellung/${o.statusToken}`}
-                  className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
+                  className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3"
                 >
                   <span>
                     <span className="font-medium">Bestellung {o.number}</span>
@@ -176,6 +179,8 @@ export default async function AccountPage({
                     <span className="text-muted">{STATUS[o.status]}</span>
                   </span>
                 </Link>
+                {/* Erneut bestellen (C13): zu heutigen Preisen in den Warenkorb */}
+                <ReorderButton token={o.statusToken} compact />
               </li>
             ))}
           </ul>
@@ -183,6 +188,19 @@ export default async function AccountPage({
         <p className="text-xs text-muted">
           Rechnung, Gutschriften, Sendungsverfolgung und Widerruf findest du in der jeweiligen
           Bestellung.
+        </p>
+      </Section>
+
+      <Section title="Merkliste">
+        <p className="text-sm">
+          {saved === 0
+            ? "Noch nichts gemerkt – tippe bei einem Artikel auf das Herz. "
+            : saved === 1
+              ? "1 Artikel gemerkt, auf allen Geräten. "
+              : `${saved} Artikel gemerkt, auf allen Geräten. `}
+          <Link href={`${base}/merkliste`} className="text-brand underline">
+            Zur Merkliste
+          </Link>
         </p>
       </Section>
 

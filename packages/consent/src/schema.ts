@@ -220,14 +220,14 @@ export const DEFAULT_CATEGORIES: ConsentCategory[] = [
     key: "necessary",
     title: "Unbedingt notwendige Cookies",
     description:
-      "Diese Cookies sind für den Betrieb des Shops erforderlich und können nicht deaktiviert werden, z. B. für Warenkorb, Login, Bestellprozess und das Speichern Ihrer Cookie-Auswahl.",
+      "Diese Cookies sind für den Betrieb des Shops erforderlich und können nicht deaktiviert werden, z. B. für Warenkorb, Merkliste, Login, Bestellprozess und das Speichern Ihrer Cookie-Auswahl.",
     required: true,
     gcm: [],
     services: [
       {
         name: "Shop-Sitzung",
         provider: "Shopbetreiber",
-        purpose: "Warenkorb, Login und Bestellprozess",
+        purpose: "Warenkorb, Merkliste, Login und Bestellprozess",
         cookies: "session",
         duration: "Sitzung",
         privacyUrl: "",

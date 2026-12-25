@@ -4,6 +4,7 @@ import {
   CHATGPT_ADS_JOB,
   claimJob,
   deleteStaleCarts,
+  deleteStaleWishlists,
   refreshBatchExpiry,
   deleteUnverifiedDomains,
   purgeConsentLog,
@@ -78,7 +79,7 @@ let lastCleanup = 0;
  * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
  * Domains ohne Nachweis nach 24 Stunden – sonst blockierte ein Eintrag die Domain für andere –
  * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma, unbestätigte
- * Newsletter-Anmeldungen nach 30 Tagen (W4). Dazu der Lauf der Abrechnung (T2): offene
+ * Newsletter-Anmeldungen nach 30 Tagen (W4), Gast-Merklisten nach 180 Tagen (C13). Dazu der Lauf der Abrechnung (T2): offene
  * Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –, die
  * Zahlungserinnerungen bei Vorkasse (O1), die Mahnungen bei Kauf auf Rechnung (O2) und der Planer der Kundenabos (S3): Erinnerungen,
  * Verlängerungen, Abbuchungen. Die DHL-Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen
@@ -94,6 +95,8 @@ async function cleanup(): Promise<void> {
   try {
     const n = await deleteStaleCarts(db, 30);
     if (n > 0) console.log(`[jobs] ${n} alte Warenkörbe gelöscht`);
+    const w = await deleteStaleWishlists(db);
+    if (w > 0) console.log(`[jobs] ${w} alte Gast-Merklisten gelöscht`);
     const d = await deleteUnverifiedDomains(db);
     if (d > 0) console.log(`[jobs] ${d} unbestätigte Domains entfernt`);
     const c = await purgeConsentLog(db);

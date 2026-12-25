@@ -32,6 +32,7 @@ export default {
 
     - **Bestellungen:** alle Bestellungen mit dieser Adresse in deinem Shop mit Datum, Betrag und Status. Ein Tipp öffnet die Bestellseite mit Rechnung, [Gutschrift](/blog/gutschrift-bei-ruecksendung), Sendungsverfolgung und „Vertrag widerrufen“.
     - **Abos:** der Weg zu „Meine Abos“ zum Pausieren, Überspringen oder Kündigen – siehe [Abos verkaufen](/blog/abos-verkaufen).
+    - **Merkliste und „Erneut bestellen“:** gemerkte Artikel auf jedem Gerät, und eine frühere Bestellung mit einem Tipp zurück in den Warenkorb – mehr in [Merkliste im Online-Shop](/blog/merkliste-im-online-shop).
     - **Name und Adressen:** Rechnungs- und abweichende Lieferadresse. In der Kasse sind sie dann vorausgefüllt, ebenso E-Mail und Telefon.
     - **Passwort ändern, abmelden, Konto schließen.**
 

@@ -15,7 +15,7 @@ import {
 import type { Tx } from "../client.js";
 import { assertCanAddProduct } from "./limits.js";
 import type { OptionValues, ProductOption } from "../catalog-rules.js";
-import { categories, productImages, products, variants } from "../schema/index.js";
+import { categories, productImages, products, variants, wishlistItems } from "../schema/index.js";
 import { assertNotInSet, SetError } from "./sets.js";
 import { slugify } from "../slug.js";
 import { enqueueEvent } from "./webhooks.js";
@@ -86,12 +86,16 @@ export interface ProductFilter {
   status?: "active" | "inactive" | undefined;
   /** Kategorie-ID oder "none" für Artikel ohne Kategorie */
   categoryId?: string | undefined;
+  /** "saved" = am häufigsten gemerkt zuerst (Merkliste, C13); sonst zuletzt geändert */
+  sort?: "saved" | undefined;
 }
 
 export interface ProductListItem {
   id: string;
   title: string;
   active: boolean;
+  /** So oft im Shop gemerkt (Merkliste, C13) – Gäste und Konten, nur die Anzahl */
+  saved: number;
   /** Nur im Abo erhältlich (Sprint S1) */
   subscriptionOnly: boolean;
   /** Set (Phase J): Bestand aus den Inhalten */
@@ -135,11 +139,13 @@ export async function listProducts(
   page: { limit?: number; offset?: number } = {},
 ): Promise<ProductListItem[]> {
   const conditions = productConditions(filter);
+  const saved = sql<number>`(select count(*)::int from ${wishlistItems} w where w.product_id = ${products.id})`;
   const rows = await tx
     .select({
       id: products.id,
       title: products.title,
       active: products.active,
+      saved,
       subscriptionOnly: products.subscriptionOnly,
       isSet: products.isSet,
       categoryName: categories.name,
@@ -158,7 +164,11 @@ export async function listProducts(
     .leftJoin(variants, eq(variants.productId, products.id))
     .where(conditions.length ? and(...conditions) : undefined)
     .groupBy(products.id, categories.name)
-    .orderBy(desc(products.updatedAt))
+    .orderBy(
+      ...(filter.sort === "saved"
+        ? [desc(saved), desc(products.updatedAt)]
+        : [desc(products.updatedAt)]),
+    )
     .limit(page.limit ?? 1000)
     .offset(page.offset ?? 0);
   return rows;

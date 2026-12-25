@@ -210,10 +210,11 @@ const WAWI: HelpSection = {
         "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
         "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
+        "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
       ],
       href: "/artikel",
       keywords:
-        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset",
+        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz",
     },
     {
       title: "Kategorien",
@@ -368,12 +369,13 @@ const WAWI: HelpSection = {
         "Den Export darf nur, wer das Recht „Kunden exportieren“ hat – er enthält alle personenbezogenen Daten.",
         "„Kunde löschen“ ist für Löschanfragen nach DSGVO gedacht.",
         "Kundenkonto: Im Shop legen Kunden unter „Mein Konto“ selbst ein Konto mit Passwort an und sehen dort alle Bestellungen mit ihrer Adresse, auch frühere Gastbestellungen. Gespeicherte Adressen füllen die Kasse vor. Beim Kunden steht dann „Kundenkonto seit …“ – das Passwort siehst du nie.",
+        "„Erneut bestellen“: Im Konto und auf der Bestellseite legt der Knopf alle Artikel einer früheren Bestellung zu heutigen Preisen in den Warenkorb. Was ausverkauft oder nicht mehr im Sortiment ist, nennt der Shop dem Kunden; Abo-Artikel bleiben draußen, das Abo läuft ja weiter.",
         "B2B-Preise: Unter Kunden → Gruppen eine Kundengruppe anlegen (z. B. Händler) mit Rabatt in Prozent und bei Bedarf festen Preisen je Artikelnummer; „Preise netto zeigen“ für Geschäftskunden. Beim Kunden unter „B2B-Preise“ die Gruppe wählen. Die Preise gelten, sobald der Kunde im Shop unter „Mein Konto“ angemeldet ist – nie teurer als der normale Preis, Abos behalten ihre Preise.",
         "Kauf auf Rechnung: Im Kunden unter „Kauf auf Rechnung“ „Darf auf Rechnung kaufen“ anhaken, bei Bedarf Zahlungsziel und Kreditlimit eintragen. Im Shop meldet sich der Kunde per Mail-Link an („Melde dich an“ in der Kasse) – dann steht die Zahlart zur Wahl. Die Zahlart selbst schaltest du unter Einstellungen → Zahlung ein.",
       ],
       href: "/kunden",
       keywords:
-        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel",
+        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel",
     },
     {
       title: "Bewertungen",

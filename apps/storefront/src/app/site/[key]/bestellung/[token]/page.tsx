@@ -24,6 +24,7 @@ import { OpenAiOrderPixel } from "@/components/openai-order-pixel";
 import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
 import { formatIban } from "@/lib/payment";
+import { ReorderButton } from "@/components/reorder-button";
 import { PayButton } from "./pay-button";
 
 /* Statusseite ohne Login: wer den geheimen Link hat (Bestätigungsmail), sieht die Bestellung. */
@@ -430,6 +431,8 @@ export default async function OrderStatusPage({ params }: Params) {
             <p className="text-xs text-muted">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
           ) : null}
         </dl>
+        {/* Erneut bestellen (C13): zu heutigen Preisen in den Warenkorb */}
+        <ReorderButton token={token} />
       </section>
 
       <section className="grid gap-6 sm:grid-cols-2">

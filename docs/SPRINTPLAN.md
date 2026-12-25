@@ -218,7 +218,7 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Im Konto: alle Bestellungen der Adresse in diesem Shop, auch frühere Gastbestellungen (Status, Betrag, Link zur Bestellseite mit Rechnung, Gutschrift, Sendung, Widerruf), Link zu den Abos, Name/Telefon/Rechnungs- und Lieferadresse, Passwort ändern, Abmelden, Konto schließen (Passwort weg, überall abgemeldet; Bestellungen bleiben wegen der Aufbewahrung)
 - ☑ Kasse: „Schon ein Konto? Anmelden“, angemeldet sind E-Mail, Telefon und Adressen vorausgefüllt (das Lieferland bleibt das des Korbs). Admin: Abzeichen „Kundenkonto seit …“; der Hash verlässt die Datenbankschicht nie (Liste, Detail, REST-API, Export)
 - ☑ Tests: DB (Ablauf Link → Passwort → Anmeldung, 30 Tage, Ändern, Vergessen, Schließen, fremde Adresse und anderer Shop), Browsertest `e2e/kundenkonto.spec.ts`
-- Später: ~~B2B-Preise~~ (Sprint C12), Merkliste, „Erneut bestellen“
+- Später: ~~B2B-Preise~~ (Sprint C12), ~~Merkliste, „Erneut bestellen“~~ (Sprint C13)
   **Done:** Gastbestellung, dann Konto per Link angelegt und Passwort gesetzt → Bestellung steht im Konto, Adresse gespeichert, mit Passwort angemeldet, Kasse vorausgefüllt. ☑ im Browsertest
 
 ### Sprint C12 – B2B-Preise ☑ (Len, 23.12.: Gruppen mit Rabatt und festen Preisen, netto)
@@ -230,6 +230,16 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (Rabatt, fester Preis, nur angemeldet, nie über Liste, Spannen netto, Löschen, fremde Firma), Browsertest `e2e/b2b-preise.spec.ts`
 - Später: Staffelpreise, Gruppenpreise in der REST-API, Gruppe per Import
   **Done:** Gruppe „Händler“ mit 10 % und Nettoanzeige angelegt, fester Nettopreis für den Testartikel, Kunde zugeordnet → ohne Anmeldung Listenpreis, angemeldet 10,00 € netto auf der Produktseite, Kasse netto mit Gesamt 11,90 € brutto. ☑ im Browsertest
+
+### Sprint C13 – Merkliste und „Erneut bestellen“ ☑ (Len, 25.12.: für alle, mit Konto geräteübergreifend; im Admin die Anzahl je Artikel)
+
+- ☑ Merkliste (`wishlists`, `wishlist_items`, Migration 0116, RLS): Herz auf Kacheln und Produktseite, Herz mit Anzahl in der Kopfzeile, Seite `/merkliste` (nicht in Suchmaschinen). Gäste: Listen-ID im httpOnly-Cookie (`wws_merk_…`, 180 Tage, technisch notwendig); angemeldet: Liste am Kunden, auf jedem Gerät. Beim Anmelden wandern die Gast-Artikel ins Konto (ohne Dubletten). Höchstens 200 Artikel; inaktive Artikel lassen sich nicht merken und fallen aus der Anzeige
+- ☑ Aufräumen: Gast-Listen ohne Änderung seit 180 Tagen löscht der Worker (`delete_stale_wishlists`, SECURITY DEFINER wie `delete_stale_carts`); „Konto schließen“ löscht die Liste des Kontos
+- ☑ „Erneut bestellen“ im Konto (je Bestellung) und auf der Bestellseite: legt die Positionen zu heutigen Preisen (auch Gruppen- und Mitgliederpreise) in den Korb und öffnet ihn; nennt, was ausverkauft, nicht mehr erhältlich, nur für Mitglieder oder nur im Abo ist, und wo weniger Stück auf Lager sind. Abo-Positionen und Geschenke bleiben draußen
+- ☑ Admin: Spalte „Gemerkt“ in der Artikelliste, Sortierung „Am häufigsten gemerkt“, Hinweis am Artikel – nur Anzahlen, keine Namen. REST-API und Claude geben die Zahl nicht heraus
+- ☑ Tests: DB (`wishlist.db.test.ts`: Gast, Konto, Übernahme, Höchstzahl, Mandantentrennung, Aufräumen, Konto schließen, erneut bestellen mit Preisänderung, Bestand und Sortiment, fremder Shop), Browsertest `e2e/merkliste.spec.ts`
+- Später: Mail „Wieder da“ für gemerkte, ausverkaufte Artikel (braucht eine Einwilligung), Merkliste teilen
+  **Done:** Als Gast zwei Artikel gemerkt, angemeldet → beide in der Merkliste des Kontos, Herz zeigt 2; frühere Bestellung „Erneut bestellen“ → Warenkorb öffnet sich mit den Artikeln; im Admin steht „Gemerkt 1“. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 
@@ -1067,7 +1077,7 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
-4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12
+4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12; ~~Merkliste, „Erneut bestellen“~~ – Sprint C13
 5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2 (Phase M)
 6. Marktplätze – Phase N (eBay zuerst, Amazon danach)
 
