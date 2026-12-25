@@ -82,6 +82,7 @@ export function MenuEditor({
   custom,
   targets,
   subscriptions,
+  reviews,
 }: {
   location: MenuLocation;
   initial: MenuItem[];
@@ -90,6 +91,8 @@ export function MenuEditor({
   targets: MenuTarget[];
   /** Shop hat Abos – sonst sind Kündigung und Mein Abo im Shop ausgeblendet */
   subscriptions: boolean;
+  /** Bewertungen an – sonst ist „Alle Bewertungen“ im Shop ausgeblendet */
+  reviews: boolean;
 }) {
   const [rows, setRows] = useState<Row[]>(() => flatten(initial));
   const [editing, setEditing] = useState<string | null>(null);
@@ -169,6 +172,11 @@ export function MenuEditor({
     const noSubscriptions = subscriptions ? null : "erst, wenn der Shop Abos hat";
     if (item.kind === "cancel") return { title: "Verträge hier kündigen", hidden: noSubscriptions };
     if (item.kind === "account") return { title: own || "Mein Abo", hidden: noSubscriptions };
+    if (item.kind === "reviews")
+      return {
+        title: own || "Alle Bewertungen",
+        hidden: reviews ? null : "erst, wenn Bewertungen eingeschaltet sind",
+      };
     return { title: own || MENU_KIND_LABELS[item.kind], hidden: null };
   }
 
@@ -366,8 +374,8 @@ export function MenuEditor({
 
 /** Was sich je Ort hinzufügen lässt (Pflichteinträge sind immer schon da) */
 const ADD_KINDS: Record<MenuLocation, MenuKind[]> = {
-  header: ["category", "page", "post", "blog", "all", "link"],
-  footer: ["page", "post", "blog", "category", "all", "link"],
+  header: ["category", "page", "post", "blog", "all", "reviews", "link"],
+  footer: ["page", "post", "blog", "category", "all", "reviews", "link"],
   footer2: ["account", "page", "link"],
 };
 
@@ -442,7 +450,9 @@ function AddItem({
                 ? "Erscheint im Shop, sobald ein Beitrag online ist."
                 : kind === "account"
                   ? "Kundenkonto für Abos – erscheint, sobald der Shop Abos hat."
-                  : "Alle Artikel des Shops auf einer Seite."}
+                  : kind === "reviews"
+                    ? "Alle Artikel- und Shopbewertungen auf einer Seite – erscheint, sobald Bewertungen an sind."
+                    : "Alle Artikel des Shops auf einer Seite."}
           </p>
         )}
         <Button

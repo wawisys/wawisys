@@ -8,6 +8,7 @@ import {
   REVIEW_BODY_MIN,
   REVIEW_TERMS,
   REVIEW_TITLE_MAX,
+  SHOP_REVIEW_TERMS,
   type ReviewQuestionRule,
 } from "@wawisys/db/reviews";
 import { cx } from "@/lib/cx";
@@ -37,7 +38,11 @@ export async function shrink(file: File): Promise<Blob> {
   }
 }
 
-/** „Bewertung schreiben“: Blatt von unten auf dem Handy, Dialog am Desktop (Phase R1) */
+/**
+ * „Bewertung schreiben“: Blatt von unten auf dem Handy, Dialog am Desktop (Phase R1). Mit
+ * `productId` null eine Shopbewertung (R4): ohne Variante, eigene Fragen und Fotos; `productTitle`
+ * ist dann der Name des Shops.
+ */
 export function ReviewForm({
   productId,
   productTitle,
@@ -46,7 +51,7 @@ export function ReviewForm({
   buyersOnly,
   questions,
 }: {
-  productId: string;
+  productId: string | null;
   productTitle: string;
   variantLabels: string[];
   base: string;
@@ -54,13 +59,14 @@ export function ReviewForm({
   /** Eigene Fragen des Händlers (R3) */
   questions: ReviewQuestionRule[];
 }) {
+  const shopReview = productId === null;
   const [open, setOpen] = useState(false);
   // Link für Beileger im Paket (…/produkt/x#bewertung-schreiben) öffnet nach dem Laden das Formular
   useEffect(() => {
-    if (window.location.hash !== "#bewertung-schreiben") return;
+    if (window.location.hash !== (shopReview ? "#shop-bewerten" : "#bewertung-schreiben")) return;
     const timer = setTimeout(() => setOpen(true), 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [shopReview]);
   const [rating, setRating] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +98,7 @@ export function ReviewForm({
     setPending(true);
     try {
       const data = new FormData(form);
-      data.set("productId", productId);
+      data.set("productId", productId ?? "shop");
       data.set("rating", String(rating));
       data.delete("photos");
       for (const file of files) data.append("photos", await shrink(file), file.name);
@@ -126,7 +132,7 @@ export function ReviewForm({
         onClick={() => setOpen(true)}
         className="shop-button inline-flex min-h-11 w-full items-center justify-center rounded-button px-5 font-medium sm:w-auto"
       >
-        Bewertung schreiben
+        {shopReview ? "Shop bewerten" : "Bewertung schreiben"}
       </button>
       {open ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
@@ -145,7 +151,11 @@ export function ReviewForm({
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <h2 id="review-form-title" className="font-display text-xl font-semibold">
-                {sent ? "Fast geschafft" : `„${productTitle}“ bewerten`}
+                {sent
+                  ? "Fast geschafft"
+                  : shopReview
+                    ? `Wie war dein Einkauf bei ${productTitle}?`
+                    : `„${productTitle}“ bewerten`}
               </h2>
               <button
                 type="button"
@@ -210,7 +220,7 @@ export function ReviewForm({
                   </div>
                   {fieldError("rating")}
                 </fieldset>
-                {variantLabels.length > 1 ? (
+                {!shopReview && variantLabels.length > 1 ? (
                   <label className="block space-y-1">
                     <span className="text-sm font-medium">Variante (optional)</span>
                     <select name="variantLabel" className={input} defaultValue="">
@@ -228,7 +238,9 @@ export function ReviewForm({
                   <input name="title" maxLength={REVIEW_TITLE_MAX} className={input} />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-sm font-medium">Deine Erfahrung</span>
+                  <span className="text-sm font-medium">
+                    {shopReview ? "Deine Erfahrung mit Service und Versand" : "Deine Erfahrung"}
+                  </span>
                   <textarea
                     name="body"
                     required
@@ -240,28 +252,30 @@ export function ReviewForm({
                   {fieldError("body")}
                 </label>
                 <QuestionFields questions={questions} errors={fieldErrors} idPrefix="review" />
-                <div className="space-y-1">
-                  <label htmlFor="review-photos" className="text-sm font-medium">
-                    Fotos (optional, bis {MAX_REVIEW_PHOTOS})
-                  </label>
-                  <input
-                    id="review-photos"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    multiple
-                    onChange={(e) => {
-                      const picked = [...(e.target.files ?? [])].slice(0, MAX_REVIEW_PHOTOS);
-                      setFiles(picked);
-                    }}
-                    className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-button file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
-                  />
-                  {files.length > 0 ? (
-                    <p className="text-xs text-muted">
-                      {files.length === 1 ? "1 Foto" : `${files.length} Fotos`} ausgewählt
-                    </p>
-                  ) : null}
-                  {fieldError("photos")}
-                </div>
+                {shopReview ? null : (
+                  <div className="space-y-1">
+                    <label htmlFor="review-photos" className="text-sm font-medium">
+                      Fotos (optional, bis {MAX_REVIEW_PHOTOS})
+                    </label>
+                    <input
+                      id="review-photos"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      multiple
+                      onChange={(e) => {
+                        const picked = [...(e.target.files ?? [])].slice(0, MAX_REVIEW_PHOTOS);
+                        setFiles(picked);
+                      }}
+                      className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-button file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
+                    />
+                    {files.length > 0 ? (
+                      <p className="text-xs text-muted">
+                        {files.length === 1 ? "1 Foto" : `${files.length} Fotos`} ausgewählt
+                      </p>
+                    ) : null}
+                    {fieldError("photos")}
+                  </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block space-y-1">
                     <span className="text-sm font-medium">Name</span>
@@ -305,7 +319,7 @@ export function ReviewForm({
                     <span>Ich stimme den Nutzungsbedingungen für Bewertungen zu:</span>
                   </label>
                   <ul className="list-disc space-y-0.5 pl-12 text-xs text-muted">
-                    {REVIEW_TERMS.map((t) => (
+                    {(shopReview ? SHOP_REVIEW_TERMS : REVIEW_TERMS).map((t) => (
                       <li key={t}>{t}</li>
                     ))}
                   </ul>

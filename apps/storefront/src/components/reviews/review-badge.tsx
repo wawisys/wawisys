@@ -67,6 +67,13 @@ export async function ReviewBadge({
             </li>
           ))}
         </ul>
+        <Link
+          href={`${base}/bewertungen`}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center font-medium text-brand hover:underline"
+        >
+          Alle Bewertungen ansehen
+        </Link>
         <p className="text-xs text-muted">{reviewTransparency(shop.settings)[0]}</p>
       </div>
     </details>

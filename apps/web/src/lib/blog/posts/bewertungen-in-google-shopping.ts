@@ -65,5 +65,5 @@ export default {
       a: "Nein. Die Adresse liefert bei jedem Abruf alle aktuellen Bewertungen. Google holt sie für Bewertungen in Google Shopping regelmäßig ab.",
     },
   ],
-  related: ["produktbewertungen", "seiten-baukasten", "claude-verbinden"],
+  related: ["produktbewertungen", "shopbewertungen", "seiten-baukasten", "claude-verbinden"],
 } satisfies BlogPost;

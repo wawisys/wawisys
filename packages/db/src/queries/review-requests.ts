@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
   discountCodes,
@@ -218,12 +218,25 @@ export async function reviewRequestForToken(tx: Tx, token: string, now = new Dat
     .from(orders)
     .where(eq(orders.id, request.orderId));
   if (!order || order.status === "cancelled") return null;
+  const [shopReview] = await tx
+    .select({ id: reviews.id })
+    .from(reviews)
+    .where(
+      and(
+        isNull(reviews.productId),
+        eq(reviews.email, request.email),
+        sql`${reviews.status} <> 'unconfirmed'`,
+      ),
+    )
+    .limit(1);
   return {
     id: request.id,
     email: request.email,
     name: order.billing.name,
     orderNumber: order.number,
     products: await orderProducts(tx, request.orderId, request.email),
+    /** Shopbewertung dieser Adresse schon abgegeben (R4) */
+    shopReviewed: Boolean(shopReview),
   };
 }
 
@@ -233,6 +246,8 @@ export class ReviewRequestError extends Error {}
  * Bewertung über den Link aus der Anfrage: kein zweites Bestätigen (die Mail ging an die Adresse
  * der Bestellung), daher „Verifizierter Kauf“. Dankeschön-Code, wenn eingestellt – für jede
  * Sternezahl. Sind danach alle Artikel bewertet, ist die Anfrage erledigt (keine Erinnerung).
+ * `productId` null = Shopbewertung (R4): freiwillig, ohne Fotos und ohne Dankeschön-Code, zählt
+ * nicht zum Erledigt-Stand.
  */
 export async function submitRequestedReview(
   tx: Tx,
@@ -248,10 +263,28 @@ export async function submitRequestedReview(
 }> {
   const request = await reviewRequestForToken(tx, token, now);
   if (!request) throw new ReviewRequestError("Dieser Link ist nicht mehr gültig.");
-  const product = request.products.find((p) => p.productId === input.productId);
-  if (!product) throw new ReviewRequestError("Dieser Artikel gehört nicht zur Bestellung.");
   const settings = await getReviewSettings(tx);
   if (!settings.enabled) throw new ReviewRequestError("Bewertungen sind in diesem Shop aus.");
+  if (input.productId === null) {
+    const [review] = await tx
+      .insert(reviews)
+      .values({
+        tenantId,
+        productId: null,
+        email: request.email,
+        name: input.name.trim(),
+        rating: input.rating,
+        title: input.title.trim(),
+        body: input.body.trim(),
+        source: "request",
+        createdAt: now,
+      })
+      .returning();
+    const result = await finalizeReview(tx, review!, { verified: true, settings, now });
+    return { ...result, thanksCode: null };
+  }
+  const product = request.products.find((p) => p.productId === input.productId);
+  if (!product) throw new ReviewRequestError("Dieser Artikel gehört nicht zur Bestellung.");
 
   const [code] = settings.thanksCodeId
     ? await tx

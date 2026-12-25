@@ -22,7 +22,8 @@ import { orders } from "./orders.js";
 import { tenantId, tenants } from "./tenant.js";
 
 /**
- * Bewertungen (Phase R, docs/BEWERTUNGEN.md). R1: Produktbewertungen aus dem Shop.
+ * Bewertungen (Phase R, docs/BEWERTUNGEN.md). R1: Produktbewertungen aus dem Shop; R4:
+ * Shopbewertungen – dieselbe Tabelle ohne Artikel (`product_id` null).
  *
  * unconfirmed = E-Mail noch nicht bestätigt (nirgends sichtbar) · pending = wartet auf Prüfung ·
  * published = im Shop · hidden = vom Händler verborgen (mit Grund)
@@ -39,7 +40,8 @@ export const reviews = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     tenantId: tenantId(),
-    productId: uuid().notNull(),
+    /** null = Shopbewertung (R4): Service und Versand, kein Artikel */
+    productId: uuid(),
     /** Variante zum Zeitpunkt der Bewertung als Text („110 / Rosé“); leer = ohne Angabe */
     variantLabel: text().notNull().default(""),
     email: text().notNull(),
@@ -95,6 +97,10 @@ export const reviews = pgTable(
     uniqueIndex("reviews_one_per_email")
       .on(t.tenantId, t.productId, t.email)
       .where(sql`${t.status} <> 'unconfirmed'`),
+    // Shopbewertung: eine je Adresse (R4)
+    uniqueIndex("reviews_one_shop_per_email")
+      .on(t.tenantId, t.email)
+      .where(sql`${t.productId} is null and ${t.status} <> 'unconfirmed'`),
     check("reviews_rating", sql`${t.rating} between 1 and 5`),
   ],
 );
@@ -327,5 +333,49 @@ export const reviewReports = pgTable(
     index().on(t.tenantId, t.status),
     index().on(t.reviewId),
     check("review_reports_status", sql`${t.status} in ('open', 'kept', 'hidden')`),
+  ],
+);
+
+/**
+ * Kundenfragen zum Artikel (R4). unconfirmed = E-Mail noch nicht bestätigt · open = wartet auf die
+ * Antwort des Händlers · answered = mit Antwort im Shop · hidden = verborgen (mit Grund). Im Shop
+ * erscheinen nur beantwortete Fragen.
+ */
+export const productQuestions = pgTable(
+  "product_questions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    productId: uuid().notNull(),
+    email: text().notNull(),
+    /** Wie eingegeben; angezeigt wird die Kurzform „Erika M.“ */
+    name: text().notNull(),
+    question: text().notNull(),
+    status: text({ enum: ["unconfirmed", "open", "answered", "hidden"] })
+      .notNull()
+      .default("unconfirmed"),
+    answer: text(),
+    answeredAt: timestamp({ withTimezone: true }),
+    /** Grund beim Verbergen bzw. Auffälligkeit (Schimpfwort, Link) */
+    flag: text(),
+    /** sha256 des Bestätigungslinks; nach der Bestätigung null */
+    confirmTokenHash: text(),
+    confirmedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.productId, t.tenantId],
+      foreignColumns: [products.id, products.tenantId],
+      name: "product_questions_product_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.productId, t.status, t.answeredAt),
+    index().on(t.tenantId, t.status, t.createdAt),
+    uniqueIndex().on(t.confirmTokenHash),
+    check(
+      "product_questions_status",
+      sql`${t.status} in ('unconfirmed', 'open', 'answered', 'hidden')`,
+    ),
   ],
 );

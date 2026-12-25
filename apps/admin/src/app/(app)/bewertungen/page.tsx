@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, Settings, Star } from "lucide-react";
+import { BadgeCheck, MessageCircleQuestion, Settings, Star } from "lucide-react";
 import { z } from "zod";
 import {
   formatReviewAnswer,
   getReviewSettings,
   listReviews,
   openReportsFor,
+  questionStatusCounts,
   reportedReviewCount,
   reviewedProducts,
   reviewRequestStats,
@@ -46,6 +47,8 @@ const STATUS = {
   hidden: { label: "Verborgen", tone: "neutral" },
 } as const;
 
+const KINDS = { artikel: "product", shop: "shop" } as const;
+
 const SOURCES: Record<string, string> = {
   request: "Über Bitte um Bewertung",
   import: "Übernommen",
@@ -55,6 +58,7 @@ type Search = {
   status?: string;
   sterne?: string;
   artikel?: string;
+  art?: string;
   schlagwort?: string;
   verifiziert?: string;
   fotos?: string;
@@ -76,6 +80,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     status,
     stars: Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : undefined,
     productId: z.uuid().safeParse(search.artikel).data,
+    kind: search.art === "shop" || search.art === "artikel" ? KINDS[search.art] : undefined,
     tag: search.schlagwort?.trim().slice(0, 30) || undefined,
     verified: search.verifiziert === "1",
     photos: search.fotos === "1",
@@ -84,6 +89,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     query: search.q?.trim().slice(0, 100) || undefined,
   };
   const filtered = Boolean(
+    filter.kind ||
     filter.stars ||
     filter.productId ||
     filter.tag ||
@@ -93,10 +99,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     filter.reported ||
     filter.query,
   );
-  const { settings, reviews, reports, reported, counts, stats, tags, reviewed } = await withTenant(
-    db,
-    tenant.tenantId,
-    async (tx) => {
+  const { settings, reviews, reports, reported, counts, stats, tags, reviewed, questions } =
+    await withTenant(db, tenant.tenantId, async (tx) => {
       const reviews = await listReviews(tx, filter);
       return {
         reviews,
@@ -110,9 +114,9 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         reviewed: await reviewedProducts(tx),
         counts: await reviewStatusCounts(tx),
         stats: await reviewRequestStats(tx),
+        questions: await questionStatusCounts(tx),
       };
-    },
-  );
+    });
   /** Adresse mit den aktuellen Filtern und geändertem Status */
   const tabHref = (key: string) => {
     const q = new URLSearchParams(
@@ -130,6 +134,11 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     <>
       <SectionTabs section="kunden" current="bewertungen" />
       <PageHeader title="Bewertungen">
+        <Link href="/bewertungen/kundenfragen" className={buttonClass("secondary")}>
+          <MessageCircleQuestion aria-hidden className="size-4" />
+          Kundenfragen
+          {questions.open > 0 ? <Badge tone="warning">{questions.open} offen</Badge> : null}
+        </Link>
         <Link href="/bewertungen/umzug" className={buttonClass("secondary")}>
           Import und Export
         </Link>
@@ -231,6 +240,14 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                       {n} {n === 1 ? "Stern" : "Sterne"}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">Art</span>
+                <select name="art" defaultValue={search.art ?? ""} className={FIELD}>
+                  <option value="">Alle</option>
+                  <option value="artikel">Artikelbewertungen</option>
+                  <option value="shop">Shopbewertungen</option>
                 </select>
               </label>
               <label className="block space-y-1">
@@ -356,7 +373,9 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                   ))}
                 </div>
                 <p className="text-sm text-muted">
-                  <span className="font-medium text-text">{r.productTitle}</span>
+                  <span className="font-medium text-text">
+                    {r.productTitle ?? "Shopbewertung (Service, Versand)"}
+                  </span>
                   {r.variantLabel ? ` · ${r.variantLabel}` : ""} · {r.name} ({r.email}) ·{" "}
                   {formatDate(r.createdAt)}
                 </p>

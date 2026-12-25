@@ -1,18 +1,17 @@
 import Link from "next/link";
-import { BadgeCheck } from "lucide-react";
 import {
   formatRating,
-  formatReviewAnswer,
+  QUESTION_NOTE,
   REVIEW_SORTS,
   reviewTransparency,
   type ReviewSort,
 } from "@wawisys/db/reviews";
 import { pickWidth } from "@wawisys/media/srcset";
 import { cx } from "@/lib/cx";
-import type { ProductReviews } from "@/lib/reviews";
+import type { ProductReviews, ReviewTab } from "@/lib/reviews";
+import { QuestionForm } from "./question-form";
+import { ReviewCard, reviewDate } from "./review-card";
 import { ReviewForm } from "./review-form";
-import { ReportReview } from "./report-review";
-import { ReviewVotes } from "./review-votes";
 import { Stars } from "./stars";
 
 const NOTICE = {
@@ -21,17 +20,20 @@ const NOTICE = {
     "Danke! Deine Bewertung ist bestätigt und erscheint, sobald der Shop sie angesehen hat.",
   "kein-kauf":
     "Wir konnten unter dieser E-Mail-Adresse keinen Kauf des Artikels finden. Bewerten können hier nur Kundinnen und Kunden des Artikels – deine Bewertung wurde nicht veröffentlicht.",
+  frage:
+    "Danke! Deine Frage ist bestätigt und beim Shop angekommen. Die Antwort bekommst du per Mail – mit Antwort erscheint sie auch hier.",
 } as const;
 
-const dateFormat = new Intl.DateTimeFormat("de-DE", {
-  dateStyle: "medium",
-  timeZone: "Europe/Berlin",
-});
-const LONG = 450;
+const TABS: { key: ReviewTab; label: string }[] = [
+  { key: "bewertungen", label: "Bewertungen" },
+  { key: "shop", label: "Shop" },
+  { key: "fragen", label: "Fragen" },
+];
 
 /**
  * Bewertungsbereich der Produktseite (Phase R1): Zusammenfassung, Verteilung als Filter,
- * Kundenfotos, Sortierung und Karten. Ohne JavaScript lesbar – Filter sind Links.
+ * Kundenfotos, Sortierung und Karten. Ohne JavaScript lesbar – Filter sind Links. Seit R4 mit den
+ * Reitern „Bewertungen · Shop · Fragen“ (ebenfalls Links, `?reiter=`).
  */
 export function ReviewSection({
   data,
@@ -52,7 +54,14 @@ export function ReviewSection({
   /** Für „Antwort von …“ */
   shopName: string;
 }) {
-  const { summary, reviews, photos, stars, sort, limit, answer } = data;
+  const { summary, reviews, photos, stars, sort, limit, answer, tab } = data;
+  const tabHref = (key: ReviewTab) =>
+    `${path}${key === "bewertungen" ? "" : `?reiter=${key}`}#bewertungen`;
+  const tabCount: Record<ReviewTab, number> = {
+    bewertungen: summary.count,
+    shop: data.shop.summary.count,
+    fragen: data.questionCount,
+  };
   const href = (params: {
     sterne?: number | null;
     sortierung?: ReviewSort;
@@ -105,7 +114,34 @@ export function ReviewSection({
         </p>
       ) : null}
 
-      {summary.count === 0 ? (
+      <nav aria-label="Bereiche" className="flex gap-2 overflow-x-auto border-b border-border">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={tabHref(t.key)}
+            scroll={false}
+            aria-current={tab === t.key ? "page" : undefined}
+            className={cx(
+              "-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium",
+              tab === t.key ? "border-brand text-text" : "border-transparent text-muted",
+            )}
+          >
+            {t.label}
+            <span className="tabular-nums opacity-70">{tabCount[t.key]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "shop" ? (
+        <ShopTab data={data} base={base} shopName={shopName} />
+      ) : tab === "fragen" ? (
+        <QuestionsTab
+          data={data}
+          productId={productId}
+          productTitle={productTitle}
+          shopName={shopName}
+        />
+      ) : summary.count === 0 ? (
         <div className="space-y-3 rounded-card bg-surface-2 p-6 text-center">
           <p className="text-muted">Noch keine Bewertungen – schreib die erste.</p>
           {form}
@@ -257,88 +293,7 @@ export function ReviewSection({
             ) : (
               <ul className="divide-y divide-border">
                 {reviews.map((r) => (
-                  <li key={r.id} className="space-y-2 py-5 first:pt-0">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <Stars value={r.rating} />
-                      {r.title ? <h3 className="font-semibold">{r.title}</h3> : null}
-                    </div>
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                      <span className="font-medium text-text">{r.displayName}</span>
-                      {r.verified ? (
-                        <span className="inline-flex items-center gap-1 text-success">
-                          <BadgeCheck aria-hidden className="size-4" />
-                          Verifizierter Kauf
-                        </span>
-                      ) : null}
-                      <span>· {dateFormat.format(r.publishedAt)}</span>
-                      {r.variantLabel ? <span>· {r.variantLabel}</span> : null}
-                      {r.incentivized ? <span>· Mit Dankeschön bewertet</span> : null}
-                      {r.importedFrom ? <span>· Übernommen von {r.importedFrom}</span> : null}
-                    </p>
-                    {r.body.length > LONG ? (
-                      <details className="group">
-                        <summary className="cursor-pointer list-none whitespace-pre-line leading-relaxed">
-                          <span className="group-open:hidden">
-                            {r.body.slice(0, LONG).trimEnd()}…{" "}
-                            <span className="text-brand underline">Mehr</span>
-                          </span>
-                        </summary>
-                        <p className="whitespace-pre-line leading-relaxed">{r.body}</p>
-                      </details>
-                    ) : (
-                      <p className="whitespace-pre-line leading-relaxed">{r.body}</p>
-                    )}
-                    {r.answers.length > 0 ? (
-                      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        {r.answers.map((a) => (
-                          <div key={a.questionId} className="flex gap-1">
-                            <dt className="text-muted">{a.label}:</dt>
-                            <dd className="font-medium">{formatReviewAnswer(a.kind, a.value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
-                    {r.media.length > 0 ? (
-                      <ul className="flex flex-wrap gap-2">
-                        {r.media.map((m) => (
-                          <li key={m.id}>
-                            <a
-                              href={`/media/${m.basePath}-${pickWidth(m, 1920)}.webp`}
-                              target="_blank"
-                              rel="noopener"
-                              className="block size-20 overflow-hidden rounded-control bg-surface-2"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element -- kleines Vorschaubild aus dem Speicher */}
-                              <img
-                                src={`/media/${m.basePath}-${pickWidth(m, 160)}.webp`}
-                                alt={`Foto von ${r.displayName}, große Ansicht`}
-                                loading="lazy"
-                                className="size-full object-cover"
-                              />
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {r.reply ? (
-                      <div className="rounded-control border-l-4 border-brand bg-surface-2 p-3 text-sm">
-                        <p className="font-medium">
-                          Antwort von {shopName}
-                          {r.repliedAt ? (
-                            <span className="font-normal text-muted">
-                              {" "}
-                              · {dateFormat.format(r.repliedAt)}
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="mt-1 whitespace-pre-line leading-relaxed">{r.reply}</p>
-                      </div>
-                    ) : null}
-                    <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <ReviewVotes reviewId={r.id} up={r.helpfulUp} down={r.helpfulDown} />
-                      <ReportReview reviewId={r.id} />
-                    </div>
-                  </li>
+                  <ReviewCard key={r.id} review={r} shopName={shopName} base={base} />
                 ))}
               </ul>
             )}
@@ -355,19 +310,147 @@ export function ReviewSection({
         </div>
       )}
 
-      <details className="rounded-card border border-border p-4 text-sm">
-        <summary className="min-h-11 cursor-pointer font-medium leading-[2.75rem]">
-          So prüfen wir Bewertungen
-        </summary>
-        <div className="space-y-2 pt-2 text-muted">
-          {reviewTransparency(
+      {tab !== "fragen" ? (
+        <Transparency
+          lines={reviewTransparency(
             data.settings,
-            reviews.flatMap((r) => (r.importedFrom ? [r.importedFrom] : [])),
-          ).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-      </details>
+            (tab === "shop" ? data.shop.reviews : reviews).flatMap((r) =>
+              r.importedFrom ? [r.importedFrom] : [],
+            ),
+            tab === "shop" ? "shop" : "product",
+          )}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** Pflichthinweis „So prüfen wir Bewertungen“ (§ 5b Abs. 3 UWG) */
+export function Transparency({ lines }: { lines: string[] }) {
+  return (
+    <details className="rounded-card border border-border p-4 text-sm">
+      <summary className="min-h-11 cursor-pointer font-medium leading-[2.75rem]">
+        So prüfen wir Bewertungen
+      </summary>
+      <div className="space-y-2 pt-2 text-muted">
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Reiter „Shop“: Shopbewertungen (Service, Versand) mit Link auf die Seite „Alle Bewertungen“ */
+function ShopTab({
+  data,
+  base,
+  shopName,
+}: {
+  data: ProductReviews;
+  base: string;
+  shopName: string;
+}) {
+  const { summary, reviews } = data.shop;
+  const form = (
+    <ReviewForm
+      productId={null}
+      productTitle={shopName}
+      variantLabels={[]}
+      base={base}
+      buyersOnly={data.settings.whoCanReview === "buyers"}
+      questions={[]}
+    />
+  );
+  return (
+    <div className="space-y-5">
+      {summary.count === 0 ? (
+        <div className="space-y-3 rounded-card bg-surface-2 p-6 text-center">
+          <p className="text-muted">
+            Noch keine Bewertungen für {shopName} – wie war dein Einkauf?
+          </p>
+          {form}
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span className="font-display text-4xl font-semibold tabular-nums">
+              {formatRating(summary.average!)}
+            </span>
+            <div className="space-y-1">
+              <Stars value={summary.average!} size="size-5" />
+              <p className="text-sm text-muted">
+                {summary.count === 1
+                  ? `1 Bewertung für ${shopName}`
+                  : `${summary.count} Bewertungen für ${shopName}`}
+              </p>
+            </div>
+            <div className="w-full sm:ml-auto sm:w-auto">{form}</div>
+          </div>
+          <ul className="divide-y divide-border">
+            {reviews.map((r) => (
+              <ReviewCard key={r.id} review={r} shopName={shopName} base={base} />
+            ))}
+          </ul>
+          <Link
+            href={`${base}/bewertungen?art=shop`}
+            className="inline-flex min-h-11 items-center rounded-button border border-border px-5 text-sm font-medium"
+          >
+            Alle Shopbewertungen
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Reiter „Fragen“: beantwortete Fragen und „Frage stellen“ */
+function QuestionsTab({
+  data,
+  productId,
+  productTitle,
+  shopName,
+}: {
+  data: ProductReviews;
+  productId: string;
+  productTitle: string;
+  shopName: string;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">{QUESTION_NOTE}</p>
+        <QuestionForm productId={productId} productTitle={productTitle} />
+      </div>
+      {data.customerQuestions.length === 0 ? (
+        <p className="rounded-card bg-surface-2 p-6 text-center text-muted">
+          Noch keine beantworteten Fragen zu diesem Artikel.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {data.customerQuestions.map((q) => (
+            <li key={q.id} className="space-y-2 py-5 first:pt-0">
+              <p className="font-semibold">
+                <span className="sr-only">Frage: </span>
+                {q.question}
+              </p>
+              <p className="text-sm text-muted">
+                {q.displayName} · {reviewDate.format(q.askedAt)}
+              </p>
+              <div className="rounded-control border-l-4 border-brand bg-surface-2 p-3 text-sm">
+                <p className="font-medium">
+                  Antwort von {shopName}
+                  <span className="font-normal text-muted">
+                    {" "}
+                    · {reviewDate.format(q.answeredAt)}
+                  </span>
+                </p>
+                <p className="mt-1 whitespace-pre-line leading-relaxed">{q.answer}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

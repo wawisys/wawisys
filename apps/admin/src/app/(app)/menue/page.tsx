@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   MENU_LOCATION_LABELS,
+  getReviewSettings,
   needsCancelButton,
   listCategories,
   listContentPages,
@@ -36,30 +37,35 @@ export default async function MenuPage({ searchParams }: Props) {
   const { tenant } = await requirePermission("shop:design");
   const ort = (await searchParams).ort;
   const location = (Object.keys(SLUGS) as MenuLocation[]).find((l) => SLUGS[l] === ort) ?? "header";
-  const { menus, targets, subscriptions } = await withTenant(db, tenant.tenantId, async (tx) => {
-    const visible = await listStorefrontCategories(tx);
-    const subscriptions = await needsCancelButton(tx);
-    const sources = { categories: visible, ...(await menuContent(tx)), subscriptions };
-    const visibleIds = new Set(visible.map((c) => c.id));
-    const all = await listCategories(tx);
-    const content = await listContentPages(tx);
-    // Auswahl im Editor: alles, mit Hinweis, was der Shop gerade nicht zeigt
-    const targets: MenuTarget[] = [
-      ...all.map((c) => ({
-        kind: "category" as const,
-        id: c.id,
-        name: c.name,
-        hidden: visibleIds.has(c.id) ? null : "ohne sichtbare Artikel",
-      })),
-      ...content.map((p) => ({
-        kind: p.kind,
-        id: p.id,
-        name: p.title,
-        hidden: p.status === "published" ? null : "Entwurf",
-      })),
-    ];
-    return { menus: await shopMenuItems(tx, sources), targets, subscriptions };
-  });
+  const { menus, targets, subscriptions, reviews } = await withTenant(
+    db,
+    tenant.tenantId,
+    async (tx) => {
+      const visible = await listStorefrontCategories(tx);
+      const subscriptions = await needsCancelButton(tx);
+      const reviews = (await getReviewSettings(tx)).enabled;
+      const sources = { categories: visible, ...(await menuContent(tx)), subscriptions, reviews };
+      const visibleIds = new Set(visible.map((c) => c.id));
+      const all = await listCategories(tx);
+      const content = await listContentPages(tx);
+      // Auswahl im Editor: alles, mit Hinweis, was der Shop gerade nicht zeigt
+      const targets: MenuTarget[] = [
+        ...all.map((c) => ({
+          kind: "category" as const,
+          id: c.id,
+          name: c.name,
+          hidden: visibleIds.has(c.id) ? null : "ohne sichtbare Artikel",
+        })),
+        ...content.map((p) => ({
+          kind: p.kind,
+          id: p.id,
+          name: p.title,
+          hidden: p.status === "published" ? null : "Entwurf",
+        })),
+      ];
+      return { menus: await shopMenuItems(tx, sources), targets, subscriptions, reviews };
+    },
+  );
   const menu = menus[location];
 
   return (
@@ -68,10 +74,10 @@ export default async function MenuPage({ searchParams }: Props) {
       <div className="space-y-6">
         <p className="text-sm text-muted">
           Stelle zusammen, was im Shop oben in der Kopfzeile und unten in den beiden Fußzeilen
-          steht: Kategorien, Seiten, Beiträge, den Blog oder eigene Links. Die Kopfzeile kann
-          Untermenüs haben. Gesetzlich vorgeschriebene Einträge (Rechtsseiten in Fußzeile 1,
-          „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2) lassen sich verschieben,
-          aber nicht entfernen. Neue Seiten legst du unter{" "}
+          steht: Kategorien, Seiten, Beiträge, den Blog, „Alle Bewertungen“ oder eigene Links. Die
+          Kopfzeile kann Untermenüs haben. Gesetzlich vorgeschriebene Einträge (Rechtsseiten in
+          Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2) lassen sich
+          verschieben, aber nicht entfernen. Neue Seiten legst du unter{" "}
           <Link href="/inhalte" className="font-medium text-brand underline">
             Content
           </Link>{" "}
@@ -96,6 +102,7 @@ export default async function MenuPage({ searchParams }: Props) {
           custom={menu.custom}
           targets={targets}
           subscriptions={subscriptions}
+          reviews={reviews}
         />
       </div>
     </>

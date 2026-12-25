@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, gte, inArray, ne, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { reviewDisplayName } from "../review-rules.js";
 import { categories, products, reviewMedia, reviews, variants } from "../schema/index.js";
@@ -17,7 +29,7 @@ type ReviewRow = typeof reviews.$inferSelect;
 const ANONYMIZED = "@anonymisiert.invalid";
 
 /** Artikel, die jeder sehen darf: aktiv, nicht nur für Mitglieder (auch nicht über die Kategorie) */
-const publicProduct = () =>
+export const publicProduct = () =>
   and(
     eq(products.active, true),
     eq(products.membersOnly, false),
@@ -33,16 +45,20 @@ export function reviewPhotoPath(image: { basePath: string; widths: number[] }): 
 
 export type ReviewApiStatus = "pending" | "published" | "hidden";
 
-/** Bewertung als JSON – gleich in /api/v1/reviews, Webhooks und den Claude-Werkzeugen */
+/**
+ * Bewertung als JSON – gleich in /api/v1/reviews, Webhooks und den Claude-Werkzeugen. Eine
+ * Shopbewertung (R4) hat `type: "shop"` und `product: null`.
+ */
 export function reviewJson(
   r: ReviewRow,
-  product: { title: string; slug: string },
+  product: { title: string; slug: string } | null,
   media: { basePath: string; widths: number[]; width: number; height: number }[],
   answers: { label: string; value: string }[],
 ) {
   const anonymized = r.email.endsWith(ANONYMIZED);
   return {
     id: r.id,
+    type: r.productId ? ("product" as const) : ("shop" as const),
     status: r.status as ReviewApiStatus,
     rating: r.rating,
     title: r.title,
@@ -51,7 +67,8 @@ export function reviewJson(
     name: r.name,
     display_name: reviewDisplayName(r.name),
     email: anonymized ? null : r.email,
-    product: { id: r.productId, title: product.title, slug: product.slug },
+    product:
+      r.productId && product ? { id: r.productId, title: product.title, slug: product.slug } : null,
     variant: r.variantLabel || null,
     verified_purchase: r.verified,
     incentivized: r.incentivized,
@@ -74,7 +91,7 @@ export type ReviewJson = ReturnType<typeof reviewJson>;
 
 async function jsonFor(
   tx: Tx,
-  rows: { review: ReviewRow; title: string; slug: string }[],
+  rows: { review: ReviewRow; title: string | null; slug: string | null }[],
 ): Promise<ReviewJson[]> {
   const ids = rows.map((r) => r.review.id);
   const media = ids.length
@@ -88,7 +105,7 @@ async function jsonFor(
   return rows.map(({ review, title, slug }) =>
     reviewJson(
       review,
-      { title, slug },
+      title !== null && slug !== null ? { title, slug } : null,
       media.filter((m) => m.reviewId === review.id),
       answers.get(review.id) ?? [],
     ),
@@ -98,6 +115,8 @@ async function jsonFor(
 export interface ReviewJsonFilter {
   status?: ReviewApiStatus;
   productId?: string;
+  /** Nur Artikel- bzw. nur Shopbewertungen (R4) */
+  kind?: "product" | "shop";
   stars?: number;
   /** Nur Bewertungen, die seit diesem Zeitpunkt eingegangen sind */
   since?: Date;
@@ -116,13 +135,15 @@ export async function listReviewsJson(
     filter.status ? eq(reviews.status, filter.status) : ne(reviews.status, "unconfirmed"),
   ];
   if (filter.productId) conditions.push(eq(reviews.productId, filter.productId));
+  if (filter.kind === "shop") conditions.push(isNull(reviews.productId));
+  if (filter.kind === "product") conditions.push(isNotNull(reviews.productId));
   if (filter.stars) conditions.push(eq(reviews.rating, filter.stars));
   if (filter.since) conditions.push(gte(reviews.createdAt, filter.since));
   if (filter.unanswered) conditions.push(sql`${reviews.reply} is null`);
   const rows = await tx
     .select({ review: reviews, title: products.title, slug: products.slug })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(and(...conditions))
     .orderBy(desc(reviews.createdAt), desc(reviews.id))
     .limit(filter.limit ?? 50)
@@ -134,7 +155,7 @@ export async function getReviewJson(tx: Tx, id: string): Promise<ReviewJson | nu
   const rows = await tx
     .select({ review: reviews, title: products.title, slug: products.slug })
     .from(reviews)
-    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(products, eq(products.id, reviews.productId))
     .where(and(eq(reviews.id, id), ne(reviews.status, "unconfirmed")));
   const [one] = await jsonFor(tx, rows);
   return one ?? null;
@@ -266,9 +287,9 @@ export async function productReviewStats(
       average: sql<string>`avg(${reviews.rating})`,
     })
     .from(reviews)
-    .where(eq(reviews.status, "published"))
+    .where(and(eq(reviews.status, "published"), isNotNull(reviews.productId)))
     .groupBy(reviews.productId);
-  return new Map(rows.map((r) => [r.productId, { count: r.count, average: Number(r.average) }]));
+  return new Map(rows.map((r) => [r.productId!, { count: r.count, average: Number(r.average) }]));
 }
 
 export interface FeedReview {
@@ -299,7 +320,7 @@ export async function listFeedReviews(tx: Tx, limit = 50_000): Promise<FeedRevie
     .orderBy(asc(reviews.publishedAt), asc(reviews.id))
     .limit(limit);
   if (rows.length === 0) return [];
-  const productIds = [...new Set(rows.map((r) => r.review.productId))];
+  const productIds = [...new Set(rows.map((r) => r.review.productId!))];
   const variantRows = await tx
     .select({ productId: variants.productId, sku: variants.sku, ean: variants.ean })
     .from(variants)
@@ -332,7 +353,7 @@ export async function listFeedReviews(tx: Tx, limit = 50_000): Promise<FeedRevie
         .filter((m) => m.reviewId === r.id)
         .map((m) => ({ basePath: m.basePath, widths: m.widths })),
       product: {
-        id: r.productId,
+        id: r.productId!,
         title,
         slug,
         skus: own.map((v) => v.sku),

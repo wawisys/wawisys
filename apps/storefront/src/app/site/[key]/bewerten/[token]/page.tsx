@@ -83,6 +83,28 @@ export default async function RequestReviewPage({ params }: Props) {
             )}
           </li>
         ))}
+        {/* Shopbewertung (R4): freiwillig, eine je Adresse */}
+        <li className="space-y-4 rounded-card border border-border p-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-xl font-semibold">
+              Wie war dein Einkauf bei {front.shop.name}?
+            </h2>
+            <p className="text-sm text-muted">
+              Freiwillig: Bewerte Service und Versand. Das erscheint auf der Seite „Bewertungen“.
+            </p>
+          </div>
+          {data.shopReviewed ? (
+            <p className="text-sm text-muted">Schon bewertet – danke!</p>
+          ) : (
+            <RequestReviewForm
+              token={token}
+              productId={null}
+              name={data.name}
+              base={base}
+              questions={[]}
+            />
+          )}
+        </li>
       </ul>
     </div>
   );

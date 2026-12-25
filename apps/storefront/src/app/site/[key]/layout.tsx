@@ -17,6 +17,7 @@ import "@wawisys/consent/styles.css";
 import {
   listStorefrontCategories,
   menuContent,
+  getReviewSettings,
   needsCancelButton,
   resolveMenu,
   shopMenuItems,
@@ -79,6 +80,7 @@ export default async function SiteLayout({ children, params }: Params & { childr
       categories: await listStorefrontCategories(tx, Boolean(member)),
       ...(await menuContent(tx)),
       subscriptions: await needsCancelButton(tx),
+      reviews: (await getReviewSettings(tx)).enabled,
     };
     const menus = await shopMenuItems(tx, sources);
     return {

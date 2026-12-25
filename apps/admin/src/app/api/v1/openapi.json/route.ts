@@ -351,11 +351,17 @@ export function GET() {
         get: {
           summary: "Bewertungen auflisten (bestätigte, neueste zuerst)",
           description:
-            "Unbestätigte Bewertungen (E-Mail noch nicht bestätigt) gibt es nicht. Webhooks: review.created, review.published.",
+            "Artikel- und Shopbewertungen (type shop: Service und Versand, product ist null). Unbestätigte Bewertungen (E-Mail noch nicht bestätigt) gibt es nicht. Webhooks: review.created, review.published; zu Kundenfragen question.created, question.answered.",
           "x-scope": "reviews:read",
           parameters: [
             { name: "status", in: "query", schema: { enum: ["pending", "published", "hidden"] } },
             { name: "product_id", in: "query", schema: { type: "string", format: "uuid" } },
+            {
+              name: "type",
+              in: "query",
+              description: "product = Artikelbewertungen, shop = Shopbewertungen",
+              schema: { enum: ["product", "shop"] },
+            },
             { name: "rating", in: "query", schema: { type: "integer", minimum: 1, maximum: 5 } },
             {
               name: "since",
@@ -630,6 +636,10 @@ export function GET() {
           type: "object",
           properties: {
             id: { type: "string", format: "uuid" },
+            type: {
+              enum: ["product", "shop"],
+              description: "shop = Shopbewertung (Service, Versand) ohne Artikel",
+            },
             status: {
               enum: ["pending", "published", "hidden"],
               description: "pending = wartet auf Prüfung, hidden = verborgen (Grund im Admin)",
@@ -641,7 +651,8 @@ export function GET() {
             display_name: { type: "string", description: "„Vorname N.“" },
             email: { type: ["string", "null"], description: "null nach „Kunde löschen“" },
             product: {
-              type: "object",
+              type: ["object", "null"],
+              description: "null bei Shopbewertungen",
               properties: {
                 id: { type: "string", format: "uuid" },
                 title: { type: "string" },

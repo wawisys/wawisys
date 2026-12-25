@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 const filterSchema = z.object({
   status: z.enum(["pending", "published", "hidden"]).optional(),
   product_id: z.uuid().optional(),
+  type: z.enum(["product", "shop"]).optional(),
   rating: z.coerce.number().int().min(1).max(5).optional(),
   since: z.iso.datetime({ offset: true }).optional(),
   unanswered: z.enum(["true", "false"]).optional(),
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
   const filter = filterSchema.safeParse({
     status: q("status"),
     product_id: q("product_id"),
+    type: q("type"),
     rating: q("rating"),
     since: q("since"),
     unanswered: q("unanswered"),
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
     return apiError(
       422,
       "invalid",
-      "status, product_id, rating, since oder unanswered ungültig.",
+      "status, product_id, type, rating, since oder unanswered ungültig.",
       filter.error.issues,
     );
   const { limit, offset } = paging(url);
@@ -37,6 +39,7 @@ export async function GET(request: Request) {
     listReviewsJson(tx, {
       status: f.status,
       productId: f.product_id,
+      kind: f.type,
       stars: f.rating,
       since: f.since ? new Date(f.since) : undefined,
       unanswered: f.unanswered === "true",
