@@ -64,6 +64,7 @@ export * from "./invoicing.js";
 export * from "./packing.js";
 export * from "./margin.js";
 export * from "./purchasing.js";
+export * from "./shipments.js";
 export * from "./returns.js";
 export * from "./customer-account.js";
 export * from "./customer-groups.js";

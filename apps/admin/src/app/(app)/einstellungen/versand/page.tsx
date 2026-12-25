@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   formatPrice,
+  getDeliveryNoteSettings,
   getShippingAccount,
   getSubscriptionSettings,
   listShippingZones,
@@ -25,6 +26,7 @@ import {
   SendcloudSettingsForm,
   ZoneShippingOptionForm,
 } from "./sendcloud-forms";
+import { DeliveryNoteForm } from "./delivery-note-form";
 import { ZoneForm } from "./zone-form";
 
 export const metadata: Metadata = { title: "Versand" };
@@ -34,7 +36,7 @@ const countryName = (code: string) =>
 
 export default async function ShippingPage() {
   const { tenant } = await requirePermission("settings:write");
-  const { zones, subscriptions, account, dhl, company } = await withTenant(
+  const { zones, subscriptions, account, dhl, company, deliveryNote } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => ({
@@ -43,6 +45,7 @@ export default async function ShippingPage() {
       account: await getShippingAccount(tx),
       dhl: await getShippingAccount(tx, "dhl"),
       company: (await tx.select().from(schema.companyProfiles))[0] ?? null,
+      deliveryNote: await getDeliveryNoteSettings(tx),
     }),
   );
   // DHL direkt (P1b): Werte fürs Formular, Absender aus dem Firmenprofil vorgeschlagen
@@ -98,6 +101,15 @@ export default async function ShippingPage() {
           Je Zone eine Pauschale und optional eine Schwelle für kostenlosen Versand. Im Warenkorb
           wählen Kunden das Lieferland; in Länder ohne Zone wird nicht versendet.
         </p>
+        <Card className="space-y-4">
+          <div>
+            <h2 className="font-medium">Lieferschein</h2>
+            <p className="text-sm text-muted">
+              Ohne Preise, eine Seite je Sendung. Bei Teillieferungen steht darauf, was noch folgt.
+            </p>
+          </div>
+          <DeliveryNoteForm settings={deliveryNote} />
+        </Card>
         <Card className="space-y-4">
           <div>
             <h2 className="font-medium">Versandetiketten mit Sendcloud</h2>

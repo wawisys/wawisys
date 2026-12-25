@@ -991,11 +991,33 @@ der Bestellung), denn der wird gepackt.
 - ☑ Tests: DB (Positionen, Inhalt, Summen, Filter, RLS), PDF (Inhalt, keine Preise, Folgeseiten),
   Browsertest `e2e/packen.spec.ts`
 
+### Sprint L2 – Versand ausbauen ☑ (25.12., Len: „Rechnung mit der letzten Sendung“)
+
+- ☑ Teillieferungen (nur Shop-Bestellungen; eBay und Amazon gehen als Ganzes): in der Bestellung
+  „Teilweise versenden“ mit der offenen Menge je Position, Versanddienst und Sendungsnummer
+  (vom Etikett vorgeschlagen). Tabellen `shipments` und `shipment_items` (Migration 0115, RLS,
+  die App ändert Positionen nicht, nur die Sendungsnummer), `orders.partially_shipped_at`
+- ☑ Der Status bleibt „bezahlt“, bis alles raus ist; dann wie bisher „versendet“ mit Rechnung,
+  Zahlungsziel bei Kauf auf Rechnung, Bewertungsanfrage, Conversion und `order.shipped`. „Als
+  versendet markieren“ nach Teilsendungen schickt den Rest als letzte Sendung
+- ☑ Mail je Teilsendung mit Inhalt, Sendungsnummer und dem, was noch folgt; Webhook
+  `order.partially_shipped`; die Mail zur letzten Sendung nennt deren Inhalt
+- ☑ Kein Storno nach der ersten Teilsendung (Rest versenden, dann Rücksendung)
+- ☑ Liste „Teilweise versendet“, Abzeichen, Ablauf mit den Teillieferungen, Abschnitt „Sendungen“
+  mit Lieferschein je Sendung und Sendungsnummer nachtragen; die Statusseite im Shop zeigt alle
+  Sendungen
+- ☑ Lieferschein je Sendung (`?sendung=`) mit „Lieferschein – Teillieferung N“ und „Folgt noch …“;
+  Lieferschein und Packliste unter „Packen“ zeigen nach Teilsendungen nur den Rest
+- ☑ Einstellungen → Versand: „Lieferschein an die Versandmail hängen“ und „Lieferschein nach dem
+  Versenden öffnen“, beide aus
+- ☑ Tests: Regeln, DB (`shipments.db.test.ts`), PDF, Browsertest `e2e/teillieferung.spec.ts`
+
 ### Später
 
 - ~~Lagerplätze (Sortierung der Packliste nach Lagerplatz statt Art.-Nr.)~~ – Sprint M1
-- Teillieferungen mit eigenem Lieferschein je Sendung
-- Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden
+- ~~Teillieferungen mit eigenem Lieferschein je Sendung~~ – Sprint L2
+- ~~Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden~~ – Sprint L2
+- Teilsendungen über Claude (MCP) und für Marktplätze; Etikett je Teilsendung
 
 ## Phase O – Mahnwesen (Len, 22.12.)
 

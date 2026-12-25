@@ -14,6 +14,7 @@ import {
   isShippingCountry,
   listShippingZones,
   parsePrice,
+  setDeliveryNoteSettings,
   updateShippingZone,
   withTenant,
 } from "@wawisys/db";
@@ -400,4 +401,16 @@ export async function disconnectDhlAction(): Promise<void> {
   const { tenant } = await requirePermission("settings:write");
   await withTenant(db, tenant.tenantId, (tx) => disconnectShippingAccount(tx, "dhl"));
   revalidatePath("/einstellungen/versand");
+}
+
+/** Lieferschein (Versand ausbauen): an die Versandmail hängen, nach dem Versenden öffnen */
+export async function saveDeliveryNoteAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { tenant } = await requirePermission("settings:write");
+  const parsed = z
+    .object({ inMail: z.boolean(), afterShip: z.boolean() })
+    .safeParse({ inMail: form.get("inMail") === "on", afterShip: form.get("afterShip") === "on" });
+  if (!parsed.success) return { error: "Bitte die Einstellungen prüfen." };
+  await withTenant(db, tenant.tenantId, (tx) => setDeliveryNoteSettings(tx, parsed.data));
+  revalidatePath("/einstellungen/versand");
+  return { notice: "Gespeichert." };
 }

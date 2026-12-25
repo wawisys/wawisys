@@ -18,12 +18,14 @@ import {
   withTenant,
   type ClaimedJob,
   NEWSLETTER_MAIL_JOB_TEMPLATE,
+  PARTIAL_SHIPPED_MAIL,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { db } from "../db";
 import { dunningPdf } from "../dunning";
 import { dunningParagraphs } from "../dunning-pdf";
 import { invoicePdf } from "../invoices";
+import { packingPdf } from "../packing";
 import { env } from "../env";
 import { escapeHtml, sendMail } from "../mail";
 import { shopUrl } from "../urls";
@@ -247,6 +249,89 @@ function testPrefix({ order }: Context) {
 
 export type MailAttachment = NonNullable<Parameters<typeof sendMail>[0]["attachments"]>[number];
 
+/** Lieferschein als Anhang, wenn der Shop das will (Einstellungen → Versand) */
+async function deliveryNoteAttachment(
+  ctx: Context,
+  shipmentId?: string,
+): Promise<MailAttachment | null> {
+  if (!ctx.shop.deliveryNoteInMail || !ctx.order.ships) return null;
+  try {
+    const result = await packingPdf(
+      ctx.order.tenantId,
+      ctx.shop.name,
+      [ctx.order.id],
+      "lieferscheine",
+      { shipmentId },
+    );
+    if (!result) return null;
+    return {
+      filename: `Lieferschein-${ctx.order.number}.pdf`,
+      content: result.pdf,
+      contentType: "application/pdf",
+    };
+  } catch (error) {
+    // Ohne Lieferschein geht die Mail trotzdem raus
+    console.error(`[jobs] Lieferschein zu ${ctx.order.id}:`, error);
+    return null;
+  }
+}
+
+function carrierName(carrier: string | null) {
+  return carrier ? (CARRIERS[carrier as keyof typeof CARRIERS] ?? carrier) : null;
+}
+
+/** Sendungen ohne Preise: „2 × Titel (Variante)“ */
+function shipmentLines(items: Context["shipments"][number]["items"]): [string, string][] {
+  return items.map((i) => [`${i.title}${i.label ? ` (${i.label})` : ""}`, `${i.quantity} ×`]);
+}
+
+/**
+ * Teilsendung (Versand ausbauen): was in diesem Paket ist, die Sendungsnummer und was noch folgt.
+ * Die Rechnung kommt mit der letzten Sendung.
+ */
+async function partiallyShipped(ctx: Context, shipmentId: string) {
+  const { order, shop, company } = ctx;
+  const shipment = ctx.shipments.find((s) => s.id === shipmentId);
+  if (!shipment) return;
+  const shipped = new Map<string, number>();
+  for (const s of ctx.shipments)
+    if (s.number <= shipment.number)
+      for (const i of s.items)
+        shipped.set(i.orderItemId, (shipped.get(i.orderItemId) ?? 0) + i.quantity);
+  // Was nach dieser Sendung noch fehlt (spätere Sendungen zählen hier nicht)
+  const remaining = ctx.shippable
+    .map((item) => ({ item, rest: item.quantity - (shipped.get(item.orderItemId) ?? 0) }))
+    .filter(({ rest }) => rest > 0);
+  const carrier = carrierName(shipment.carrier);
+  const paragraphs = [
+    `Aus deiner Bestellung ${order.number} haben wir ${shipment.number === 1 ? "ein erstes Paket" : `das ${shipment.number}. Paket`} verschickt${carrier && shipment.carrier !== "other" ? ` mit ${carrier}` : ""}.`,
+  ];
+  if (shipment.trackingNumber) paragraphs.push(`Sendungsnummer: ${shipment.trackingNumber}`);
+  if (remaining.length > 0)
+    paragraphs.push(
+      `Folgt noch in einer weiteren Sendung: ${remaining
+        .map(({ item, rest }) => `${rest} × ${item.title}${item.label ? ` (${item.label})` : ""}`)
+        .join(", ")}.`,
+    );
+  paragraphs.push("Die Rechnung schicken wir dir mit der letzten Sendung.");
+  const note = await deliveryNoteAttachment(ctx, shipment.id);
+  if (note) paragraphs.push("Den Lieferschein findest du im Anhang.");
+  const tracking = trackingUrl(shipment.carrier, shipment.trackingNumber);
+  await sendMail({
+    to: order.email,
+    fromName: shop.name,
+    replyTo: company?.email ?? undefined,
+    subject: `${testPrefix(ctx)}Ein Teil deiner Bestellung ${order.number} ist unterwegs`,
+    attachments: note ? [note] : undefined,
+    ...render(
+      `Teillieferung ${shipment.number} zu Bestellung ${order.number}`,
+      paragraphs,
+      shipmentLines(shipment.items),
+      tracking ? { label: "Sendung verfolgen", url: tracking } : statusLink(ctx),
+    ),
+  });
+}
+
 /** Versandmail, mit Rechnung als Anhang, sobald es eine gibt (Job „invoice“) */
 export async function sendShippedMail(ctx: Context, invoice?: MailAttachment) {
   const { order, shop, company } = ctx;
@@ -273,15 +358,25 @@ export async function sendShippedMail(ctx: Context, invoice?: MailAttachment) {
     });
     return;
   }
-  const carrier = order.carrier
-    ? (CARRIERS[order.carrier as keyof typeof CARRIERS] ?? order.carrier)
-    : null;
+  const carrier = carrierName(order.carrier);
   const tracking = trackingUrl(order.carrier, order.trackingNumber);
-  const paragraphs = [
-    `Gute Nachricht: Deine Bestellung ${order.number} ist unterwegs${carrier && order.carrier !== "other" ? ` mit ${carrier}` : ""}.`,
-  ];
+  // Nach Teillieferungen (Versand ausbauen) ist das die letzte Sendung
+  const final = ctx.shipments.find((s) => s.final);
+  const paragraphs = final
+    ? [
+        `Die letzte Sendung zu deiner Bestellung ${order.number} ist unterwegs${carrier && order.carrier !== "other" ? ` mit ${carrier}` : ""} – damit ist alles bei dir. Im Paket: ${final.items
+          .map((i) => `${i.quantity} × ${i.title}${i.label ? ` (${i.label})` : ""}`)
+          .join(", ")}.`,
+      ]
+    : [
+        `Gute Nachricht: Deine Bestellung ${order.number} ist unterwegs${carrier && order.carrier !== "other" ? ` mit ${carrier}` : ""}.`,
+      ];
   if (order.trackingNumber) paragraphs.push(`Sendungsnummer: ${order.trackingNumber}`);
-  if (invoice) paragraphs.push("Deine Rechnung findest du im Anhang.");
+  const note = await deliveryNoteAttachment(ctx, final?.id);
+  if (invoice && note) paragraphs.push("Rechnung und Lieferschein findest du im Anhang.");
+  else if (invoice) paragraphs.push("Deine Rechnung findest du im Anhang.");
+  else if (note) paragraphs.push("Den Lieferschein findest du im Anhang.");
+  const attachments = [invoice, note].filter((a): a is MailAttachment => !!a);
   // Kauf auf Rechnung (O2): Zahlungsziel nennen
   if (order.paymentProvider === "invoice" && !order.paidAt && order.paymentDueAt)
     paragraphs.push(
@@ -292,7 +387,7 @@ export async function sendShippedMail(ctx: Context, invoice?: MailAttachment) {
     fromName: shop.name,
     replyTo: company?.email ?? undefined,
     subject: `${testPrefix(ctx)}Deine Bestellung ${order.number} ist unterwegs`,
-    attachments: invoice ? [invoice] : undefined,
+    attachments: attachments.length > 0 ? attachments : undefined,
     ...render(
       `Bestellung ${order.number} versendet`,
       paragraphs,
@@ -542,12 +637,13 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (String(job.payload.template ?? "").startsWith("question_")) return sendQuestionMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
-  const { template, orderId, last, noticeId, returnId } = job.payload as {
+  const { template, orderId, last, noticeId, returnId, shipmentId } = job.payload as {
     template: string;
     orderId: string;
     last?: boolean;
     noticeId?: string;
     returnId?: string;
+    shipmentId?: string;
   };
   const ctx = await withTenant(db, job.tenantId, (tx) => getOrderMailContext(tx, orderId));
   if (ctx) {
@@ -556,6 +652,8 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
     else if (template === DUNNING_MAIL && noticeId)
       await dunningNotice(ctx, job.tenantId, noticeId);
     else if (template === REFUND_MAIL && returnId) await refunded(ctx, job.tenantId, returnId);
+    else if (template === PARTIAL_SHIPPED_MAIL && shipmentId)
+      await partiallyShipped(ctx, shipmentId);
     else {
       const send = TEMPLATES[template];
       if (!send) throw new Error(`Unbekannte Mail-Vorlage ${template}`);

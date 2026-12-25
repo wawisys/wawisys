@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { BoxItem } from "../box-rules.js";
 import type { GiftInfo, PlanTerms } from "../subscription-rules.js";
+import { user } from "./auth.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { customers, type Address } from "./customers.js";
 import { shops, tenantId } from "./tenant.js";
@@ -124,6 +125,8 @@ export const orders = pgTable(
     channelOrderId: text(),
     channelBuyer: text(),
     channelReportedAt: timestamp({ withTimezone: true }),
+    /** Erste Teilsendung (Versand ausbauen): Status bleibt „bezahlt“, bis der Rest raus ist */
+    partiallyShippedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -200,5 +203,65 @@ export const orderItems = pgTable(
       "order_items_amounts",
       sql`${t.quantity} > 0 and ${t.lineTotal} = ${t.unitPrice} * ${t.quantity} and ${t.discount} between 0 and ${t.lineTotal}`,
     ),
+  ],
+);
+
+/**
+ * Sendungen einer Bestellung (Versand ausbauen): erst bei Teillieferungen. Eine Bestellung, die in
+ * einem Zug versendet wird, hat keine – dann gilt alles als mit `orders.shippedAt` versendet.
+ * Hat sie Teilsendungen, legt der Versand des Rests die letzte an (`final`).
+ */
+export const shipments = pgTable(
+  "shipments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    orderId: uuid().notNull(),
+    /** 1, 2, … je Bestellung */
+    number: integer().notNull(),
+    carrier: text(),
+    trackingNumber: text(),
+    /** Mit dieser Sendung war die Bestellung vollständig */
+    final: boolean().notNull().default(false),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.orderId, t.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: "shipments_order_same_tenant",
+    }).onDelete("cascade"),
+    unique("shipments_id_tenant").on(t.id, t.tenantId),
+    uniqueIndex().on(t.orderId, t.number),
+    index().on(t.tenantId),
+    check("shipments_number", sql`${t.number} > 0`),
+  ],
+);
+
+export const shipmentItems = pgTable(
+  "shipment_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    shipmentId: uuid().notNull(),
+    orderItemId: uuid().notNull(),
+    quantity: integer().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.shipmentId, t.tenantId],
+      foreignColumns: [shipments.id, shipments.tenantId],
+      name: "shipment_items_shipment_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.orderItemId, t.tenantId],
+      foreignColumns: [orderItems.id, orderItems.tenantId],
+      name: "shipment_items_item_same_tenant",
+    }).onDelete("cascade"),
+    uniqueIndex().on(t.shipmentId, t.orderItemId),
+    index().on(t.orderItemId),
+    index().on(t.tenantId),
+    check("shipment_items_quantity", sql`${t.quantity} > 0`),
   ],
 );

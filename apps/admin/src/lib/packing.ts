@@ -4,16 +4,20 @@ import { renderDeliveryNotes, renderPickList } from "./packing-pdf";
 
 export type PackingKind = "lieferscheine" | "packliste";
 
-/** PDF zu den Bestellungen (RLS: nur die eigene Firma); null, wenn keine davon zu packen ist */
+/**
+ * PDF zu den Bestellungen (RLS: nur die eigene Firma); null, wenn keine davon zu packen ist.
+ * Mit shipmentId der Lieferschein einer Teilsendung (Versand ausbauen).
+ */
 export async function packingPdf(
   tenantId: string,
   fallbackName: string,
   ids: string[],
   kind: PackingKind,
+  options: { shipmentId?: string } = {},
 ): Promise<{ pdf: Uint8Array; numbers: number[] } | null> {
   const { sender, orders } = await withTenant(db, tenantId, async (tx) => ({
     sender: await packingSender(tx, fallbackName),
-    orders: await packingOrders(tx, ids),
+    orders: await packingOrders(tx, ids, options),
   }));
   if (orders.length === 0) return null;
   const pdf =

@@ -115,6 +115,23 @@ function addressLines(a: PackingOrder["shippingAddress"]): string[] {
   ].filter((l): l is string => Boolean(l));
 }
 
+/** Überschrift: bei Teillieferungen mit der Nummer der Sendung */
+export function deliveryNoteTitle(order: Pick<PackingOrder, "partial">): string {
+  if (!order.partial) return "Lieferschein";
+  return order.partial.shipment
+    ? `Lieferschein – Teillieferung ${order.partial.shipment}`
+    : "Lieferschein – Teillieferung";
+}
+
+/** Hinweis unter den Positionen: was noch folgt oder dass die Bestellung jetzt vollständig ist */
+export function partialNote(order: Pick<PackingOrder, "partial">): string[] {
+  if (!order.partial) return [];
+  if (order.partial.remaining.length === 0)
+    return ["Mit dieser Sendung ist deine Bestellung vollständig."];
+  const rest = order.partial.remaining.map((r) => `${r.quantity} × ${r.title}`).join(", ");
+  return [`Folgt noch in einer weiteren Sendung: ${rest}.`];
+}
+
 /** Ein Lieferschein ab einer neuen Seite */
 function drawDeliveryNote(w: Writer, sender: PackingSender, order: PackingOrder, date: Date) {
   const banner = () => {
@@ -157,7 +174,7 @@ function drawDeliveryNote(w: Writer, sender: PackingSender, order: PackingOrder,
   });
 
   w.y = A4.height - 270;
-  w.text("Lieferschein", MARGIN, w.y, { size: 16, font: w.bold });
+  w.text(deliveryNoteTitle(order), MARGIN, w.y, { size: 16, font: w.bold });
   w.y -= 26;
 
   const fullWidth = A4.width - 2 * MARGIN;
@@ -251,6 +268,15 @@ function drawDeliveryNote(w: Writer, sender: PackingSender, order: PackingOrder,
     align: "right",
   });
   w.y -= 26;
+  // Teillieferung (Versand ausbauen): was noch fehlt, damit niemand eine Lücke reklamiert
+  for (const paragraph of partialNote(order)) {
+    for (const l of w.wrap(paragraph, fullWidth)) {
+      newPageIfNeeded(14);
+      w.text(l, MARGIN, w.y);
+      w.y -= 12;
+    }
+    w.y -= 6;
+  }
   const contact = sender.email ? ` Bei Fragen erreichst du uns unter ${sender.email}.` : "";
   for (const l of w.wrap(`Bitte prüfe die Lieferung auf Vollständigkeit.${contact}`, fullWidth)) {
     w.text(l, MARGIN, w.y);

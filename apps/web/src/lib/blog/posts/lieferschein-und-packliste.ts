@@ -49,6 +49,7 @@ export default {
     },
   ],
   related: [
+    "teillieferung-im-online-shop",
     "lagerplaetze-verwalten",
     "versandetiketten-sendcloud-dhl",
     "sets-und-stuecklisten",

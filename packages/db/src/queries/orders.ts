@@ -17,6 +17,7 @@ import {
   memberships,
   orderItems,
   orders,
+  shipments,
   shops,
   user,
   type Address,
@@ -59,6 +60,7 @@ import { MANDATE_REFUND_JOB } from "./subscription-portal.js";
 import { noteAdsConversion } from "./chatgpt-ads.js";
 import { scheduleReviewRequest } from "./review-requests.js";
 import { enqueueEvent } from "./webhooks.js";
+import { finalShipment, listShipments, shippableItems } from "./shipments.js";
 import { INVOICE_PROVIDER, invoiceCustomer } from "./invoicing.js";
 import { creditProblem, invoiceDueAt } from "../dunning-rules.js";
 
@@ -467,6 +469,8 @@ export async function listOrders(
     subscription?: boolean;
     /** Nur Bestellungen dieses Kunden (Kundenseite im Admin) */
     customerId?: string;
+    /** Nur bezahlte mit Teilsendungen, bei denen noch etwas fehlt (Versand ausbauen) */
+    partial?: boolean;
   } = {},
 ): Promise<OrderListItem[]> {
   return tx
@@ -478,6 +482,9 @@ export async function listOrders(
         options.since ? sql`${orders.createdAt} >= ${options.since.toISOString()}` : undefined,
         options.subscription ? isSubscriptionOrder : undefined,
         options.customerId ? eq(orders.customerId, options.customerId) : undefined,
+        options.partial
+          ? and(eq(orders.status, "paid"), sql`${orders.partiallyShippedAt} is not null`)
+          : undefined,
       ),
     )
     .orderBy(desc(orders.createdAt))
@@ -489,7 +496,11 @@ export async function getOrderMailContext(tx: Tx, orderId: string) {
   const order = await getOrder(tx, orderId);
   if (!order) return null;
   const [shop] = await tx
-    .select({ name: shops.name, slug: shops.slug })
+    .select({
+      name: shops.name,
+      slug: shops.slug,
+      deliveryNoteInMail: shops.deliveryNoteInMail,
+    })
     .from(shops)
     .where(eq(shops.id, order.shopId));
   const [company] = await tx.select().from(companyProfiles);
@@ -505,6 +516,9 @@ export async function getOrderMailContext(tx: Tx, orderId: string) {
     company: company ?? null,
     ownerEmail: owner?.email ?? null,
     subscriptions: await subscriptionsForOrder(tx, orderId),
+    // Teillieferungen (Versand ausbauen): leer, wenn alles in einem Paket ging
+    shipments: order.partiallyShippedAt ? await listShipments(tx, orderId) : [],
+    shippable: order.partiallyShippedAt ? await shippableItems(tx, orderId) : [],
   };
 }
 
@@ -514,6 +528,8 @@ export type OrderMail =
   | "order_notification"
   | "order_shipped"
   | "order_cancelled"
+  /** Teilsendung (Versand ausbauen), mit `shipmentId` – reiht shipPartial selbst ein */
+  | "order_partially_shipped"
   /** Vorkasse-Abo: Zahlung da, Vertrag läuft (die Bestätigung mit den Bedingungen kam schon) */
   | "subscription_started";
 
@@ -569,7 +585,14 @@ export async function cancelOrder(
       updatedAt: now,
       ...(options.refundRef ? { refundRef: options.refundRef, refundedAt: now } : {}),
     })
-    .where(and(eq(orders.id, orderId), inArray(orders.status, ["new", "paid"])))
+    .where(
+      and(
+        eq(orders.id, orderId),
+        inArray(orders.status, ["new", "paid"]),
+        // Nach einer Teilsendung ist ein Teil unterwegs – dann Rücksendung statt Storno
+        sql`${orders.partiallyShippedAt} is null`,
+      ),
+    )
     .returning();
   if (!order) return false;
   // Rabattcode (P2): die Einlösung zählt nicht mehr
@@ -711,6 +734,7 @@ export async function shipOrder(
   tenantId: string,
   orderId: string,
   shipment: { carrier: Carrier | null; trackingNumber: string | null },
+  options: { userId?: string | null } = {},
 ): Promise<"shipped" | "updated" | null> {
   const [current] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
   if (!current) return null;
@@ -720,9 +744,19 @@ export async function shipOrder(
       .update(orders)
       .set({ ...shipment, updatedAt: now })
       .where(eq(orders.id, orderId));
+    // Nach Teillieferungen gehört die Sendungsnummer zur letzten Sendung
+    await tx
+      .update(shipments)
+      .set(shipment)
+      .where(and(eq(shipments.orderId, orderId), eq(shipments.final, true)));
     return "updated";
   }
   if (current.status !== "paid") return null;
+  // Teillieferungen (Versand ausbauen): der Rest geht als letzte Sendung raus
+  const shipmentId = await finalShipment(tx, tenantId, current, {
+    ...shipment,
+    userId: options.userId,
+  });
   // Auf Rechnung (O2): fällig Zahlungsziel-Tage nach dem Versand
   const due =
     current.paymentProvider === INVOICE_PROVIDER && !current.paidAt
@@ -746,7 +780,7 @@ export async function shipOrder(
     tenantId,
     type: INVOICE_JOB,
     status: "queued",
-    payload: { orderId, sendShippedMail: true },
+    payload: { orderId, sendShippedMail: true, ...(shipmentId ? { shipmentId } : {}) },
   });
   return "shipped";
 }

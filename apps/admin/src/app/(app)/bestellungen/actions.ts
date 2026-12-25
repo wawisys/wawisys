@@ -20,6 +20,9 @@ import {
   ReminderError,
   sendPaymentReminder,
   shipOrder,
+  shipPartial,
+  ShipmentError,
+  updateShipmentTracking,
   withTenant,
   type Carrier,
 } from "@wawisys/db";
@@ -69,15 +72,18 @@ export async function shipAction(
   _prev: OrderActionState,
   form: FormData,
 ): Promise<OrderActionState> {
-  const { tenant } = await requirePermission("orders:ship");
+  const { tenant, session } = await requirePermission("orders:ship");
   const parsed = shipSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { id, carrier, trackingNumber } = parsed.data;
   const result = await withTenant(db, tenant.tenantId, (tx) =>
-    shipOrder(tx, tenant.tenantId, id, {
-      carrier,
-      trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
-    }),
+    shipOrder(
+      tx,
+      tenant.tenantId,
+      id,
+      { carrier, trackingNumber: trackingNumber.replace(/\s+/g, "") || null },
+      { userId: session.user.id },
+    ),
   );
   if (!result) return { error: "Nur bezahlte Bestellungen lassen sich versenden." };
   refresh(id);
@@ -87,6 +93,79 @@ export async function shipAction(
         ? "Als versendet markiert – der Kunde bekommt eine Mail."
         : "Sendungsnummer gespeichert.",
   };
+}
+
+/**
+ * Teil einer Bestellung versenden (Versand ausbauen). Mengen kommen als `qty:<Positions-ID>`; ist
+ * damit alles raus, ist es der normale Versand mit Rechnung.
+ */
+export async function shipPartialAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant, session } = await requirePermission("orders:ship");
+  const parsed = shipSchema.safeParse({
+    id: form.get("id"),
+    carrier: form.get("carrier"),
+    trackingNumber: form.get("trackingNumber") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const lines: { orderItemId: string; quantity: number }[] = [];
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("qty:")) continue;
+    const orderItemId = idSchema.safeParse(key.slice(4));
+    const text = String(value).trim();
+    const quantity = text === "" ? 0 : Number(text);
+    if (!orderItemId.success) return { error: "Diese Position gehört nicht zur Bestellung." };
+    lines.push({ orderItemId: orderItemId.data, quantity });
+  }
+  const { id, carrier, trackingNumber } = parsed.data;
+  try {
+    const result = await withTenant(db, tenant.tenantId, (tx) =>
+      shipPartial(tx, tenant.tenantId, id, {
+        lines,
+        carrier,
+        trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
+        userId: session.user.id,
+      }),
+    );
+    refresh(id);
+    return {
+      message:
+        result.status === "shipped"
+          ? "Damit ist alles raus – als versendet markiert, der Kunde bekommt die Rechnung per Mail."
+          : `Teillieferung ${result.number} gespeichert – der Kunde bekommt eine Mail mit dem, was noch folgt.`,
+    };
+  } catch (error) {
+    if (error instanceof ShipmentError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Sendungsnummer einer Teilsendung nachtragen */
+export async function shipmentTrackingAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:ship");
+  const parsed = shipSchema.safeParse({
+    id: form.get("id"),
+    carrier: form.get("carrier"),
+    trackingNumber: form.get("trackingNumber") ?? "",
+  });
+  const shipmentId = idSchema.safeParse(form.get("shipmentId"));
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  if (!shipmentId.success) return { error: "Unbekannte Sendung." };
+  const { id, carrier, trackingNumber } = parsed.data;
+  const ok = await withTenant(db, tenant.tenantId, (tx) =>
+    updateShipmentTracking(tx, id, shipmentId.data, {
+      carrier,
+      trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
+    }),
+  );
+  if (!ok) return { error: "Unbekannte Sendung." };
+  refresh(id);
+  return { message: "Sendungsnummer gespeichert." };
 }
 
 /**
@@ -103,6 +182,13 @@ export async function cancelAction(
   const order = await withTenant(db, tenant.tenantId, (tx) => getOrder(tx, id.data));
   if (!order || !["new", "paid"].includes(order.status)) {
     return { error: "Diese Bestellung lässt sich nicht mehr stornieren." };
+  }
+  // Teillieferung (Versand ausbauen): ein Teil ist schon beim Kunden
+  if (order.partiallyShippedAt) {
+    return {
+      error:
+        "Ein Teil der Bestellung ist schon verschickt. Verschicke den Rest und erfasse danach eine Rücksendung für das, was zurückkommt.",
+    };
   }
   // Marktplatz (Phase N): Storno und Erstattung beim Marktplatz, wawisys übernimmt sie beim Abgleich
   if (order.channel !== "shop") {

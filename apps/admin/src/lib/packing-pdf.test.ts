@@ -30,6 +30,7 @@ const order = (number: number, extra: Partial<PackingOrder> = {}): PackingOrder 
   carrier: null,
   trackingNumber: null,
   giftInfo: null,
+  partial: null,
   lines: [
     {
       variantId: "set",
@@ -95,6 +96,27 @@ describe("Lieferschein", () => {
     expect(text).toContain("00340434161094042557");
     expect(text).toContain("21.12.2026");
     expect(text).toContain("TESTBESTELLUNG");
+  });
+
+  it("Teillieferung: Nummer der Sendung und was noch folgt", async () => {
+    const pdf = await renderDeliveryNotes(sender, [
+      order(1004, {
+        partial: {
+          shipment: 2,
+          remaining: [
+            { title: "Grillschürze (Größe L)", quantity: 1 },
+            { title: "Kohle", quantity: 3 },
+          ],
+        },
+      }),
+    ]);
+    const text = await pdfText(pdf);
+    expect(text).toContain("Lieferschein – Teillieferung 2");
+    expect(text).toContain("Folgt noch in einer weiteren Sendung: 1 × Grillschürze (Größe L), 3 ×");
+    const last = await pdfText(
+      await renderDeliveryNotes(sender, [order(1005, { partial: { shipment: 3, remaining: [] } })]),
+    );
+    expect(last).toContain("Mit dieser Sendung ist deine Bestellung vollständig.");
   });
 
   it("viele Positionen laufen auf Folgeseiten weiter", async () => {
