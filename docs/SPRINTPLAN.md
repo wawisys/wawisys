@@ -1098,7 +1098,7 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
 4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12; ~~Merkliste, „Erneut bestellen“~~ – Sprint C13; ~~Staffelpreise~~ – Sprint C14
-5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2 (Phase M)
+5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2; ~~MHD im Shop, Rückruf~~ – Sprint M3 (Phase M)
 6. Marktplätze – Phase N (eBay zuerst, Amazon danach)
 
 ## Phase M – Lagerplätze und Chargen/MHD (Len, 24.12.)
@@ -1122,8 +1122,17 @@ gesondert.
 - ☑ Ab dem Tag nach dem MHD (Zeit in Deutschland) zählt eine Charge nicht im Shop-Bestand und wird nicht verkauft; stündlicher Lauf `refresh_batch_expiry()` (SECURITY DEFINER), sofort nach einer MHD-Korrektur
 - ☑ Admin: Chargen im Lagerjournal mit Ampel, Lager → „MHD“ (abgelaufen oder in 30 Tagen, Ausbuchen als Schwund), Seite je Charge mit MHD-Korrektur und Rückverfolgung (Bestellungen mit Kunde und Menge, abzüglich Storno/Rücksendung). Packliste und Lieferschein nennen Charge und MHD
 - ☑ Tests: Regeln, DB (Verteilung nach MHD, Rückverfolgung, Storno, Ablauf, Lauf über Nacht, Schwund, Umbuchung, Rechte, RLS), PDF, Browsertest `e2e/lager-chargen.spec.ts`
-- Später: MHD im Shop anzeigen, Chargen beim Artikel-Import, Rückruf-Mail an alle Käufer einer Charge
+- Später: Chargen beim Artikel-Import (MHD im Shop und Rückruf-Mail: Sprint M3)
   **Done:** Chargenpflicht an, Charge „alt“ (MHD gestern) und „neu“ eingebucht → Shop verkauft nur „neu“, die Rückverfolgung nennt die Bestellung, „alt“ unter MHD ausgebucht. ☑ im Browsertest
+
+### Sprint M3 – MHD im Shop und Rückruf ☑ (Len, 26.12.: „Datum der nächsten Charge“, „Schalter je Artikel“, „Text vorbefüllt, vorher prüfen“, „Sperren, Marktplatz nur listen“)
+
+- ☑ „MHD im Shop zeigen“ am Artikel (`products.show_best_before`, Standard aus): die Artikelseite zeigt je Variante „Mindestens haltbar bis“ der Charge, die als Nächstes verkauft wird (früheste MHD der zählenden Chargen mit Bestand im Shop-Lager)
+- ☑ Charge sperren (`stock_batches.blocked_at`, Migration 0119): zählt nicht im Shop-Bestand und wird nicht verkauft, wie eine abgelaufene; Sperre aufheben möglich
+- ☑ Rückruf-Mail an die Käufer (`batch_recalls`, RLS, nur einfügen): Betreff und Text vorbefüllt, vor dem Senden änderbar; jede Adresse einmal (Shop-Bestellungen ohne Testbestellungen), Kopie an die Firma, Antwort geht an die Firmen-Mail. Senden sperrt die Charge und hält Datum, Text und Empfängerzahl fest. eBay/Amazon-Bestellungen werden nur gelistet
+- ☑ Rechte: Rückruf nur mit Bestellungen lesen, Kunden schreiben und Lager schreiben (Inhaber, Verwaltung); Sperren mit Lager schreiben
+- ☑ Tests: Regeln (Vorlage, Prüfung), DB (Empfänger einmal je Adresse, ohne Test, Marktplatz gelistet, Sperre, MHD im Shop springt weiter, Mails eingereiht, unveränderlich, RLS), Browsertest `e2e/lager-chargen.spec.ts`
+  **Done:** MHD im Shop eingeschaltet → Artikel zeigt „Mindestens haltbar bis“ der frischen Charge; Rückruf gesendet → Charge gesperrt, Kopie im Postfach. ☑ im Browsertest
 
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 

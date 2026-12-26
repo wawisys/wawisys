@@ -65,3 +65,44 @@ export function formatBestBefore(day: string | null): string {
   const [y, m, d] = day.split("-");
   return `${d}.${m}.${y}`;
 }
+
+/* Rückruf einer Charge (Sprint M3) */
+
+export const RECALL_SUBJECT_MAX = 200;
+export const RECALL_BODY_MAX = 10_000;
+
+/** Vorschlag für Betreff und Text – der Händler prüft und ändert ihn vor dem Senden */
+export function recallDraft(input: {
+  shopName: string;
+  productTitle: string;
+  variantLabel: string;
+  batchNumber: string;
+  bestBefore: string | null;
+}): { subject: string; body: string } {
+  const article = input.variantLabel
+    ? `${input.productTitle} (${input.variantLabel})`
+    : input.productTitle;
+  const mhd = input.bestBefore ? `, MHD ${formatBestBefore(input.bestBefore)}` : "";
+  return {
+    subject: `Wichtig: Rückruf von „${input.productTitle}“, Charge ${input.batchNumber}`,
+    body: [
+      "Hallo,",
+      `du hast bei ${input.shopName} „${article}“ gekauft. Bei der Charge ${input.batchNumber}${mhd} haben wir ein Problem festgestellt. Bitte verwende den Artikel aus dieser Charge vorsichtshalber nicht mehr.`,
+      "Die Chargennummer und das MHD findest du auf der Verpackung. Ist es eine andere Charge, ist alles in Ordnung.",
+      "Bitte antworte auf diese Mail – wir erstatten dir den Kaufpreis oder schicken Ersatz.",
+      "Entschuldige die Unannehmlichkeiten.",
+      `Dein Team von ${input.shopName}`,
+    ].join("\n\n"),
+  };
+}
+
+/** Deutsche Fehlermeldung oder null */
+export function recallProblem(input: { subject: string; body: string }): string | null {
+  if (!input.subject.trim()) return "Bitte gib einen Betreff an.";
+  if (input.subject.length > RECALL_SUBJECT_MAX)
+    return `Der Betreff darf höchstens ${RECALL_SUBJECT_MAX} Zeichen haben.`;
+  if (!input.body.trim()) return "Bitte gib einen Text an.";
+  if (input.body.length > RECALL_BODY_MAX)
+    return `Der Text darf höchstens ${RECALL_BODY_MAX} Zeichen haben.`;
+  return null;
+}

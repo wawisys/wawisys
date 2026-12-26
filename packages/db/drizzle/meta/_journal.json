@@ -834,6 +834,13 @@
       "when": 1798274834819,
       "tag": "0118_purchase_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798279008965,
+      "tag": "0119_batch_recalls",
+      "breakpoints": true
     }
   ]
 }

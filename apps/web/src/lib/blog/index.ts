@@ -26,6 +26,7 @@ import teillieferungImOnlineShop from "./posts/teillieferung-im-online-shop";
 import merklisteImOnlineShop from "./posts/merkliste-im-online-shop";
 import staffelpreiseImOnlineShop from "./posts/staffelpreise-im-online-shop";
 import bestellvorschlagAusAbverkauf from "./posts/bestellvorschlag-aus-abverkauf";
+import rueckrufEinerCharge from "./posts/rueckruf-einer-charge";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -80,6 +81,7 @@ const ALL: BlogPost[] = [
   merklisteImOnlineShop,
   staffelpreiseImOnlineShop,
   bestellvorschlagAusAbverkauf,
+  rueckrufEinerCharge,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,

@@ -40,7 +40,7 @@ export default {
 
     ## Wie funktioniert die Rückverfolgung bei Chargen und MHD?
 
-    Auf jeder Charge steht, welche Bestellungen Ware daraus bekommen haben – mit Kunde, E-Mail-Adresse und Menge, abzüglich Storno und Rücksendung. Muss ein Lieferant eine Charge zurückrufen, weißt du sofort, wen du anschreiben musst.
+    Auf jeder Charge steht, welche Bestellungen Ware daraus bekommen haben – mit Kunde, E-Mail-Adresse und Menge, abzüglich Storno und Rücksendung. Muss ein Lieferant eine Charge zurückrufen, weißt du sofort, wen du anschreiben musst – und schickst den [Rückruf einer Charge](/blog/rueckruf-einer-charge) gleich als Mail an alle Käufer.
   `,
   faq: [
     {
@@ -56,5 +56,10 @@ export default {
       a: "Ja, auf der Seite der Charge. Der Bestand im Shop passt sich sofort an.",
     },
   ],
-  related: ["lagerplaetze-verwalten", "einkauf-und-wareneingang", "lieferschein-und-packliste"],
+  related: [
+    "rueckruf-einer-charge",
+    "lagerplaetze-verwalten",
+    "einkauf-und-wareneingang",
+    "lieferschein-und-packliste",
+  ],
 } satisfies BlogPost;

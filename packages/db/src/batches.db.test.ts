@@ -6,7 +6,13 @@ import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import {
   batchRecall,
+  batchRecallMailContext,
   getBatch,
+  listBatchRecalls,
+  nextBestBefore,
+  recallAudience,
+  sendBatchRecall,
+  setBatchBlocked,
   listBatches,
   listExpiringBatches,
   orderBatches,
@@ -29,7 +35,16 @@ import {
 } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
 import { saveWarehouse } from "./queries/warehouses.js";
-import { shops, stockBatches, stockMovements, tenants, user } from "./schema/index.js";
+import {
+  batchRecalls,
+  jobs,
+  orders,
+  shops,
+  stockBatches,
+  stockMovements,
+  tenants,
+  user,
+} from "./schema/index.js";
 
 /* Chargen und MHD (Phase M2): Verteilung nach MHD, Rückverfolgung, Ablauf, Umbuchung, RLS. */
 const owner = createDb(
@@ -112,7 +127,7 @@ const receive = (
 const shopStock = async (s: Setup) =>
   (await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant);
 
-async function buy(s: Setup, quantity: number) {
+async function buy(s: Setup, quantity: number, email = `kunde-${run}@example.com`, test = false) {
   return s.inTenant(async (tx) => {
     const cartId = await createCart(tx, s.tenant, s.shopId);
     await addToCart(tx, s.tenant, cartId, s.variant, quantity);
@@ -120,13 +135,13 @@ async function buy(s: Setup, quantity: number) {
       tenantId: s.tenant,
       shopId: s.shopId,
       cartId,
-      email: `kunde-${run}@example.com`,
+      email,
       phone: null,
       billingAddress: address,
       shippingAddress: address,
       paymentProvider: "prepayment",
       note: "",
-      test: false,
+      test,
       smallBusiness: false,
       allowSubscriptions: false,
     });
@@ -321,5 +336,109 @@ describe("Chargen und MHD", () => {
     expect(await b.inTenant((tx) => getBatch(tx, batch!.id))).toBeNull();
     expect(await b.inTenant((tx) => tx.select().from(stockBatches))).toHaveLength(0);
     expect(await b.inTenant((tx) => batchRecall(tx, batch!.id))).toEqual([]);
+  });
+
+  it("Rückruf: Charge gesperrt, je Adresse eine Mail, Marktplatz nur gelistet", async () => {
+    const s = await setup();
+    await receive(s, 10, { number: "R1", bestBefore: addDays(today, 30) });
+    await receive(s, 10, { number: "R2", bestBefore: addDays(today, 90) });
+    const [r1] = (await s.inTenant((tx) => listBatches(tx, s.variant))).filter(
+      (b) => b.number === "R1",
+    );
+    // MHD im Shop: die Charge, die als Nächstes verkauft wird
+    expect((await s.inTenant((tx) => nextBestBefore(tx, [s.variant]))).get(s.variant)).toBe(
+      addDays(today, 30),
+    );
+
+    await buy(s, 1, `anna-${run}@example.com`);
+    await buy(s, 1, `ANNA-${run}@example.com`); // dieselbe Adresse
+    await buy(s, 1, `bernd-${run}@example.com`);
+    await buy(s, 1, `test-${run}@example.com`, true); // Testbestellung
+    const ebay = await buy(s, 1, `ebay-${run}@example.com`);
+    await owner.update(orders).set({ channel: "ebay" }).where(eq(orders.id, ebay.id));
+
+    const audience = await s.inTenant((tx) => recallAudience(tx, r1!.id));
+    expect(audience.mail.map((m) => m.email).sort()).toEqual([
+      `anna-${run}@example.com`,
+      `bernd-${run}@example.com`,
+    ]);
+    expect(audience.marketplace.map((m) => m.number)).toEqual([ebay.number]);
+
+    // Ohne Betreff abgelehnt, nichts gesperrt
+    await expect(
+      s.inTenant((tx) =>
+        sendBatchRecall(tx, s.tenant, r1!.id, { subject: " ", body: "Text", userId: null }),
+      ),
+    ).rejects.toThrow(BatchError);
+    expect((await s.inTenant((tx) => getBatch(tx, r1!.id)))!.blockedAt).toBeNull();
+
+    const shopBefore = await shopStock(s);
+    const sent = await s.inTenant((tx) =>
+      sendBatchRecall(tx, s.tenant, r1!.id, {
+        subject: "Rückruf",
+        body: "Bitte nicht essen.",
+        userId: null,
+      }),
+    );
+    expect([sent.recipients, sent.marketplace]).toEqual([2, 1]);
+    // Gesperrt: zählt nicht mehr im Shop, MHD im Shop springt auf die nächste Charge
+    expect((await s.inTenant((tx) => getBatch(tx, r1!.id)))!.blockedAt).not.toBeNull();
+    expect(await shopStock(s)).toBe(shopBefore! - 5);
+    expect((await s.inTenant((tx) => nextBestBefore(tx, [s.variant]))).get(s.variant)).toBe(
+      addDays(today, 90),
+    );
+    // Neue Bestellung kommt aus R2
+    const after = await buy(s, 1);
+    const byOrder = await s.inTenant((tx) => orderBatches(tx, [after.id]));
+    expect(byOrder.get(`${after.id}:${s.variant}`)!.map((b) => b.number)).toEqual(["R2"]);
+
+    // Mails eingereiht: zwei Käufer und eine Kopie
+    const queued = await s.inTenant((tx) =>
+      tx.select({ payload: jobs.payload }).from(jobs).where(eq(jobs.type, "mail")),
+    );
+    const recallJobs = queued
+      .map((j) => j.payload as { template?: string; recallId?: string; copy?: boolean })
+      .filter((p) => p.template === "batch_recall" && p.recallId === sent.id);
+    expect(recallJobs).toHaveLength(3);
+    expect(recallJobs.filter((p) => p.copy)).toHaveLength(1);
+    const ctx = await s.inTenant((tx) =>
+      batchRecallMailContext(tx, sent.id, audience.mail[0]!.orderId),
+    );
+    expect([ctx!.number, ctx!.productTitle, ctx!.email?.toLowerCase()]).toEqual([
+      "R1",
+      "Kaffee",
+      audience.mail[0]!.email,
+    ]);
+    expect((await s.inTenant((tx) => listBatchRecalls(tx, r1!.id))).map((r) => r.subject)).toEqual([
+      "Rückruf",
+    ]);
+    // Festgehalten heißt festgehalten: kein Ändern, kein Löschen
+    await expect(
+      s.inTenant((tx) => tx.update(batchRecalls).set({ subject: "anders" })),
+    ).rejects.toThrow();
+    await expect(s.inTenant((tx) => tx.delete(batchRecalls))).rejects.toThrow();
+
+    // Sperre aufheben: zählt wieder
+    await s.inTenant((tx) => setBatchBlocked(tx, r1!.id, false));
+    expect(await shopStock(s)).toBe(shopBefore! - 1);
+  });
+
+  it("Rückrufe anderer Firmen bleiben unsichtbar", async () => {
+    const a = await setup();
+    const b = await setup();
+    await receive(a, 1, { number: "GEHEIM", bestBefore: null });
+    const [batch] = await a.inTenant((tx) => listBatches(tx, a.variant));
+    await a.inTenant((tx) =>
+      sendBatchRecall(tx, a.tenant, batch!.id, { subject: "S", body: "B", userId: null }),
+    );
+    expect(await b.inTenant((tx) => tx.select().from(batchRecalls))).toHaveLength(0);
+    await expect(b.inTenant((tx) => setBatchBlocked(tx, batch!.id, false))).rejects.toThrow(
+      BatchError,
+    );
+    await expect(
+      b.inTenant((tx) =>
+        sendBatchRecall(tx, b.tenant, batch!.id, { subject: "S", body: "B", userId: null }),
+      ),
+    ).rejects.toThrow(BatchError);
   });
 });

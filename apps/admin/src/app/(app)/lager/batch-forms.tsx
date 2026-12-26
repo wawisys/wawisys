@@ -2,7 +2,12 @@
 
 import { useActionState } from "react";
 import { Alert, Button, Field, Input } from "@wawisys/ui";
-import { setBatchTrackedAction, setBestBeforeAction, type BatchFormState } from "./actions";
+import {
+  sendRecallAction,
+  setBatchTrackedAction,
+  setBestBeforeAction,
+  type BatchFormState,
+} from "./actions";
 
 /* Chargen und MHD (Phase M2): kleine Formulare für Lager und Charge */
 
@@ -15,10 +20,12 @@ function Message({ state }: { state: BatchFormState }) {
 export function BatchTrackedForm({
   productId,
   tracked,
+  showBestBefore,
   disabled,
 }: {
   productId: string;
   tracked: boolean;
+  showBestBefore: boolean;
   disabled: boolean;
 }) {
   const [state, action, pending] = useActionState<BatchFormState, FormData>(
@@ -39,6 +46,16 @@ export function BatchTrackedForm({
             className="size-5 accent-brand"
           />
           Chargenpflicht – Wareneingang nur mit Charge und MHD (z. B. Lebensmittel, Kosmetik)
+        </label>
+        <label className="flex min-h-11 basis-full items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="showBestBefore"
+            defaultChecked={showBestBefore}
+            disabled={disabled}
+            className="size-5 accent-brand"
+          />
+          MHD im Shop zeigen – „Mindestens haltbar bis“ der Charge, die als Nächstes verkauft wird
         </label>
         {disabled ? null : (
           <Button type="submit" variant="secondary" disabled={pending}>
@@ -74,6 +91,59 @@ export function BestBeforeForm({ batchId, value }: { batchId: string; value: str
           MHD speichern
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** Rückruf an die Käufer einer Charge (M3): Text vorbefüllt, vor dem Senden prüfen */
+export function RecallForm({
+  batchId,
+  subject,
+  body,
+  recipients,
+}: {
+  batchId: string;
+  subject: string;
+  body: string;
+  recipients: number;
+}) {
+  const [state, action, pending] = useActionState<BatchFormState, FormData>(sendRecallAction, {});
+  if (state.saved) return <Alert tone="success">{state.saved}</Alert>;
+  return (
+    <form
+      action={action}
+      className="space-y-3"
+      onSubmit={(e) => {
+        const question =
+          recipients > 0
+            ? `Rückruf jetzt an ${recipients} ${recipients === 1 ? "Adresse" : "Adressen"} senden und die Charge sperren?`
+            : "Niemand bekommt eine Mail – trotzdem festhalten und die Charge sperren?";
+        if (!window.confirm(question)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="batchId" value={batchId} />
+      <Message state={state} />
+      <Field label="Betreff" htmlFor="recall-subject">
+        <Input id="recall-subject" name="subject" maxLength={200} required defaultValue={subject} />
+      </Field>
+      <Field
+        label="Text"
+        htmlFor="recall-body"
+        hint="Leerzeilen trennen Absätze. Antworten der Kunden gehen an deine Firmenadresse."
+      >
+        <textarea
+          id="recall-body"
+          name="body"
+          required
+          maxLength={10000}
+          rows={12}
+          defaultValue={body}
+          className="w-full rounded-control border border-border bg-surface px-3 py-2 text-base sm:text-sm"
+        />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        Rückruf senden und Charge sperren
+      </Button>
     </form>
   );
 }

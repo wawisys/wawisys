@@ -12,13 +12,15 @@ import {
   setBatchTracked,
   setBatchBestBefore,
   writeOffBatch,
+  sendBatchRecall,
+  setBatchBlocked,
   transferStock,
   withTenant,
   schema,
   eq,
 } from "@wawisys/db";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/session";
+import { allowed, requirePermission } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { parseBestBefore } from "@wawisys/db/batches";
 import { bookingSchema, transferSchema, type BookingInput, type TransferInput } from "./rules";
@@ -127,7 +129,10 @@ export async function setBatchTrackedAction(
   const productId = z.uuid().safeParse(form.get("productId"));
   if (!productId.success) return { error: "Artikel nicht gefunden." };
   const tracked = form.get("tracked") === "on";
-  await withTenant(db, tenant.tenantId, (tx) => setBatchTracked(tx, productId.data, tracked));
+  const showBestBefore = form.get("showBestBefore") === "on";
+  await withTenant(db, tenant.tenantId, (tx) =>
+    setBatchTracked(tx, productId.data, tracked, showBestBefore),
+  );
   revalidatePath("/lager", "layout");
   return {
     saved: tracked
@@ -176,4 +181,67 @@ export async function writeOffBatchAction(form: FormData): Promise<void> {
       ? `${back}${back.includes("?") ? "&" : "?"}ausgebucht=1`
       : "/lager/mhd?ausgebucht=1",
   );
+}
+
+/* Rückruf einer Charge (Sprint M3) */
+
+const recallSchema = z.object({
+  batchId: z.uuid("Charge nicht gefunden."),
+  subject: z
+    .string()
+    .trim()
+    .min(1, "Bitte gib einen Betreff an.")
+    .max(200, "Der Betreff darf höchstens 200 Zeichen haben."),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Bitte gib einen Text an.")
+    .max(10_000, "Der Text darf höchstens 10.000 Zeichen haben."),
+});
+
+/**
+ * Rückruf an die Käufer: Kunden anschreiben braucht „customers:write“ und „orders:read“, das
+ * Sperren der Charge „stock:write“ – also Inhaber und Verwaltung.
+ */
+export async function sendRecallAction(
+  _prev: BatchFormState,
+  form: FormData,
+): Promise<BatchFormState> {
+  const context = await requirePermission("customers:write");
+  if (!allowed(context, "stock:write") || !allowed(context, "orders:read"))
+    return { error: "Einen Rückruf dürfen Inhaber und Verwaltung senden." };
+  const parsed = recallSchema.safeParse({
+    batchId: form.get("batchId"),
+    subject: form.get("subject") ?? "",
+    body: form.get("body") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  try {
+    const result = await withTenant(db, context.tenant.tenantId, (tx) =>
+      sendBatchRecall(tx, context.tenant.tenantId, parsed.data.batchId, {
+        subject: parsed.data.subject,
+        body: parsed.data.body,
+        userId: context.session.user.id,
+      }),
+    );
+    revalidatePath("/lager", "layout");
+    revalidatePath("/artikel", "layout");
+    return {
+      saved: `Rückruf gesendet an ${result.recipients} ${result.recipients === 1 ? "Adresse" : "Adressen"}, die Charge ist gesperrt. Eine Kopie geht an dich.`,
+    };
+  } catch (error) {
+    if (error instanceof BatchError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Charge sperren oder wieder freigeben (ohne Mail) */
+export async function setBatchBlockedAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("stock:write");
+  const batchId = z.uuid().safeParse(form.get("batchId"));
+  if (!batchId.success) return;
+  const blocked = form.get("blocked") === "1";
+  await withTenant(db, tenant.tenantId, (tx) => setBatchBlocked(tx, batchId.data, blocked));
+  revalidatePath("/lager", "layout");
+  revalidatePath("/artikel", "layout");
 }

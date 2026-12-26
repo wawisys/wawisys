@@ -75,6 +75,8 @@ export const products = pgTable(
     isSet: boolean().notNull().default(false),
     /** Chargenpflicht (Phase M2): Wareneingang nur mit Charge und MHD */
     batchTracked: boolean().notNull().default(false),
+    /** MHD im Shop zeigen (Sprint M3): Datum der Charge, die als Nächstes verkauft wird */
+    showBestBefore: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -205,6 +207,8 @@ export const stockBatches = pgTable(
     bestBefore: date({ mode: "string" }),
     onHand: integer().notNull().default(0),
     counted: boolean().notNull().default(true),
+    /** Gesperrt (Rückruf, M3): zählt nicht im Shop-Bestand und wird nicht verkauft */
+    blockedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -479,5 +483,39 @@ export const productFiles = pgTable(
     index().on(t.tenantId),
     uniqueIndex().on(t.path),
     check("product_files_size", sql`${t.size} > 0 and ${t.size} <= 200 * 1024 * 1024`),
+  ],
+);
+
+/**
+ * Rückruf einer Charge (Sprint M3): Betreff und Text, wie sie an die Käufer gingen, wie viele
+ * Adressen angeschrieben und wie viele Marktplatz-Bestellungen nur gelistet wurden. Ein Nachweis:
+ * die App-Rolle legt an und liest, ändert und löscht nicht (Migration 0119).
+ */
+export const batchRecalls = pgTable(
+  "batch_recalls",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid().notNull(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    recipients: integer().notNull(),
+    marketplace: integer().notNull().default(0),
+    sentBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("batch_recalls_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.batchId, t.tenantId],
+      foreignColumns: [stockBatches.id, stockBatches.tenantId],
+      name: "batch_recalls_batch_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.batchId),
+    index().on(t.tenantId),
+    check(
+      "batch_recalls_values",
+      sql`char_length(${t.subject}) between 1 and 200 and char_length(${t.body}) between 1 and 10000`,
+    ),
   ],
 );

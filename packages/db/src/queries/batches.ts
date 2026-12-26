@@ -1,8 +1,9 @@
 import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
-import { addDays, berlinToday, EXPIRY_WARNING_DAYS } from "../batch-rules.js";
+import { addDays, berlinToday, EXPIRY_WARNING_DAYS, recallProblem } from "../batch-rules.js";
 import type { OptionValues, ProductOption } from "../catalog-rules.js";
 import {
+  batchRecalls,
   products,
   stockBatches,
   stockMovements,
@@ -11,6 +12,7 @@ import {
   warehouseStock,
 } from "../schema/catalog.js";
 import type { Address } from "../schema/customers.js";
+import { jobs } from "../schema/jobs.js";
 import { orders } from "../schema/orders.js";
 import { BatchError, bookStock } from "./stock.js";
 
@@ -28,8 +30,10 @@ export interface BatchRow {
   number: string;
   bestBefore: string | null;
   onHand: number;
-  /** false = MHD vorbei, zählt nicht im Shop */
+  /** false = MHD vorbei oder gesperrt, zählt nicht im Shop */
   counted: boolean;
+  /** Gesperrt seit (Rückruf, M3); null = frei */
+  blockedAt: Date | null;
 }
 
 const batchColumns = {
@@ -41,13 +45,23 @@ const batchColumns = {
   bestBefore: stockBatches.bestBefore,
   onHand: stockBatches.onHand,
   counted: stockBatches.counted,
+  blockedAt: stockBatches.blockedAt,
 };
 
-/** Chargenpflicht am Artikel ein- oder ausschalten */
-export async function setBatchTracked(tx: Tx, productId: string, tracked: boolean): Promise<void> {
+/** Chargenpflicht am Artikel ein- oder ausschalten; dazu „MHD im Shop zeigen“ (M3) */
+export async function setBatchTracked(
+  tx: Tx,
+  productId: string,
+  tracked: boolean,
+  showBestBefore?: boolean,
+): Promise<void> {
   await tx
     .update(products)
-    .set({ batchTracked: tracked, updatedAt: new Date() })
+    .set({
+      batchTracked: tracked,
+      ...(showBestBefore === undefined ? {} : { showBestBefore }),
+      updatedAt: new Date(),
+    })
     .where(eq(products.id, productId));
 }
 
@@ -152,6 +166,8 @@ export interface RecallRow {
   email: string;
   shippingAddress: Address;
   test: boolean;
+  /** shop, ebay oder amazon */
+  channel: string;
   /** Stück aus dieser Charge, abzüglich Storno und Rücksendung */
   quantity: number;
 }
@@ -171,6 +187,7 @@ export async function batchRecall(tx: Tx, batchId: string): Promise<RecallRow[]>
       email: orders.email,
       shippingAddress: orders.shippingAddress,
       test: orders.test,
+      channel: orders.channel,
       quantity,
     })
     .from(stockMovements)
@@ -287,4 +304,154 @@ export async function refreshBatchExpiry(db: Executor): Promise<number> {
     sql`select refresh_batch_expiry()`,
   );
   return Number(result[0]?.refresh_batch_expiry ?? 0);
+}
+
+/* Rückruf und MHD im Shop (Sprint M3) */
+
+/** Charge sperren (Rückruf) oder freigeben; der Shop-Bestand folgt sofort */
+export async function setBatchBlocked(tx: Tx, batchId: string, blocked: boolean): Promise<void> {
+  const rows = await tx
+    .update(stockBatches)
+    .set({ blockedAt: blocked ? sql`coalesce(${stockBatches.blockedAt}, now())` : null })
+    .where(eq(stockBatches.id, batchId))
+    .returning({ id: stockBatches.id });
+  if (rows.length === 0) throw new BatchError("Charge nicht gefunden.");
+  await tx.execute(sql`select refresh_batch_expiry()`);
+}
+
+export interface RecallAudience {
+  /** Je Adresse eine Bestellung (die neueste), nur Shop-Bestellungen ohne Test */
+  mail: { orderId: string; email: string }[];
+  /** eBay/Amazon: dort über den Marktplatz anschreiben */
+  marketplace: RecallRow[];
+}
+
+export async function recallAudience(tx: Tx, batchId: string): Promise<RecallAudience> {
+  const rows = await batchRecall(tx, batchId);
+  const seen = new Set<string>();
+  const mail: RecallAudience["mail"] = [];
+  for (const r of rows) {
+    if (r.test || r.channel !== "shop") continue;
+    const email = r.email.trim().toLowerCase();
+    if (seen.has(email)) continue;
+    seen.add(email);
+    mail.push({ orderId: r.orderId, email });
+  }
+  return { mail, marketplace: rows.filter((r) => !r.test && r.channel !== "shop") };
+}
+
+export const BATCH_RECALL_MAIL = "batch_recall";
+
+/**
+ * Rückruf senden: festhalten, Charge sperren, je Adresse eine Mail und eine Kopie an die Firma
+ * einreihen. Gibt Empfänger und gelistete Marktplatz-Bestellungen zurück. Wirft BatchError.
+ */
+export async function sendBatchRecall(
+  tx: Tx,
+  tenantId: string,
+  batchId: string,
+  input: { subject: string; body: string; userId: string | null },
+): Promise<{ id: string; recipients: number; marketplace: number }> {
+  const subject = input.subject.trim();
+  const body = input.body.trim();
+  const problem = recallProblem({ subject, body });
+  if (problem) throw new BatchError(problem);
+  const [batch] = await tx
+    .select({ id: stockBatches.id })
+    .from(stockBatches)
+    .where(eq(stockBatches.id, batchId));
+  if (!batch) throw new BatchError("Charge nicht gefunden.");
+  const audience = await recallAudience(tx, batchId);
+  const [recall] = await tx
+    .insert(batchRecalls)
+    .values({
+      tenantId,
+      batchId,
+      subject,
+      body,
+      recipients: audience.mail.length,
+      marketplace: audience.marketplace.length,
+      sentBy: input.userId,
+    })
+    .returning({ id: batchRecalls.id });
+  await setBatchBlocked(tx, batchId, true);
+  const payloads = [
+    ...audience.mail.map((m) => ({
+      template: BATCH_RECALL_MAIL,
+      recallId: recall!.id,
+      orderId: m.orderId,
+    })),
+    { template: BATCH_RECALL_MAIL, recallId: recall!.id, copy: true },
+  ];
+  await tx
+    .insert(jobs)
+    .values(
+      payloads.map((payload) => ({ tenantId, type: "mail", status: "queued" as const, payload })),
+    );
+  return {
+    id: recall!.id,
+    recipients: audience.mail.length,
+    marketplace: audience.marketplace.length,
+  };
+}
+
+export type BatchRecall = typeof batchRecalls.$inferSelect;
+
+export async function listBatchRecalls(tx: Tx, batchId: string): Promise<BatchRecall[]> {
+  return tx
+    .select()
+    .from(batchRecalls)
+    .where(eq(batchRecalls.batchId, batchId))
+    .orderBy(desc(batchRecalls.createdAt));
+}
+
+/** Für die Mail: Rückruf, Charge und Artikel; mit `orderId` die Adresse der Bestellung */
+export async function batchRecallMailContext(tx: Tx, recallId: string, orderId?: string) {
+  const [row] = await tx
+    .select({
+      recall: batchRecalls,
+      number: stockBatches.number,
+      bestBefore: stockBatches.bestBefore,
+      productTitle: products.title,
+    })
+    .from(batchRecalls)
+    .innerJoin(stockBatches, eq(stockBatches.id, batchRecalls.batchId))
+    .innerJoin(variants, eq(variants.id, stockBatches.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(eq(batchRecalls.id, recallId));
+  if (!row) return null;
+  let email: string | null = null;
+  if (orderId) {
+    const [order] = await tx
+      .select({ email: orders.email })
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    email = order?.email ?? null;
+  }
+  return { ...row, email };
+}
+
+/**
+ * MHD je Variante für den Shop: das früheste der Chargen, die verkauft werden (Shop-Lager, nicht
+ * abgelaufen, nicht gesperrt, mit Bestand) – so verteilt bookStock auch. Ohne MHD kein Eintrag.
+ */
+export async function nextBestBefore(tx: Tx, variantIds: string[]): Promise<Map<string, string>> {
+  if (variantIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      variantId: stockBatches.variantId,
+      bestBefore: sql<string | null>`min(${stockBatches.bestBefore})::text`,
+    })
+    .from(stockBatches)
+    .innerJoin(warehouses, eq(warehouses.id, stockBatches.warehouseId))
+    .where(
+      and(
+        inArray(stockBatches.variantId, variantIds),
+        eq(warehouses.sellable, true),
+        eq(stockBatches.counted, true),
+        gt(stockBatches.onHand, 0),
+      ),
+    )
+    .groupBy(stockBatches.variantId);
+  return new Map(rows.flatMap((r) => (r.bestBefore ? [[r.variantId, r.bestBefore] as const] : [])));
 }
