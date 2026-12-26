@@ -171,6 +171,56 @@ describe("Lieferanten-Spalten (K5)", () => {
   });
 });
 
+describe("Chargen (M4)", () => {
+  const headers = ["Artikelname", "Artikelnummer", "Preis", "Charge", "MHD", "Bestand"];
+  const mapping = suggestMapping(headers);
+
+  it("erkennt die Spalten; dieselbe SKU je Charge eine Zeile, Bestand je Charge", () => {
+    expect([mapping.batch, mapping.bestBefore, mapping.stock]).toEqual([3, 4, 5]);
+    const result = buildGroups(
+      headers,
+      [
+        ["Kaffee", "K-1", "9", "L1", "31.12.2027", "10"],
+        ["Kaffee", "K-1", "", " L2 ", "12/2027", "5"],
+        ["Tee", "T-1", "5", "", "", "7"],
+      ],
+      mapping,
+    );
+    expect(result.errors).toEqual([]);
+    const [kaffee, tee] = result.groups.flatMap((g) => g.variants);
+    expect(kaffee!.stock).toBeNull();
+    expect(kaffee!.batches).toEqual([
+      { line: 2, number: "L1", bestBefore: "2027-12-31", stock: 10 },
+      { line: 3, number: "L2", bestBefore: "2027-12-31", stock: 5 },
+    ]);
+    expect([tee!.stock, tee!.batches]).toEqual([7, undefined]);
+  });
+
+  it("Fehler: doppelte Charge, MHD ohne Charge, fehlender Bestand, SKU doppelt ohne Charge", () => {
+    const result = buildGroups(
+      headers,
+      [
+        ["Kaffee", "K-1", "9", "L1", "31.12.2027", "10"],
+        ["Kaffee", "K-1", "", "l1", "31.12.2027", "3"],
+        ["Tee", "T-1", "5", "", "31.12.2027", "7"],
+        ["Kakao", "C-1", "4", "L9", "morgen", ""],
+        ["Zucker", "Z-1", "2", "", "", "1"],
+        ["Zucker", "Z-1", "2", "", "", "1"],
+      ],
+      mapping,
+    );
+    expect(result.errors.map((e) => [e.line, e.message])).toEqual([
+      [3, "Charge „l1“ steht für diese SKU schon in Zeile 2."],
+      [4, "MHD ohne Charge – bitte die Chargennummer angeben."],
+      [5, "MHD „morgen“ ist kein gültiges Datum."],
+      [5, "Bestand für Charge „L9“ fehlt."],
+      [7, "SKU „Z-1“ steht schon in Zeile 6."],
+    ]);
+    // Fehler machen ihre ganze Gruppe ungültig – auch die doppelte Charge den Kaffee
+    expect(result.groups).toEqual([]);
+  });
+});
+
 describe("buildGroups", () => {
   const headers = ["Artikelname", "Artikelnummer", "Größe", "Preis", "Bestand", "EAN"];
   const mapping = suggestMapping(headers);

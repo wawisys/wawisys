@@ -1138,7 +1138,7 @@ gesondert.
 - ☑ Ab dem Tag nach dem MHD (Zeit in Deutschland) zählt eine Charge nicht im Shop-Bestand und wird nicht verkauft; stündlicher Lauf `refresh_batch_expiry()` (SECURITY DEFINER), sofort nach einer MHD-Korrektur
 - ☑ Admin: Chargen im Lagerjournal mit Ampel, Lager → „MHD“ (abgelaufen oder in 30 Tagen, Ausbuchen als Schwund), Seite je Charge mit MHD-Korrektur und Rückverfolgung (Bestellungen mit Kunde und Menge, abzüglich Storno/Rücksendung). Packliste und Lieferschein nennen Charge und MHD
 - ☑ Tests: Regeln, DB (Verteilung nach MHD, Rückverfolgung, Storno, Ablauf, Lauf über Nacht, Schwund, Umbuchung, Rechte, RLS), PDF, Browsertest `e2e/lager-chargen.spec.ts`
-- Später: Chargen beim Artikel-Import (MHD im Shop und Rückruf-Mail: Sprint M3)
+- ~~Später: Chargen beim Artikel-Import~~ – Sprint M4 (MHD im Shop und Rückruf-Mail: Sprint M3)
   **Done:** Chargenpflicht an, Charge „alt“ (MHD gestern) und „neu“ eingebucht → Shop verkauft nur „neu“, die Rückverfolgung nennt die Bestellung, „alt“ unter MHD ausgebucht. ☑ im Browsertest
 
 ### Sprint M3 – MHD im Shop und Rückruf ☑ (Len, 26.12.: „Datum der nächsten Charge“, „Schalter je Artikel“, „Text vorbefüllt, vorher prüfen“, „Sperren, Marktplatz nur listen“)
@@ -1149,6 +1149,15 @@ gesondert.
 - ☑ Rechte: Rückruf nur mit Bestellungen lesen, Kunden schreiben und Lager schreiben (Inhaber, Verwaltung); Sperren mit Lager schreiben
 - ☑ Tests: Regeln (Vorlage, Prüfung), DB (Empfänger einmal je Adresse, ohne Test, Marktplatz gelistet, Sperre, MHD im Shop springt weiter, Mails eingereiht, unveränderlich, RLS), Browsertest `e2e/lager-chargen.spec.ts`
   **Done:** MHD im Shop eingeschaltet → Artikel zeigt „Mindestens haltbar bis“ der frischen Charge; Rückruf gesendet → Charge gesperrt, Kopie im Postfach. ☑ im Browsertest
+
+### Sprint M4 – Chargen beim Artikel-Import ☑ (Len, 26.12.: „je Zeile eine Charge“, „Bestand dieser Charge“, „Chargenpflicht automatisch“)
+
+- ☑ Spalten „Charge“ und „MHD“ im Artikel-Import (übliche Namen wie Charge, Los, Lot, MHD, Mindesthaltbarkeit werden erkannt); dieselbe SKU darf je Charge eine Zeile haben, dort zählen nur Charge, MHD und Bestand
+- ☑ „Bestand“ einer Zeile mit Charge = Zielwert dieser Charge im Standard-Lager (Korrektur ins Lagerjournal, `setBatchStock`); Chargen, die nicht in der Datei stehen, und Bestand ohne Charge bleiben. Gleiche Nummer mit anderem MHD lehnt den Artikel ab
+- ☑ Artikel mit Charge in der Datei bekommen die Chargenpflicht
+- ☑ Prüfung: doppelte Charge je SKU, MHD ohne Charge, ungültiges MHD, fehlender Bestand
+- ☑ Tests: Regeln (`build.test.ts`), DB (`import.db.test.ts`: Zielwert, zweiter Import, fehlende Chargen bleiben, anderes MHD abgelehnt), Browsertest `e2e/artikel-import.spec.ts`
+  **Done:** CSV mit Kaffee in zwei Zeilen (L1 10 Stück, L2 5 Stück) → beide Chargen im Lagerjournal, Chargenpflicht an, Shop-Bestand 15. ☑ im DB- und Browsertest
 
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
