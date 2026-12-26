@@ -25,6 +25,7 @@ import {
 } from "@wawisys/db";
 import type { MenuLink } from "@wawisys/db/menu";
 import { CartButton, CartProvider } from "@/components/cart";
+import { WishlistLink, WishlistProvider } from "@/components/wishlist";
 import { EditorBridge } from "@/components/editor-bridge";
 import { ReviewBadge } from "@/components/reviews/review-badge";
 import { SectionList } from "@/sections/section-list";
@@ -32,6 +33,7 @@ import { loadCartView } from "@/lib/cart";
 import { adminOrigin } from "@/lib/editor";
 import { shopGroup, shopMember } from "@/lib/portal";
 import { db } from "@/lib/db";
+import { savedProductIds } from "@/lib/wishlist";
 import { SOURCE_CODE_URL } from "@/lib/env";
 import {
   customCssFor,
@@ -94,6 +96,8 @@ export default async function SiteLayout({ children, params }: Params & { childr
   // Handy: Chips in einer Zeile, Untermenüs flach dahinter
   const mobileLinks = header.flatMap((l) => [l, ...l.children]);
   const cart = await loadCartView(front, member, await shopGroup(front));
+  // Merkliste (C13): gemerkte Artikel für die Herzen; im Seiten-Editor keine
+  const saved = front.editor ? null : await savedProductIds(front);
   const taxNote = front.smallBusiness
     ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
     : cart.priceGroup?.showNet
@@ -142,240 +146,244 @@ export default async function SiteLayout({ children, params }: Params & { childr
     >
       {pageCss ? <style>{pageCss}</style> : null}
       <CartProvider cart={cart} base={base} taxNote={taxNote}>
-        {front.editor ? <EditorBridge adminOrigin={adminOrigin() ?? ""} /> : null}
-        {front.preview && !front.editor ? (
-          <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
-            <span>Vorschau des Entwurfs – Besucher sehen weiter das veröffentlichte Design.</span>
-            <a
-              href={`${base}/vorschau?ende=1`}
-              className="inline-flex min-h-11 items-center underline"
-            >
-              Vorschau beenden, zurück zu Shop gestalten
-            </a>
-          </p>
-        ) : null}
-        {front.drafts && !front.editor ? (
-          <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
-            <span>
-              Vorschau – du siehst auch Artikel und Seiten, die noch nicht veröffentlicht sind.
-            </span>
-            <a
-              href={`${base}/vorschau/inhalt?ende=1`}
-              className="inline-flex min-h-11 items-center underline"
-            >
-              Vorschau beenden
-            </a>
-          </p>
-        ) : null}
-        {front.shop.status !== "live" ? (
-          <p className="bg-ink px-4 py-2 text-center text-xs text-white">
-            Vorschau – dieser Shop ist noch nicht geöffnet. Bestellungen sind nur Testbestellungen.
-          </p>
-        ) : null}
-        {/* Kopfbereich (Phase W): Abschnitte über der Kopfzeile, auf allen Seiten */}
-        <SectionList
-          sections={front.theme.templates.header}
-          front={front}
-          base={base}
-          member={Boolean(member)}
-        />
-        <header
-          data-wws="kopfzeile"
-          className={
-            overlay
-              ? "shop-header shop-header-overlay absolute inset-x-0 z-30"
-              : "shop-header sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur"
-          }
-        >
-          <div className="shop-header-row mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-            <Link
-              href={base || "/"}
-              data-wws="logo"
-              className="shop-logo flex min-w-0 items-center gap-2"
-            >
-              {logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- Logo aus dem gemeinsamen Speicher
-                <img
-                  src={`/media/${logo}`}
-                  alt={front.shop.name}
-                  className="h-8 w-auto max-w-40 object-contain"
-                />
-              ) : (
-                <span className="truncate font-display text-xl font-semibold tracking-tight">
-                  {front.shop.name}
-                </span>
-              )}
-            </Link>
-            <nav
-              aria-label="Kategorien"
-              data-wws="menue"
-              className="shop-nav hidden flex-1 md:block"
-            >
-              <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                {header.map((l) => (
-                  <li key={`${l.href}-${l.label}`} className="group relative">
-                    <Link
-                      href={href(l)}
-                      prefetch={false}
-                      className="inline-flex min-h-11 items-center gap-1 hover:text-brand"
-                      {...ext(l)}
-                    >
-                      {l.label}
+        <WishlistProvider initial={saved ?? []} enabled={saved !== null}>
+          {front.editor ? <EditorBridge adminOrigin={adminOrigin() ?? ""} /> : null}
+          {front.preview && !front.editor ? (
+            <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
+              <span>Vorschau des Entwurfs – Besucher sehen weiter das veröffentlichte Design.</span>
+              <a
+                href={`${base}/vorschau?ende=1`}
+                className="inline-flex min-h-11 items-center underline"
+              >
+                Vorschau beenden, zurück zu Shop gestalten
+              </a>
+            </p>
+          ) : null}
+          {front.drafts && !front.editor ? (
+            <p className="flex flex-wrap items-center justify-center gap-x-3 bg-ink px-4 py-2 text-center text-xs text-white">
+              <span>
+                Vorschau – du siehst auch Artikel und Seiten, die noch nicht veröffentlicht sind.
+              </span>
+              <a
+                href={`${base}/vorschau/inhalt?ende=1`}
+                className="inline-flex min-h-11 items-center underline"
+              >
+                Vorschau beenden
+              </a>
+            </p>
+          ) : null}
+          {front.shop.status !== "live" ? (
+            <p className="bg-ink px-4 py-2 text-center text-xs text-white">
+              Vorschau – dieser Shop ist noch nicht geöffnet. Bestellungen sind nur
+              Testbestellungen.
+            </p>
+          ) : null}
+          {/* Kopfbereich (Phase W): Abschnitte über der Kopfzeile, auf allen Seiten */}
+          <SectionList
+            sections={front.theme.templates.header}
+            front={front}
+            base={base}
+            member={Boolean(member)}
+          />
+          <header
+            data-wws="kopfzeile"
+            className={
+              overlay
+                ? "shop-header shop-header-overlay absolute inset-x-0 z-30"
+                : "shop-header sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur"
+            }
+          >
+            <div className="shop-header-row mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+              <Link
+                href={base || "/"}
+                data-wws="logo"
+                className="shop-logo flex min-w-0 items-center gap-2"
+              >
+                {logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- Logo aus dem gemeinsamen Speicher
+                  <img
+                    src={`/media/${logo}`}
+                    alt={front.shop.name}
+                    className="h-8 w-auto max-w-40 object-contain"
+                  />
+                ) : (
+                  <span className="truncate font-display text-xl font-semibold tracking-tight">
+                    {front.shop.name}
+                  </span>
+                )}
+              </Link>
+              <nav
+                aria-label="Kategorien"
+                data-wws="menue"
+                className="shop-nav hidden flex-1 md:block"
+              >
+                <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  {header.map((l) => (
+                    <li key={`${l.href}-${l.label}`} className="group relative">
+                      <Link
+                        href={href(l)}
+                        prefetch={false}
+                        className="inline-flex min-h-11 items-center gap-1 hover:text-brand"
+                        {...ext(l)}
+                      >
+                        {l.label}
+                        {l.children.length > 0 ? (
+                          <span aria-hidden className="text-xs text-muted">
+                            ▾
+                          </span>
+                        ) : null}
+                      </Link>
                       {l.children.length > 0 ? (
-                        <span aria-hidden className="text-xs text-muted">
-                          ▾
-                        </span>
+                        <ul className="absolute left-0 top-full z-30 hidden min-w-48 rounded-card border border-border bg-surface p-2 shadow-lg group-hover:block group-focus-within:block">
+                          {l.children.map((c) => (
+                            <li key={`${c.href}-${c.label}`}>
+                              <Link
+                                href={href(c)}
+                                prefetch={false}
+                                className="flex min-h-11 items-center rounded-control px-3 hover:bg-surface-2 hover:text-brand"
+                                {...ext(c)}
+                              >
+                                {c.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
                       ) : null}
-                    </Link>
-                    {l.children.length > 0 ? (
-                      <ul className="absolute left-0 top-full z-30 hidden min-w-48 rounded-card border border-border bg-surface p-2 shadow-lg group-hover:block group-focus-within:block">
-                        {l.children.map((c) => (
-                          <li key={`${c.href}-${c.label}`}>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              <div className="shop-cart ml-auto flex" data-wws="warenkorb-knopf">
+                {/* Kundenkonto (C11) */}
+                <Link
+                  href={`${base}/konto`}
+                  aria-label="Mein Konto"
+                  className="inline-flex size-11 items-center justify-center"
+                >
+                  <UserRound aria-hidden className="size-5" />
+                </Link>
+                {saved ? <WishlistLink href={`${base}/merkliste`} /> : null}
+                <CartButton count={cart.count} />
+              </div>
+            </div>
+            {mobileLinks.length > 0 ? (
+              <nav
+                aria-label="Kategorien"
+                className="snap-gallery overflow-x-auto border-t border-border md:hidden"
+              >
+                <ul className="flex gap-2 px-4 py-2 text-sm">
+                  {mobileLinks.map((l) => (
+                    <li key={`${l.href}-${l.label}`} className="shrink-0">
+                      <Link
+                        href={href(l)}
+                        prefetch={false}
+                        className="block rounded-full border border-border px-3 py-1.5"
+                        {...ext(l)}
+                      >
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
+          </header>
+
+          <main className="flex-1">{children}</main>
+          {/* Fußbereich (Phase W): Abschnitte über der Fußzeile, auf allen Seiten */}
+          <SectionList
+            sections={front.theme.templates.footer}
+            front={front}
+            base={base}
+            member={Boolean(member)}
+          />
+
+          <footer className="shop-footer mt-16 border-t border-border bg-surface-2">
+            <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="font-display text-base font-semibold">
+                  {front.company?.legalName ?? front.shop.name}
+                </p>
+                {address ? <p className="text-muted">{address}</p> : null}
+                {front.company?.email ? (
+                  <p>
+                    <a href={`mailto:${front.company.email}`} className="hover:text-brand">
+                      {front.company.email}
+                    </a>
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-3 sm:text-right">
+                {(
+                  [
+                    ["Fußzeile", footer],
+                    ["Verträge", footer2],
+                  ] as const
+                ).map(([label, links]) =>
+                  links.length > 0 ? (
+                    <nav key={label} aria-label={label}>
+                      <ul className="flex flex-wrap gap-x-4 gap-y-1 sm:justify-end">
+                        {links.map((l) => (
+                          <li key={`${l.href}-${l.label}`}>
                             <Link
-                              href={href(c)}
+                              href={href(l)}
                               prefetch={false}
-                              className="flex min-h-11 items-center rounded-control px-3 hover:bg-surface-2 hover:text-brand"
-                              {...ext(c)}
+                              className="inline-flex min-h-11 items-center hover:text-brand"
+                              {...ext(l)}
                             >
-                              {c.label}
+                              {l.label}
                             </Link>
                           </li>
                         ))}
                       </ul>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <div className="shop-cart ml-auto flex" data-wws="warenkorb-knopf">
-              {/* Kundenkonto (C11) */}
-              <Link
-                href={`${base}/konto`}
-                aria-label="Mein Konto"
-                className="inline-flex size-11 items-center justify-center"
-              >
-                <UserRound aria-hidden className="size-5" />
-              </Link>
-              <CartButton count={cart.count} />
+                    </nav>
+                  ) : null,
+                )}
+                {consent ? (
+                  <p>
+                    <ConsentSettingsLink className="inline-flex min-h-11 items-center hover:text-brand">
+                      {consent.texts.floatingLabel}
+                    </ConsentSettingsLink>
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
-          {mobileLinks.length > 0 ? (
-            <nav
-              aria-label="Kategorien"
-              className="snap-gallery overflow-x-auto border-t border-border md:hidden"
-            >
-              <ul className="flex gap-2 px-4 py-2 text-sm">
-                {mobileLinks.map((l) => (
-                  <li key={`${l.href}-${l.label}`} className="shrink-0">
-                    <Link
-                      href={href(l)}
-                      prefetch={false}
-                      className="block rounded-full border border-border px-3 py-1.5"
-                      {...ext(l)}
-                    >
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
-        </header>
-
-        <main className="flex-1">{children}</main>
-        {/* Fußbereich (Phase W): Abschnitte über der Fußzeile, auf allen Seiten */}
-        <SectionList
-          sections={front.theme.templates.footer}
-          front={front}
-          base={base}
-          member={Boolean(member)}
-        />
-
-        <footer className="shop-footer mt-16 border-t border-border bg-surface-2">
-          <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm sm:grid-cols-2">
-            <div className="space-y-1">
-              <p className="font-display text-base font-semibold">
-                {front.company?.legalName ?? front.shop.name}
-              </p>
-              {address ? <p className="text-muted">{address}</p> : null}
-              {front.company?.email ? (
-                <p>
-                  <a href={`mailto:${front.company.email}`} className="hover:text-brand">
-                    {front.company.email}
+            {/* AGPL-3.0 § 13: Link „Quellcode“ (ausgeblendet bei leerem SOURCE_URL), „Shop mit wawisys“ nur mit Badge */}
+            {front.badge || SOURCE_CODE_URL ? (
+              <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
+                {front.badge ? (
+                  <a
+                    href="https://wawisys.com"
+                    className="inline-flex min-h-11 items-center hover:text-brand"
+                  >
+                    Shop mit wawisys
                   </a>
-                </p>
-              ) : null}
-            </div>
-            <div className="space-y-3 sm:text-right">
-              {(
-                [
-                  ["Fußzeile", footer],
-                  ["Verträge", footer2],
-                ] as const
-              ).map(([label, links]) =>
-                links.length > 0 ? (
-                  <nav key={label} aria-label={label}>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1 sm:justify-end">
-                      {links.map((l) => (
-                        <li key={`${l.href}-${l.label}`}>
-                          <Link
-                            href={href(l)}
-                            prefetch={false}
-                            className="inline-flex min-h-11 items-center hover:text-brand"
-                            {...ext(l)}
-                          >
-                            {l.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
-                ) : null,
-              )}
-              {consent ? (
-                <p>
-                  <ConsentSettingsLink className="inline-flex min-h-11 items-center hover:text-brand">
-                    {consent.texts.floatingLabel}
-                  </ConsentSettingsLink>
-                </p>
-              ) : null}
-            </div>
-          </div>
-          {/* AGPL-3.0 § 13: Link „Quellcode“ (ausgeblendet bei leerem SOURCE_URL), „Shop mit wawisys“ nur mit Badge */}
-          {front.badge || SOURCE_CODE_URL ? (
-            <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
-              {front.badge ? (
-                <a
-                  href="https://wawisys.com"
-                  className="inline-flex min-h-11 items-center hover:text-brand"
-                >
-                  Shop mit wawisys
-                </a>
-              ) : null}
-              {SOURCE_CODE_URL ? (
-                <a
-                  href={SOURCE_CODE_URL}
-                  className="inline-flex min-h-11 items-center hover:text-brand"
-                  rel="noopener"
-                >
-                  Quellcode
-                </a>
-              ) : null}
-            </p>
+                ) : null}
+                {SOURCE_CODE_URL ? (
+                  <a
+                    href={SOURCE_CODE_URL}
+                    className="inline-flex min-h-11 items-center hover:text-brand"
+                    rel="noopener"
+                  >
+                    Quellcode
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
+          </footer>
+          {front.theme.reviewBadge !== "aus" ? (
+            <ReviewBadge
+              tenantId={front.shop.tenantId}
+              side={front.theme.reviewBadge}
+              base={base}
+              aboveConsent={
+                Boolean(consent?.design.showFloating) &&
+                (consent?.design.floatingPosition === "left") ===
+                  (front.theme.reviewBadge === "links")
+              }
+            />
           ) : null}
-        </footer>
-        {front.theme.reviewBadge !== "aus" ? (
-          <ReviewBadge
-            tenantId={front.shop.tenantId}
-            side={front.theme.reviewBadge}
-            base={base}
-            aboveConsent={
-              Boolean(consent?.design.showFloating) &&
-              (consent?.design.floatingPosition === "left") ===
-                (front.theme.reviewBadge === "links")
-            }
-          />
-        ) : null}
+        </WishlistProvider>
       </CartProvider>
     </div>
   );

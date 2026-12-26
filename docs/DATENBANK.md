@@ -31,6 +31,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   App-Rolle legt Sendungen an, ändert bei `shipments` nur `carrier` und `tracking_number` und bei
   `shipment_items` nichts. Die letzte Sendung (`final`) legt `shipOrder` an, wenn es vorher
   Teilsendungen gab (`orders.partially_shipped_at`).
+- `wishlists` und `wishlist_items` (Merkliste, Migration 0116): eine Gast-Liste ist nur über ihre
+  ID im Cookie erreichbar (`customer_id` null), eine Konto-Liste über den Kunden (eine je Shop).
+  Alte Gast-Listen räumt `delete_stale_wishlists(days)` über alle Firmen ab (SECURITY DEFINER,
+  löscht nur Listen ohne Kunde).
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

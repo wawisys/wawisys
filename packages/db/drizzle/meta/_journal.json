@@ -813,6 +813,13 @@
       "when": 1798224546603,
       "tag": "0115_shipments",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798236269210,
+      "tag": "0116_wishlists",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,7 @@ import {
   variantLabel,
   getMarketplaceConnection,
   listListings,
+  wishlistCounts,
   withTenant,
 } from "@wawisys/db";
 import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
@@ -127,6 +128,8 @@ export default async function EditProductPage({
           : null,
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
+      // Merkliste (C13): wie oft im Shop gemerkt, nur die Anzahl
+      saved: product ? ((await wishlistCounts(tx, [product.id])).get(product.id) ?? 0) : 0,
     };
   });
   const {
@@ -146,6 +149,7 @@ export default async function EditProductPage({
     files,
     shopSlug,
     preview,
+    saved,
   } = data;
   const mayEditPlans = allowed(context, "subscriptions:write");
   if (!product) notFound();
@@ -172,6 +176,11 @@ export default async function EditProductPage({
           Löschen geht nicht: Der Artikel steckt in {inSets.length === 1 ? "dem Set" : "den Sets"}{" "}
           {inSets.map((t) => `„${t}“`).join(", ")}. Erst dort herausnehmen – oder deaktivieren.
         </Alert>
+      ) : null}
+      {saved > 0 ? (
+        <p className="mb-4 text-sm text-muted">
+          Im Shop {saved === 1 ? "einmal" : `${saved}-mal`} auf die Merkliste gesetzt.
+        </p>
       ) : null}
       {mayWrite ? null : (
         <Alert className="mb-4">Nur ansehen – Artikel bearbeiten darf deine Rolle nicht.</Alert>

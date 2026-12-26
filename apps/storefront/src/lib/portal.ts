@@ -90,6 +90,8 @@ export async function shopMember(front: Front): Promise<Membership | null> {
 export function isReturnPath(path: string | null | undefined): path is string {
   return Boolean(
     path &&
-    /^\/(kasse|konto|abo|abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(path),
+    /^\/(kasse|konto|merkliste|abo|abo\/\d{1,9}|produkt\/[^/?#]{1,200}|kategorie\/[^/?#]{1,200})$/.test(
+      path,
+    ),
   );
 }

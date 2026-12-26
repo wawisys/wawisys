@@ -19,6 +19,7 @@ import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
 import { addToCartAction } from "../../cart-actions";
+import { WishlistButton } from "@/components/wishlist";
 
 interface Variant {
   id: string;
@@ -60,6 +61,8 @@ export type ProductBox =
   | { kind: "curated"; month: string; items: { title: string; quantity: number }[] };
 
 interface Props {
+  /** Für die Merkliste (C13); ohne ID kein Herz */
+  productId?: string;
   title: string;
   options: ProductOption[];
   variants: Variant[];
@@ -91,6 +94,7 @@ const slideWidth = (el: HTMLElement) =>
 
 /** Galerie, Varianten-Chips und Kaufleiste – die einzigen interaktiven Teile der Produktseite. */
 export function ProductView({
+  productId,
   title,
   options,
   variants,
@@ -279,12 +283,17 @@ export function ProductView({
 
       <div className={cx("space-y-6", wide && "mx-auto max-w-2xl")}>
         <div className="space-y-2">
-          <h1
-            data-wws="produkt-titel"
-            className="font-display text-3xl font-semibold leading-tight tracking-tight"
-          >
-            {title}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1
+              data-wws="produkt-titel"
+              className="font-display text-3xl font-semibold leading-tight tracking-tight"
+            >
+              {title}
+            </h1>
+            {productId ? (
+              <WishlistButton productId={productId} title={title} className="shrink-0" />
+            ) : null}
+          </div>
           {rating ? (
             <a
               href="#bewertungen"

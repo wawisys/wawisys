@@ -13,7 +13,7 @@ import { bulkProductsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Artikel" };
 
-type Search = { q?: string; status?: string; kategorie?: string };
+type Search = { q?: string; status?: string; kategorie?: string; sortierung?: string };
 
 /** Kleines Titelbild; ohne Bild ein neutrales Feld, damit die Zeilen bündig bleiben. */
 function Thumb({ image }: { image: { basePath: string; widths: number[] } | null }) {
@@ -52,6 +52,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       q: params.q,
       status,
       categoryId: params.kategorie || undefined,
+      sort: params.sortierung === "gemerkt" ? "saved" : undefined,
     }),
     categories: await listCategories(tx),
   }));
@@ -84,7 +85,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </div>
       </PageHeader>
 
-      <form className="mb-4 grid gap-2 sm:grid-cols-[1fr_10rem_12rem_auto]" role="search">
+      <form className="mb-4 grid gap-2 sm:grid-cols-[1fr_10rem_12rem_12rem_auto]" role="search">
         <div className="relative">
           <Search
             aria-hidden
@@ -122,6 +123,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               {c.name}
             </option>
           ))}
+        </select>
+        <select
+          name="sortierung"
+          defaultValue={params.sortierung ?? ""}
+          aria-label="Sortierung"
+          className="min-h-11 rounded-control border border-border bg-surface px-3 text-base sm:text-sm"
+        >
+          <option value="">Zuletzt geändert</option>
+          <option value="gemerkt">Am häufigsten gemerkt</option>
         </select>
         <button type="submit" className={buttonClass("secondary")}>
           Filtern
@@ -200,6 +210,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       <span className="font-mono">{p.firstSku}</span>
                       {p.variantCount > 1 ? ` · ${p.variantCount} Varianten` : ""}
                       {p.categoryName ? ` · ${p.categoryName}` : ""}
+                      {p.saved > 0 ? ` · ${p.saved}× gemerkt` : ""}
                     </p>
                   </Card>
                 </Link>
@@ -222,6 +233,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <th className="px-4 py-2 font-medium">Kategorie</th>
                   <th className="px-4 py-2 text-right font-medium">Varianten</th>
                   <th className="px-4 py-2 text-right font-medium">Preis</th>
+                  <th className="px-4 py-2 text-right font-medium">
+                    <span title="So oft im Shop auf die Merkliste gesetzt">Gemerkt</span>
+                  </th>
                   <th className="px-4 py-2 font-medium">Status</th>
                 </tr>
               </thead>
@@ -248,6 +262,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     <td className="px-4 py-3 text-right font-mono">{p.variantCount}</td>
                     <td className="px-4 py-3 text-right font-mono">
                       {priceRange(p.minPrice, p.maxPrice)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono">
+                      {p.saved > 0 ? p.saved : <span className="text-muted">–</span>}
                     </td>
                     <td className="px-4 py-3">
                       {p.active ? <Badge tone="brand">aktiv</Badge> : <Badge>inaktiv</Badge>}

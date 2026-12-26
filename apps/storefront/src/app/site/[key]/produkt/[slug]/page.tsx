@@ -262,6 +262,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           />
         ) : null}
         <ProductView
+          productId={product.id}
           title={product.title}
           options={product.options}
           variants={product.variants.map((v) => ({

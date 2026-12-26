@@ -7,6 +7,7 @@ import {
   orderItems,
   orders,
   subscriptionContracts,
+  wishlists,
   type Address,
 } from "../schema/index.js";
 import { createCustomer } from "./customers.js";
@@ -154,6 +155,24 @@ async function ensureCustomer(tx: Tx, tenantId: string, email: string): Promise<
   return created.id;
 }
 
+/**
+ * Kunde zum angemeldeten Konto (Merkliste, C13): `create` legt ihn an, wenn es zur Adresse noch
+ * keinen gibt – sonst null.
+ */
+export async function accountCustomerId(
+  tx: Tx,
+  tenantId: string,
+  email: string,
+  create = false,
+): Promise<string | null> {
+  if (create) return ensureCustomer(tx, tenantId, email);
+  const [row] = await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.email, normalize(email)));
+  return row?.id ?? null;
+}
+
 export interface PasswordChange {
   password: string;
   /** Altes Passwort – nötig, wenn schon eins gesetzt ist, außer direkt nach einem Anmeldelink */
@@ -221,10 +240,13 @@ export async function saveAccountProfile(
 
 /** Konto schließen: Passwort weg, alle Sitzungen enden. Bestellungen und Rechnungen bleiben (Aufbewahrung). */
 export async function closeAccount(tx: Tx, email: string): Promise<void> {
-  await tx
+  const closed = await tx
     .update(customers)
     .set({ passwordHash: null, passwordSetAt: null, updatedAt: new Date() })
-    .where(eq(customers.email, normalize(email)));
+    .where(eq(customers.email, normalize(email)))
+    .returning({ id: customers.id });
+  // Merkliste (C13) gehört zum Konto, nicht zu den aufzubewahrenden Unterlagen
+  if (closed[0]) await tx.delete(wishlists).where(eq(wishlists.customerId, closed[0].id));
   await endOtherPortalSessions(tx, email, null);
 }
 

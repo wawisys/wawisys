@@ -68,3 +68,4 @@ export * from "./shipments.js";
 export * from "./returns.js";
 export * from "./customer-account.js";
 export * from "./customer-groups.js";
+export * from "./wishlist.js";

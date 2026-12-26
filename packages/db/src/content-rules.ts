@@ -47,6 +47,7 @@ export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
   "kategorie",
   "kaufen",
   "kuendigen",
+  "merkliste",
   "newsletter",
   "produkt",
   "rabattlink",
