@@ -16,7 +16,15 @@ import { boxLabel, type BoxItem } from "../box-rules.js";
 import { prepaidPrice, type PlanTerms } from "../subscription-rules.js";
 import { boxOfVariant, packBox, resolveSelection } from "./boxes.js";
 import type { Membership } from "./membership.js";
-import { oneTimePrice, type PriceGroup } from "../group-price-rules.js";
+import {
+  discounted,
+  nextTier,
+  oneTimePrice,
+  tierPercent,
+  type PriceGroup,
+  type PriceTier,
+} from "../group-price-rules.js";
+import { tiersForProducts } from "./customer-groups.js";
 import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.js";
 import { membersOnlyProduct, type StoredImageRef } from "./storefront.js";
 
@@ -131,6 +139,11 @@ export interface CartLine {
    */
   subscriptionProblem: string | null;
   image: StoredImageRef | null;
+  /**
+   * Staffelpreis (C14), nur beim Einmalkauf: `percent` = die Stufe macht den Preis (sonst null),
+   * `next` = nächste Stufe mit mehr Rabatt; null = der Artikel hat keine Staffel
+   */
+  tier: { percent: number | null; next: (PriceTier & { missing: number }) | null } | null;
 }
 
 export interface Cart {
@@ -166,6 +179,7 @@ export async function getCart(
   const rows = await tx
     .select({
       variantId: variants.id,
+      productId: variants.productId,
       plan: sellingPlans,
       sku: variants.sku,
       optionValues: variants.optionValues,
@@ -198,12 +212,24 @@ export async function getCart(
   // Mehrartikel-Rabatt (S6): Positionen je Plan
   const perPlan = new Map<string, number>();
   for (const { plan } of rows) if (plan) perPlan.set(plan.id, (perPlan.get(plan.id) ?? 0) + 1);
+  // Staffelpreise (C14): Menge je Artikel über alle Varianten, nur Einmalkäufe
+  const perProduct = new Map<string, number>();
+  for (const r of rows)
+    if (!r.plan) perProduct.set(r.productId, (perProduct.get(r.productId) ?? 0) + r.quantity);
+  const tiers = await tiersForProducts(tx, [...perProduct.keys()], group?.id ?? null);
   const lines: CartLine[] = [];
-  for (const { optionValues, productOptions, plan, selection, ...r } of rows) {
+  for (const { optionValues, productOptions, plan, selection, productId, ...r } of rows) {
     const terms = plan ? { id: plan.id, ...planTerms(plan) } : null;
     // Abo-Box (S7): Bestand und Text aus dem Inhalt
     const box = await packBox(tx, r.variantId, selection, new Date());
     if (box.items) r.stock = box.stock ?? 0;
+    const steps = plan ? undefined : tiers.get(productId);
+    const quantity = perProduct.get(productId) ?? 0;
+    const percent = steps ? tierPercent(steps, quantity) : 0;
+    const withoutTier = oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group);
+    const oneTime = oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group, percent);
+    // Nächste Stufe nur nennen, wenn sie den Preis wirklich senkt (Gruppe/Mitglied evtl. besser)
+    const next = steps ? nextTier(steps, quantity) : null;
     lines.push({
       ...r,
       selection: box.items,
@@ -213,8 +239,14 @@ export async function getCart(
       plan: terms,
       priceGross: terms
         ? prepaidPrice(r.listPrice, terms, 1, perPlan.get(terms.id))
-        : // Einmalkauf: der niedrigste aus Liste, Mitgliederrabatt (S8) und Gruppe (C12)
-          oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group),
+        : // Einmalkauf: der niedrigste aus Liste, Mitglied (S8), Gruppe (C12) und Staffel (C14)
+          oneTime,
+      tier: steps
+        ? {
+            percent: oneTime < withoutTier ? percent : null,
+            next: next && discounted(r.listPrice, next.percent) < oneTime ? next : null,
+          }
+        : null,
       // Gesperrt für Nicht-Mitglieder zuerst, dann Box nicht packbar (Inhalt nicht geplant, …)
       subscriptionProblem:
         r.membersOnly && !member

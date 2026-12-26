@@ -1,11 +1,19 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { variantLabel } from "../catalog-rules.js";
-import { groupProblem, type PriceGroup } from "../group-price-rules.js";
+import {
+  groupProblem,
+  TIER_MAX_COUNT,
+  tierProblem,
+  tiersFor,
+  type PriceGroup,
+  type PriceTier,
+} from "../group-price-rules.js";
 import {
   customerGroupPrices,
   customerGroups,
   customers,
+  productPriceTiers,
   products,
   variants,
 } from "../schema/index.js";
@@ -225,4 +233,121 @@ export async function groupPriceRanges(
     .where(inArray(variants.productId, productIds))
     .groupBy(variants.productId);
   return new Map(rows.map((r) => [r.productId, { min: r.min, max: r.max }]));
+}
+
+/* Staffelpreise (Sprint C14) */
+
+export interface PriceTierRow extends PriceTier {
+  id: string;
+  groupId: string | null;
+  /** null = für alle Kunden */
+  groupName: string | null;
+}
+
+/** Alle Stufen des Artikels: zuerst die für alle, dann je Gruppe, aufsteigend nach Menge */
+export async function listPriceTiers(tx: Tx, productId: string): Promise<PriceTierRow[]> {
+  return tx
+    .select({
+      id: productPriceTiers.id,
+      groupId: productPriceTiers.groupId,
+      groupName: customerGroups.name,
+      minQuantity: productPriceTiers.minQuantity,
+      percent: productPriceTiers.percent,
+    })
+    .from(productPriceTiers)
+    .leftJoin(customerGroups, eq(customerGroups.id, productPriceTiers.groupId))
+    .where(eq(productPriceTiers.productId, productId))
+    .orderBy(sql`${customerGroups.name} asc nulls first`, asc(productPriceTiers.minQuantity));
+}
+
+/**
+ * Stufe setzen; gibt es die Menge für die Gruppe schon, gilt der neue Rabatt. Wirft
+ * CustomerGroupError.
+ */
+export async function setPriceTier(
+  tx: Tx,
+  tenantId: string,
+  productId: string,
+  input: PriceTier & { groupId: string | null },
+): Promise<void> {
+  const problem = tierProblem(input);
+  if (problem) throw new CustomerGroupError(problem);
+  const [product] = await tx
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.id, productId));
+  if (!product) throw new CustomerGroupError("Artikel nicht gefunden.");
+  if (input.groupId && !(await getCustomerGroup(tx, input.groupId)))
+    throw new CustomerGroupError("Gruppe nicht gefunden.");
+  const sameGroup =
+    input.groupId === null
+      ? isNull(productPriceTiers.groupId)
+      : eq(productPriceTiers.groupId, input.groupId);
+  const existing = await tx
+    .select({ minQuantity: productPriceTiers.minQuantity })
+    .from(productPriceTiers)
+    .where(and(eq(productPriceTiers.productId, productId), sameGroup));
+  if (
+    existing.length >= TIER_MAX_COUNT &&
+    !existing.some((e) => e.minQuantity === input.minQuantity)
+  )
+    throw new CustomerGroupError(`Höchstens ${TIER_MAX_COUNT} Stufen je Artikel und Gruppe.`);
+  await tx
+    .insert(productPriceTiers)
+    .values({
+      tenantId,
+      productId,
+      groupId: input.groupId,
+      minQuantity: input.minQuantity,
+      percent: input.percent,
+    })
+    .onConflictDoUpdate({
+      target: [
+        productPriceTiers.productId,
+        productPriceTiers.groupId,
+        productPriceTiers.minQuantity,
+      ],
+      set: { percent: input.percent },
+    });
+}
+
+export async function removePriceTier(tx: Tx, productId: string, id: string): Promise<boolean> {
+  const rows = await tx
+    .delete(productPriceTiers)
+    .where(and(eq(productPriceTiers.id, id), eq(productPriceTiers.productId, productId)))
+    .returning({ id: productPriceTiers.id });
+  return rows.length > 0;
+}
+
+/** Stufen je Artikel für den Kunden (Gruppe oder null = ohne Gruppe) – für Korb und Anzeige */
+export async function tiersForProducts(
+  tx: Tx,
+  productIds: string[],
+  groupId: string | null,
+): Promise<Map<string, PriceTier[]>> {
+  const result = new Map<string, PriceTier[]>();
+  if (productIds.length === 0) return result;
+  const rows = await tx
+    .select({
+      productId: productPriceTiers.productId,
+      groupId: productPriceTiers.groupId,
+      minQuantity: productPriceTiers.minQuantity,
+      percent: productPriceTiers.percent,
+    })
+    .from(productPriceTiers)
+    .where(
+      and(
+        inArray(productPriceTiers.productId, [...new Set(productIds)]),
+        groupId
+          ? sql`(${productPriceTiers.groupId} is null or ${productPriceTiers.groupId} = ${groupId})`
+          : isNull(productPriceTiers.groupId),
+      ),
+    );
+  const byProduct = new Map<string, typeof rows>();
+  for (const r of rows) byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r]);
+  for (const [productId, list] of byProduct) {
+    const tiers = tiersFor(list, groupId);
+    if (tiers.length > 0) result.set(productId, tiers);
+  }
+  return result;
 }

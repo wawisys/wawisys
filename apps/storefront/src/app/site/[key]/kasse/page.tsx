@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPrice } from "@wawisys/db/catalog";
-import { netPrice } from "@wawisys/db/groups";
+import { netPrice, tierNotes } from "@wawisys/db/groups";
 import { subscriptionFacts } from "@wawisys/db/subscriptions";
 import { getAccount, getReviewSettings, withTenant, type Address } from "@wawisys/db";
 import { loadCartView } from "@/lib/cart";
@@ -102,6 +102,11 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
               ) : null}
               {l.problem ? (
                 <span className="block text-xs font-medium text-danger">{l.problem}</span>
+              ) : null}
+              {tierNotes(l.tier).applied ? (
+                <span className="block text-xs font-medium text-brand">
+                  {tierNotes(l.tier).applied}
+                </span>
               ) : null}
             </span>
             <span className="tabular-nums">

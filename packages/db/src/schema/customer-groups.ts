@@ -11,7 +11,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { variants } from "./catalog.js";
+import { products, variants } from "./catalog.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -68,5 +68,42 @@ export const customerGroupPrices = pgTable(
       foreignColumns: [variants.id, variants.tenantId],
     }).onDelete("cascade"),
     check("customer_group_prices_price", sql`${t.priceGross} between 0 and 100000000`),
+  ],
+);
+
+/*
+ * Staffelpreise (Sprint C14): „ab `minQuantity` Stück `percent` % Rabatt“ auf den Listenpreis,
+ * je Artikel (alle Varianten zusammen gezählt). `groupId` null = für alle Kunden, auch Gäste;
+ * sonst nur für die Gruppe – hat sie eigene Stufen, gelten für sie nur diese.
+ */
+export const productPriceTiers = pgTable(
+  "product_price_tiers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    productId: uuid().notNull(),
+    groupId: uuid(),
+    minQuantity: integer().notNull(),
+    percent: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("product_price_tiers_step").on(t.productId, t.groupId, t.minQuantity).nullsNotDistinct(),
+    index().on(t.tenantId),
+    index().on(t.groupId),
+    foreignKey({
+      name: "product_price_tiers_product_same_tenant",
+      columns: [t.productId, t.tenantId],
+      foreignColumns: [products.id, products.tenantId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "product_price_tiers_group_same_tenant",
+      columns: [t.groupId, t.tenantId],
+      foreignColumns: [customerGroups.id, customerGroups.tenantId],
+    }).onDelete("cascade"),
+    check(
+      "product_price_tiers_values",
+      sql`${t.minQuantity} between 2 and 9999 and ${t.percent} between 1 and 90`,
+    ),
   ],
 );

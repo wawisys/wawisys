@@ -211,10 +211,11 @@ const WAWI: HelpSection = {
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
         "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
         "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
+        "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt die Stufen auf der Produktseite und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
       ],
       href: "/artikel",
       keywords:
-        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz",
+        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis",
     },
     {
       title: "Kategorien",
@@ -375,7 +376,7 @@ const WAWI: HelpSection = {
       ],
       href: "/kunden",
       keywords:
-        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel",
+        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel staffelpreis mengenrabatt",
     },
     {
       title: "Bewertungen",

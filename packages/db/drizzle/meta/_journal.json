@@ -820,6 +820,13 @@
       "when": 1798236269210,
       "tag": "0116_wishlists",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798268287170,
+      "tag": "0117_price_tiers",
+      "breakpoints": true
     }
   ]
 }

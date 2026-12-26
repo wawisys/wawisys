@@ -60,7 +60,8 @@ export default async function GroupPage({
         <h2 className="font-medium">Feste Preise</h2>
         <p className="text-sm text-muted">
           Ein fester Preis gilt statt des Rabatts – aber nie teurer als der normale Preis.
-          {group.showNet ? " Preise netto, wawisys rechnet die MwSt. der Variante dazu." : ""}
+          {group.showNet ? " Preise netto, wawisys rechnet die MwSt. der Variante dazu." : ""}{" "}
+          Mengenrabatte nur für diese Gruppe legst du am Artikel unter „Staffelpreise“ an.
         </p>
         {prices.length > 0 ? (
           <ul className="divide-y divide-border text-sm">

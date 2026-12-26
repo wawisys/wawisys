@@ -31,7 +31,11 @@ import {
   listListings,
   wishlistCounts,
   withTenant,
+  listCustomerGroups,
+  listPriceTiers,
 } from "@wawisys/db";
+import { discounted } from "@wawisys/db/groups";
+import { formatPrice } from "@wawisys/db/catalog";
 import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
@@ -46,6 +50,8 @@ import { BoxForm } from "./box-form";
 import { SetForm } from "./set-form";
 import { CheckoutLink } from "./checkout-link";
 import { DeliveryForm } from "./delivery-form";
+import { removePriceTierAction } from "./price-tier-actions";
+import { PriceTierForm } from "./price-tier-form";
 import { FilesSection } from "./files-section";
 import { ImageManager } from "./image-manager";
 import Link from "next/link";
@@ -130,6 +136,9 @@ export default async function EditProductPage({
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
       // Merkliste (C13): wie oft im Shop gemerkt, nur die Anzahl
       saved: product ? ((await wishlistCounts(tx, [product.id])).get(product.id) ?? 0) : 0,
+      // Staffelpreise (C14)
+      tiers: product ? await listPriceTiers(tx, product.id) : [],
+      groups: product && mayWrite ? await listCustomerGroups(tx) : [],
     };
   });
   const {
@@ -150,6 +159,8 @@ export default async function EditProductPage({
     shopSlug,
     preview,
     saved,
+    tiers,
+    groups,
   } = data;
   const mayEditPlans = allowed(context, "subscriptions:write");
   if (!product) notFound();
@@ -229,6 +240,59 @@ export default async function EditProductPage({
           />
         </div>
       </fieldset>
+
+      {!product.box && (mayWrite || tiers.length > 0) ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">Staffelpreise</h2>
+          <p className="text-sm text-muted">
+            Mengenrabatt beim Einmalkauf, z. B. ab 10 Stück 5 %. Alle Varianten des Artikels zählen
+            zusammen. Hat eine Kundengruppe eigene Stufen, gelten für sie nur diese. Es gilt immer
+            der beste Preis – Staffel, Gruppenpreis und Mitgliederrabatt addieren sich nicht.
+          </p>
+          {tiers.length > 0 ? (
+            <ul className="divide-y divide-border text-sm">
+              {tiers.map((t) => (
+                <li key={t.id} className="flex min-h-11 items-center justify-between gap-3 py-1">
+                  <span>
+                    <span className="font-medium">
+                      {t.groupName ? `Gruppe „${t.groupName}“` : "Alle Kunden"}
+                    </span>
+                    {" · "}ab {t.minQuantity} Stück {t.percent} %
+                    {product.variants[0] ? (
+                      <span className="text-muted">
+                        {" "}
+                        (z. B. {formatPrice(
+                          discounted(product.variants[0].priceGross, t.percent),
+                        )}{" "}
+                        statt {formatPrice(product.variants[0].priceGross)})
+                      </span>
+                    ) : null}
+                  </span>
+                  {mayWrite ? (
+                    <form action={removePriceTierAction}>
+                      <input type="hidden" name="productId" value={product.id} />
+                      <input type="hidden" name="id" value={t.id} />
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        aria-label={`Stufe ab ${t.minQuantity} Stück entfernen`}
+                      >
+                        Entfernen
+                      </Button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {mayWrite ? (
+            <PriceTierForm
+              productId={product.id}
+              groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       {mayWrite ? (
         <Card className="mt-6 space-y-3">
