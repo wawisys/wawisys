@@ -993,11 +993,19 @@ eigenen Postfach (mailto mit fertigem Text).
 - Später: Saison und Trend (z. B. Vorjahr), Reichweite je Artikel, Inhalte kuratierter Abo-Boxen aus dem Monatsplan vorausrechnen
   **Done:** Espresso mit 45 Einzelverkäufen in 90 Tagen, einem Abo (2 alle 4 Wochen), 3 auf Lager, Lieferzeit 14 Tage, Reichweite 4 Wochen → Vorschlag 20 (Bedarf 23); mit 8 Wochen 36. ☑ im DB-Test
 
+### Sprint K4 – Lagerwert mit dem EK zum Stichtag ☑ (Len, 26.12.: „EK, der am Stichtag galt“, „Wareneingang, sonst heute“)
+
+- ☑ Preishistorie `supplier_price_history` (Migration 0120, RLS, nur anlegen): ein aufgeschobener Trigger an `supplier_items` hält am Ende der Transaktion EK und Hauptlieferant fest, wenn sie sich geändert haben (auch Löschen); Anfang der Historie = Stand bei der Migration
+- ☑ `variant_unit_cost_at(variant, zeitpunkt)`: dieselbe Reihenfolge wie heute (Hauptlieferant, letzter Wareneingang bis dahin, günstigster Lieferant) zum Stand des Zeitpunkts; Sets aus ihren Inhalten. Vor dem Anfang der Historie: letzter Wareneingang davor, sonst frühester bekannter Preis – „geschätzt“
+- ☑ Einkauf → Lagerwert bewertet mit dem EK zum Ende des Stichtags (Berliner Zeit); Kachel, Spalte und PDF-Hinweis „geschätzt“, CSV-Spalte „EK geschätzt“
+- ☑ Tests: DB (`margin.db.test.ts`: Preis je Stichtag, keine Zwischenstände, Löschen, geschätzt aus Wareneingang und frühestem Preis, unveränderlich, RLS), CSV/PDF
+  **Done:** EK 4 € am 01.12., 5 € ab 10.01. → Lagerwert 31.12. mit 4 €, 10.01. mit 5 €; Stichtag vor der Historie mit Wareneingang 3,50 € → 3,50 € „geschätzt“. ☑ im DB-Test
+
 ### Später
 
 - Lieferanten-Import beim Umzug
 - ~~Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand~~ – Sprint K3
-- Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)
+- ~~Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)~~ – Sprint K4
 
 ## Phase L – Lieferschein und Packliste (Len, 22.12.)
 

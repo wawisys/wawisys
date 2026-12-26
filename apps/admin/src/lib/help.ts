@@ -300,7 +300,7 @@ const WAWI: HelpSection = {
         "Der Wareneingang erscheint im Lagerjournal als „Wareneingang EK-…“. Bei mehreren Lagern wählst du das Ziel-Lager.",
         "Die Bestell-Mail geht von wawisys im Namen deiner Firma; Antworten des Lieferanten landen in deinem Postfach (Firmenadresse unter Einstellungen → Firma), das auch eine Kopie bekommt. Lieber aus dem eigenen Postfach? „Aus eigenem Postfach bestellen“ öffnet eine fertige Mail, danach „Als bestellt markieren“.",
         "„Einkaufspreise im PDF zeigen“ ist je Bestellung an; ohne Häkchen stehen nur Artikel und Mengen drin. Positionen ohne Preis bleiben leer – es gilt die Preisliste des Lieferanten.",
-        "„Lagerwert“ zeigt den Bestand an einem Stichtag je Artikel und Lager × Einkaufspreis netto – als CSV und PDF für die Inventur. Zurückgerechnet wird aus dem Lagerjournal, bewertet mit dem EK von heute.",
+        "„Lagerwert“ zeigt den Bestand an einem Stichtag je Artikel und Lager × Einkaufspreis netto – als CSV und PDF für die Inventur. Zurückgerechnet wird aus dem Lagerjournal, bewertet mit dem EK, der an diesem Tag galt (Preisänderungen hält wawisys seit 26.12.2026 fest). Für Tage davor gilt der letzte Wareneingang davor, sonst der früheste bekannte Preis – markiert als „geschätzt“.",
         "Sets werden nicht eingekauft – nur ihre Inhalte.",
         "Ansehen dürfen die Rollen Lager und Buchhaltung; Wareneingang buchen darf, wer Bestand buchen darf. Lieferanten und Bestellungen anlegen dürfen Inhaber und Verwaltung.",
       ],

@@ -109,6 +109,7 @@ const report: StockValueReport = {
       quantity: 20,
       unitCost: 450,
       value: 9000,
+      estimated: true,
     },
     {
       variantId: "b",
@@ -118,11 +119,13 @@ const report: StockValueReport = {
       quantity: 3,
       unitCost: null,
       value: null,
+      estimated: false,
     },
   ],
   total: 9000,
   quantity: 23,
   missing: 1,
+  estimated: 1,
 };
 
 describe("Lagerwert", () => {
@@ -130,9 +133,9 @@ describe("Lagerwert", () => {
     const csv = stockValueCsv(report);
     expect(csv.startsWith("\uFEFFStichtag;Lager;Artikelnummer")).toBe(true);
     const lines = csv.trim().split("\r\n");
-    expect(lines[1]).toBe("31.12.2026;Hauptlager;ZANGE-1;Grillzange;20;4,50;90,00");
-    expect(lines[2]).toBe('31.12.2026;Hauptlager;"=KOHLE";"Kohle ""Buche""; 5 kg";3;;');
-    expect(lines[3]).toBe("31.12.2026;;;Summe;23;;90,00");
+    expect(lines[1]).toBe("31.12.2026;Hauptlager;ZANGE-1;Grillzange;20;4,50;90,00;ja");
+    expect(lines[2]).toBe('31.12.2026;Hauptlager;"=KOHLE";"Kohle ""Buche""; 5 kg";3;;;');
+    expect(lines[3]).toBe("31.12.2026;;;Summe;23;;90,00;");
   });
 
   it("PDF mit Summe und Hinweis auf fehlende Preise", async () => {
@@ -141,6 +144,8 @@ describe("Lagerwert", () => {
     expect(text).toContain("Grillzange");
     expect(text).toContain("90,00");
     expect(text).toContain("1 Position ohne Einkaufspreis ist nicht im Wert enthalten.");
+    expect(text).toContain("1 Position mit geschätztem Einkaufspreis (*).");
+    expect(text).toContain("* 4,50");
   });
 
   it("Stichtag: gültig, nicht in der Zukunft", () => {

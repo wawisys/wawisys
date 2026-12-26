@@ -177,9 +177,11 @@ export interface StockValueRow {
   title: string;
   warehouse: string;
   quantity: number;
-  /** EK netto je Stück heute; null = unbekannt */
+  /** EK netto je Stück, der am Stichtag galt; null = unbekannt */
   unitCost: number | null;
   value: number | null;
+  /** Stichtag vor dem Anfang der Preishistorie: EK aus Wareneingang oder frühestem Preis */
+  estimated: boolean;
 }
 
 export interface StockValueReport {
@@ -189,12 +191,15 @@ export interface StockValueReport {
   quantity: number;
   /** Positionen ohne EK (nicht im Wert enthalten) */
   missing: number;
+  /** Positionen mit geschätztem EK */
+  estimated: number;
 }
 
 /**
  * Lagerwert zum Stichtag: Bestand je Artikel und Lager am Ende des Tages (Berliner Zeit), aus dem
  * Lagerjournal zurückgerechnet – auch nicht verkaufbare Lager und abgelaufene Chargen zählen,
- * denn die Ware liegt da. Bewertet mit dem Einkaufspreis von heute (netto).
+ * denn die Ware liegt da. Bewertet mit dem Einkaufspreis netto, der am Ende des Stichtags galt
+ * (`variant_unit_cost_at`, Preishistorie seit Migration 0120).
  */
 export async function stockValueReport(tx: Tx, day: string): Promise<StockValueReport> {
   const rows = await tx.execute<{
@@ -206,29 +211,39 @@ export async function stockValueReport(tx: Tx, day: string): Promise<StockValueR
     warehouse: string;
     quantity: number;
     unit_cost: number | null;
+    estimated: boolean | null;
   }>(sql`
-    select m.variant_id, v.sku, p.title,
-      v.option_values, p.options,
-      w.name as warehouse,
-      sum(m.quantity)::int as quantity,
-      variant_unit_cost(m.variant_id) as unit_cost
-    from stock_movements m
-    join variants v on v.id = m.variant_id
-    join products p on p.id = v.product_id
-    join warehouses w on w.id = m.warehouse_id
-    where (m.created_at at time zone 'Europe/Berlin')::date <= ${day}::date
-    group by m.variant_id, v.sku, p.title, v.option_values, p.options, w.name, w.position
-    having sum(m.quantity) <> 0
-    order by w.position, w.name, v.sku
+    with stock as (
+      select m.variant_id, v.sku, p.title,
+        v.option_values, p.options,
+        w.name as warehouse, w.position,
+        sum(m.quantity)::int as quantity
+      from stock_movements m
+      join variants v on v.id = m.variant_id
+      join products p on p.id = v.product_id
+      join warehouses w on w.id = m.warehouse_id
+      where (m.created_at at time zone 'Europe/Berlin')::date <= ${day}::date
+      group by m.variant_id, v.sku, p.title, v.option_values, p.options, w.name, w.position
+      having sum(m.quantity) <> 0
+    )
+    select s.*, c.cost as unit_cost, c.estimated
+    from stock s
+    cross join lateral variant_unit_cost_at(
+      s.variant_id, ((${day}::date + 1)::timestamp at time zone 'Europe/Berlin')
+    ) c
+    order by s.position, s.warehouse, s.sku
   `);
   let total = 0;
   let quantity = 0;
   let missing = 0;
+  let estimated = 0;
   const mapped = [...rows].map((r) => {
     const value = r.unit_cost === null ? null : r.unit_cost * r.quantity;
     quantity += r.quantity;
     if (value === null) missing += 1;
     else total += value;
+    const guessed = value !== null && Boolean(r.estimated);
+    if (guessed) estimated += 1;
     const label = r.options?.length ? variantLabel(r.option_values ?? {}, r.options) : "";
     return {
       variantId: r.variant_id,
@@ -238,7 +253,8 @@ export async function stockValueReport(tx: Tx, day: string): Promise<StockValueR
       quantity: r.quantity,
       unitCost: r.unit_cost,
       value,
+      estimated: guessed,
     };
   });
-  return { day, rows: mapped, total, quantity, missing };
+  return { day, rows: mapped, total, quantity, missing, estimated };
 }

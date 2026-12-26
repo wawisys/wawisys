@@ -22,7 +22,15 @@ import { createReturn } from "./queries/returns.js";
 import { saveSet } from "./queries/sets.js";
 import { bookStock } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
-import { orderItems, shops, stockMovements, tenants, user } from "./schema/index.js";
+import {
+  orderItems,
+  shops,
+  stockMovements,
+  supplierItems,
+  supplierPriceHistory,
+  tenants,
+  user,
+} from "./schema/index.js";
 
 /* Einkauf ausbauen: EK je Bestellposition, Marge, Lagerwert zum Stichtag, Versand an Lieferanten. */
 const owner = createDb(
@@ -436,6 +444,9 @@ describe("Lagerwert zum Stichtag", () => {
     expect(yearEnd.total).toBe(8000);
     expect(yearEnd.quantity).toBe(40);
     expect(yearEnd.missing).toBe(1);
+    // Vor dem Beginn der Preishistorie (heute angelegt): frühester bekannter Preis, geschätzt
+    expect(zange.estimated).toBe(true);
+    expect(yearEnd.estimated).toBe(1);
 
     const later = await s.inTenant((tx) => stockValueReport(tx, "2026-01-05"));
     expect(later.rows.find((r) => r.variantId === s.zange.variant)!.quantity).toBe(17);
@@ -444,6 +455,113 @@ describe("Lagerwert zum Stichtag", () => {
     const b = await setup();
     const other = await b.inTenant((tx) => stockValueReport(tx, "2025-12-31"));
     expect(other.rows).toEqual([]);
+  });
+});
+
+describe("Lagerwert mit dem EK zum Stichtag", () => {
+  /** Historie der Zange auf feste Tage legen (Reihenfolge der Änderungen bleibt) */
+  const backdate = async (s: Setup, days: string[]) => {
+    const rows = await owner
+      .select({ id: supplierPriceHistory.id })
+      .from(supplierPriceHistory)
+      .where(eq(supplierPriceHistory.variantId, s.zange.variant))
+      .orderBy(supplierPriceHistory.changedAt, supplierPriceHistory.id);
+    expect(rows).toHaveLength(days.length);
+    for (const [i, row] of rows.entries())
+      await owner
+        .update(supplierPriceHistory)
+        .set({ changedAt: new Date(`${days[i]}T10:00:00Z`) })
+        .where(eq(supplierPriceHistory.id, row.id));
+  };
+  const zangeAt = async (s: Setup, day: string) =>
+    (await s.inTenant((tx) => stockValueReport(tx, day))).rows.find(
+      (r) => r.variantId === s.zange.variant,
+    )!;
+
+  it("bewertet mit dem Preis, der am Stichtag galt; Historie nur anlegen", async () => {
+    const s = await setup();
+    await owner
+      .update(stockMovements)
+      .set({ createdAt: new Date("2025-11-01T10:00:00Z") })
+      .where(eq(stockMovements.tenantId, s.tenant));
+    // EK 4 € (Setup) → 5 € → unverändert gespeichert (keine Zeile) → Hauptlieferant entfernt
+    const save = (purchasePrice: number, preferred: boolean) =>
+      s.inTenant((tx) =>
+        saveSupplierItem(tx, s.tenant, {
+          supplierId: s.supplierId,
+          variantId: s.zange.variant,
+          supplierSku: "GZ-1",
+          purchasePrice,
+          minQuantity: 1,
+          preferred,
+        }),
+      );
+    await save(500, true);
+    await save(500, true);
+    await s.inTenant((tx) =>
+      tx
+        .update(supplierItems)
+        .set({ preferred: false })
+        .where(eq(supplierItems.variantId, s.zange.variant)),
+    );
+    await backdate(s, ["2025-12-01", "2026-01-10", "2026-02-01"]);
+
+    // Vor dem Beginn: kein Wareneingang mit Preis → frühester bekannter Preis, geschätzt
+    expect(await zangeAt(s, "2025-11-15")).toMatchObject({ unitCost: 400, estimated: true });
+    expect(await zangeAt(s, "2025-12-31")).toMatchObject({
+      unitCost: 400,
+      value: 8000,
+      estimated: false,
+    });
+    expect(await zangeAt(s, "2026-01-10")).toMatchObject({ unitCost: 500, estimated: false });
+    // Ohne Hauptlieferant: günstigster Lieferant
+    expect(await zangeAt(s, "2026-02-01")).toMatchObject({ unitCost: 500, estimated: false });
+
+    // Einkaufsdaten löschen: der Preis davor bleibt für alte Stichtage
+    await s.inTenant((tx) =>
+      tx.delete(supplierItems).where(eq(supplierItems.variantId, s.zange.variant)),
+    );
+    expect(await zangeAt(s, "2026-01-10")).toMatchObject({ unitCost: 500 });
+
+    // Nachweis: nicht änderbar, nicht löschbar
+    await expect(
+      s.inTenant((tx) => tx.update(supplierPriceHistory).set({ purchasePrice: 1 })),
+    ).rejects.toThrow();
+    await expect(s.inTenant((tx) => tx.delete(supplierPriceHistory))).rejects.toThrow();
+    // Andere Firma sieht keine Historie
+    const b = await setup();
+    const foreign = await b.inTenant((tx) =>
+      tx
+        .select()
+        .from(supplierPriceHistory)
+        .where(eq(supplierPriceHistory.variantId, s.zange.variant)),
+    );
+    expect(foreign).toEqual([]);
+  });
+
+  it("vor dem Beginn der Historie: Preis des letzten Wareneingangs davor, geschätzt", async () => {
+    const s = await setup();
+    // Wareneingang mit 3,50 € aus einer Bestellung vom 01.10.2025
+    const order = await s.inTenant((tx) =>
+      createPurchaseOrder(tx, s.tenant, {
+        supplierId: s.supplierId,
+        lines: [{ variantId: s.zange.variant, quantity: 5 }],
+      }),
+    );
+    await owner.execute(
+      sql`update purchase_order_lines set price = 350, received = 5 where purchase_order_id = ${order.id}`,
+    );
+    await owner.execute(
+      sql`update purchase_orders set status = 'done', ordered_at = '2025-10-01T10:00:00Z' where id = ${order.id}`,
+    );
+    await owner
+      .update(stockMovements)
+      .set({ createdAt: new Date("2025-11-01T10:00:00Z") })
+      .where(eq(stockMovements.tenantId, s.tenant));
+    await backdate(s, ["2025-12-01"]);
+    expect(await zangeAt(s, "2025-11-15")).toMatchObject({ unitCost: 350, estimated: true });
+    // Ab dem Beginn gilt wieder der Hauptlieferant
+    expect(await zangeAt(s, "2025-12-02")).toMatchObject({ unitCost: 400, estimated: false });
   });
 });
 

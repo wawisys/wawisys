@@ -45,8 +45,10 @@ export default async function StockValuePage({
           <p className="text-sm text-muted">
             Bestand am Ende des {DAY.format(new Date(`${day}T12:00:00Z`))} je Artikel und Lager, aus
             dem Lagerjournal zurückgerechnet – auch Ware in nicht verkaufbaren Lagern und
-            abgelaufene Chargen. Bewertet mit dem Einkaufspreis von heute (netto): Hauptlieferant,
-            sonst der letzte Wareneingang.
+            abgelaufene Chargen. Bewertet mit dem Einkaufspreis netto, der an diesem Tag galt:
+            Hauptlieferant, sonst der letzte Wareneingang. Liegt der Tag vor dem Beginn der
+            Preishistorie (26.12.2026), gilt der letzte Wareneingang davor, sonst der früheste
+            bekannte Preis – markiert als „geschätzt“.
           </p>
         </Card>
 
@@ -70,6 +72,15 @@ export default async function StockValuePage({
               <p className="text-xs text-muted">Positionen, nicht im Wert enthalten</p>
             </Card>
           </li>
+          {report.estimated > 0 ? (
+            <li>
+              <Card className="h-full space-y-1">
+                <p className="text-sm text-muted">EK geschätzt</p>
+                <p className="text-2xl font-semibold tabular-nums">{report.estimated}</p>
+                <p className="text-xs text-muted">Positionen vor Beginn der Preishistorie</p>
+              </Card>
+            </li>
+          ) : null}
         </ul>
 
         <div className="flex flex-wrap gap-2">
@@ -124,6 +135,9 @@ export default async function StockValuePage({
                       <td className="py-2 pr-4 text-right">{r.quantity}</td>
                       <td className="py-2 pr-4 text-right">
                         {r.unitCost === null ? "fehlt" : formatPrice(r.unitCost)}
+                        {r.estimated ? (
+                          <span className="block text-xs text-muted">geschätzt</span>
+                        ) : null}
                       </td>
                       <td className="py-2 text-right">
                         {r.value === null ? "–" : formatPrice(r.value)}

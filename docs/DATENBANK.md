@@ -45,6 +45,11 @@ lokalen Passwörter) einmal als Superuser ausführen.
   einfügen und lesen, aber nicht ändern oder löschen. `stock_batches.blocked_at` (Sperre) darf die
   App-Rolle setzen; eine gesperrte Charge zählt wie eine abgelaufene nicht (`counted`, gesetzt vom
   Trigger `stock_batch_defaults` und von `refresh_batch_expiry()`).
+- `supplier_price_history` (Preishistorie für den Lagerwert zum Stichtag, Migration 0120) ist ein
+  Nachweis: nur anlegen und lesen. Geschrieben wird sie von einem aufgeschobenen Trigger an
+  `supplier_items` (am Ende der Transaktion, nur bei echter Änderung); ohne Fremdschlüssel auf
+  Variante und Einkaufsdaten, damit alte Stichtage nach dem Löschen bewertbar bleiben.
+  `variant_unit_cost_at(variant, zeitpunkt)` liest sie als Aufrufer (RLS gilt).
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

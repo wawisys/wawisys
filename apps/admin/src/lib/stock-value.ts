@@ -6,7 +6,7 @@ import { senderFooter, Writer } from "./packing-pdf";
 
 /*
  * Lagerwert zum Stichtag (Einkauf ausbauen) als CSV und PDF für den Steuerberater. Die Zahlen
- * kommen aus stockValueReport (Lagerjournal × EK netto von heute).
+ * kommen aus stockValueReport (Lagerjournal × EK netto, der am Stichtag galt).
  */
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -45,6 +45,7 @@ export function stockValueCsv(report: StockValueReport): string {
     "Bestand",
     "EK netto",
     "Wert netto",
+    "EK geschätzt",
   ];
   const rows = report.rows.map((r) => [
     germanDay(report.day),
@@ -54,6 +55,7 @@ export function stockValueCsv(report: StockValueReport): string {
     String(r.quantity),
     amount(r.unitCost),
     amount(r.value),
+    r.estimated ? "ja" : "",
   ]);
   rows.push([
     germanDay(report.day),
@@ -63,6 +65,7 @@ export function stockValueCsv(report: StockValueReport): string {
     String(report.quantity),
     "",
     amount(report.total),
+    "",
   ]);
   // BOM, damit Excel die Umlaute richtig liest
   return `\uFEFF${[head, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n")}\r\n`;
@@ -88,7 +91,7 @@ export async function stockValuePdf(
   w.text(title, MARGIN, w.y, { size: 16, font: w.bold });
   w.y -= 18;
   for (const l of w.wrap(
-    "Bestand am Ende des Stichtags je Artikel und Lager laut Lagerjournal, bewertet mit dem aktuellen Einkaufspreis netto.",
+    "Bestand am Ende des Stichtags je Artikel und Lager laut Lagerjournal, bewertet mit dem Einkaufspreis netto, der an diesem Tag galt. * = geschätzt (Tag vor Beginn der Preishistorie: letzter Wareneingang davor, sonst frühester bekannter Preis).",
     A4.width - 2 * MARGIN,
     8,
   )) {
@@ -136,7 +139,9 @@ export async function stockValuePdf(
     lines.forEach((l, i) => w.text(l, cols.item, w.y - i * 11, { size: 8 }));
     w.text(cut(r.warehouse, cols.qty - cols.warehouse - 40), cols.warehouse, w.y, { size: 8 });
     w.text(String(r.quantity), cols.qty, w.y, { size: 8, align: "right" });
-    w.text(r.unitCost === null ? "fehlt" : formatPrice(r.unitCost), cols.cost, w.y, {
+    const cost =
+      r.unitCost === null ? "fehlt" : `${r.estimated ? "* " : ""}${formatPrice(r.unitCost)}`;
+    w.text(cost, cols.cost, w.y, {
       size: 8,
       align: "right",
     });
@@ -157,6 +162,17 @@ export async function stockValuePdf(
       report.missing === 1
         ? "1 Position ohne Einkaufspreis ist nicht im Wert enthalten."
         : `${report.missing} Positionen ohne Einkaufspreis sind nicht im Wert enthalten.`,
+      MARGIN,
+      w.y,
+      { size: 8, color: MUTED },
+    );
+  }
+  if (report.estimated > 0) {
+    w.y -= 12;
+    w.text(
+      report.estimated === 1
+        ? "1 Position mit geschätztem Einkaufspreis (*)."
+        : `${report.estimated} Positionen mit geschätztem Einkaufspreis (*).`,
       MARGIN,
       w.y,
       { size: 8, color: MUTED },
