@@ -19,6 +19,10 @@
     "./review-fields": {
       "types": "./dist/review-fields.d.ts",
       "default": "./dist/review-fields.js"
+    },
+    "./supplier-fields": {
+      "types": "./dist/supplier-fields.d.ts",
+      "default": "./dist/supplier-fields.js"
     }
   },
   "files": [

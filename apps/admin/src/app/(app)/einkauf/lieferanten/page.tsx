@@ -22,9 +22,14 @@ export default async function SuppliersPage({
     <>
       <PageHeader title="Lieferanten">
         {allowed(context, "purchasing:write") ? (
-          <Link href="/einkauf/lieferanten/neu" className={buttonClass("primary")}>
-            Neuer Lieferant
-          </Link>
+          <>
+            <Link href="/einkauf/lieferanten/import" className={buttonClass("secondary")}>
+              Importieren
+            </Link>
+            <Link href="/einkauf/lieferanten/neu" className={buttonClass("primary")}>
+              Neuer Lieferant
+            </Link>
+          </>
         ) : null}
       </PageHeader>
       <form role="search" className="relative mb-4">
@@ -45,7 +50,7 @@ export default async function SuppliersPage({
         <Card className="text-center text-muted">
           {q
             ? "Kein Lieferant gefunden."
-            : "Noch keine Lieferanten. Lege die Firmen an, bei denen du Ware einkaufst."}
+            : "Noch keine Lieferanten. Lege die Firmen an, bei denen du Ware einkaufst – einzeln oder per Datei über „Importieren“."}
         </Card>
       ) : (
         <Card className="p-0 sm:p-0">

@@ -376,6 +376,71 @@ export async function importSupplierItem(
   return { supplierCreated: !found };
 }
 
+/* Lieferanten per Datei (Sprint K6) */
+
+/** Stammdaten aus einer Datei; fehlende Felder (undefined) lassen den alten Wert stehen */
+export interface SupplierImportInput {
+  name: string;
+  contactName?: string | undefined;
+  email?: string | undefined;
+  phone?: string | undefined;
+  customerNumber?: string | undefined;
+  street?: string | undefined;
+  postalCode?: string | undefined;
+  city?: string | undefined;
+  country?: string | undefined;
+  leadTimeDays?: number | undefined;
+  notes?: string | undefined;
+  active?: boolean | undefined;
+}
+
+/** Vorhandene Lieferanten zu den Namen: lower(Name) → Name, wie er hier steht */
+export async function supplierNamesByKey(tx: Tx, names: string[]): Promise<Map<string, string>> {
+  if (names.length === 0) return new Map();
+  const rows = await tx
+    .select({ name: suppliers.name })
+    .from(suppliers)
+    .where(
+      inArray(
+        sql`lower(${suppliers.name})`,
+        names.map((n) => n.trim().toLowerCase()),
+      ),
+    );
+  return new Map(rows.map((r) => [r.name.toLowerCase(), r.name]));
+}
+
+/**
+ * Lieferant per Name (ohne Groß-/Kleinschreibung) ergänzen oder anlegen. Der Name bleibt in der
+ * vorhandenen Schreibweise; was in der Datei fehlt, bleibt, wie es ist.
+ */
+export async function importSupplier(
+  tx: Tx,
+  tenantId: string,
+  input: SupplierImportInput,
+): Promise<{ id: string; created: boolean }> {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const [found] = await tx
+    .select()
+    .from(suppliers)
+    .where(sql`lower(${suppliers.name}) = lower(${name})`);
+  const id = await saveSupplier(tx, tenantId, {
+    id: found?.id,
+    name: found?.name ?? name,
+    contactName: input.contactName ?? found?.contactName ?? "",
+    email: input.email ?? found?.email ?? null,
+    phone: input.phone ?? found?.phone ?? "",
+    customerNumber: input.customerNumber ?? found?.customerNumber ?? "",
+    street: input.street ?? found?.street ?? "",
+    postalCode: input.postalCode ?? found?.postalCode ?? "",
+    city: input.city ?? found?.city ?? "",
+    country: input.country ?? found?.country ?? "DE",
+    leadTimeDays: input.leadTimeDays ?? found?.leadTimeDays ?? null,
+    notes: input.notes ?? found?.notes ?? "",
+    active: input.active ?? found?.active ?? true,
+  });
+  return { id, created: !found };
+}
+
 export async function removeSupplierItem(tx: Tx, id: string): Promise<void> {
   const [removed] = await tx
     .delete(supplierItems)

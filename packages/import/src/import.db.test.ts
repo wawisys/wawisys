@@ -8,6 +8,8 @@ import {
   finishJob,
   getJob,
   getProduct,
+  getSupplier,
+  importSupplier,
   listMovements,
   listProducts,
   queueJob,
@@ -15,11 +17,14 @@ import {
   schema,
   sql,
   stockForVariants,
+  supplierNamesByKey,
   withTenant,
 } from "@wawisys/db";
 import { applyGroup, ImportGroupError } from "./apply.js";
 import { buildGroups } from "./build.js";
 import { suggestMapping } from "./fields.js";
+import { suggestSupplierMapping } from "./supplier-fields.js";
+import { parseSupplierRows } from "./suppliers.js";
 
 /* Import und Job-Warteschlange gegen wawisys_test, als App-Rolle. */
 const OWNER_URL =
@@ -313,6 +318,49 @@ describe("Chargen (M4)", () => {
       onHand: 4,
     });
     await owner.delete(schema.tenants).where(sql`${schema.tenants.id} = ${tenant}`);
+  });
+});
+
+describe("Lieferanten per Datei (K6)", () => {
+  const head = ["Lieferant", "E-Mail", "Telefon", "Ort", "Lieferzeit", "Notizen", "Aktiv"];
+  async function importFile(tenantId: string, rows: string[][]) {
+    const { rows: good } = parseSupplierRows({ headers: head, rows }, suggestSupplierMapping(head));
+    return withTenant(app, tenantId, async (tx) => {
+      const out = [];
+      for (const row of good) out.push(await importSupplier(tx, tenantId, row));
+      return out;
+    });
+  }
+
+  it("legt an und ergänzt vorhandene, leere Zellen lassen den alten Wert", async () => {
+    const [first] = await importFile(tenantA, [
+      ["Kaffee Nord", "nord@kaffee.test", "040 123", "Hamburg", "5", "Erste Notiz", ""],
+    ]);
+    expect(first!.created).toBe(true);
+    const [second] = await importFile(tenantA, [["kaffee nord", "", "", "Bremen", "", "", "nein"]]);
+    expect(second).toEqual({ id: first!.id, created: false });
+    const supplier = await withTenant(app, tenantA, (tx) => getSupplier(tx, first!.id));
+    expect(supplier).toMatchObject({
+      name: "Kaffee Nord",
+      email: "nord@kaffee.test",
+      phone: "040 123",
+      city: "Bremen",
+      country: "DE",
+      leadTimeDays: 5,
+      notes: "Erste Notiz",
+      active: false,
+    });
+    const names = await withTenant(app, tenantA, (tx) =>
+      supplierNamesByKey(tx, ["KAFFEE NORD", "Unbekannt"]),
+    );
+    expect([...names]).toEqual([["kaffee nord", "Kaffee Nord"]]);
+  });
+
+  it("bleibt in der eigenen Firma", async () => {
+    const names = await withTenant(app, tenantB, (tx) => supplierNamesByKey(tx, ["Kaffee Nord"]));
+    expect(names.size).toBe(0);
+    const [other] = await importFile(tenantB, [["Kaffee Nord", "", "", "", "", "", ""]]);
+    expect(other!.created).toBe(true);
   });
 });
 
