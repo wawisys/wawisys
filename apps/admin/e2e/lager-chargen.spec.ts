@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { E2E_BATCH_PRODUCT } from "./constants";
+import { E2E_BATCH_PRODUCT, MAILPIT } from "./constants";
 import {
   acceptNextDialog,
   addTestProductToCart,
@@ -13,7 +13,8 @@ import {
  * Abnahme Phase M – Lagerplatz und Chargen/MHD: Lagerplatz setzen und danach suchen,
  * Chargenpflicht einschalten, zwei Chargen einbuchen (eine abgelaufen). Der Shop verkauft nur
  * die frische; die Charge zeigt die Bestellung in der Rückverfolgung, die abgelaufene wird unter
- * „MHD“ ausgebucht. Nur Desktop: beide Projekte teilen sich den Testartikel.
+ * „MHD“ ausgebucht. M3: der Shop zeigt das MHD der nächsten Charge; ein Rückruf sperrt die Charge
+ * und schickt eine Kopie an die Firma. Nur Desktop: beide Projekte teilen sich den Testartikel.
  */
 
 test.beforeEach(async ({ context }, info) => {
@@ -32,7 +33,7 @@ function day(days: number): string {
   }).format(d);
 }
 
-test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Ausbuchen", async ({
+test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Rückruf, Ausbuchen", async ({
   page,
 }, info) => {
   const who = buyer(unique(info));
@@ -54,6 +55,7 @@ test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Ausbuchen",
 
   // Chargenpflicht einschalten
   await page.getByRole("checkbox", { name: /Chargenpflicht/ }).check();
+  await page.getByRole("checkbox", { name: /MHD im Shop zeigen/ }).check();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText(/^Chargenpflicht an/)).toBeVisible();
   await page.reload();
@@ -83,8 +85,9 @@ test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Ausbuchen",
     page.getByText(E2E_BATCH_PRODUCT.sku).filter({ visible: true }).first(),
   ).toBeVisible();
 
-  // Shop: nur die frische Charge ist verkäuflich
+  // Shop: nur die frische Charge ist verkäuflich, ihr MHD steht am Artikel
   await addTestProductToCart(page, E2E_BATCH_PRODUCT.slug);
+  await expect(page.getByText(`Mindestens haltbar bis ${day(90)}`)).toBeVisible();
   const number = await checkout(page, who);
 
   // Rückverfolgung der frischen Charge nennt die Bestellung
@@ -103,6 +106,28 @@ test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Ausbuchen",
   await expect(page.getByRole("heading", { level: 1, name: "Charge E2E-NEU" })).toBeVisible();
   await expect(page.getByText("1 Stück in 1 Bestellung", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(`^${number}\\b`) })).toBeVisible();
+
+  // Rückruf: Text ist vorbefüllt, sperrt die Charge; die Kopie geht an die Firma. Bestellungen
+  // im Testshop sind Testbestellungen und bekommen keine Rückruf-Mail.
+  await expect(page.getByLabel("Betreff")).toHaveValue(/Rückruf von „E2E Chargenkaffee“/);
+  acceptNextDialog(page);
+  await page.getByRole("button", { name: "Rückruf senden und Charge sperren" }).click();
+  await expect(page.getByText(/^Rückruf gesendet an 0 Adressen/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/^Gesperrt seit/)).toBeVisible();
+  await expect(page.getByText(/^Schon gesendet/)).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(
+          `${MAILPIT}/api/v1/search?query=${encodeURIComponent('subject:"Kopie: Wichtig: Rückruf"')}&limit=5`,
+        );
+        const { messages } = (await response.json()) as { messages: { Subject: string }[] };
+        return messages.some((m) => m.Subject.includes("Charge E2E-NEU"));
+      },
+      { message: "Kopie des Rückrufs", timeout: 30_000 },
+    )
+    .toBe(true);
 
   // MHD-Übersicht: die abgelaufene Charge ausbuchen
   await page.goto("/lager/mhd");

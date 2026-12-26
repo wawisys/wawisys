@@ -70,7 +70,7 @@ export default async function ExpiryPage({
                       <span className="font-mono">{b.sku}</span> · {b.warehouseName}
                     </span>
                   </Link>
-                  <BestBefore value={b.bestBefore} today={today} />
+                  <BestBefore value={b.bestBefore} today={today} blocked={Boolean(b.blockedAt)} />
                   <span className="w-12 text-right font-mono font-semibold">{b.onHand}</span>
                   {write && expired ? (
                     <form action={writeOffBatchAction}>

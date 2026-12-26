@@ -41,6 +41,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   löschen mit, wenn Artikel oder Gruppe gelöscht werden.
 - `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
   in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen.
+- `batch_recalls` (Rückruf einer Charge, Migration 0119) ist ein Nachweis: die App-Rolle darf
+  einfügen und lesen, aber nicht ändern oder löschen. `stock_batches.blocked_at` (Sperre) darf die
+  App-Rolle setzen; eine gesperrte Charge zählt wie eine abgelaufene nicht (`counted`, gesetzt vom
+  Trigger `stock_batch_defaults` und von `refresh_batch_expiry()`).
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

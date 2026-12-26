@@ -176,6 +176,7 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
           <BatchTrackedForm
             productId={product.id}
             tracked={product.batchTracked}
+            showBestBefore={product.showBestBefore}
             disabled={!stockWrite}
           />
           {data.batches.length > 0 || (product.batchTracked && data.unbatched.size > 0) ? (
@@ -187,7 +188,7 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
                     className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 hover:underline"
                   >
                     <span className="font-mono font-medium">{b.number}</span>
-                    <BestBefore value={b.bestBefore} today={today} />
+                    <BestBefore value={b.bestBefore} today={today} blocked={Boolean(b.blockedAt)} />
                     {multi ? <span className="text-sm text-muted">{b.warehouseName}</span> : null}
                     <span className="ml-auto font-mono font-semibold">{b.onHand}</span>
                   </Link>

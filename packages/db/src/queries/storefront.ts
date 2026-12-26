@@ -271,6 +271,8 @@ export async function getStorefrontProduct(
       delivery: products.delivery,
       /** Nur für Mitglieder (S8) – die Seite sperrt dann für andere */
       membersOnly: membersOnlyProduct,
+      /** MHD im Shop zeigen (M3) */
+      showBestBefore: products.showBestBefore,
       updatedAt: products.updatedAt,
     })
     .from(products)

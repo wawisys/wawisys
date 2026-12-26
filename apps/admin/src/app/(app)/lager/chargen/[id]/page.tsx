@@ -2,18 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { batchRecall, berlinToday, getBatch, variantLabel, withTenant } from "@wawisys/db";
+import {
+  batchRecall,
+  berlinToday,
+  getBatch,
+  listBatchRecalls,
+  recallAudience,
+  schema,
+  variantLabel,
+  withTenant,
+} from "@wawisys/db";
+import { recallDraft } from "@wawisys/db/batches";
 import { Alert, Badge, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
-import { writeOffBatchAction } from "../../actions";
+import { setBatchBlockedAction, writeOffBatchAction } from "../../actions";
 import { BestBefore } from "../../batch-badge";
-import { BestBeforeForm } from "../../batch-forms";
+import { BestBeforeForm, RecallForm } from "../../batch-forms";
 
-/* Charge (Phase M2): Bestand, MHD und Rückverfolgung – wer hat Ware aus dieser Charge bekommen? */
+/*
+ * Charge (Phase M2): Bestand, MHD und Rückverfolgung – wer hat Ware aus dieser Charge bekommen?
+ * Seit M3 mit Sperre und Rückruf-Mail an die Käufer.
+ */
 
 export const metadata: Metadata = { title: "Charge" };
 
@@ -28,12 +41,22 @@ export default async function BatchPage({
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const orders = allowed(context, "orders:read");
+  // Rückruf senden: Kunden anschreiben und Charge sperren (Inhaber, Verwaltung)
+  const mayRecall =
+    orders && allowed(context, "customers:write") && allowed(context, "stock:write");
   const data = await withTenant(db, context.tenant.tenantId, async (tx) => {
     const batch = await getBatch(tx, id.data);
-    return batch ? { batch, recall: orders ? await batchRecall(tx, batch.id) : [] } : null;
+    if (!batch) return null;
+    return {
+      batch,
+      recall: orders ? await batchRecall(tx, batch.id) : [],
+      audience: mayRecall ? await recallAudience(tx, batch.id) : null,
+      recalls: orders ? await listBatchRecalls(tx, batch.id) : [],
+      shopName: (await tx.select({ name: schema.shops.name }).from(schema.shops))[0]?.name ?? "",
+    };
   });
   if (!data) notFound();
-  const { batch, recall } = data;
+  const { batch, recall, audience, recalls, shopName } = data;
   const write = allowed(context, "stock:write");
   const today = berlinToday();
   const label = variantLabel(batch.optionValues, batch.productOptions);
@@ -68,6 +91,11 @@ export default async function BatchPage({
           <div>
             <p className="text-sm text-muted">MHD</p>
             <BestBefore value={batch.bestBefore} today={today} />
+            {batch.blockedAt ? (
+              <p className="mt-1">
+                <Badge tone="danger">Gesperrt seit {formatDate(batch.blockedAt)}</Badge>
+              </p>
+            ) : null}
           </div>
           <div>
             <p className="text-sm text-muted">Bestand</p>
@@ -81,6 +109,20 @@ export default async function BatchPage({
               batchId={batch.id}
               value={batch.bestBefore ? batch.bestBefore.split("-").reverse().join(".") : ""}
             />
+            <form action={setBatchBlockedAction}>
+              <input type="hidden" name="batchId" value={batch.id} />
+              <input type="hidden" name="blocked" value={batch.blockedAt ? "0" : "1"} />
+              <ConfirmButton
+                variant="secondary"
+                question={
+                  batch.blockedAt
+                    ? `Charge ${batch.number} wieder freigeben? Der Shop verkauft sie dann wieder.`
+                    : `Charge ${batch.number} sperren? Der Shop verkauft sie dann nicht mehr.`
+                }
+              >
+                {batch.blockedAt ? "Sperre aufheben" : "Charge sperren"}
+              </ConfirmButton>
+            </form>
             {batch.onHand > 0 ? (
               <form action={writeOffBatchAction}>
                 <input type="hidden" name="batchId" value={batch.id} />
@@ -129,6 +171,65 @@ export default async function BatchPage({
                 ))}
               </ul>
             ) : null}
+          </Card>
+        ) : null}
+
+        {audience ? (
+          <Card className="space-y-3">
+            <div>
+              <h2 className="font-semibold">Rückruf an die Käufer</h2>
+              <p className="text-sm text-muted">
+                {audience.mail.length > 0
+                  ? `${audience.mail.length} ${audience.mail.length === 1 ? "Adresse bekommt" : "Adressen bekommen"} die Mail – jede einmal, Testbestellungen nicht. Danach ist die Charge gesperrt, und eine Kopie geht an dich.`
+                  : "Aus dieser Charge hat noch niemand im Shop gekauft – es geht keine Mail raus."}
+              </p>
+            </div>
+            {audience.marketplace.length > 0 ? (
+              <Alert tone="info">
+                {audience.marketplace.length}{" "}
+                {audience.marketplace.length === 1 ? "Bestellung kam" : "Bestellungen kamen"} über
+                einen Marktplatz. Schreib diese Käufer bitte über eBay bzw. Amazon an:{" "}
+                {audience.marketplace
+                  .map((r) => `${r.number} (${r.channel === "ebay" ? "eBay" : "Amazon"})`)
+                  .join(", ")}
+                .
+              </Alert>
+            ) : null}
+            {recalls.length > 0 ? (
+              <Alert tone="info">
+                Schon gesendet: {recalls.map((r) => formatDate(r.createdAt)).join(", ")}. Ein
+                weiterer Rückruf geht erneut an alle Käufer.
+              </Alert>
+            ) : null}
+            <RecallForm
+              batchId={batch.id}
+              recipients={audience.mail.length}
+              {...recallDraft({
+                shopName,
+                productTitle: batch.productTitle,
+                variantLabel: label,
+                batchNumber: batch.number,
+                bestBefore: batch.bestBefore,
+              })}
+            />
+          </Card>
+        ) : null}
+
+        {recalls.length > 0 ? (
+          <Card className="space-y-3">
+            <h2 className="font-semibold">Gesendete Rückrufe</h2>
+            <ul className="divide-y divide-border text-sm">
+              {recalls.map((r) => (
+                <li key={r.id} className="py-2">
+                  <p className="font-medium">{r.subject}</p>
+                  <p className="text-muted">
+                    {formatDate(r.createdAt)} · an {r.recipients}{" "}
+                    {r.recipients === 1 ? "Adresse" : "Adressen"}
+                    {r.marketplace > 0 ? ` · ${r.marketplace} über Marktplatz` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </Card>
         ) : null}
       </div>

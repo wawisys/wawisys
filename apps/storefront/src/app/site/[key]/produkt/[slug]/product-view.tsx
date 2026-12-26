@@ -14,6 +14,7 @@ import {
 import { pickWidth, srcSet } from "@wawisys/media/srcset";
 import type { ProductLayout } from "@wawisys/db/theme";
 import { formatRating } from "@wawisys/db/reviews";
+import { formatBestBefore } from "@wawisys/db/batches";
 import { cx } from "@/lib/cx";
 import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
@@ -30,6 +31,8 @@ interface Variant {
   oneTimePrice?: number;
   taxRate?: number;
   stock: number;
+  /** MHD der Charge, die als Nächstes verkauft wird (M3), JJJJ-MM-TT; null = nicht zeigen */
+  bestBefore?: string | null;
 }
 interface Image {
   id: string;
@@ -334,6 +337,9 @@ export function ProductView({
             <p className="text-sm font-medium text-brand">Dein Preis für „{groupPrice}“</p>
           ) : null}
           <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
+          {variant?.bestBefore && !soldOut ? (
+            <p className="text-sm">Mindestens haltbar bis {formatBestBefore(variant.bestBefore)}</p>
+          ) : null}
           {tierRows.length > 0 ? (
             <div className="mt-3 rounded-card border border-border p-3 text-sm">
               <p className="font-medium">Staffelpreise</p>

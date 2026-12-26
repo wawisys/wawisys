@@ -6,6 +6,7 @@ import {
   boxOptions,
   describeMonth,
   getStorefrontProduct,
+  nextBestBefore,
   packBox,
   getSubscriptionSettings,
   planTerms,
@@ -53,6 +54,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         member,
         group: null,
         tiers: [],
+        bestBefore: new Map<string, string>(),
         locked: true,
         signedIn: !!session,
       };
@@ -90,6 +92,13 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       tiers:
         (await tiersForProducts(tx, [product.id], session?.group?.id ?? null)).get(product.id) ??
         [],
+      // MHD im Shop (M3): je Variante das der nächsten Charge
+      bestBefore: product.showBestBefore
+        ? await nextBestBefore(
+            tx,
+            product.variants.map((v) => v.id),
+          )
+        : new Map<string, string>(),
       locked: false,
       signedIn: !!session,
     };
@@ -139,7 +148,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, setItems, member, group, tiers } = data;
+  const { front, product, plans, box, setItems, member, group, tiers, bestBefore } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -282,6 +291,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
               : v.priceGross,
             taxRate: v.taxRate,
             stock: v.stock,
+            bestBefore: bestBefore.get(v.id) ?? null,
           }))}
           netTaxNote={netTaxNote}
           groupName={group?.name ?? null}

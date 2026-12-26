@@ -274,10 +274,12 @@ const WAWI: HelpSection = {
         "Chargen und MHD: Im Lagerjournal „Chargenpflicht“ anhaken – dann fragt jeder Wareneingang nach Charge und MHD, auch beim Einkauf. Verkäufe nehmen immer die früheste MHD zuerst; Packliste und Lieferschein nennen die Charge.",
         "Ab dem Tag nach dem MHD verkauft der Shop eine Charge nicht mehr. Unter Lager → „MHD“ steht, was abgelaufen ist oder in 30 Tagen abläuft; dort buchst du abgelaufene Ware aus.",
         "Rückruf: Auf eine Charge tippen – die Rückverfolgung zeigt jede Bestellung mit Kunde und Menge aus dieser Charge, auch aus Sets und Abo-Lieferungen.",
+        "Rückruf senden: Auf der Seite der Charge ist die Mail an die Käufer vorbefüllt – prüfen, anpassen, senden. Jede Adresse bekommt sie einmal, du eine Kopie; die Charge ist danach gesperrt und wird nicht mehr verkauft. eBay- und Amazon-Bestellungen stehen nur in der Liste, die schreibst du über den Marktplatz an.",
+        "MHD im Shop: Im Lagerjournal „MHD im Shop zeigen“ anhaken – der Artikel zeigt dann „Mindestens haltbar bis“ der Charge, die als Nächstes verkauft wird.",
       ],
       href: "/lager",
       keywords:
-        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung lebensmittel fefo",
+        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo",
     },
     {
       title: "Einkauf",

@@ -6,6 +6,9 @@ import {
   formatBestBefore,
   normalizeBatchNumber,
   parseBestBefore,
+  RECALL_SUBJECT_MAX,
+  recallDraft,
+  recallProblem,
 } from "./batch-rules.js";
 
 /* Chargen und MHD (Phase M2): Datum lesen, Ampel, „heute“ in Deutschland. */
@@ -42,5 +45,36 @@ describe("MHD", () => {
   it("Chargennummer: Leerzeichen zusammengezogen, höchstens 40 Zeichen", () => {
     expect(normalizeBatchNumber("  L 24   12 ")).toBe("L 24 12");
     expect(normalizeBatchNumber("x".repeat(41))).toBeNull();
+  });
+});
+
+/* Rückruf (Sprint M3): vorbefüllter Text und Prüfung */
+describe("Rückruf", () => {
+  it("Vorlage nennt Shop, Artikel, Charge und MHD", () => {
+    const d = recallDraft({
+      shopName: "Röstwerk",
+      productTitle: "Kaffee",
+      variantLabel: "500 g",
+      batchNumber: "L1",
+      bestBefore: "2027-03-12",
+    });
+    expect(d.subject).toBe("Wichtig: Rückruf von „Kaffee“, Charge L1");
+    expect(d.body).toContain("bei Röstwerk „Kaffee (500 g)“ gekauft");
+    expect(d.body).toContain("Charge L1, MHD 12.03.2027");
+    expect(recallProblem(d)).toBeNull();
+    const ohne = recallDraft({
+      ...{ shopName: "R", productTitle: "Tee", variantLabel: "" },
+      batchNumber: "X",
+      bestBefore: null,
+    });
+    expect(ohne.body).toContain("„Tee“ gekauft. Bei der Charge X haben");
+  });
+
+  it("Betreff und Text sind Pflicht und begrenzt", () => {
+    expect(recallProblem({ subject: " ", body: "x" })).toBe("Bitte gib einen Betreff an.");
+    expect(recallProblem({ subject: "x", body: "" })).toBe("Bitte gib einen Text an.");
+    expect(recallProblem({ subject: "x".repeat(RECALL_SUBJECT_MAX + 1), body: "x" })).toMatch(
+      /höchstens/,
+    );
   });
 });
