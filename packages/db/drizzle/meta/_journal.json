@@ -827,6 +827,13 @@
       "when": 1798268287170,
       "tag": "0117_price_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798274834819,
+      "tag": "0118_purchase_settings",
+      "breakpoints": true
     }
   ]
 }

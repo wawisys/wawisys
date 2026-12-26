@@ -72,6 +72,10 @@
       "types": "./dist/group-price-rules.d.ts",
       "default": "./dist/group-price-rules.js"
     },
+    "./reorder": {
+      "types": "./dist/reorder-rules.d.ts",
+      "default": "./dist/reorder-rules.js"
+    },
     "./batches": {
       "types": "./dist/batch-rules.d.ts",
       "default": "./dist/batch-rules.js"

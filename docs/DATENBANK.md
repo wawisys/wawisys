@@ -39,6 +39,8 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
   löschen mit, wenn Artikel oder Gruppe gelöscht werden.
+- `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
+  in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen.
 - `consent_log` (App „Cookie-Banner“) ist ein Nachweis: die App-Rolle darf einfügen und lesen,
   aber nicht ändern oder löschen; alte Einträge räumt `purge_consent_log()` ab.
 - `legal_acceptances` (Zustimmung zu AGB und AVV von wawisys) hat keine `tenant_id` und kein RLS:

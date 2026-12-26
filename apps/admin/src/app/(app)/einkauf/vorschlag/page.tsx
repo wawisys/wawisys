@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { reorderSuggestions, withTenant, type ReorderSuggestion } from "@wawisys/db";
+import {
+  getCoverageDays,
+  reorderSuggestions,
+  withTenant,
+  type ReorderSuggestion,
+} from "@wawisys/db";
+import { COVERAGE_CHOICES, coverageLabel, perWeek } from "@wawisys/db/reorder";
 import { formatPrice } from "@wawisys/db/catalog";
 import { Alert, Button, Card, Input } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
-import { createPurchaseOrderAction } from "../actions";
+import { createPurchaseOrderAction, setCoverageAction } from "../actions";
 import { StateForm } from "../forms";
 
 export const metadata: Metadata = { title: "Bestellvorschlag" };
 
 /**
- * Alles am oder unter dem Mindestbestand, abzüglich dessen, was schon bestellt ist – gruppiert
+ * Was bis zum Eintreffen der Ware nicht mehr reicht – aus Abverkauf der letzten 90 Tage,
+ * Abo-Lieferungen und Mindestbestand (K3), abzüglich dessen, was schon bestellt ist; gruppiert
  * nach Hauptlieferant. Je Lieferant wird daraus mit einem Klick ein Entwurf.
  */
 export default async function SuggestionPage() {
   const context = await requirePermission("purchasing:read");
-  const suggestions = await withTenant(db, context.tenant.tenantId, (tx) => reorderSuggestions(tx));
+  const { suggestions, coverage } = await withTenant(db, context.tenant.tenantId, async (tx) => ({
+    suggestions: await reorderSuggestions(tx),
+    coverage: await getCoverageDays(tx),
+  }));
   const write = allowed(context, "purchasing:write");
   const groups = new Map<string, { name: string | null; rows: ReorderSuggestion[] }>();
   for (const s of suggestions) {
@@ -35,16 +45,41 @@ export default async function SuggestionPage() {
     <>
       <PageHeader title="Bestellvorschlag" />
       <p className="mb-4 text-sm text-muted">
-        Artikel am oder unter dem Mindestbestand. Vorgeschlagen wird die Menge bis „Auffüllen bis“
-        (sonst doppelter Mindestbestand), abzüglich schon bestellter Ware und mindestens die
-        Mindestmenge des Lieferanten. Mindestbestand, Zielbestand und Lieferanten stellst du im
-        Lager beim Artikel ein.
+        Vorgeschlagen wird, was bis zum Eintreffen der Ware nicht mehr reicht: Abverkauf der letzten
+        90 Tage (ohne Abos) und kommende Abo-Lieferungen während der Lieferzeit des Lieferanten,
+        dazu der Mindestbestand als Puffer. Die Menge reicht danach noch {coverageLabel(coverage)} –
+        mindestens bis „Auffüllen bis“, abzüglich schon bestellter Ware und mindestens die
+        Mindestmenge des Lieferanten. Lieferzeit und Lieferanten stellst du unter Einkauf →
+        Lieferanten ein, Mindestbestand und „Auffüllen bis“ im Lager beim Artikel.
       </p>
+      {write ? (
+        <Card className="mb-4">
+          <StateForm action={setCoverageAction} className="flex flex-wrap items-end gap-3">
+            <label className="min-w-48 flex-1 text-sm">
+              <span className="mb-1 block font-medium">Reichweite nach dem Eintreffen</span>
+              <select
+                name="coverageDays"
+                defaultValue={coverage}
+                className="min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:text-sm"
+              >
+                {COVERAGE_CHOICES.map((days) => (
+                  <option key={days} value={days}>
+                    {coverageLabel(days)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" variant="secondary">
+              Speichern
+            </Button>
+          </StateForm>
+        </Card>
+      ) : null}
 
       {suggestions.length === 0 ? (
         <Card className="text-center text-muted">
-          Nichts nachzubestellen – kein Artikel mit Mindestbestand liegt darunter, oder er ist schon
-          bestellt.
+          Nichts nachzubestellen – der Bestand reicht bis zum Eintreffen neuer Ware, oder sie ist
+          schon bestellt.
         </Card>
       ) : (
         <div className="space-y-4">
@@ -101,10 +136,23 @@ function SuggestionRows({
               {r.purchasePrice !== null ? ` · EK ${formatPrice(r.purchasePrice)}` : ""}
             </p>
             <p className="text-sm text-muted">
-              Bestand {r.onHand} · Min. {r.minStock}
+              Bestand {r.onHand}
+              {r.minStock !== null ? ` · Min. ${r.minStock}` : ""}
               {r.targetStock !== null ? ` · auffüllen bis ${r.targetStock}` : ""}
               {r.onOrder > 0 ? ` · bestellt ${r.onOrder}` : ""}
             </p>
+            {r.demand > 0 ? (
+              <p className="text-sm text-muted">
+                {r.sold > 0
+                  ? `Verkauft ${r.sold} in ${r.windowDays} Tagen (${perWeek(r.sold, r.windowDays)})`
+                  : "Keine Einzelverkäufe"}
+                {r.subscriptionNeed > 0 ? ` · Abos ${r.subscriptionNeed}` : ""}
+                {r.leadTimeDays !== null
+                  ? ` · Lieferzeit ${r.leadTimeDays} Tage`
+                  : " · ohne Lieferzeit"}
+                {` · Bedarf ${r.demand}`}
+              </p>
+            ) : null}
           </div>
           {editable ? (
             <>
