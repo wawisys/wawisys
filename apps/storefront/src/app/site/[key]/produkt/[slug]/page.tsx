@@ -10,6 +10,7 @@ import {
   getSubscriptionSettings,
   planTerms,
   plansForProduct,
+  tiersForProducts,
   withTenant,
 } from "@wawisys/db";
 import { pickWidth } from "@wawisys/media/srcset";
@@ -51,6 +52,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         setItems: null,
         member,
         group: null,
+        tiers: [],
         locked: true,
         signedIn: !!session,
       };
@@ -84,6 +86,10 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       setItems,
       member,
       group: session?.group ?? null,
+      // Staffelpreise (C14): die der Gruppe, sonst die für alle
+      tiers:
+        (await tiersForProducts(tx, [product.id], session?.group?.id ?? null)).get(product.id) ??
+        [],
       locked: false,
       signedIn: !!session,
     };
@@ -133,7 +139,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, setItems, member, group } = data;
+  const { front, product, plans, box, setItems, member, group, tiers } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -279,6 +285,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           }))}
           netTaxNote={netTaxNote}
           groupName={group?.name ?? null}
+          tiers={tiers}
           images={product.images}
           taxNote={taxNote}
           layout={front.theme.productLayout}

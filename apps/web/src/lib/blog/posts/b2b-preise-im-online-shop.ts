@@ -39,6 +39,7 @@ export default {
     - Ein Gruppenpreis ist nie teurer als der normale Preis. Setzt du einen festen Preis darüber, zahlt der Kunde den normalen Preis.
     - Ist der Kunde zugleich Mitglied mit Mitgliederrabatt aus einem [Abo](/blog/abos-verkaufen), gilt der günstigere Preis.
     - Abos behalten ihre eigenen Preise und Rabatte.
+    - Mengenrabatt ab einer Stückzahl legst du als [Staffelpreise](/blog/staffelpreise-im-online-shop) am Artikel an, auf Wunsch nur für eine Gruppe. Auch dann gilt der günstigste Preis.
     - Die Gruppenpreise gelten nur, wenn die E-Mail-Adresse in der Kasse die des angemeldeten Kontos ist.
     - Löschst du eine Gruppe, zahlen ihre Kunden wieder die normalen Preise. Bestehende Bestellungen ändern sich nicht.
 

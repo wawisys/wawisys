@@ -5,7 +5,12 @@ import {
   groupProblem,
   groupUnitPrice,
   netPrice,
+  nextTier,
   oneTimePrice,
+  tierNotes,
+  tierPercent,
+  tierProblem,
+  tiersFor,
 } from "./group-price-rules.js";
 
 /* B2B-Preise (Sprint C12): Rabatt, fester Preis, Mitgliederpreis, netto/brutto. */
@@ -45,5 +50,52 @@ describe("Gruppenpreise", () => {
     expect(groupProblem({ name: "x".repeat(61), percent: 0 })).toMatch(/60 Zeichen/);
     expect(groupProblem({ name: "Gastro", percent: 91 })).toMatch(/zwischen 0 und 90/);
     expect(groupProblem({ name: "Gastro", percent: 2.5 })).toMatch(/zwischen/);
+  });
+});
+
+describe("Staffelpreise", () => {
+  const tiers = [
+    { minQuantity: 10, percent: 10 },
+    { minQuantity: 5, percent: 5 },
+  ];
+
+  it("beste erreichte Stufe und die nächste", () => {
+    expect(tierPercent(tiers, 4)).toBe(0);
+    expect(tierPercent(tiers, 5)).toBe(5);
+    expect(tierPercent(tiers, 99)).toBe(10);
+    expect(nextTier(tiers, 4)).toEqual({ minQuantity: 5, percent: 5, missing: 1 });
+    expect(nextTier(tiers, 7)).toEqual({ minQuantity: 10, percent: 10, missing: 3 });
+    expect(nextTier(tiers, 10)).toBeNull();
+    // Höhere Menge mit weniger Rabatt ist keine „nächste Stufe“
+    expect(nextTier([...tiers, { minQuantity: 20, percent: 3 }], 12)).toBeNull();
+  });
+
+  it("Gruppe mit eigenen Stufen ersetzt die für alle", () => {
+    const all = [
+      { groupId: null, minQuantity: 2, percent: 20 },
+      { groupId: "g", minQuantity: 10, percent: 15 },
+    ];
+    expect(tiersFor(all, "g")).toEqual([{ minQuantity: 10, percent: 15 }]);
+    expect(tiersFor(all, "andere")).toEqual([{ minQuantity: 2, percent: 20 }]);
+    expect(tiersFor(all, null)).toEqual([{ minQuantity: 2, percent: 20 }]);
+  });
+
+  it("bester Preis gewinnt, Rabatte stapeln sich nicht", () => {
+    expect(oneTimePrice(1000, "x", null, null, 5)).toBe(950);
+    expect(oneTimePrice(1000, "x", 10, null, 5)).toBe(900);
+    expect(oneTimePrice(1000, "fest", null, group, 50)).toBe(500);
+    expect(oneTimePrice(1000, "x", null, group, 15)).toBe(850);
+  });
+
+  it("Eingaben und Hinweise", () => {
+    expect(tierProblem({ minQuantity: 2, percent: 1 })).toBeNull();
+    expect(tierProblem({ minQuantity: 1, percent: 5 })).toMatch(/Menge/);
+    expect(tierProblem({ minQuantity: 2.5, percent: 5 })).toMatch(/Menge/);
+    expect(tierProblem({ minQuantity: 5, percent: 95 })).toMatch(/Rabatt/);
+    expect(tierNotes(null)).toEqual({ applied: null, next: null });
+    expect(tierNotes({ percent: 5, next: { minQuantity: 10, percent: 10, missing: 3 } })).toEqual({
+      applied: "Staffelpreis: 5 % günstiger",
+      next: "Noch 3 Stück, dann 10 % günstiger (ab 10 Stück)",
+    });
   });
 });

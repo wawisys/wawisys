@@ -86,6 +86,15 @@ export const E2E_EBAY_PRODUCT = {
   stock: 5,
 } as const satisfies E2eProduct;
 
+/** Staffelpreise (Sprint C14, staffelpreise.spec.ts): eigener Artikel, damit andere Preise bleiben */
+export const E2E_TIER_PRODUCT = {
+  slug: "e2e-staffelartikel",
+  title: "E2E Staffelkaffee",
+  sku: "E2E-STAFFEL-1",
+  price: 1000,
+  stock: 50,
+} as const satisfies E2eProduct;
+
 /** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
 export const EBAY_FAKE = "http://localhost:3197";
 

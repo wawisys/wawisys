@@ -13,12 +13,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { formatPrice } from "@wawisys/db/catalog";
-import { netPrice } from "@wawisys/db/groups";
+import { netPrice, tierNotes } from "@wawisys/db/groups";
 import { pickWidth } from "@wawisys/media/srcset";
 import { cx } from "@/lib/cx";
 import { DiscountField } from "./discount-field";
 import { setCountryAction, setPlanAction, setQuantityAction } from "@/app/site/[key]/cart-actions";
-import type { CartView } from "@/lib/cart";
+import type { CartView, CartViewLine } from "@/lib/cart";
 
 /*
  * Warenkorb als Blatt von rechts. Die Daten kommen vom Server (Layout); nach jeder Änderung lädt
@@ -262,6 +262,7 @@ function CartDrawer({
                     {line.problem ? (
                       <p className="text-xs font-medium text-danger">{line.problem}</p>
                     ) : null}
+                    <TierNotes tier={line.tier} />
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -409,5 +410,16 @@ function CartDrawer({
         )}
       </div>
     </div>
+  );
+}
+
+/** Staffelpreis (C14): angewandte Stufe und nächste Stufe */
+function TierNotes({ tier }: { tier: CartViewLine["tier"] }) {
+  const notes = tierNotes(tier);
+  return (
+    <>
+      {notes.applied ? <p className="text-xs font-medium text-brand">{notes.applied}</p> : null}
+      {notes.next ? <p className="text-xs text-muted">{notes.next}</p> : null}
+    </>
   );
 }

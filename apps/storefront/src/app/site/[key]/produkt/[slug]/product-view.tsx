@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatPrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
-import { netPrice } from "@wawisys/db/groups";
+import { discounted, netPrice, type PriceTier } from "@wawisys/db/groups";
 import {
   describeDiscount,
   prepaidPrice,
@@ -84,6 +84,8 @@ interface Props {
   netTaxNote?: string | null;
   /** Name der Kundengruppe, wenn ein Gruppenpreis gilt */
   groupName?: string | null;
+  /** Staffelpreise (C14) für diesen Kunden, aufsteigend nach Menge */
+  tiers?: PriceTier[];
 }
 
 const LOW_STOCK = 3;
@@ -109,6 +111,7 @@ export function ProductView({
   rating = null,
   netTaxNote = null,
   groupName = null,
+  tiers = [],
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -179,6 +182,13 @@ export function ProductView({
   const shown = (p: number) => (showNet && variant ? netPrice(p, variant.taxRate ?? 19) : p);
   const groupPrice =
     !inSubscription && variant && price !== null && price < variant.priceGross ? groupName : null;
+  // Staffelpreise (C14): nur beim Einmalkauf und nur Stufen, die billiger sind als der Preis jetzt
+  const tierRows =
+    variant && !inSubscription && price !== null
+      ? tiers
+          .map((t) => ({ ...t, price: discounted(variant.priceGross, t.percent) }))
+          .filter((t) => t.price < price)
+      : [];
 
   const soldOut = !variant || variant.stock <= 0;
   const cart = useCart();
@@ -324,6 +334,26 @@ export function ProductView({
             <p className="text-sm font-medium text-brand">Dein Preis für „{groupPrice}“</p>
           ) : null}
           <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
+          {tierRows.length > 0 ? (
+            <div className="mt-3 rounded-card border border-border p-3 text-sm">
+              <p className="font-medium">Staffelpreise</p>
+              <ul className="mt-1 space-y-1">
+                {tierRows.map((t) => (
+                  <li key={t.minQuantity} className="flex justify-between gap-3">
+                    <span>ab {t.minQuantity} Stück</span>
+                    <span className="tabular-nums">
+                      {formatPrice(shown(t.price))} je Stück{" "}
+                      <span className="text-muted">(−{t.percent} %)</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted">
+                {variants.length > 1 ? "Alle Varianten zählen zusammen. " : ""}Die Menge stellst du
+                im Warenkorb ein.
+              </p>
+            </div>
+          ) : null}
         </div>
 
         {options.map((option) => (

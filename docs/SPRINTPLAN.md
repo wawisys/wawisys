@@ -228,7 +228,7 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Preise gelten nur angemeldet (Kundenkonto C11) und nur, wenn die Adresse in der Kasse die angemeldete ist; Preis = kleinster aus Listenpreis, Mitgliederpreis (S8) und Gruppenpreis – nie teurer als der Listenpreis. Abos behalten ihre eigenen Preise
 - ☑ Shop: Kacheln, Produktseite („Dein Preis für „…““, Listenpreis durchgestrichen), Warenkorb und Kasse zeigen bei Nettogruppen netto mit „zzgl. MwSt.“, Warenwert netto und MwSt.; Gesamtbetrag, Rechnung und DATEV weiter brutto je Steuersatz. Kleinunternehmer (§ 19) zeigen nie netto
 - ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (Rabatt, fester Preis, nur angemeldet, nie über Liste, Spannen netto, Löschen, fremde Firma), Browsertest `e2e/b2b-preise.spec.ts`
-- Später: Staffelpreise, Gruppenpreise in der REST-API, Gruppe per Import
+- Später: ~~Staffelpreise~~ (Sprint C14), Gruppenpreise in der REST-API, Gruppe per Import
   **Done:** Gruppe „Händler“ mit 10 % und Nettoanzeige angelegt, fester Nettopreis für den Testartikel, Kunde zugeordnet → ohne Anmeldung Listenpreis, angemeldet 10,00 € netto auf der Produktseite, Kasse netto mit Gesamt 11,90 € brutto. ☑ im Browsertest
 
 ### Sprint C13 – Merkliste und „Erneut bestellen“ ☑ (Len, 25.12.: für alle, mit Konto geräteübergreifend; im Admin die Anzahl je Artikel)
@@ -240,6 +240,16 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Tests: DB (`wishlist.db.test.ts`: Gast, Konto, Übernahme, Höchstzahl, Mandantentrennung, Aufräumen, Konto schließen, erneut bestellen mit Preisänderung, Bestand und Sortiment, fremder Shop), Browsertest `e2e/merkliste.spec.ts`
 - Später: Mail „Wieder da“ für gemerkte, ausverkaufte Artikel (braucht eine Einwilligung), Merkliste teilen
   **Done:** Als Gast zwei Artikel gemerkt, angemeldet → beide in der Merkliste des Kontos, Herz zeigt 2; frühere Bestellung „Erneut bestellen“ → Warenkorb öffnet sich mit den Artikeln; im Admin steht „Gemerkt 1“. ☑ im Browsertest
+
+### Sprint C14 – Staffelpreise ☑ (Len, 26.12.: Prozent je Artikel, alle Varianten zusammen, für alle und je Gruppe, bester Preis gewinnt)
+
+- ☑ Stufen je Artikel (`product_price_tiers`, Migration 0117, RLS): „ab n Stück x %“ auf den Listenpreis (2–9999 Stück, 1–90 %, höchstens 10 Stufen je Artikel und Gruppe), für alle Kunden (auch Gäste) oder für eine Kundengruppe (C12). Hat die Gruppe eigene Stufen, gelten für sie nur diese. Gruppe löschen löscht ihre Stufen
+- ☑ Menge = alle Varianten des Artikels im Korb zusammen, nur Einmalkäufe; Abos behalten ihre Preise. Es gilt der niedrigste Preis aus Liste, Mitgliederrabatt (S8), Gruppe (C12) und Staffel – nichts addiert sich; Rabattcodes kommen wie bisher danach
+- ☑ Shop: Tabelle „Staffelpreise“ auf der Produktseite (Stückpreis je Stufe, bei Nettogruppen netto), im Warenkorb „Staffelpreis: x % günstiger“ und „Noch n Stück, dann x % günstiger“ (nur wenn die Stufe den Preis wirklich senkt), in der Kasse der Hinweis an der Position. Bestellung, Rechnung und „Erneut bestellen“ rechnen über den Warenkorb mit
+- ☑ Admin: Abschnitt „Staffelpreise“ auf der Artikelseite (Gilt für, ab Stück, Rabatt, Beispielpreis, Entfernen), Recht `products:write`; Hinweis auf der Gruppenseite; Hilfe
+- ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (`price-tiers.db.test.ts`: Varianten zusammen, Gast, Bestellung, Gruppe ersetzt „alle“, bester Preis mit festem Gruppenpreis, Grenzen, Mandantentrennung), Browsertest `e2e/staffelpreise.spec.ts`
+- Später: feste Staffelpreise in Euro je Variante, Staffeln in REST-API und Import, Hinweis „Staffelpreise“ auf den Kacheln
+  **Done:** Am Testartikel „ab 3 Stück 10 %“ angelegt → Produktseite zeigt 9,00 € je Stück, Warenkorb mit 1 Stück „Noch 2 Stück …“, mit 3 Stück „Staffelpreis: 10 % günstiger“ und 27,00 €, Kasse ebenso. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 
@@ -1077,7 +1087,7 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 1. ~~Sets und Stücklisten~~ – Phase J
 2. ~~Einkauf~~ – Phase K
 3. ~~Lieferschein/Packliste~~ – Phase L; ~~Mahnwesen~~ – Phase O (O1 Vorkasse, O2 Kauf auf Rechnung); ~~Gutschrift bei Rücksendung~~ – Sprint C8
-4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12; ~~Merkliste, „Erneut bestellen“~~ – Sprint C13
+4. ~~Kundenkonto im Shop~~ – Sprint C11; ~~B2B-Preise~~ – Sprint C12; ~~Merkliste, „Erneut bestellen“~~ – Sprint C13; ~~Staffelpreise~~ – Sprint C14
 5. ~~Lagerplätze~~ – Sprint M1; ~~Chargen/MHD~~ – Sprint M2 (Phase M)
 6. Marktplätze – Phase N (eBay zuerst, Amazon danach)
 
