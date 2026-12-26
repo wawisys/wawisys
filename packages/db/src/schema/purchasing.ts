@@ -103,6 +103,28 @@ export const supplierItems = pgTable(
   ],
 );
 
+/**
+ * Preishistorie der Einkaufsdaten (Lagerwert zum Stichtag): jede Änderung von EK oder
+ * Hauptlieferant an `supplier_items` als neue Zeile, geschrieben vom Trigger. Nur anlegen und lesen
+ * (Migration 0120); kein Fremdschlüssel auf Variante oder Einkaufsdaten, damit die Historie beim
+ * Löschen stehen bleibt.
+ */
+export const supplierPriceHistory = pgTable(
+  "supplier_price_history",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    supplierItemId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    purchasePrice: integer(),
+    preferred: boolean().notNull().default(false),
+    /** Die Einkaufsdaten wurden gelöscht */
+    removed: boolean().notNull().default(false),
+    changedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.variantId, t.changedAt), index().on(t.tenantId)],
+);
+
 /** Bestellung beim Lieferanten; Nummer je Firma fortlaufend (angezeigt als „EK-1001“) */
 export const purchaseOrders = pgTable(
   "purchase_orders",

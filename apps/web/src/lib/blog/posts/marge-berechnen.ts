@@ -47,7 +47,7 @@ export default {
 
     ## Was bringt der Lagerwert zum Stichtag?
 
-    Zur Inventur fragt der Steuerberater nach dem Wert der Ware im Lager. Unter Einkauf → Lagerwert wählst du einen Tag, etwa den 31.12. wawisys rechnet den Bestand an diesem Tag aus dem Lagerjournal zurück und multipliziert ihn mit dem Einkaufspreis netto. Das Ergebnis lädst du als CSV oder PDF herunter. Ware in Lagern, die nicht im Shop verkaufen, und abgelaufene [Chargen](/blog/chargen-und-mhd) zählen mit, denn sie liegen ja da.
+    Zur Inventur fragt der Steuerberater nach dem Wert der Ware im Lager. Unter Einkauf → Lagerwert wählst du einen Tag, etwa den 31.12. wawisys rechnet den Bestand an diesem Tag aus dem Lagerjournal zurück und multipliziert ihn mit dem Einkaufspreis netto, der an diesem Tag galt – mehr dazu unter [Lagerwert zum Stichtag](/blog/lagerwert-zum-stichtag). Das Ergebnis lädst du als CSV oder PDF herunter. Ware in Lagern, die nicht im Shop verkaufen, und abgelaufene [Chargen](/blog/chargen-und-mhd) zählen mit, denn sie liegen ja da.
 
     Den Einkauf selbst bucht der Steuerberater aus den Rechnungen deiner Lieferanten. Deshalb steht er nicht im [DATEV-Export](/blog/datev-export), sonst wäre er doppelt gebucht.
   `,
@@ -62,8 +62,13 @@ export default {
     },
     {
       q: "Mit welchem Preis bewertet wawisys den Lagerwert?",
-      a: "Mit dem Einkaufspreis netto von heute: vom Hauptlieferanten, sonst vom letzten Wareneingang. Artikel ohne Einkaufspreis stehen in der Liste, zählen aber nicht im Wert.",
+      a: "Mit dem Einkaufspreis netto, der am Stichtag galt: vom Hauptlieferanten, sonst vom letzten Wareneingang. Artikel ohne Einkaufspreis stehen in der Liste, zählen aber nicht im Wert.",
     },
   ],
-  related: ["einkauf-und-wareneingang", "datev-export", "lager-und-mindestbestand"],
+  related: [
+    "lagerwert-zum-stichtag",
+    "einkauf-und-wareneingang",
+    "datev-export",
+    "lager-und-mindestbestand",
+  ],
 } satisfies BlogPost;
