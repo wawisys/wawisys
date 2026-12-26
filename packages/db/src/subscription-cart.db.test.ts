@@ -310,8 +310,11 @@ describe("Erste Bestellung mit Abo", () => {
 
     // Abgebrochene Zahlung: Abo-Position kommt ins selbe Abo zurück, die Gebühr nicht als Zeile
     const restored = await inTenant((tx) => restoreCart(tx, tenant, shopId, placed.id));
+    // Beide Zeilen entstehen in einer Transaktion (gleicher Zeitstempel) – nach Titel vergleichen
     expect(
-      (await cart(restored)).lines.map((l) => [l.productTitle, l.sellingPlanId, l.quantity]),
+      (await cart(restored)).lines
+        .map((l) => [l.productTitle, l.sellingPlanId, l.quantity])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     ).toEqual([
       ["Espresso", monthly, 2],
       ["Tasse", null, 1],
