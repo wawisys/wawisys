@@ -97,6 +97,18 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
               </Card>
             ))}
           </dl>
+          {result.suppliersCreated ? (
+            <Alert tone="info">
+              {result.suppliersCreated === 1
+                ? "1 Lieferant wurde neu angelegt"
+                : `${result.suppliersCreated} Lieferanten wurden neu angelegt`}{" "}
+              – Mail und Anschrift unter{" "}
+              <Link href="/einkauf/lieferanten" className="underline">
+                Einkauf → Lieferanten
+              </Link>{" "}
+              nachtragen.
+            </Alert>
+          ) : null}
           {result.errors.length > 0 ? (
             <Card className="space-y-2">
               <h2 className="font-medium">Übersprungen</h2>

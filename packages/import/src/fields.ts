@@ -30,6 +30,17 @@ export const IMPORT_FIELDS = {
   bin: { label: "Lagerplatz", hint: "Im Standard-Lager, z. B. A-03-2 (höchstens 40 Zeichen)." },
   weight: { label: "Gewicht (g)", hint: "Versandgewicht in Gramm, z. B. Shopify „Variant Grams“." },
   weightKg: { label: "Gewicht (kg)", hint: "Wird in Gramm umgerechnet, z. B. WooCommerce." },
+  supplier: {
+    label: "Lieferant",
+    hint: "Name; fehlende Lieferanten werden angelegt (Mail und Anschrift danach im Einkauf).",
+  },
+  supplierSku: { label: "Lieferanten-Art.-Nr.", hint: "Artikelnummer beim Lieferanten." },
+  purchasePrice: { label: "EK netto", hint: "Einkaufspreis netto je Stück, z. B. 4,50." },
+  supplierMinQuantity: { label: "Mindestbestellmenge", hint: "Bzw. Packungsgröße, ab 1." },
+  preferredSupplier: {
+    label: "Hauptlieferant",
+    hint: "ja/nein. Der einzige Lieferant eines Artikels ist immer Hauptlieferant.",
+  },
 } as const;
 
 export type ImportField = keyof typeof IMPORT_FIELDS;
@@ -127,6 +138,50 @@ const ALIASES: Record<ImportField, string[]> = {
     "weight",
   ],
   weightKg: ["weightkg", "gewichtkg", "gewichtinkg"],
+  supplier: [
+    "lieferant",
+    "lieferantenname",
+    "lieferantname",
+    "supplier",
+    "suppliername",
+    "kreditor",
+    "kreditorname",
+  ],
+  supplierSku: [
+    "lieferantenartikelnummer",
+    "lieferantenartnr",
+    "lieferantenartikelnr",
+    "artikelnummerlieferant",
+    "bestellnummerlieferant",
+    "lieferantenbestellnummer",
+    "suppliersku",
+    "supplierproductnumber",
+  ],
+  purchasePrice: [
+    "ek",
+    "eknetto",
+    "ekpreis",
+    "einkaufspreis",
+    "einkaufspreisnetto",
+    "purchaseprice",
+    "netpurchaseprice",
+    "costprice",
+  ],
+  supplierMinQuantity: [
+    "mindestbestellmenge",
+    "mindestmenge",
+    "vpe",
+    "verpackungseinheit",
+    "moq",
+    "minorderquantity",
+    "minimumorderquantity",
+  ],
+  preferredSupplier: [
+    "hauptlieferant",
+    "standardlieferant",
+    "preferredsupplier",
+    "defaultsupplier",
+  ],
 };
 
 /** Typische Optionsspalten ohne Namensspalte (deutsche Tabellen): Größe, Farbe, … */

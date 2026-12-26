@@ -27,7 +27,7 @@ export default {
     1. Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer und Lieferzeit eintragen.
     2. Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, die Artikelnummer beim Lieferanten, „EK netto“ und die Mindestmenge eintragen.
 
-    Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet.
+    Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet. Viele Artikel auf einmal ordnest du per Tabelle zu – wie das geht, steht unter [Lieferanten importieren](/blog/lieferanten-importieren).
 
     ## Wie entsteht der Bestellvorschlag?
 
@@ -66,6 +66,7 @@ export default {
     },
   ],
   related: [
+    "lieferanten-importieren",
     "marge-berechnen",
     "lager-und-mindestbestand",
     "sets-und-stuecklisten",

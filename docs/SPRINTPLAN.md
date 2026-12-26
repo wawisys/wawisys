@@ -1001,9 +1001,17 @@ eigenen Postfach (mailto mit fertigem Text).
 - ☑ Tests: DB (`margin.db.test.ts`: Preis je Stichtag, keine Zwischenstände, Löschen, geschätzt aus Wareneingang und frühestem Preis, unveränderlich, RLS), CSV/PDF
   **Done:** EK 4 € am 01.12., 5 € ab 10.01. → Lagerwert 31.12. mit 4 €, 10.01. mit 5 €; Stichtag vor der Historie mit Wareneingang 3,50 € → 3,50 € „geschätzt“. ☑ im DB-Test
 
+### Sprint K5 – Lieferanten im Artikel-Import ☑ (Len, 26.12.: „Spalten im Artikel-Import“, „automatisch anlegen“, „überschreiben“)
+
+- ☑ Neue Spalten im Artikel-Import: Lieferant, Lieferanten-Art.-Nr., EK netto (bis 4 Nachkommastellen, auf Cent gerundet), Mindestbestellmenge, Hauptlieferant; übliche Spaltennamen werden erkannt
+- ☑ Fehlende Lieferanten werden per Name angelegt (ohne Groß/klein), der Probelauf nennt sie, das Ergebnis zählt sie. Vorhandene Einkaufsdaten werden überschrieben, leere Zellen lassen den alten Wert; EK ohne Lieferant ist ein Zeilenfehler. Die Preishistorie (K4) hält die Änderungen fest
+- ☑ Rechte: Lieferanten-Spalten nur mit `purchasing:write` (Artikel-Import braucht weiter `products:write`)
+- ☑ Tests: Regeln (`build.test.ts`: Spalten, Prüfung, EK-Rundung), DB (`import.db.test.ts`: anlegen, zuordnen, überschreiben, Hauptlieferant wechseln), Browsertest `e2e/artikel-import.spec.ts`
+  **Done:** CSV mit Lieferant „Röstwerk“ und EK 4,50 → Probelauf nennt den neuen Lieferanten, nach dem Import steht der Artikel mit 4,50 € beim Lieferanten. ☑ im Browsertest
+
 ### Später
 
-- Lieferanten-Import beim Umzug
+- ~~Lieferanten-Import beim Umzug~~ – Sprint K5 (Spalten im Artikel-Import); Stammdaten (Mail, Anschrift) per Datei später
 - ~~Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand~~ – Sprint K3
 - ~~Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)~~ – Sprint K4
 

@@ -148,6 +148,18 @@ export function MappingForm({ jobId, headers, sample, initial, rowCount }: Props
                 </div>
               ))}
             </dl>
+            {preview.newSuppliers.length > 0 ? (
+              <Alert tone="info">
+                {preview.newSuppliers.length === 1
+                  ? "Neuer Lieferant wird angelegt: "
+                  : "Neue Lieferanten werden angelegt: "}
+                {preview.newSuppliers.slice(0, 20).join(", ")}
+                {preview.newSuppliers.length > 20
+                  ? ` und ${preview.newSuppliers.length - 20} weitere`
+                  : ""}
+                . Mail und Anschrift trägst du danach unter Einkauf → Lieferanten nach.
+              </Alert>
+            ) : null}
             {preview.errors.length > 0 ? (
               <div className="space-y-1">
                 <p className="text-sm font-medium">

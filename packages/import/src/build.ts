@@ -22,6 +22,17 @@ export interface ImportVariant {
   bin?: string | null;
   /** Versandgewicht in Gramm; null = nicht angegeben (bleibt beim Aktualisieren) */
   weight: number | null;
+  /** Einkaufsdaten beim Lieferanten (K5); fehlt = keine Änderung. Leere Felder = alter Wert */
+  supplier?: ImportSupplier | null;
+}
+
+export interface ImportSupplier {
+  name: string;
+  supplierSku: string | null;
+  /** EK netto in Cent */
+  purchasePrice: number | null;
+  minQuantity: number | null;
+  preferred: boolean | null;
 }
 
 export interface ImportGroup {
@@ -115,6 +126,61 @@ export function parseWeight(grams: string, kg: string): number | null | "invalid
   return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 1000) : "invalid";
 }
 
+/** EK netto: wie ein Preis, dazu bis zu 4 Nachkommastellen („0,4535“), auf Cent gerundet */
+export function parsePurchasePrice(text: string): number | null {
+  const plain = parsePrice(text);
+  if (plain !== null) return plain;
+  const m = /^(\d+)[,.](\d{3,4})$/.exec(text.trim().replace(/\s|€/g, ""));
+  if (!m) return null;
+  return Math.round(Number(`${m[1]}.${m[2]}`) * 100);
+}
+
+/** Lieferanten-Spalten einer Zeile (K5); ohne Lieferant, aber mit Einkaufsdaten: Fehler */
+function parseSupplier(
+  cell: (row: string[], field: keyof Mapping) => string,
+  row: string[],
+  fail: (message: string) => void,
+): ImportSupplier | null {
+  const name = cell(row, "supplier").replace(/\s+/g, " ");
+  const supplierSku = cell(row, "supplierSku");
+  const priceText = cell(row, "purchasePrice");
+  const minText = cell(row, "supplierMinQuantity");
+  const preferredText = cell(row, "preferredSupplier");
+  if (!name) {
+    if (supplierSku || priceText || minText || preferredText)
+      fail("Einkaufsdaten ohne Lieferant – bitte den Lieferanten angeben.");
+    return null;
+  }
+  if (name.length > 200) fail("Der Name des Lieferanten hat mehr als 200 Zeichen.");
+  if (supplierSku.length > 64) fail("Die Lieferanten-Art.-Nr. hat mehr als 64 Zeichen.");
+  const purchasePrice = priceText ? parsePurchasePrice(priceText) : null;
+  if (priceText && (purchasePrice === null || purchasePrice > 10_000_000))
+    fail(`EK „${priceText}“ ist ungültig.`);
+  const min = parseCount(minText);
+  if (min === "invalid" || min === 0 || (typeof min === "number" && min > 100_000))
+    fail(`Mindestbestellmenge „${minText}“ – erlaubt sind ganze Zahlen von 1 bis 100.000.`);
+  const preferred = parseBool(preferredText);
+  if (preferred === "invalid")
+    fail(`„${preferredText}“ ist kein Ja/Nein-Wert für „Hauptlieferant“.`);
+  return {
+    name,
+    supplierSku: supplierSku || null,
+    purchasePrice,
+    minQuantity: typeof min === "number" ? min : null,
+    preferred: typeof preferred === "boolean" ? preferred : null,
+  };
+}
+
+/** Lieferanten der Datei (eindeutig, ohne Groß-/Kleinschreibung) – für die Vorschau */
+export function importSupplierNames(groups: ImportGroup[]): string[] {
+  const names = new Map<string, string>();
+  for (const g of groups)
+    for (const v of g.variants)
+      if (v.supplier && !names.has(v.supplier.name.toLowerCase()))
+        names.set(v.supplier.name.toLowerCase(), v.supplier.name);
+  return [...names.values()];
+}
+
 export function buildGroups(headers: string[], rows: string[][], mapping: Mapping): BuildResult {
   const errors: RowError[] = [];
   const cell = (row: string[], field: keyof Mapping) => {
@@ -201,6 +267,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       fail(`Mindestbestand „${cell(row, "minStock")}“ ist keine ganze Zahl ≥ 0.`);
     const bin = cell(row, "bin").replace(/\s+/g, " ");
     if (bin.length > 40) fail(`Lagerplatz „${bin}“ hat mehr als 40 Zeichen.`);
+    const supplier = parseSupplier(cell, row, fail);
     const weight = parseWeight(cell(row, "weight"), cell(row, "weightKg"));
     if (weight === "invalid")
       fail(`Gewicht „${cell(row, "weight") || cell(row, "weightKg")}“ ist keine gültige Zahl.`);
@@ -243,6 +310,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       minStock: minStock as number | null,
       bin: bin || null,
       weight: weight as number | null,
+      supplier,
     });
   });
 

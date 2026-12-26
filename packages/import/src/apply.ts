@@ -3,6 +3,8 @@ import {
   findOrCreateCategory,
   findVariantsBySkus,
   getProduct,
+  importSupplierItem,
+  PurchaseError,
   saveProduct,
   SetError,
   setMinStock,
@@ -49,7 +51,7 @@ export async function applyGroup(
   tx: Tx,
   group: ImportGroup,
   ctx: ApplyContext,
-): Promise<{ outcome: "created" | "updated"; productId: string }> {
+): Promise<{ outcome: "created" | "updated"; productId: string; suppliersCreated: number }> {
   const found = await findVariantsBySkus(
     tx,
     group.variants.map((v) => v.sku),
@@ -152,7 +154,7 @@ export async function applyGroup(
   // Bestand und Mindestbestand
   const saved = (await getProduct(tx, productId))!;
   // Sets haben keinen eigenen Bestand (er ergibt sich aus den Inhalten) – Bestandsspalte übergehen
-  if (saved.isSet) return { outcome, productId };
+  if (saved.isSet) return { outcome, productId, suppliersCreated: 0 };
   const idBySku = new Map(saved.variants.map((v) => [v.sku, v.id]));
   const withStock = group.variants.filter((v) => v.stock !== null);
   // Bestand aus der Datei = Bestand im Standard-Lager (weitere Lager bleiben unberührt)
@@ -179,5 +181,22 @@ export async function applyGroup(
     if (v.minStock !== null) await setMinStock(tx, variantId, v.minStock);
     if (v.bin) await setStockBin(tx, ctx.tenantId, { variantId, warehouseId, bin: v.bin });
   }
-  return { outcome, productId };
+  // Einkaufsdaten (K5): Lieferant finden oder anlegen, Zuordnung überschreiben
+  let suppliersCreated = 0;
+  for (const v of group.variants) {
+    if (!v.supplier) continue;
+    try {
+      const { supplierCreated } = await importSupplierItem(
+        tx,
+        ctx.tenantId,
+        idBySku.get(v.sku)!,
+        v.supplier,
+      );
+      if (supplierCreated) suppliersCreated++;
+    } catch (error) {
+      if (error instanceof PurchaseError) throw new ImportGroupError(`${v.sku}: ${error.message}`);
+      throw error;
+    }
+  }
+  return { outcome, productId, suppliersCreated };
 }
