@@ -14,7 +14,7 @@ import {
 import type { Address } from "../schema/customers.js";
 import { jobs } from "../schema/jobs.js";
 import { orders } from "../schema/orders.js";
-import { BatchError, bookStock } from "./stock.js";
+import { BatchError, batchFor, bookStock } from "./stock.js";
 
 /*
  * Chargen und MHD (Phase M2): Übersicht, Rückverfolgung, Ausbuchen. Gebucht wird weiter über
@@ -454,4 +454,56 @@ export async function nextBestBefore(tx: Tx, variantIds: string[]): Promise<Map<
     )
     .groupBy(stockBatches.variantId);
   return new Map(rows.flatMap((r) => (r.bestBefore ? [[r.variantId, r.bestBefore] as const] : [])));
+}
+
+/* Chargen beim Artikel-Import (Sprint M4) */
+
+/**
+ * Bestand einer Charge im Lager auf `target` setzen (Korrektur ins Lagerjournal); die Charge wird
+ * angelegt, wenn es sie noch nicht gibt (nicht bei Ziel 0). Wirft BatchError bei anderem MHD
+ * derselben Nummer, NegativeStockError wie jede Buchung.
+ */
+export async function setBatchStock(
+  tx: Tx,
+  tenantId: string,
+  input: {
+    variantId: string;
+    warehouseId: string;
+    number: string;
+    bestBefore: string | null;
+    target: number;
+    note: string;
+    userId: string | null;
+  },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: stockBatches.id })
+    .from(stockBatches)
+    .where(
+      and(
+        eq(stockBatches.variantId, input.variantId),
+        eq(stockBatches.warehouseId, input.warehouseId),
+        sql`lower(${stockBatches.number}) = ${input.number.trim().toLowerCase()}`,
+      ),
+    );
+  if (!existing && input.target === 0) return;
+  const batchId = await batchFor(tx, tenantId, input.variantId, input.warehouseId, {
+    number: input.number,
+    bestBefore: input.bestBefore,
+  });
+  const [row] = await tx
+    .select({ onHand: stockBatches.onHand })
+    .from(stockBatches)
+    .where(eq(stockBatches.id, batchId));
+  const delta = input.target - (row?.onHand ?? 0);
+  if (delta === 0) return;
+  await bookStock(tx, tenantId, {
+    variantId: input.variantId,
+    warehouseId: input.warehouseId,
+    quantity: delta,
+    reason: "correction",
+    batchId,
+    note: input.note,
+    userId: input.userId,
+  });
 }

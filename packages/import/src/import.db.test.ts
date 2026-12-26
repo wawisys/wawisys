@@ -242,6 +242,80 @@ describe("Lieferanten-Spalten (K5)", () => {
   });
 });
 
+describe("Chargen (M4)", () => {
+  const head = ["Artikelname", "Artikelnummer", "Preis", "Charge", "MHD", "Bestand"];
+  const map = suggestMapping(head);
+  const sku = (s: string) => `${s}-${run}`;
+  const apply = async (tenantId: string, rows: string[][]) => {
+    const built = buildGroups(head, rows, map);
+    expect(built.errors).toEqual([]);
+    for (const group of built.groups)
+      await withTenant(app, tenantId, (tx) =>
+        applyGroup(tx, group, { tenantId, smallBusiness: false, userId: null, filename: "x.csv" }),
+      );
+  };
+  const batches = (tenantId: string) =>
+    withTenant(app, tenantId, (tx) =>
+      tx
+        .select({
+          number: schema.stockBatches.number,
+          bestBefore: schema.stockBatches.bestBefore,
+          onHand: schema.stockBatches.onHand,
+        })
+        .from(schema.stockBatches)
+        .orderBy(schema.stockBatches.number),
+    );
+
+  it("bucht Chargen als Zielwert, schaltet die Chargenpflicht ein, lässt fehlende Chargen stehen", async () => {
+    const tenant = await makeTenant("imp-charge");
+    await apply(tenant, [
+      ["Kaffee", sku("KA"), "9", "L1", "31.12.2027", "10"],
+      ["Kaffee", sku("KA"), "", "L2", "30.06.2028", "5"],
+    ]);
+    expect(await batches(tenant)).toEqual([
+      { number: "L1", bestBefore: "2027-12-31", onHand: 10 },
+      { number: "L2", bestBefore: "2028-06-30", onHand: 5 },
+    ]);
+    const [product] = await withTenant(app, tenant, (tx) => listProducts(tx));
+    const detail = await withTenant(app, tenant, (tx) => getProduct(tx, product!.id));
+    expect(detail!.batchTracked).toBe(true);
+    const variant = detail!.variants[0]!.id;
+    expect(
+      (await withTenant(app, tenant, (tx) => stockForVariants(tx, [variant]))).get(variant),
+    ).toBe(15);
+
+    // Zweiter Import: L1 auf 4, L3 neu; L2 steht nicht in der Datei und bleibt
+    await apply(tenant, [
+      ["Kaffee", sku("KA"), "", "L1", "31.12.2027", "4"],
+      ["Kaffee", sku("KA"), "", "L3", "", "2"],
+    ]);
+    expect(await batches(tenant)).toEqual([
+      { number: "L1", bestBefore: "2027-12-31", onHand: 4 },
+      { number: "L2", bestBefore: "2028-06-30", onHand: 5 },
+      { number: "L3", bestBefore: null, onHand: 2 },
+    ]);
+
+    // Gleiche Charge mit anderem MHD: der Artikel wird abgelehnt, nichts geändert
+    const built = buildGroups(head, [["Kaffee", sku("KA"), "", "L1", "01.01.2028", "9"]], map);
+    await expect(
+      withTenant(app, tenant, (tx) =>
+        applyGroup(tx, built.groups[0]!, {
+          tenantId: tenant,
+          smallBusiness: false,
+          userId: null,
+          filename: "x.csv",
+        }),
+      ),
+    ).rejects.toThrow(ImportGroupError);
+    expect((await batches(tenant))[0]).toEqual({
+      number: "L1",
+      bestBefore: "2027-12-31",
+      onHand: 4,
+    });
+    await owner.delete(schema.tenants).where(sql`${schema.tenants.id} = ${tenant}`);
+  });
+});
+
 describe("Job-Warteschlange", () => {
   it("Entwurf → eingereiht → abgeholt → fertig; fremde Tenants sehen nichts", async () => {
     const job = await withTenant(app, tenantA, (tx) =>
