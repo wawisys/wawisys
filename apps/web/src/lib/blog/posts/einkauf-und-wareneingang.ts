@@ -7,6 +7,7 @@ export default {
   description:
     "Einkauf in wawisys: Lieferanten mit Einkaufspreis, Bestellvorschlag ab Mindestbestand, Bestellung per E-Mail und Wareneingang, auch in Teilen.",
   date: "2026-12-21",
+  updated: "2026-12-26",
   kind: "Neu",
   keywords: [
     "Wareneingang",
@@ -30,7 +31,7 @@ export default {
 
     ## Wie entsteht der Bestellvorschlag?
 
-    Vorgeschlagen wird, was am oder unter dem [Mindestbestand](/blog/lager-und-mindestbestand) liegt – aufgefüllt bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Schon Bestelltes, auch Entwürfe, wird abgezogen, und die Mindestmenge des Lieferanten wird aufgerundet. [Sets](/blog/sets-und-stuecklisten) werden nicht eingekauft, nur ihre Inhalte.
+    Vorgeschlagen wird, was bis zum Eintreffen neuer Ware nicht mehr reicht. Seit Dezember rechnet wawisys dafür mit dem Abverkauf der letzten 90 Tage und den kommenden Abo-Lieferungen, mit dem [Mindestbestand](/blog/lager-und-mindestbestand) als Puffer – wie das genau geht, steht im Beitrag [Bestellvorschlag aus Abverkauf und Abo](/blog/bestellvorschlag-aus-abverkauf). Ohne Verkäufe gilt die einfache Regel: am oder unter dem Mindestbestand, aufgefüllt bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Schon Bestelltes, auch Entwürfe, wird abgezogen, und die Mindestmenge des Lieferanten wird aufgerundet. [Sets](/blog/sets-und-stuecklisten) werden nicht eingekauft, nur ihre Inhalte.
 
     ## Wie bestelle ich beim Lieferanten?
 
@@ -53,7 +54,7 @@ export default {
   faq: [
     {
       q: "Wie berechnet wawisys die vorgeschlagene Bestellmenge?",
-      a: "Bis zum Wert „Auffüllen bis“, sonst bis zum doppelten Mindestbestand, abzüglich bereits bestellter Mengen und aufgerundet auf die Mindestmenge des Lieferanten.",
+      a: "Aus dem Abverkauf der letzten 90 Tage und den Abo-Lieferungen für Lieferzeit plus Reichweite, mit dem Mindestbestand als Puffer und mindestens bis „Auffüllen bis“. Bereits Bestelltes wird abgezogen, aufgerundet auf die Mindestmenge des Lieferanten.",
     },
     {
       q: "Kann ich Teillieferungen buchen?",
@@ -61,7 +62,7 @@ export default {
     },
     {
       q: "Schickt wawisys die Bestellung an den Lieferanten?",
-      a: "wawisys öffnet mit „Per E-Mail bestellen“ eine fertige Mail an die Bestelladresse des Lieferanten, die du aus deinem Postfach sendest.",
+      a: "Ja. „An Lieferanten senden“ schickt die Bestellung mit PDF im Namen deiner Firma, Antworten landen in deinem Postfach. Wer lieber selbst schickt, öffnet mit „Aus eigenem Postfach bestellen“ eine fertige Mail.",
     },
   ],
   related: [

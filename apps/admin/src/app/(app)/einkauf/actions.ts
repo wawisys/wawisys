@@ -20,6 +20,7 @@ import {
   saveSupplier,
   saveSupplierItem,
   setPurchaseOrderDetails,
+  setCoverageDays,
   setTargetStock,
   SetStockError,
   BatchError,
@@ -241,6 +242,22 @@ export async function setTargetStockAction(variantId: string, value: string): Pr
   await withTenant(db, tenant.tenantId, (tx) => setTargetStock(tx, parsed.data.variantId, target));
   revalidatePath("/einkauf/vorschlag");
   return true;
+}
+
+/** Reichweite für den Bestellvorschlag (K3): wie lange die Ware nach dem Eintreffen reichen soll */
+export async function setCoverageAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { tenant } = await requirePermission("purchasing:write");
+  const days = z.coerce
+    .number({ error: "Bitte eine Reichweite wählen." })
+    .int("Bitte eine Reichweite wählen.")
+    .safeParse(form.get("coverageDays"));
+  if (!days.success) return { error: days.error.issues[0]!.message };
+  const result = await run(tenant.tenantId, (tx) =>
+    setCoverageDays(tx, tenant.tenantId, days.data),
+  );
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/einkauf", "layout");
+  return { notice: "Reichweite gespeichert." };
 }
 
 // ------------------------------------------------------------------ Bestellungen

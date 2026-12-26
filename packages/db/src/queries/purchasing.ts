@@ -2,10 +2,20 @@ import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizz
 import type { Tx } from "../client.js";
 import { variantLabel, type OptionValues, type ProductOption } from "../catalog-rules.js";
 import {
+  COVERAGE_CHOICES,
+  DEFAULT_COVERAGE_DAYS,
+  reorderPlan,
+  salesWindowDays,
+  SALES_WINDOW_DAYS,
+} from "../reorder-rules.js";
+import {
   products,
   purchaseOrderLines,
   purchaseOrders,
+  purchaseSettings,
   stockLevels,
+  stockMovements,
+  orderItems,
   supplierItems,
   suppliers,
   variants,
@@ -13,6 +23,7 @@ import {
   type PurchaseStatus,
 } from "../schema/index.js";
 import { bookStock } from "./stock.js";
+import { subscriptionNeeds } from "./subscription-planning.js";
 
 /*
  * Einkauf (Phase K): Lieferanten, Einkaufsdaten je Variante, Bestellungen beim Lieferanten,
@@ -824,19 +835,85 @@ export interface ReorderSuggestion {
   sku: string;
   onHand: number;
   onOrder: number;
-  minStock: number;
+  minStock: number | null;
   targetStock: number | null;
   quantity: number;
   supplier: { id: string; name: string } | null;
   supplierSku: string;
   purchasePrice: number | null;
+  /** Verkauft in `windowDays` Tagen, ohne Abo-Lieferungen (K3) */
+  sold: number;
+  windowDays: number;
+  /** Abo-Lieferungen bis zum Ende der Reichweite */
+  subscriptionNeed: number;
+  /** Lieferzeit des Lieferanten; null = unbekannt (gerechnet wie 0) */
+  leadTimeDays: number | null;
+  /** Bedarf bis zum Ende der Reichweite (Abverkauf und Abo) */
+  demand: number;
+}
+
+/** Reichweite für den Bestellvorschlag (K3); ohne Einstellung 4 Wochen */
+export async function getCoverageDays(tx: Tx): Promise<number> {
+  const [row] = await tx.select().from(purchaseSettings);
+  return row?.coverageDays ?? DEFAULT_COVERAGE_DAYS;
+}
+
+export async function setCoverageDays(tx: Tx, tenantId: string, days: number): Promise<void> {
+  if (!(COVERAGE_CHOICES as readonly number[]).includes(days))
+    throw new PurchaseError("Bitte eine Reichweite aus der Liste wählen.");
+  await tx
+    .insert(purchaseSettings)
+    .values({ tenantId, coverageDays: days })
+    .onConflictDoUpdate({
+      target: purchaseSettings.tenantId,
+      set: { coverageDays: days, updatedAt: new Date() },
+    });
 }
 
 /**
- * Varianten am oder unter dem Mindestbestand (inkl. schon Bestelltem), mit Vorschlagsmenge und
- * Hauptlieferant (oder dem einzigen). Sets und Artikel ohne Versand zählen nicht.
+ * Verkauft je Variante seit `since` ohne Abo-Positionen (sonst zählten sie doppelt, die kommen
+ * aus der Abo-Prognose), abzüglich Stornos; dazu die erste Lagerbuchung (Alter des Artikels).
  */
-export async function reorderSuggestions(tx: Tx): Promise<ReorderSuggestion[]> {
+async function salesByVariant(tx: Tx, since: Date) {
+  // Abo-Position (erste Bestellung und Folgelieferungen): kommt aus der Prognose. Inhalte von
+  // Abo-Boxen und Sets sind eigene Varianten und zählen als Abverkauf – die Prognose kennt nur
+  // die Box.
+  const fromSubscription = sql`exists (select 1 from ${orderItems} oi where oi.order_id = ${stockMovements.orderId}
+      and oi.variant_id = ${stockMovements.variantId} and oi.selling_plan_id is not null)`;
+  const rows = await tx
+    .select({
+      variantId: stockMovements.variantId,
+      sold: sql<number>`coalesce(-sum(${stockMovements.quantity}) filter (
+        where ${stockMovements.reason} in ('sale', 'cancellation') and ${stockMovements.createdAt} >= ${since.toISOString()}::timestamptz
+          and not ${fromSubscription}), 0)::int`,
+      first: sql<Date | null>`min(${stockMovements.createdAt})`,
+    })
+    .from(stockMovements)
+    .groupBy(stockMovements.variantId);
+  return new Map(
+    rows.map((r) => [
+      r.variantId,
+      { sold: Math.max(0, Number(r.sold)), first: r.first ? new Date(r.first) : null },
+    ]),
+  );
+}
+
+/**
+ * Bestellvorschlag (K1, seit K3 mit Abverkauf und Abo-Prognose): jede versendete Variante mit
+ * Mindestbestand, Verkäufen in den letzten 90 Tagen oder Abo-Bedarf. Vorgeschlagen wird, sobald
+ * Bestand plus Bestelltes nicht bis zum Eintreffen der Ware reicht (`reorderPlan`), mit dem
+ * Hauptlieferanten (oder dem einzigen) und seiner Lieferzeit. Sets und Abo-Boxen haben keinen
+ * eigenen Bestand – ihr Verkauf bucht schon die Inhalte.
+ */
+export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<ReorderSuggestion[]> {
+  const coverageDays = await getCoverageDays(tx);
+  const sales = await salesByVariant(tx, new Date(now.getTime() - SALES_WINDOW_DAYS * 86_400_000));
+  // Abo-Lieferungen bis zur längsten denkbaren Lieferzeit plus Reichweite
+  const [longest] = await tx
+    .select({ days: sql<number | null>`max(${suppliers.leadTimeDays})` })
+    .from(suppliers);
+  const horizon = (longest?.days ?? 0) + coverageDays;
+  const { needs } = await subscriptionNeeds(tx, new Date(now.getTime() + horizon * 86_400_000));
   const rows = await tx
     .select({
       variantId: variants.id,
@@ -847,21 +924,25 @@ export async function reorderSuggestions(tx: Tx): Promise<ReorderSuggestion[]> {
       sku: variants.sku,
       minStock: variants.minStock,
       targetStock: variants.targetStock,
+      active: products.active,
       onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
     .where(
-      and(
-        sql`${variants.minStock} is not null`,
-        eq(products.isSet, false),
-        eq(products.delivery, "ship"),
-      ),
+      and(eq(products.isSet, false), sql`${products.box} is null`, eq(products.delivery, "ship")),
     )
     .orderBy(asc(products.title), asc(variants.position));
-  if (rows.length === 0) return [];
-  const ids = rows.map((r) => r.variantId);
+  const needed = new Set(needs.map((n) => n.variantId));
+  const candidates = rows.filter(
+    (r) =>
+      r.minStock !== null ||
+      needed.has(r.variantId) ||
+      (r.active && (sales.get(r.variantId)?.sold ?? 0) > 0),
+  );
+  if (candidates.length === 0) return [];
+  const ids = candidates.map((r) => r.variantId);
   const onOrder = await onOrderByVariant(tx, ids);
   const items = await tx
     .select({
@@ -872,6 +953,7 @@ export async function reorderSuggestions(tx: Tx): Promise<ReorderSuggestion[]> {
       purchasePrice: supplierItems.purchasePrice,
       minQuantity: supplierItems.minQuantity,
       preferred: supplierItems.preferred,
+      leadTimeDays: suppliers.leadTimeDays,
     })
     .from(supplierItems)
     .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
@@ -880,29 +962,54 @@ export async function reorderSuggestions(tx: Tx): Promise<ReorderSuggestion[]> {
   const itemOf = new Map<string, (typeof items)[number]>();
   for (const item of items) if (!itemOf.has(item.variantId)) itemOf.set(item.variantId, item);
   const result: ReorderSuggestion[] = [];
-  for (const r of rows) {
+  for (const r of candidates) {
     const item = itemOf.get(r.variantId);
-    const quantity = reorderQuantity({
+    const sale = sales.get(r.variantId);
+    const sold = r.active ? (sale?.sold ?? 0) : 0;
+    const windowDays = salesWindowDays(sale?.first ?? null, now);
+    const lead = item?.leadTimeDays ?? 0;
+    const arrives = now.getTime() + lead * 86_400_000;
+    const ends = arrives + coverageDays * 86_400_000;
+    let subscriptionLead = 0;
+    let subscriptionTotal = 0;
+    for (const n of needs) {
+      if (n.variantId !== r.variantId) continue;
+      if (n.date.getTime() <= arrives) subscriptionLead += n.quantity;
+      if (n.date.getTime() <= ends) subscriptionTotal += n.quantity;
+    }
+    const open = onOrder.get(r.variantId) ?? 0;
+    const plan = reorderPlan({
       onHand: Number(r.onHand),
-      onOrder: onOrder.get(r.variantId) ?? 0,
-      minStock: r.minStock!,
+      onOrder: open,
+      minStock: r.minStock,
       targetStock: r.targetStock,
       minQuantity: item?.minQuantity ?? 1,
+      sold,
+      windowDays,
+      leadTimeDays: item?.leadTimeDays ?? null,
+      coverageDays,
+      subscriptionLead,
+      subscriptionTotal,
     });
-    if (quantity === 0) continue;
+    if (plan.quantity === 0) continue;
     result.push({
       variantId: r.variantId,
       productId: r.productId,
       title: variantTitle(r.productTitle, r.optionValues, r.options),
       sku: r.sku,
       onHand: Number(r.onHand),
-      onOrder: onOrder.get(r.variantId) ?? 0,
-      minStock: r.minStock!,
+      onOrder: open,
+      minStock: r.minStock,
       targetStock: r.targetStock,
-      quantity,
+      quantity: plan.quantity,
       supplier: item ? { id: item.supplierId, name: item.supplierName } : null,
       supplierSku: item?.supplierSku ?? "",
       purchasePrice: item?.purchasePrice ?? null,
+      sold,
+      windowDays,
+      subscriptionNeed: subscriptionTotal,
+      leadTimeDays: item?.leadTimeDays ?? null,
+      demand: plan.demand,
     });
   }
   return result;

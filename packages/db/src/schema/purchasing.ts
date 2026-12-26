@@ -189,3 +189,17 @@ export const purchaseOrderLines = pgTable(
     ),
   ],
 );
+
+/**
+ * Einstellungen zum Bestellvorschlag (Sprint K3), eine Zeile je Firma; fehlt sie, gilt der
+ * Standard. `coverageDays`: wie lange die Ware nach dem Eintreffen reichen soll.
+ */
+export const purchaseSettings = pgTable(
+  "purchase_settings",
+  {
+    tenantId: tenantId().primaryKey(),
+    coverageDays: integer().notNull().default(28),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("purchase_settings_coverage", sql`${t.coverageDays} between 7 and 180`)],
+);

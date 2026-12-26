@@ -281,17 +281,18 @@ const WAWI: HelpSection = {
     },
     {
       title: "Einkauf",
-      text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag ab Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
+      text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag aus Abverkauf, Abos und Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
       steps: [
         "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer, Lieferzeit und – für das Bestell-PDF – die Anschrift eintragen.",
         "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“.",
-        "Im Lager beim Artikel den „Mindestbestand“ und optional „Auffüllen bis“ setzen.",
+        "Optional im Lager beim Artikel den „Mindestbestand“ (Puffer) und „Auffüllen bis“ setzen – Artikel mit Verkäufen oder Abos schlägt wawisys auch ohne vor.",
         "Unter „Einkauf“ → „Bestellvorschlag“ die Mengen prüfen und je Lieferant „Bestellung anlegen“ tippen – es entsteht ein Entwurf.",
         "Im Entwurf Positionen ändern oder ergänzen, mit „PDF öffnen“ prüfen und „An Lieferanten senden“ tippen: wawisys schickt die Bestellung mit PDF, die Bestellung steht danach auf „Bestellt“.",
         "Kommt die Ware, bei der Bestellung unter „Wareneingang“ die gelieferten Mengen eintragen und „Wareneingang buchen“ tippen.",
       ],
       tips: [
-        "Vorgeschlagen wird, was am oder unter dem Mindestbestand liegt – bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Schon Bestelltes (auch Entwürfe) wird abgezogen, die Mindestmenge des Lieferanten aufgerundet.",
+        "Vorgeschlagen wird, was bis zum Eintreffen neuer Ware nicht mehr reicht: Abverkauf der letzten 90 Tage (ohne Abos) und kommende Abo-Lieferungen während der Lieferzeit des Lieferanten, plus Mindestbestand als Puffer. Die Menge reicht danach noch die eingestellte Reichweite (2, 4, 8 oder 12 Wochen, oben im Bestellvorschlag) – mindestens bis „Auffüllen bis“. Schon Bestelltes (auch Entwürfe) wird abgezogen, die Mindestmenge des Lieferanten aufgerundet.",
+        "Ohne Verkäufe und Abos schlägt wawisys einen Artikel nur mit Mindestbestand vor – bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Ohne Lieferzeit beim Lieferanten rechnet der Vorschlag, als käme die Ware sofort.",
         "Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet.",
         "Teillieferungen gehen: Die Bestellung steht dann auf „Teilweise geliefert“. Kommt der Rest nicht mehr, „Rest nicht mehr erwarten“ tippen. Mehr als bestellt einzubuchen geht auch.",
         "Der Wareneingang erscheint im Lagerjournal als „Wareneingang EK-…“. Bei mehreren Lagern wählst du das Ziel-Lager.",
@@ -303,7 +304,7 @@ const WAWI: HelpSection = {
       ],
       href: "/einkauf",
       keywords:
-        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition pdf lagerwert inventur stichtag bewertung",
+        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition abverkauf reichweite meldebestand prognose pdf lagerwert inventur stichtag bewertung",
     },
     {
       title: "Auswertung: Umsatz und Marge",

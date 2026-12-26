@@ -983,10 +983,20 @@ eigenen Postfach (mailto mit fertigem Text).
   Stichtag, Senden), PDF/CSV, Browsertest `e2e/einkauf.spec.ts` (PDF, Versand mit Anhang in
   Mailpit, Lagerwert, Auswertung)
 
+### Sprint K3 – Bestellvorschlag aus Abverkauf und Abo ☑ (Len, 26.12.: Reichweite einstellbar, Standard 4 Wochen; 90 Tage; alle mit Verkauf oder Abo; größerer Wert gewinnt)
+
+- ☑ Bedarf je Variante: Abverkauf der letzten 90 Tage (Lagerjournal „Verkauf“ minus „Storno“, ohne Abo-Positionen – die kommen aus der Prognose; neue Artikel ab der ersten Buchung, mindestens 14 Tage) plus vorausgerechnete Abo-Lieferungen (`subscriptionNeeds`, wie die Bestandsprognose). Inhalte von Sets und Abo-Boxen zählen als Abverkauf, Sets und Boxen selbst nie
+- ☑ Vorschlag, sobald Bestand + Bestelltes ≤ Mindestbestand + Bedarf bis zum Eintreffen (Lieferzeit des Hauptlieferanten, ohne Angabe 0); Menge bis Mindestbestand + Bedarf über Lieferzeit + Reichweite, mindestens „Auffüllen bis“, mindestens die Mindestmenge. Ohne Bedarf gilt die Regel aus K1 (`reorder-rules.ts`)
+- ☑ Reichweite 2/4/8/12 Wochen je Firma (`purchase_settings`, Migration 0118, RLS), oben im Bestellvorschlag; Recht `purchasing:write`
+- ☑ Jede Zeile nennt Verkauft in n Tagen, pro Woche, Abos, Lieferzeit und Bedarf; Hilfe, Beitrag zu Einkauf aktualisiert
+- ☑ Tests: Regeln (`reorder-rules.test.ts`), DB (`reorder.db.test.ts`: Abverkauf ohne Abo-Verkauf, Abo-Lieferungen in Lieferzeit und Reichweite, Einstellung je Firma, Bestelltes abgezogen), K1-Tests unverändert grün, Browsertest `e2e/einkauf.spec.ts` (Reichweite)
+- Später: Saison und Trend (z. B. Vorjahr), Reichweite je Artikel, Inhalte kuratierter Abo-Boxen aus dem Monatsplan vorausrechnen
+  **Done:** Espresso mit 45 Einzelverkäufen in 90 Tagen, einem Abo (2 alle 4 Wochen), 3 auf Lager, Lieferzeit 14 Tage, Reichweite 4 Wochen → Vorschlag 20 (Bedarf 23); mit 8 Wochen 36. ☑ im DB-Test
+
 ### Später
 
 - Lieferanten-Import beim Umzug
-- Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand
+- ~~Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand~~ – Sprint K3
 - Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)
 
 ## Phase L – Lieferschein und Packliste (Len, 22.12.)

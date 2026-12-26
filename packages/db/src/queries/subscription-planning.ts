@@ -288,12 +288,11 @@ export interface ForecastRow {
 }
 
 /**
- * Bestandsprognose: Menge je Variante für alle vorausgerechneten Lieferungen der nächsten `days`
- * Tage (plus vorgemerkte Einmal-Artikel) gegen den heutigen Bestand. Dazu die Lieferungen von
- * morgen.
+ * Abo-Bedarf bis `until`: je vorausgerechneter Lieferung die Mengen der Abo-Positionen (Datum der
+ * Lieferung), vorgemerkte Einmal-Artikel mit der ersten. Für Bestandsprognose und
+ * Bestellvorschlag (K3).
  */
-export async function stockForecast(tx: Tx, days: number, now = new Date()) {
-  const until = new Date(now.getTime() + days * DAY_MS);
+export async function subscriptionNeeds(tx: Tx, until: Date) {
   const projected = await projectDeliveries(tx, until);
   const ids = [...new Set(projected.map((p) => p.contract.id))];
   const lines =
@@ -312,24 +311,35 @@ export async function stockForecast(tx: Tx, days: number, now = new Date()) {
             ),
           )
       : [];
-  const need = new Map<string, { needed: number; deliveries: number }>();
-  const add = (variantId: string | null, quantity: number) => {
-    if (!variantId) return;
-    const entry = need.get(variantId) ?? { needed: 0, deliveries: 0 };
-    entry.needed += quantity;
-    entry.deliveries++;
-    need.set(variantId, entry);
-  };
+  const needs: { variantId: string; date: Date; quantity: number }[] = [];
   const firstOf = new Set<string>();
   for (const p of projected) {
     for (const l of lines.filter((l) => l.contractId === p.contract.id))
-      add(l.variantId, l.quantity);
+      if (l.variantId) needs.push({ variantId: l.variantId, date: p.date, quantity: l.quantity });
     // Einmal-Artikel kommen nur mit der ersten dieser Lieferungen
     if (!firstOf.has(p.contract.id)) {
       firstOf.add(p.contract.id);
       for (const e of extras.filter((e) => e.contractId === p.contract.id))
-        add(e.variantId, e.quantity);
+        if (e.variantId) needs.push({ variantId: e.variantId, date: p.date, quantity: e.quantity });
     }
+  }
+  return { projected, lines, needs };
+}
+
+/**
+ * Bestandsprognose: Menge je Variante für alle vorausgerechneten Lieferungen der nächsten `days`
+ * Tage (plus vorgemerkte Einmal-Artikel) gegen den heutigen Bestand. Dazu die Lieferungen von
+ * morgen.
+ */
+export async function stockForecast(tx: Tx, days: number, now = new Date()) {
+  const until = new Date(now.getTime() + days * DAY_MS);
+  const { projected, lines, needs } = await subscriptionNeeds(tx, until);
+  const need = new Map<string, { needed: number; deliveries: number }>();
+  for (const n of needs) {
+    const entry = need.get(n.variantId) ?? { needed: 0, deliveries: 0 };
+    entry.needed += n.quantity;
+    entry.deliveries++;
+    need.set(n.variantId, entry);
   }
   const variantIds = [...need.keys()];
   const info =
