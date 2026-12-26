@@ -31,12 +31,12 @@ export default {
 
     ## Was muss ich nach dem Import noch eintragen?
 
-    Neu angelegte Lieferanten haben nur ihren Namen. E-Mail für Bestellungen, Anschrift, Kundennummer und Lieferzeit trägst du unter „Einkauf“ → „Lieferanten“ nach – dann kannst du dort direkt [beim Lieferanten bestellen](/blog/einkauf-und-wareneingang).
+    Neu angelegte Lieferanten haben nur ihren Namen. E-Mail für Bestellungen, Anschrift, Kundennummer und Lieferzeit trägst du unter „Einkauf“ → „Lieferanten“ nach – einzeln oder für alle auf einmal, wenn du die [Lieferantenliste importierst](/blog/lieferantenliste-importieren). Dann kannst du dort direkt [beim Lieferanten bestellen](/blog/einkauf-und-wareneingang).
   `,
   faq: [
     {
       q: "Brauche ich für den Lieferanten-Import eine eigene Datei?",
-      a: "Nein. Die Lieferanten-Spalten gehören zum Artikel-Import; eine Zeile je Artikel und Lieferant reicht.",
+      a: "Für Einkaufspreise nein: Die Lieferanten-Spalten gehören zum Artikel-Import, eine Zeile je Artikel und Lieferant reicht. Stammdaten wie Anschrift kommen über die Lieferantenliste.",
     },
     {
       q: "Was passiert mit einer Zeile, die einen EK, aber keinen Lieferanten hat?",
@@ -47,5 +47,5 @@ export default {
       a: "Wer Artikel importieren und den Einkauf bearbeiten darf, zum Beispiel Inhaber und Verwaltung.",
     },
   ],
-  related: ["einkauf-und-wareneingang", "shop-umzug", "lagerwert-zum-stichtag"],
+  related: ["lieferantenliste-importieren", "einkauf-und-wareneingang", "lagerwert-zum-stichtag"],
 } satisfies BlogPost;

@@ -1009,9 +1009,19 @@ eigenen Postfach (mailto mit fertigem Text).
 - ☑ Tests: Regeln (`build.test.ts`: Spalten, Prüfung, EK-Rundung), DB (`import.db.test.ts`: anlegen, zuordnen, überschreiben, Hauptlieferant wechseln), Browsertest `e2e/artikel-import.spec.ts`
   **Done:** CSV mit Lieferant „Röstwerk“ und EK 4,50 → Probelauf nennt den neuen Lieferanten, nach dem Import steht der Artikel mit 4,50 € beim Lieferanten. ☑ im Browsertest
 
+### Sprint K6 – Lieferanten per Datei ☑ (Len, 26.12.: „Einkauf → Lieferanten“, „gefüllte Zellen überschreiben“, „Zeile auslassen, Rest importieren“)
+
+- ☑ Einkauf → Lieferanten → „Importieren“: CSV/XLSX (bis 2 MB, 5.000 Zeilen) wählen, Spalten zuordnen (deutsche und englische Spaltennamen werden erkannt), Probelauf, übernehmen. Die Datei wird nicht gespeichert, sie kommt bei jedem Schritt mit
+- ☑ Felder: Name (Pflicht), Ansprechpartner, E-Mail, Telefon, Kundennummer, Anschrift, Land (Code oder Name), Lieferzeit („14“ oder „14 Tage“), Notizen, Aktiv (ja/nein)
+- ☑ Vorhandene per Name (ohne Groß/klein) ergänzen: gefüllte Zellen ersetzen, leere lassen den alten Wert; der Name bleibt in der bisherigen Schreibweise
+- ☑ Zeilen mit Fehlern (Mail, Land, Lieferzeit, Länge, doppelter Name in der Datei) werden ausgelassen und mit Zeile und Grund genannt
+- ☑ Rechte: `purchasing:write`
+- ☑ Tests: Regeln (`suppliers.test.ts`), DB (`import.db.test.ts`: anlegen, ergänzen, RLS), Browsertest `e2e/lieferanten-import.spec.ts`
+  **Done:** Datei mit „Mühle“ und einer kaputten Mail → Probelauf nennt „Mühle“ neu und Zeile 3 mit Grund; zweiter Import mit nur „Ort“ ändert den Ort, Mail und Lieferzeit bleiben. ☑ im Browsertest
+
 ### Später
 
-- ~~Lieferanten-Import beim Umzug~~ – Sprint K5 (Spalten im Artikel-Import); Stammdaten (Mail, Anschrift) per Datei später
+- ~~Lieferanten-Import beim Umzug~~ – Sprint K5 (Spalten im Artikel-Import); ~~Stammdaten (Mail, Anschrift) per Datei~~ – Sprint K6
 - ~~Bestellvorschlag aus Abverkauf und Abo-Prognose statt nur Mindestbestand~~ – Sprint K3
 - ~~Lagerwert mit dem EK zum Stichtag statt dem von heute (braucht eine Preishistorie)~~ – Sprint K4
 

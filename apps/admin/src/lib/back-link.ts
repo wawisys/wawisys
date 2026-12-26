@@ -46,6 +46,7 @@ export const ROUTES = [
   "/einkauf/lagerwert",
   "/einkauf/lieferanten",
   "/einkauf/lieferanten/[id]",
+  "/einkauf/lieferanten/import",
   "/einkauf/lieferanten/neu",
   "/einkauf/neu",
   "/einkauf/vorschlag",

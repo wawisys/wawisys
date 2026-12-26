@@ -289,7 +289,7 @@ const WAWI: HelpSection = {
       title: "Einkauf",
       text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag aus Abverkauf, Abos und Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
       steps: [
-        "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer, Lieferzeit und – für das Bestell-PDF – die Anschrift eintragen.",
+        "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer, Lieferzeit und – für das Bestell-PDF – die Anschrift eintragen. Viele auf einmal: „Importieren“ tippen und eine CSV- oder Excel-Datei mit je einem Lieferanten pro Zeile wählen.",
         "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“. Viele Artikel auf einmal: beim Artikel-Import die Spalten „Lieferant“ und „EK netto“ zuordnen.",
         "Optional im Lager beim Artikel den „Mindestbestand“ (Puffer) und „Auffüllen bis“ setzen – Artikel mit Verkäufen oder Abos schlägt wawisys auch ohne vor.",
         "Unter „Einkauf“ → „Bestellvorschlag“ die Mengen prüfen und je Lieferant „Bestellung anlegen“ tippen – es entsteht ein Entwurf.",
@@ -305,12 +305,13 @@ const WAWI: HelpSection = {
         "Die Bestell-Mail geht von wawisys im Namen deiner Firma; Antworten des Lieferanten landen in deinem Postfach (Firmenadresse unter Einstellungen → Firma), das auch eine Kopie bekommt. Lieber aus dem eigenen Postfach? „Aus eigenem Postfach bestellen“ öffnet eine fertige Mail, danach „Als bestellt markieren“.",
         "„Einkaufspreise im PDF zeigen“ ist je Bestellung an; ohne Häkchen stehen nur Artikel und Mengen drin. Positionen ohne Preis bleiben leer – es gilt die Preisliste des Lieferanten.",
         "„Lagerwert“ zeigt den Bestand an einem Stichtag je Artikel und Lager × Einkaufspreis netto – als CSV und PDF für die Inventur. Zurückgerechnet wird aus dem Lagerjournal, bewertet mit dem EK, der an diesem Tag galt (Preisänderungen hält wawisys seit 26.12.2026 fest). Für Tage davor gilt der letzte Wareneingang davor, sonst der früheste bekannte Preis – markiert als „geschätzt“.",
+        "Beim Lieferanten-Import ist nur der Name Pflicht. Gibt es den Lieferanten schon (Groß/klein egal), ersetzen gefüllte Zellen seine Angaben, leere lassen sie stehen. Zeilen mit Fehlern nennt der Probelauf mit Grund; sie werden ausgelassen, der Rest kommt rein.",
         "Sets werden nicht eingekauft – nur ihre Inhalte.",
         "Ansehen dürfen die Rollen Lager und Buchhaltung; Wareneingang buchen darf, wer Bestand buchen darf. Lieferanten und Bestellungen anlegen dürfen Inhaber und Verwaltung.",
       ],
       href: "/einkauf",
       keywords:
-        "einkauf lieferant lieferanten bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition abverkauf reichweite meldebestand prognose pdf lagerwert inventur stichtag bewertung",
+        "einkauf lieferant lieferanten lieferantenliste lieferanten importieren stammdaten csv excel bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition abverkauf reichweite meldebestand prognose pdf lagerwert inventur stichtag bewertung",
     },
     {
       title: "Auswertung: Umsatz und Marge",

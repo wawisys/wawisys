@@ -30,6 +30,7 @@ import rueckrufEinerCharge from "./posts/rueckruf-einer-charge";
 import lagerwertZumStichtag from "./posts/lagerwert-zum-stichtag";
 import lieferantenImportieren from "./posts/lieferanten-importieren";
 import chargenImportieren from "./posts/chargen-importieren";
+import lieferantenlisteImportieren from "./posts/lieferantenliste-importieren";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -88,6 +89,7 @@ const ALL: BlogPost[] = [
   lagerwertZumStichtag,
   lieferantenImportieren,
   chargenImportieren,
+  lieferantenlisteImportieren,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,
