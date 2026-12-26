@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildGroups, parseTaxRate, parseWeight } from "./build.js";
+import {
+  buildGroups,
+  importSupplierNames,
+  parsePurchasePrice,
+  parseTaxRate,
+  parseWeight,
+} from "./build.js";
 import { suggestMapping } from "./fields.js";
 import { parseTable } from "./parse.js";
 
@@ -89,6 +95,79 @@ describe("Lagerplatz (M1)", () => {
       ["T-1", null],
     ]);
     expect(result.errors[0]?.message).toMatch(/Lagerplatz .* mehr als 40 Zeichen/);
+  });
+});
+
+describe("Lieferanten-Spalten (K5)", () => {
+  it("erkennt die Spalten und liest EK, Mindestmenge und Hauptlieferant", () => {
+    const headers = [
+      "Artikelname",
+      "Artikelnummer",
+      "Preis",
+      "Lieferant",
+      "Lieferanten-Artikelnummer",
+      "EK netto",
+      "VPE",
+      "Hauptlieferant",
+    ];
+    const mapping = suggestMapping(headers);
+    expect([
+      mapping.supplier,
+      mapping.supplierSku,
+      mapping.purchasePrice,
+      mapping.supplierMinQuantity,
+      mapping.preferredSupplier,
+    ]).toEqual([3, 4, 5, 6, 7]);
+    const result = buildGroups(
+      headers,
+      [
+        ["Kaffee", "K-1", "9", " Röst  GmbH ", "R-77", "4,5", "6", "ja"],
+        ["Tee", "T-1", "5", "röst gmbh", "", "", "", ""],
+        ["Kakao", "C-1", "4", "", "", "2,00", "", ""],
+        ["Zucker", "Z-1", "2", "Süß AG", "", "zwei", "0", "vielleicht"],
+        ["Salz", "S-1", "1", "", "", "", "", ""],
+      ],
+      mapping,
+    );
+    const variants = result.groups.flatMap((g) => g.variants);
+    expect(variants.map((v) => [v.sku, v.supplier])).toEqual([
+      [
+        "K-1",
+        {
+          name: "Röst GmbH",
+          supplierSku: "R-77",
+          purchasePrice: 450,
+          minQuantity: 6,
+          preferred: true,
+        },
+      ],
+      [
+        "T-1",
+        {
+          name: "röst gmbh",
+          supplierSku: null,
+          purchasePrice: null,
+          minQuantity: null,
+          preferred: null,
+        },
+      ],
+      ["S-1", null],
+    ]);
+    expect(importSupplierNames(result.groups)).toEqual(["Röst GmbH"]);
+    expect(result.errors.map((e) => [e.line, e.message])).toEqual([
+      [4, "Einkaufsdaten ohne Lieferant – bitte den Lieferanten angeben."],
+      [5, "EK „zwei“ ist ungültig."],
+      [5, "Mindestbestellmenge „0“ – erlaubt sind ganze Zahlen von 1 bis 100.000."],
+      [5, "„vielleicht“ ist kein Ja/Nein-Wert für „Hauptlieferant“."],
+    ]);
+  });
+
+  it("EK mit bis zu vier Nachkommastellen wird auf Cent gerundet", () => {
+    expect(parsePurchasePrice("0,4535")).toBe(45);
+    expect(parsePurchasePrice("1.234,50")).toBe(123450);
+    expect(parsePurchasePrice("0,125")).toBe(13);
+    expect(parsePurchasePrice("0")).toBe(0);
+    expect(parsePurchasePrice("1,23456")).toBeNull();
   });
 });
 

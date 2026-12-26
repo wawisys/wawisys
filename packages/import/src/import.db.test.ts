@@ -156,6 +156,92 @@ describe("Import", () => {
   });
 });
 
+describe("Lieferanten-Spalten (K5)", () => {
+  const head = [
+    "Artikelname",
+    "Artikelnummer",
+    "Preis",
+    "Lieferant",
+    "EK netto",
+    "Mindestmenge",
+    "Hauptlieferant",
+  ];
+  const map = suggestMapping(head);
+  const sku = (s: string) => `${s}-${run}`;
+  const run1 = async (tenantId: string, rows: string[][]) => {
+    const built = buildGroups(head, rows, map);
+    expect(built.errors).toEqual([]);
+    let created = 0;
+    for (const group of built.groups)
+      created += (
+        await withTenant(app, tenantId, (tx) =>
+          applyGroup(tx, group, {
+            tenantId,
+            smallBusiness: false,
+            userId: null,
+            filename: "x.csv",
+          }),
+        )
+      ).suppliersCreated;
+    return created;
+  };
+  const items = (tenantId: string) =>
+    withTenant(app, tenantId, (tx) =>
+      tx
+        .select({
+          supplier: schema.suppliers.name,
+          sku: schema.variants.sku,
+          price: schema.supplierItems.purchasePrice,
+          min: schema.supplierItems.minQuantity,
+          preferred: schema.supplierItems.preferred,
+        })
+        .from(schema.supplierItems)
+        .innerJoin(
+          schema.suppliers,
+          sql`${schema.suppliers.id} = ${schema.supplierItems.supplierId}`,
+        )
+        .innerJoin(schema.variants, sql`${schema.variants.id} = ${schema.supplierItems.variantId}`)
+        .orderBy(schema.variants.sku, schema.suppliers.name),
+    );
+
+  it("legt Lieferanten an, ordnet zu und überschreibt beim zweiten Import", async () => {
+    const tenant = await makeTenant("imp-lief");
+    expect(
+      await run1(tenant, [
+        ["Bohnen", sku("BO"), "9", "Röstwerk", "4,50", "6", ""],
+        ["Filter", sku("FI"), "3", "röstwerk", "", "", ""],
+      ]),
+    ).toBe(1);
+    expect(await items(tenant)).toEqual([
+      { supplier: "Röstwerk", sku: sku("BO"), price: 450, min: 6, preferred: true },
+      { supplier: "Röstwerk", sku: sku("FI"), price: null, min: 1, preferred: true },
+    ]);
+    // Zweiter Import: neuer EK, leere Mindestmenge bleibt; zweiter Lieferant als Hauptlieferant
+    expect(
+      await run1(tenant, [
+        ["Bohnen", sku("BO"), "", "Röstwerk", "4,80", "", ""],
+        ["Bohnen 2", sku("BO2"), "9", "Kaffeehandel", "4,20", "", "ja"],
+      ]),
+    ).toBe(1);
+    const bohnen = await run1(tenant, [
+      ["Bohnen", sku("BO"), "", "Kaffeehandel", "4,10", "", "ja"],
+    ]);
+    expect(bohnen).toBe(0);
+    expect(await items(tenant)).toEqual([
+      { supplier: "Kaffeehandel", sku: sku("BO"), price: 410, min: 1, preferred: true },
+      { supplier: "Röstwerk", sku: sku("BO"), price: 480, min: 6, preferred: false },
+      { supplier: "Kaffeehandel", sku: sku("BO2"), price: 420, min: 1, preferred: true },
+      { supplier: "Röstwerk", sku: sku("FI"), price: null, min: 1, preferred: true },
+    ]);
+    // Die Preishistorie hält die Änderungen fest
+    const [history] = await withTenant(app, tenant, (tx) =>
+      tx.execute<{ n: number }>(sql`select count(*)::int as n from supplier_price_history`),
+    );
+    expect(history!.n).toBeGreaterThanOrEqual(5);
+    await owner.delete(schema.tenants).where(sql`${schema.tenants.id} = ${tenant}`);
+  });
+});
+
 describe("Job-Warteschlange", () => {
   it("Entwurf → eingereiht → abgeholt → fertig; fremde Tenants sehen nichts", async () => {
     const job = await withTenant(app, tenantA, (tx) =>

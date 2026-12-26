@@ -1,7 +1,10 @@
 export { applyGroup, ImportGroupError, type ApplyContext } from "./apply.js";
 export {
   buildGroups,
+  importSupplierNames,
+  parsePurchasePrice,
   type BuildResult,
+  type ImportSupplier,
   type ImportGroup,
   type ImportVariant,
   type RowError,

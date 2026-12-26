@@ -23,6 +23,8 @@ export interface ProductImportResult {
   failed: number;
   rows: number;
   errors: RowError[];
+  /** Neu angelegte Lieferanten (Lieferanten-Spalten, K5) */
+  suppliersCreated?: number;
 }
 
 const MAX_REPORTED_ERRORS = 200;
@@ -55,13 +57,17 @@ export async function runProductImport(job: ClaimedJob): Promise<void> {
     failed: 0,
     rows: table.rows.length,
     errors: [...built.errors],
+    suppliersCreated: 0,
   };
   const total = built.groups.length;
   let lastReport = 0;
   for (const [index, group] of built.groups.entries()) {
     try {
-      const { outcome } = await withTenant(db, job.tenantId, (tx) => applyGroup(tx, group, ctx));
+      const { outcome, suppliersCreated } = await withTenant(db, job.tenantId, (tx) =>
+        applyGroup(tx, group, ctx),
+      );
       result[outcome]++;
+      result.suppliersCreated = (result.suppliersCreated ?? 0) + suppliersCreated;
     } catch (error) {
       result.failed++;
       result.errors.push({

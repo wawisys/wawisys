@@ -248,10 +248,11 @@ const WAWI: HelpSection = {
       tips: [
         "Gleiche SKU aktualisiert die Variante statt sie doppelt anzulegen; Zeilen mit gleichem Titel oder gleicher „Gruppe“ werden ein Artikel mit Varianten.",
         "Fehlende Kategorien werden angelegt, Bestand wird als Korrektur ins Lagerjournal gebucht.",
+        "Lieferanten-Spalten: „Lieferant“, „Lieferanten-Art.-Nr.“, „EK netto“, „Mindestbestellmenge“ und „Hauptlieferant“ ordnen den Artikel einem Lieferanten zu. Fehlende Lieferanten legt der Import an (der Probelauf nennt sie), vorhandene Einkaufsdaten werden überschrieben, leere Zellen lassen den alten Wert stehen. Dafür braucht es das Recht für den Einkauf.",
         "Die Datei darf höchstens 10 MB groß sein. Für ganze Shops ist der Umzug bequemer.",
       ],
       href: "/artikel/import",
-      keywords: "csv excel tabelle import",
+      keywords: "csv excel tabelle import lieferant einkaufspreis ek lieferanten importieren",
     },
     {
       title: "Lager",
@@ -286,7 +287,7 @@ const WAWI: HelpSection = {
       text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag aus Abverkauf, Abos und Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
       steps: [
         "Unter „Einkauf“ → „Lieferanten“ → „Neuer Lieferant“ Name, E-Mail für Bestellungen, Kundennummer, Lieferzeit und – für das Bestell-PDF – die Anschrift eintragen.",
-        "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“.",
+        "Beim Lieferanten unter „Artikel zuordnen“ einen Artikel wählen, Artikelnummer beim Lieferanten, „EK netto“ und Mindestmenge eintragen – oder im Lager beim Artikel unter „Einkauf“ → „Lieferant zuordnen“. Viele Artikel auf einmal: beim Artikel-Import die Spalten „Lieferant“ und „EK netto“ zuordnen.",
         "Optional im Lager beim Artikel den „Mindestbestand“ (Puffer) und „Auffüllen bis“ setzen – Artikel mit Verkäufen oder Abos schlägt wawisys auch ohne vor.",
         "Unter „Einkauf“ → „Bestellvorschlag“ die Mengen prüfen und je Lieferant „Bestellung anlegen“ tippen – es entsteht ein Entwurf.",
         "Im Entwurf Positionen ändern oder ergänzen, mit „PDF öffnen“ prüfen und „An Lieferanten senden“ tippen: wawisys schickt die Bestellung mit PDF, die Bestellung steht danach auf „Bestellt“.",

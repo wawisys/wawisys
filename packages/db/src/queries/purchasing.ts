@@ -310,6 +310,72 @@ export async function saveSupplierItem(
     });
 }
 
+/* Lieferanten-Spalten im Artikel-Import (Sprint K5) */
+
+/** Welche der Namen gibt es schon als Lieferant (ohne Groß-/Kleinschreibung)? */
+export async function existingSupplierNames(tx: Tx, names: string[]): Promise<Set<string>> {
+  if (names.length === 0) return new Set();
+  const rows = await tx
+    .select({ name: sql<string>`lower(${suppliers.name})` })
+    .from(suppliers)
+    .where(
+      inArray(
+        sql`lower(${suppliers.name})`,
+        names.map((n) => n.trim().toLowerCase()),
+      ),
+    );
+  return new Set(rows.map((r) => r.name));
+}
+
+/**
+ * Einkaufsdaten aus dem Import: Lieferant per Name finden oder anlegen, dann die Zuordnung
+ * anlegen bzw. überschreiben – leere Felder (null) lassen den alten Wert stehen. Gibt zurück, ob
+ * der Lieferant neu ist. Wirft PurchaseError (z. B. Artikel ohne Versand).
+ */
+export async function importSupplierItem(
+  tx: Tx,
+  tenantId: string,
+  variantId: string,
+  input: {
+    name: string;
+    supplierSku: string | null;
+    purchasePrice: number | null;
+    minQuantity: number | null;
+    preferred: boolean | null;
+  },
+): Promise<{ supplierCreated: boolean }> {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const [found] = await tx
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(sql`lower(${suppliers.name}) = lower(${name})`);
+  const supplierId =
+    found?.id ??
+    (await saveSupplier(tx, tenantId, {
+      name,
+      contactName: "",
+      email: null,
+      phone: "",
+      customerNumber: "",
+      leadTimeDays: null,
+      notes: "",
+      active: true,
+    }));
+  const [existing] = await tx
+    .select()
+    .from(supplierItems)
+    .where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.variantId, variantId)));
+  await saveSupplierItem(tx, tenantId, {
+    supplierId,
+    variantId,
+    supplierSku: input.supplierSku ?? existing?.supplierSku ?? "",
+    purchasePrice: input.purchasePrice ?? existing?.purchasePrice ?? null,
+    minQuantity: input.minQuantity ?? existing?.minQuantity ?? 1,
+    preferred: input.preferred ?? existing?.preferred ?? false,
+  });
+  return { supplierCreated: !found };
+}
+
 export async function removeSupplierItem(tx: Tx, id: string): Promise<void> {
   const [removed] = await tx
     .delete(supplierItems)
