@@ -249,10 +249,12 @@ const WAWI: HelpSection = {
         "Gleiche SKU aktualisiert die Variante statt sie doppelt anzulegen; Zeilen mit gleichem Titel oder gleicher „Gruppe“ werden ein Artikel mit Varianten.",
         "Fehlende Kategorien werden angelegt, Bestand wird als Korrektur ins Lagerjournal gebucht.",
         "Lieferanten-Spalten: „Lieferant“, „Lieferanten-Art.-Nr.“, „EK netto“, „Mindestbestellmenge“ und „Hauptlieferant“ ordnen den Artikel einem Lieferanten zu. Fehlende Lieferanten legt der Import an (der Probelauf nennt sie), vorhandene Einkaufsdaten werden überschrieben, leere Zellen lassen den alten Wert stehen. Dafür braucht es das Recht für den Einkauf.",
+        "Chargen: Mit den Spalten „Charge“ und „MHD“ darf dieselbe SKU je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge im Standard-Lager. Chargen, die nicht in der Datei stehen, bleiben unverändert, und der Artikel bekommt die Chargenpflicht.",
         "Die Datei darf höchstens 10 MB groß sein. Für ganze Shops ist der Umzug bequemer.",
       ],
       href: "/artikel/import",
-      keywords: "csv excel tabelle import lieferant einkaufspreis ek lieferanten importieren",
+      keywords:
+        "csv excel tabelle import lieferant einkaufspreis ek lieferanten importieren charge chargen mhd",
     },
     {
       title: "Lager",
@@ -273,6 +275,7 @@ const WAWI: HelpSection = {
         "Die Bestandsspalte beim Artikel-Import gilt für das Standard-Lager.",
         "Lagerplätze: Im Lagerjournal der Variante unter „Lagerplatz“ den Platz je Lager eintragen, z. B. A-03-2 – oder beim Import in der Spalte „Lagerplatz“. Packliste und Wareneingang sortieren danach, die Suche findet ihn.",
         "Chargen und MHD: Im Lagerjournal „Chargenpflicht“ anhaken – dann fragt jeder Wareneingang nach Charge und MHD, auch beim Einkauf. Verkäufe nehmen immer die früheste MHD zuerst; Packliste und Lieferschein nennen die Charge.",
+        "Chargen beim Umzug: Im Artikel-Import die Spalten „Charge“ und „MHD“ zuordnen – je Charge eine Zeile mit ihrem Bestand.",
         "Ab dem Tag nach dem MHD verkauft der Shop eine Charge nicht mehr. Unter Lager → „MHD“ steht, was abgelaufen ist oder in 30 Tagen abläuft; dort buchst du abgelaufene Ware aus.",
         "Rückruf: Auf eine Charge tippen – die Rückverfolgung zeigt jede Bestellung mit Kunde und Menge aus dieser Charge, auch aus Sets und Abo-Lieferungen.",
         "Rückruf senden: Auf der Seite der Charge ist die Mail an die Käufer vorbefüllt – prüfen, anpassen, senden. Jede Adresse bekommt sie einmal, du eine Kopie; die Charge ist danach gesperrt und wird nicht mehr verkauft. eBay- und Amazon-Bestellungen stehen nur in der Liste, die schreibst du über den Marktplatz an.",

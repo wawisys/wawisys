@@ -1,4 +1,5 @@
 import { isValidEan, parsePrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
+import { normalizeBatchNumber, parseBestBefore } from "@wawisys/db/batches";
 import type { Mapping } from "./fields.js";
 
 /*
@@ -24,6 +25,19 @@ export interface ImportVariant {
   weight: number | null;
   /** Einkaufsdaten beim Lieferanten (K5); fehlt = keine Änderung. Leere Felder = alter Wert */
   supplier?: ImportSupplier | null;
+  /**
+   * Chargen im Standard-Lager (M4): je Zeile eine, Bestand als Zielwert der Charge. Mit Chargen
+   * ist `stock` null (der Bestand ohne Charge bleibt unberührt).
+   */
+  batches?: ImportBatch[];
+}
+
+export interface ImportBatch {
+  line: number;
+  number: string;
+  /** JJJJ-MM-TT oder null (ohne MHD) */
+  bestBefore: string | null;
+  stock: number;
 }
 
 export interface ImportSupplier {
@@ -135,6 +149,41 @@ export function parsePurchasePrice(text: string): number | null {
   return Math.round(Number(`${m[1]}.${m[2]}`) * 100);
 }
 
+/** Charge, MHD und Bestand einer Zeile (M4); null = keine Charge in dieser Zeile */
+function parseBatch(
+  cell: (row: string[], field: keyof Mapping) => string,
+  row: string[],
+  line: number,
+  fail: (message: string) => void,
+  /** Ungültigen Bestand melden (in normalen Zeilen meldet ihn schon die Bestandsprüfung) */
+  reportInvalidStock: boolean,
+): ImportBatch | null {
+  const raw = cell(row, "batch");
+  const mhdText = cell(row, "bestBefore");
+  if (!raw) {
+    if (mhdText) fail("MHD ohne Charge – bitte die Chargennummer angeben.");
+    return null;
+  }
+  const number = normalizeBatchNumber(raw);
+  if (!number) {
+    fail(`Charge „${raw}“ hat mehr als 40 Zeichen.`);
+    return null;
+  }
+  const bestBefore = parseBestBefore(mhdText);
+  if (bestBefore === "invalid") fail(`MHD „${mhdText}“ ist kein gültiges Datum.`);
+  const stockText = cell(row, "stock");
+  const stock = parseCount(stockText);
+  if (stock === null) fail(`Bestand für Charge „${number}“ fehlt.`);
+  else if (stock === "invalid" && reportInvalidStock)
+    fail(`Bestand „${stockText}“ ist keine ganze Zahl ≥ 0.`);
+  return {
+    line,
+    number,
+    bestBefore: bestBefore === "invalid" ? null : bestBefore,
+    stock: typeof stock === "number" ? stock : 0,
+  };
+}
+
 /** Lieferanten-Spalten einer Zeile (K5); ohne Lieferant, aber mit Einkaufsdaten: Fehler */
 function parseSupplier(
   cell: (row: string[], field: keyof Mapping) => string,
@@ -206,11 +255,32 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
   // die erste Zeile eines Handles, Folgezeilen übernehmen ihn)
   const groups = new Map<string, ImportGroup & { invalid: boolean; slotNames: string[] }>();
   const skuLines = new Map<string, number>();
+  const withBatches = new Map<
+    string,
+    { variant: ImportVariant; group: ImportGroup & { invalid: boolean } }
+  >();
   const optionSlots = [1, 2, 3] as const;
 
   rows.forEach((row, index) => {
     const line = index + 2;
     const fail = (message: string) => errors.push({ line, message });
+
+    // Weitere Charge einer SKU aus einer früheren Zeile (M4): nur Charge, MHD und Bestand zählen
+    const repeated = withBatches.get(cell(row, "sku").toLowerCase());
+    if (repeated && cell(row, "batch")) {
+      const before = errors.length;
+      const batch = parseBatch(cell, row, line, fail, true);
+      const same = batch
+        ? repeated.variant.batches!.find(
+            (b) => b.number.toLowerCase() === batch.number.toLowerCase(),
+          )
+        : undefined;
+      if (same) fail(`Charge „${batch!.number}“ steht für diese SKU schon in Zeile ${same.line}.`);
+      if (errors.length > before || !batch) repeated.group.invalid = true;
+      else repeated.variant.batches!.push(batch);
+      return;
+    }
+
     const key = (mapping.group !== undefined ? cell(row, "group") : "") || cell(row, "title");
     if (!key) return fail("Titel bzw. Gruppe fehlt.");
 
@@ -268,6 +338,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
     const bin = cell(row, "bin").replace(/\s+/g, " ");
     if (bin.length > 40) fail(`Lagerplatz „${bin}“ hat mehr als 40 Zeichen.`);
     const supplier = parseSupplier(cell, row, fail);
+    const batch = parseBatch(cell, row, line, fail, false);
     const weight = parseWeight(cell(row, "weight"), cell(row, "weightKg"));
     if (weight === "invalid")
       fail(`Gewicht „${cell(row, "weight") || cell(row, "weightKg")}“ ist keine gültige Zahl.`);
@@ -299,19 +370,22 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       group.invalid = true;
       return;
     }
-    group.variants.push({
+    const variant: ImportVariant = {
       line,
       sku,
       ean: eanText || null,
       priceGross,
       taxRate: tax as number | null,
       optionValues,
-      stock: stock as number | null,
+      stock: batch ? null : (stock as number | null),
       minStock: minStock as number | null,
       bin: bin || null,
       weight: weight as number | null,
       supplier,
-    });
+      batches: batch ? [batch] : undefined,
+    };
+    group.variants.push(variant);
+    if (batch) withBatches.set(sku.toLowerCase(), { variant, group });
   });
 
   // Gruppen-Prüfungen: jede Variante braucht einen Wert für jede Option, Kombinationen eindeutig

@@ -30,6 +30,14 @@ export const IMPORT_FIELDS = {
   bin: { label: "Lagerplatz", hint: "Im Standard-Lager, z. B. A-03-2 (höchstens 40 Zeichen)." },
   weight: { label: "Gewicht (g)", hint: "Versandgewicht in Gramm, z. B. Shopify „Variant Grams“." },
   weightKg: { label: "Gewicht (kg)", hint: "Wird in Gramm umgerechnet, z. B. WooCommerce." },
+  batch: {
+    label: "Charge",
+    hint: "Chargennummer. Dieselbe SKU darf je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge.",
+  },
+  bestBefore: {
+    label: "MHD",
+    hint: "Mindesthaltbarkeit der Charge, z. B. 31.12.2027 oder 12/2027.",
+  },
   supplier: {
     label: "Lieferant",
     hint: "Name; fehlende Lieferanten werden angelegt (Mail und Anschrift danach im Einkauf).",
@@ -138,6 +146,28 @@ const ALIASES: Record<ImportField, string[]> = {
     "weight",
   ],
   weightKg: ["weightkg", "gewichtkg", "gewichtinkg"],
+  batch: [
+    "charge",
+    "chargennummer",
+    "chargennr",
+    "losnummer",
+    "los",
+    "lot",
+    "lotnumber",
+    "batch",
+    "batchnumber",
+  ],
+  bestBefore: [
+    "mhd",
+    "mindesthaltbarkeit",
+    "mindesthaltbarkeitsdatum",
+    "haltbarbis",
+    "bestbefore",
+    "bestbeforedate",
+    "expirydate",
+    "expirationdate",
+    "ablaufdatum",
+  ],
   supplier: [
     "lieferant",
     "lieferantenname",

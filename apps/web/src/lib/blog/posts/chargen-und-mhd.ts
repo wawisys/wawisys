@@ -26,7 +26,7 @@ export default {
     2. Ab jetzt fragt jeder Wareneingang nach Charge und MHD – beim Buchen im Lager ebenso wie beim [Wareneingang einer Einkaufsbestellung](/blog/einkauf-und-wareneingang).
     3. Das MHD gibst du als Datum ein, zum Beispiel 31.12.2027; „12/2027“ gilt als Monatsende.
 
-    Bestand von vorher steht als „ohne Charge“ da und wird zuletzt verkauft. Dieselbe Chargennummer mit einem anderen MHD lehnt wawisys ab, damit sich keine Tippfehler einschleichen.
+    Bestand von vorher steht als „ohne Charge“ da und wird zuletzt verkauft. Ziehst du aus einer anderen Warenwirtschaft um, kannst du die [Chargen importieren](/blog/chargen-importieren). Dieselbe Chargennummer mit einem anderen MHD lehnt wawisys ab, damit sich keine Tippfehler einschleichen.
 
     ## Welche Charge wird zuerst verkauft?
 
@@ -58,6 +58,7 @@ export default {
   ],
   related: [
     "rueckruf-einer-charge",
+    "chargen-importieren",
     "lagerplaetze-verwalten",
     "einkauf-und-wareneingang",
     "lieferschein-und-packliste",

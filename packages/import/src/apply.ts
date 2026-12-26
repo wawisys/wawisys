@@ -3,8 +3,11 @@ import {
   findOrCreateCategory,
   findVariantsBySkus,
   getProduct,
+  BatchError,
   importSupplierItem,
   PurchaseError,
+  setBatchStock,
+  setBatchTracked,
   saveProduct,
   SetError,
   setMinStock,
@@ -181,6 +184,29 @@ export async function applyGroup(
     if (v.minStock !== null) await setMinStock(tx, variantId, v.minStock);
     if (v.bin) await setStockBin(tx, ctx.tenantId, { variantId, warehouseId, bin: v.bin });
   }
+  // Chargen (M4): Bestand je Charge im Standard-Lager; mit Charge gilt die Chargenpflicht
+  const batched = group.variants.filter((v) => v.batches?.length);
+  if (batched.length > 0 && !saved.batchTracked) await setBatchTracked(tx, productId, true);
+  for (const v of batched) {
+    for (const b of v.batches!) {
+      try {
+        await setBatchStock(tx, ctx.tenantId, {
+          variantId: idBySku.get(v.sku)!,
+          warehouseId,
+          number: b.number,
+          bestBefore: b.bestBefore,
+          target: b.stock,
+          note: `Import ${ctx.filename}`.slice(0, 200),
+          userId: ctx.userId,
+        });
+      } catch (error) {
+        if (error instanceof BatchError)
+          throw new ImportGroupError(`${v.sku} (Zeile ${b.line}): ${error.message}`);
+        throw error;
+      }
+    }
+  }
+
   // Einkaufsdaten (K5): Lieferant finden oder anlegen, Zuordnung überschreiben
   let suppliersCreated = 0;
   for (const v of group.variants) {
