@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { isBilling, isPlanId, type Billing, type PlanId } from "@wawisys/db";
+import { isAiRuns, isBilling, isPlanId, type AiRuns, type Billing, type PlanId } from "@wawisys/db";
 import { cancelSubscription, startSubscription, TARIFF_PATH } from "@/lib/billing";
 import { requirePermission } from "@/lib/session";
 
@@ -19,6 +19,11 @@ const startSchema = z.object({
     .string()
     .refine(isBilling, "Bitte monatlich oder jährlich wählen.")
     .transform((v) => v as Billing),
+  /** Zusatzpaket „+ KI“: Läufe im Monat, 0 = ohne */
+  aiRuns: z.coerce
+    .number()
+    .refine(isAiRuns, "Bitte ein KI-Paket wählen.")
+    .transform((v) => v as AiRuns),
 });
 
 /** Abschluss starten → weiter zu PayPal (Bestätigung dort, Rückkehr über /api/paypal/rueckkehr) */
@@ -27,7 +32,11 @@ export async function startSubscriptionAction(
   form: FormData,
 ): Promise<TariffState> {
   const { session, tenant } = await requirePermission("billing:write");
-  const parsed = startSchema.safeParse({ plan: form.get("plan"), billing: form.get("billing") });
+  const parsed = startSchema.safeParse({
+    plan: form.get("plan"),
+    billing: form.get("billing"),
+    aiRuns: form.get("aiRuns") ?? "0",
+  });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const result = await startSubscription({
     tenantId: tenant.tenantId,

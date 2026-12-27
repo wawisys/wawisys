@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_ADDON_AVAILABLE,
+  aiAddonCents,
   changeKind,
   grossCents,
   isBilling,
@@ -9,6 +11,7 @@ import {
   PLAN_LIMITS,
   PLANS,
   refundCents,
+  tariffLabel,
 } from "./plans.js";
 
 describe("Tarife", () => {
@@ -74,5 +77,32 @@ describe("Grenzen und Wechsel (T2)", () => {
     expect(refundCents(1190, paid, until, until)).toBe(0);
     expect(refundCents(1190, paid, until, new Date("2028-01-01T00:00:00Z"))).toBe(0);
     expect(refundCents(0, paid, until, quarter)).toBe(0);
+  });
+});
+
+describe("Zusatzpaket „+ KI“", () => {
+  it("kostet 5 / 9 / 12 € im Monat, jährlich 10 Monatspreise, und kommt auf den Tarif", () => {
+    expect([4, 8, 12].map((r) => aiAddonCents(r as 4 | 8 | 12, "monthly"))).toEqual([
+      500, 900, 1200,
+    ]);
+    expect([4, 8, 12].map((r) => aiAddonCents(r as 4 | 8 | 12, "yearly"))).toEqual([
+      5000, 9000, 12000,
+    ]);
+    expect(aiAddonCents(0, "monthly")).toBe(0);
+    expect(netCents("shop", "monthly", 8)).toBe(1290 + 900);
+    expect(grossCents("shop", "monthly", 8)).toBe(Math.round(2190 * 1.19));
+    expect(tariffLabel("team", 12)).toBe("Team + KI (12 Läufe)");
+    expect(tariffLabel("shop")).toBe("Shop");
+  });
+
+  it("mehr Läufe gelten sofort, weniger zum Laufzeitende", () => {
+    const shop = { plan: "shop" as const, billing: "monthly" as const };
+    expect(changeKind({ ...shop, aiRuns: 0 }, { ...shop, aiRuns: 4 })).toBe("upgrade");
+    expect(changeKind({ ...shop, aiRuns: 12 }, { ...shop, aiRuns: 8 })).toBe("downgrade");
+    expect(changeKind({ ...shop, aiRuns: 8 }, { ...shop, aiRuns: 8 })).toBe("same");
+  });
+
+  it("ist noch nicht buchbar, bis der Automat läuft", () => {
+    expect(AI_ADDON_AVAILABLE).toBe(false);
   });
 });

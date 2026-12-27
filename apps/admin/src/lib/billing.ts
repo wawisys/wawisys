@@ -20,6 +20,7 @@ import {
   subscriptionTenant,
   withTenant,
   type Billing,
+  type AiRuns,
   type PlanId,
   type Subscription,
 } from "@wawisys/db";
@@ -52,6 +53,7 @@ export async function startSubscription(input: {
   userId: string;
   plan: PlanId;
   billing: Billing;
+  aiRuns?: AiRuns;
 }): Promise<BillingResult> {
   if (!paypalConfigured()) {
     return { ok: false, error: "Die Abrechnung ist noch nicht eingerichtet." };

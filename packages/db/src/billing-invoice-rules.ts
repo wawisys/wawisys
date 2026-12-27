@@ -1,5 +1,5 @@
 import type { InvoiceData, InvoiceParty } from "./invoice-rules.js";
-import { BILLING_LABELS, planOf, type Billing, type PlanId } from "./plans.js";
+import { BILLING_LABELS, tariffLabel, type AiRuns, type Billing, type PlanId } from "./plans.js";
 
 /*
  * Rechnungen von wawisys an die Händler für den Tarif (Sprint T3), ohne Datenbank. Je Zahlung bei
@@ -51,8 +51,8 @@ export function servicePeriod(paidAt: Date, billing: Billing) {
 }
 
 /** Bezeichnung der Leistung auf der Rechnung */
-export function tariffLineTitle(plan: PlanId, billing: Billing): string {
-  return `wawisys Tarif ${planOf(plan).name}, ${BILLING_LABELS[billing]}`;
+export function tariffLineTitle(plan: PlanId, billing: Billing, aiRuns: AiRuns = 0): string {
+  return `wawisys Tarif ${tariffLabel(plan, aiRuns)}, ${BILLING_LABELS[billing]}`;
 }
 
 /**
@@ -64,6 +64,8 @@ export function tariffInvoiceData(input: {
   buyer: InvoiceParty;
   plan: PlanId;
   billing: Billing;
+  /** Zusatzpaket „+ KI“ (Läufe im Monat); fehlt = keins */
+  aiRuns?: AiRuns;
   grossCents: number;
   /** Zeitpunkt der Zahlung bzw. der Erstattung */
   paidAt: Date;
@@ -84,7 +86,7 @@ export function tariffInvoiceData(input: {
     lines: [
       {
         sku: "",
-        title: tariffLineTitle(input.plan, input.billing),
+        title: tariffLineTitle(input.plan, input.billing, input.aiRuns ?? 0),
         label: "",
         quantity: 1,
         unitPrice: input.grossCents,

@@ -71,6 +71,49 @@ export const PLANS: Plan[] = [
   },
 ];
 
+/*
+ * Zusatzpaket „+ KI“ (KI Automat, Len 27.12.): 4, 8 oder 12 Läufe im Monat zu 5 / 9 / 12 € netto,
+ * jährlich 10 Monatspreise. Nur ab Shop. Bis der Automat im Testbetrieb läuft (Sprint 6) steht es
+ * als „kommt bald“ da und ist nicht buchbar.
+ */
+
+export const AI_RUNS = [0, 4, 8, 12] as const;
+export type AiRuns = (typeof AI_RUNS)[number];
+
+export interface AiAddon {
+  runs: Exclude<AiRuns, 0>;
+  monthlyCents: number;
+  yearlyCents: number;
+}
+
+export const AI_ADDONS: AiAddon[] = [
+  { runs: 4, monthlyCents: 500, yearlyCents: 5000 },
+  { runs: 8, monthlyCents: 900, yearlyCents: 9000 },
+  { runs: 12, monthlyCents: 1200, yearlyCents: 12000 },
+];
+
+/** Tarife, zu denen „+ KI“ buchbar ist */
+export const AI_ADDON_PLANS: readonly PlanId[] = ["shop", "team"];
+
+/** Schalter: „+ KI“ buchbar? Wird mit dem Testbetrieb des Automaten umgelegt (Sprint 6). */
+export const AI_ADDON_AVAILABLE = false;
+
+export function isAiRuns(value: unknown): value is AiRuns {
+  return typeof value === "number" && (AI_RUNS as readonly number[]).includes(value);
+}
+
+/** Nettopreis von „+ KI“ in Cent; 0 ohne Paket */
+export function aiAddonCents(runs: AiRuns, billing: Billing): number {
+  const addon = AI_ADDONS.find((a) => a.runs === runs);
+  if (!addon) return 0;
+  return billing === "yearly" ? addon.yearlyCents : addon.monthlyCents;
+}
+
+/** „Shop + KI (8 Läufe)“ */
+export function tariffLabel(plan: PlanId, runs: AiRuns = 0): string {
+  return runs ? `${planOf(plan).name} + KI (${runs} Läufe)` : planOf(plan).name;
+}
+
 /**
  * Was ein Tarif erlaubt (Sprint T2). null = unbegrenzt. Bestellungen über der Grenze laufen
  * weiter (Zusage auf der Website), Artikel und Nutzer darüber werden abgelehnt.
@@ -87,6 +130,8 @@ export interface PlanLimits {
   badge: boolean;
   /** Erweiterte Gestaltung: Theme v3, Übernahme aus Figma/Claude, Zusatz-CSS (ENTSCHEIDUNGEN 43) */
   design: boolean;
+  /** Läufe des KI Automaten im Monat („+ KI“); 0 = keine */
+  aiRuns: number;
 }
 
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
@@ -98,6 +143,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     claude: false,
     badge: true,
     design: false,
+    aiRuns: 0,
   },
   shop: {
     ordersPerMonth: null,
@@ -107,6 +153,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     claude: true,
     badge: false,
     design: true,
+    aiRuns: 0,
   },
   team: {
     ordersPerMonth: null,
@@ -116,6 +163,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     claude: true,
     badge: false,
     design: true,
+    aiRuns: 0,
   },
 };
 
@@ -128,6 +176,7 @@ export const INTERNAL_LIMITS: PlanLimits = {
   claude: true,
   badge: false,
   design: true,
+  aiRuns: 12,
 };
 
 const RANK: Record<PlanId, number> = { start: 0, shop: 1, team: 2 };
@@ -138,10 +187,15 @@ const RANK: Record<PlanId, number> = { start: 0, shop: 1, team: 2 };
  * gleicher Tarif von monatlich auf jährlich ist ein Upgrade.
  */
 export function changeKind(
-  from: { plan: PlanId; billing: Billing },
-  to: { plan: PlanId; billing: Billing },
+  from: { plan: PlanId; billing: Billing; aiRuns?: number },
+  to: { plan: PlanId; billing: Billing; aiRuns?: number },
 ): "upgrade" | "downgrade" | "same" {
-  if (from.plan === to.plan && from.billing === to.billing) return "same";
+  if (from.plan === to.plan && from.billing === to.billing) {
+    // Nur „+ KI“ ändert sich: mehr Läufe sofort, weniger zum Ende des Zeitraums
+    const a = from.aiRuns ?? 0;
+    const b = to.aiRuns ?? 0;
+    return a === b ? "same" : b > a ? "upgrade" : "downgrade";
+  }
   if (RANK[to.plan] !== RANK[from.plan]) {
     return RANK[to.plan] > RANK[from.plan] ? "upgrade" : "downgrade";
   }
@@ -173,15 +227,15 @@ export function planOf(id: PlanId): Plan {
   return PLANS.find((p) => p.id === id)!;
 }
 
-/** Nettobetrag eines Abschlusses in Cent */
-export function netCents(plan: PlanId, billing: Billing): number {
+/** Nettobetrag eines Abschlusses in Cent, mit „+ KI“ */
+export function netCents(plan: PlanId, billing: Billing, aiRuns: AiRuns = 0): number {
   const p = planOf(plan);
-  return billing === "yearly" ? p.yearlyCents : p.monthlyCents;
+  return (billing === "yearly" ? p.yearlyCents : p.monthlyCents) + aiAddonCents(aiRuns, billing);
 }
 
 /** Bruttobetrag (netto + USt), kaufmännisch auf Cent gerundet – so zieht PayPal ein */
-export function grossCents(plan: PlanId, billing: Billing): number {
-  return Math.round((netCents(plan, billing) * (100 + VAT_PERCENT)) / 100);
+export function grossCents(plan: PlanId, billing: Billing, aiRuns: AiRuns = 0): number {
+  return Math.round((netCents(plan, billing, aiRuns) * (100 + VAT_PERCENT)) / 100);
 }
 
 /** Betrag im Format der PayPal-API: „12.90“ */

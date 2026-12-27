@@ -87,6 +87,27 @@ describe("Abos", () => {
     expect((await withTenant(app, tenantB, (tx) => tenantBilling(tx))).history).toHaveLength(0);
   });
 
+  it("„+ KI“ ist noch nicht buchbar, die Datenbank kennt nur 0/4/8/12 Läufe", async () => {
+    await expect(
+      withTenant(app, tenantB, (tx) =>
+        createPendingSubscription(tx, tenantB, {
+          plan: "shop",
+          billing: "monthly",
+          aiRuns: 8,
+          userId: userA,
+        }),
+      ),
+    ).rejects.toThrow(/kommt bald/);
+    await expect(
+      withTenant(app, tenantA, (tx) =>
+        tx
+          .update(subscriptions)
+          .set({ aiRuns: 5 as never })
+          .where(eq(subscriptions.tenantId, tenantA)),
+      ),
+    ).rejects.toThrow();
+  });
+
   it("Webhook findet die Firma zur PayPal-Kennung, sonst nichts", async () => {
     expect(await subscriptionTenant(app, `I-A-${run}`)).toBe(tenantA);
     expect(await subscriptionTenant(app, "I-UNBEKANNT")).toBeNull();
