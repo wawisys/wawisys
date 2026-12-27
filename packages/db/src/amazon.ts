@@ -553,6 +553,8 @@ export async function amazonOrder(c: AmazonCall, orderId: string): Promise<Amazo
 
 export interface AmazonShipment {
   items: { orderItemId: string; quantity: number }[];
+  /** Je Paket einer Bestellung eindeutig (Teilsendungen: ihre Nummer) */
+  packageReferenceId?: string;
   carrierCode: string;
   carrierName: string | null;
   trackingNumber: string;
@@ -573,7 +575,7 @@ export async function amazonConfirmShipment(
     {
       marketplaceId: AMAZON_MARKETPLACE,
       packageDetail: {
-        packageReferenceId: "1",
+        packageReferenceId: shipment.packageReferenceId ?? "1",
         carrierCode: shipment.carrierCode,
         ...(shipment.carrierName ? { carrierName: shipment.carrierName } : {}),
         trackingNumber: shipment.trackingNumber,

@@ -261,18 +261,43 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
   await page.goto(`/bestellungen/${imported[0]!.id}`);
   await expect(page.getByText(`eBay-Bestellung ${ORDER_ID}`).first()).toBeVisible();
   await expect(page.getByText("Bei eBay bezahlt")).toBeVisible();
-  await page.getByLabel("Versanddienst").selectOption("dhl");
-  await page.getByLabel("Sendungsnummer (optional)").fill("00340434161094042557");
-  await page.getByRole("button", { name: "Als versendet markieren" }).click();
-  await expect(page.getByRole("button", { name: "Sendungsnummer speichern" })).toBeVisible();
-
-  // Nächster Abgleich: Versand und neuer Bestand (5 − 2) zu eBay
+  // Teillieferung (L3): erst 1 von 2 – eBay bekommt diese Sendung mit ihrer Menge
+  await page.getByText("Teilweise versenden", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: /E2E/ }).fill("1");
+  await page.locator("#partial-carrier").selectOption("dhl");
+  await page.locator("#partial-tracking").fill("00340434161094042550");
+  await page.getByRole("button", { name: "Diese Mengen versenden" }).click();
+  // Danach ist nur noch ein Stück offen – das Formular verschwindet, die Sendung steht da
+  await expect(
+    page.locator("#sendungen").getByText("Teillieferung 1", { exact: true }),
+  ).toBeVisible();
   await page.goto("/einstellungen/marktplaetze");
   await page.getByRole("button", { name: "Jetzt abgleichen" }).first().click();
   await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
-  const shipped = received.find((r) => r.path.endsWith("/shipping_fulfillment"));
+  const partial = received.filter((r) => r.path.endsWith("/shipping_fulfillment"));
+  expect(partial).toHaveLength(1);
+  expect(partial[0]!.body).toMatchObject({
+    lineItems: [{ lineItemId: "e2e-line-1", quantity: 1 }],
+    shippingCarrierCode: "DHL",
+    trackingNumber: "00340434161094042550",
+  });
+
+  // Der Rest als letzte Sendung
+  await page.goto(`/bestellungen/${imported[0]!.id}`);
+  await page.locator("#carrier").selectOption("dhl");
+  await page.locator("#trackingNumber").fill("00340434161094042557");
+  await page.getByRole("button", { name: "Als versendet markieren" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sendungsnummer speichern" }).first(),
+  ).toBeVisible();
+
+  // Nächster Abgleich: letzte Sendung und neuer Bestand (5 − 2) zu eBay
+  await page.goto("/einstellungen/marktplaetze");
+  await page.getByRole("button", { name: "Jetzt abgleichen" }).first().click();
+  await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
+  const shipped = received.filter((r) => r.path.endsWith("/shipping_fulfillment")).at(-1);
   expect(shipped?.body).toMatchObject({
-    lineItems: [{ lineItemId: "e2e-line-1", quantity: 2 }],
+    lineItems: [{ lineItemId: "e2e-line-1", quantity: 1 }],
     shippingCarrierCode: "DHL",
     trackingNumber: "00340434161094042557",
   });
@@ -280,5 +305,5 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
   expect(stock?.body).toMatchObject({
     requests: [{ sku: E2E_EBAY_PRODUCT.sku, shipToLocationAvailability: { quantity: 3 } }],
   });
-  expect(received.filter((r) => r.path.endsWith("/shipping_fulfillment"))).toHaveLength(1);
+  expect(received.filter((r) => r.path.endsWith("/shipping_fulfillment"))).toHaveLength(2);
 });

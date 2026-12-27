@@ -41,7 +41,7 @@ export default {
 
     In Einstellungen → Versand gibt es zwei neue Schalter, beide zunächst aus. Mit dem ersten hängt der Lieferschein als PDF an der Versandmail, auch bei jeder Teillieferung. Mit dem zweiten öffnet sich der Lieferschein nach dem Versenden zum Drucken.
 
-    Teillieferungen gibt es für Bestellungen aus deinem Shop. Bestellungen von eBay und Amazon gehen weiter als Ganzes raus. Wer Webhooks nutzt, bekommt zu jeder Teilsendung das Ereignis „order.partially_shipped“.
+    Teillieferungen gehen seit dem 27. Dezember 2026 auch für Bestellungen von eBay und Amazon, mit einem Etikett je Sendung und über Claude – siehe [Teillieferung bei eBay und Amazon](/blog/teillieferung-bei-ebay-und-amazon). Wer Webhooks nutzt, bekommt zu jeder Teilsendung das Ereignis „order.partially_shipped“.
   `,
   faq: [
     {
@@ -50,7 +50,7 @@ export default {
     },
     {
       q: "Kann ich eine Teillieferung bei eBay oder Amazon anlegen?",
-      a: "Nein. Marktplatz-Bestellungen gehen als Ganzes raus, denn eBay und Amazon erwarten die Sendung je Bestellung.",
+      a: "Ja. Seit dem 27. Dezember 2026 meldet wawisys jede Teillieferung mit ihren Artikeln und der Sendungsnummer an eBay bzw. Amazon.",
     },
     {
       q: "Kann ich den Lieferschein per Mail an den Kunden schicken?",

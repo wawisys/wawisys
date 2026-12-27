@@ -19,7 +19,9 @@ import {
 import { ordersToPack, packingOrders } from "./queries/packing.js";
 import {
   getDeliveryNoteSettings,
+  linesBySku,
   listShipments,
+  planShipment,
   PARTIAL_SHIPPED_MAIL,
   setDeliveryNoteSettings,
   ShipmentError,
@@ -27,9 +29,10 @@ import {
   shipPartial,
   updateShipmentTracking,
 } from "./queries/shipments.js";
+import { listShippingLabels, saveShippingLabel } from "./queries/shipping.js";
 import { bookStock } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
-import { jobs, orders, shipmentItems, shops, tenants, user } from "./schema/index.js";
+import { jobs, shipmentItems, shops, tenants, user } from "./schema/index.js";
 
 /* Versand ausbauen: Teillieferungen, Lieferschein je Sendung, Rechnung mit der letzten Sendung. */
 const owner = createDb(
@@ -308,7 +311,7 @@ describe("Teillieferungen", () => {
     expect(invoice!.payload).not.toHaveProperty("shipmentId");
   });
 
-  it("lehnt zu viel, Unbezahltes und Marktplatz-Bestellungen ab", async () => {
+  it("lehnt zu viel und Unbezahltes ab", async () => {
     const s = await setup();
     const ship = (orderId: string, orderItemId: string, quantity: number) =>
       s.inTenant((tx) =>
@@ -324,10 +327,79 @@ describe("Teillieferungen", () => {
     );
     const open = await paidOrder(s, [[s.zange, 2]], false);
     await expect(ship(open.order.id, open.item(s.zange), 1)).rejects.toThrow(ShipmentError);
-    await owner.update(orders).set({ channel: "ebay" }).where(eq(orders.id, paid.order.id));
-    await expect(ship(paid.order.id, paid.item(s.zange), 1)).rejects.toThrow(
-      "Bestellungen von eBay und Amazon gehen nur als Ganzes raus.",
+  });
+
+  it("L3: Claude nennt Artikelnummer und Menge – verteilt auf offene Positionen", async () => {
+    const s = await setup();
+    const { order, item } = await paidOrder(s, [
+      [s.zange, 2],
+      [s.kohle, 3],
+    ]);
+    const [zange] = order.items.filter((i) => i.variantId === s.zange);
+    await s.inTenant(async (tx) => {
+      expect(
+        await linesBySku(tx, order.id, [{ sku: zange!.sku.toLowerCase(), quantity: 2 }]),
+      ).toEqual([{ orderItemId: item(s.zange), quantity: 2 }]);
+      await expect(linesBySku(tx, order.id, [{ sku: "GIBTS-NICHT", quantity: 1 }])).rejects.toThrow(
+        "GIBTS-NICHT: keine offene Position mit dieser Artikelnummer.",
+      );
+      await expect(linesBySku(tx, order.id, [{ sku: zange!.sku, quantity: 3 }])).rejects.toThrow(
+        `${zange!.sku}: nur 2 offen.`,
+      );
+      // Prüfen ohne zu buchen
+      expect(
+        await planShipment(tx, order.id, [{ orderItemId: item(s.zange), quantity: 2 }]),
+      ).toMatchObject({ completes: false });
+      expect(await listShipments(tx, order.id)).toEqual([]);
+    });
+  });
+
+  it("L3: Etikett je Teilsendung – danach ist ein neues Etikett möglich", async () => {
+    const s = await setup();
+    const { order, item } = await paidOrder(s, [[s.zange, 2]]);
+    const label = (n: string) =>
+      s.inTenant((tx) =>
+        saveShippingLabel(tx, s.tenant, {
+          orderId: order.id,
+          provider: "dhl",
+          shipmentId: n,
+          parcelId: n,
+          optionCode: "dhl-direct:V01PAK",
+          optionName: "DHL Paket",
+          carrierCode: "dhl",
+          carrierName: "DHL",
+          trackingNumber: n,
+          weight: 500,
+          test: true,
+          createdBy: s.userId,
+        }),
+      );
+    const first = await label("ETIKETT1");
+    const part = await s.inTenant((tx) =>
+      shipPartial(tx, s.tenant, order.id, {
+        lines: [{ orderItemId: item(s.zange), quantity: 1 }],
+        carrier: "dhl",
+        trackingNumber: "ETIKETT1",
+        labelId: first.id,
+      }),
     );
+    if (part.status !== "partial") throw new Error("keine Teilsendung");
+    const second = await label("ETIKETT2");
+    await s.inTenant((tx) =>
+      shipPartial(tx, s.tenant, order.id, {
+        lines: [{ orderItemId: item(s.zange), quantity: 1 }],
+        carrier: "dhl",
+        trackingNumber: "ETIKETT2",
+        labelId: second.id,
+      }),
+    );
+    const shipped = await s.inTenant((tx) => listShipments(tx, order.id));
+    expect(shipped.map((sh) => [sh.number, sh.final, sh.labelId])).toEqual([
+      [1, false, first.id],
+      [2, true, second.id],
+    ]);
+    const labels = await s.inTenant((tx) => listShippingLabels(tx, order.id));
+    expect(labels.every((l) => l.orderShipmentId)).toBe(true);
   });
 
   it("Sendungspositionen sind ein Nachweis: die App ändert sie nicht", async () => {

@@ -28,9 +28,12 @@ lokalen Passwörter) einmal als Superuser ausführen.
   `variant_unit_cost(variant)` (Migration 0114). Die Funktionen laufen als Aufrufer, RLS gilt
   also wie für jede Abfrage – eine fremde Variante hat keinen EK.
 - `shipments` und `shipment_items` (Teillieferungen, Migration 0115) sind ein Nachweis: die
-  App-Rolle legt Sendungen an, ändert bei `shipments` nur `carrier` und `tracking_number` und bei
+  App-Rolle legt Sendungen an, ändert bei `shipments` nur `carrier`, `tracking_number` und
+  `channel_reported_at` (Meldung an eBay/Amazon je Sendung, Migration 0123) und bei
   `shipment_items` nichts. Die letzte Sendung (`final`) legt `shipOrder` an, wenn es vorher
-  Teilsendungen gab (`orders.partially_shipped_at`).
+  Teilsendungen gab (`orders.partially_shipped_at`). Ein Etikett gehört über
+  `shipping_labels.order_shipment_id` zu einer Teilsendung (L3); ohne Sendung ist es das offene
+  Etikett der Bestellung. `order_items.channel_line_id` hält die Position beim Marktplatz.
 - `wishlists` und `wishlist_items` (Merkliste, Migration 0116): eine Gast-Liste ist nur über ihre
   ID im Cookie erreichbar (`customer_id` null), eine Konto-Liste über den Kunden (eine je Shop).
   Alte Gast-Listen räumt `delete_stale_wishlists(days)` über alle Firmen ab (SECURITY DEFINER,

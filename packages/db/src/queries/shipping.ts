@@ -132,15 +132,22 @@ export async function orderParcelWeight(
   tx: Tx,
   orderId: string,
   account: Pick<ShippingAccount, "defaultWeight" | "packagingWeight">,
+  /** Nur diese Mengen je Position (Etikett für eine Teilsendung, L3) */
+  only?: { orderItemId: string; quantity: number }[],
 ): Promise<number> {
-  const items = await tx
+  const all = await tx
     .select({
+      id: orderItems.id,
       variantId: orderItems.variantId,
       quantity: orderItems.quantity,
       selection: orderItems.selection,
     })
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
+  const picked = only ? new Map(only.map((l) => [l.orderItemId, l.quantity])) : null;
+  const items = picked
+    ? all.flatMap((i) => (picked.has(i.id) ? [{ ...i, quantity: picked.get(i.id)! }] : []))
+    : all;
   const lines = items.flatMap((i) =>
     i.selection?.length
       ? i.selection.map((s) => ({ variantId: s.variantId, quantity: s.quantity * i.quantity }))

@@ -9,7 +9,10 @@ import {
   getShippingLabel,
   listShippingLabels,
   orderParcelWeight,
+  planShipment,
   saveShippingLabel,
+  ShipmentError,
+  shipPartial,
   shippingLabelsByIds,
   schema,
   setShippingLabelFile,
@@ -17,6 +20,7 @@ import {
   withTenant,
   zoneOptionFor,
   type Carrier,
+  type ShipmentLine,
   type ShippingLabel,
 } from "@wawisys/db";
 import { resolveInside } from "@wawisys/media";
@@ -104,9 +108,15 @@ export interface CreateLabelInput {
   /** Versandart; bei Testbestellungen immer das kostenlose Test-Etikett */
   optionCode: string;
   optionName: string;
-  weightGrams: number;
+  /** null = aus den Artikeln berechnet (bei einer Teilsendung nur aus ihren Mengen) */
+  weightGrams: number | null;
   markShipped: boolean;
   userId: string;
+  /**
+   * Etikett für eine Teilsendung (L3): diese Mengen gehen mit dem Etikett raus – als Teilsendung
+   * mit seiner Sendungsnummer, oder als Versand, wenn damit alles raus ist.
+   */
+  lines?: ShipmentLine[];
   /** PDF gleich holen (einzeln ja; bei Sammeletiketten kommt ein gemeinsames PDF) */
   fetchPdf?: boolean;
 }
@@ -115,6 +125,8 @@ export interface CreatedLabel {
   label: ShippingLabel;
   /** Bestellung als versendet markiert (Mail an den Kunden geht raus) */
   shipped: boolean;
+  /** Teilsendung mit diesem Etikett (L3) */
+  partial?: number;
 }
 
 /** Etikett erstellen: prüfen, bei Sendcloud anmelden, speichern, PDF ablegen, ggf. versenden */
@@ -122,12 +134,20 @@ export async function createLabel(
   tenantId: string,
   input: CreateLabelInput,
 ): Promise<CreatedLabel> {
-  const { sendcloud, dhl, order, active } = await withTenant(db, tenantId, async (tx) => ({
-    sendcloud: await getShippingAccount(tx, "sendcloud"),
-    dhl: await getShippingAccount(tx, "dhl"),
-    order: await getOrder(tx, input.orderId),
-    active: (await listShippingLabels(tx, input.orderId)).filter((l) => l.status === "created"),
-  }));
+  const lines = input.lines;
+  const { sendcloud, dhl, order, active } = await withTenant(db, tenantId, async (tx) => {
+    // Teilsendung: Mengen prüfen, bevor das Etikett etwas kostet
+    if (lines) await planShipment(tx, input.orderId, lines);
+    return {
+      sendcloud: await getShippingAccount(tx, "sendcloud"),
+      dhl: await getShippingAccount(tx, "dhl"),
+      order: await getOrder(tx, input.orderId),
+      // Offen ist ein Etikett, das noch zu keiner Teilsendung gehört
+      active: (await listShippingLabels(tx, input.orderId)).filter(
+        (l) => l.status === "created" && !l.orderShipmentId,
+      ),
+    };
+  });
   if (!order) throw new LabelError("Bestellung nicht gefunden.");
   if (order.status !== "paid" && order.status !== "shipped")
     throw new LabelError("Etiketten gibt es nur für bezahlte Bestellungen.");
@@ -142,6 +162,14 @@ export async function createLabel(
     );
 
   const product = dhlProductOf(input.optionCode);
+  const weightGrams =
+    input.weightGrams ??
+    (await withTenant(db, tenantId, async (tx) => {
+      const account = (product ? dhl : sendcloud) ?? dhl ?? sendcloud;
+      if (!account)
+        throw new LabelError("Erst unter Einstellungen → Versand Sendcloud oder DHL verbinden.");
+      return orderParcelWeight(tx, order.id, account, lines);
+    }));
   let made: {
     provider: "sendcloud" | "dhl";
     shipmentId: string;
@@ -158,7 +186,7 @@ export async function createLabel(
     // DHL direkt; Testbestellungen immer in der Sandbox (kostenlos)
     if (!dhl) throw new LabelError("Erst unter Einstellungen → Versand mit DHL verbinden.");
     if (!dhl.sender) throw new LabelError("Bei DHL fehlt der Absender (Einstellungen → Versand).");
-    if (input.weightGrams > DHL_PRODUCTS[product].maxGrams)
+    if (weightGrams > DHL_PRODUCTS[product].maxGrams)
       throw new LabelError(
         `${DHL_PRODUCTS[product].label}: höchstens ${(DHL_PRODUCTS[product].maxGrams / 1000).toLocaleString("de-DE")} kg.`,
       );
@@ -177,7 +205,7 @@ export async function createLabel(
         refNo: `Bestellung ${order.number}`,
         shipper: dhl.sender,
         consignee: { ...address, ...splitStreet(address.street) },
-        weightGrams: input.weightGrams,
+        weightGrams,
       },
       dhl.labelFormat,
     );
@@ -203,7 +231,7 @@ export async function createLabel(
       to: { ...address, email: order.email, phone: order.phone },
       orderNumber: String(order.number),
       totalCents: order.total,
-      weightGrams: input.weightGrams,
+      weightGrams,
       optionCode,
     });
     made = {
@@ -234,19 +262,19 @@ export async function createLabel(
       carrierCode: made.carrierCode,
       carrierName: made.carrierName,
       trackingNumber: made.trackingNumber,
-      weight: input.weightGrams,
+      weight: weightGrams,
       test: order.test,
       createdBy: input.userId,
     });
     let shipped = false;
-    if (input.markShipped && made.trackingNumber) {
+    if (input.markShipped && made.trackingNumber && !lines) {
       const outcome = await shipOrder(tx, tenantId, order.id, {
         carrier: carrierFromCode(made.carrierCode),
         trackingNumber: made.trackingNumber,
       });
       shipped = outcome === "shipped";
     }
-    return { label, shipped };
+    return { label, shipped } as CreatedLabel;
   });
 
   // PDF ablegen (DHL liefert es gleich mit); klappt das nicht, holt die Download-Route es später
@@ -260,6 +288,29 @@ export async function createLabel(
   } catch (error) {
     if (!isProviderError(error)) throw error;
   }
+  // Etikett je Teilsendung (L3): die Mengen gehen mit diesem Etikett raus. Eigene Transaktion –
+  // scheitert sie, bleibt das gekaufte Etikett als offenes Etikett der Bestellung stehen.
+  if (lines) {
+    try {
+      const outcome = await withTenant(db, tenantId, (tx) =>
+        shipPartial(tx, tenantId, order.id, {
+          lines,
+          carrier: carrierFromCode(made.carrierCode),
+          trackingNumber: made.trackingNumber,
+          userId: input.userId,
+          labelId: result.label.id,
+        }),
+      );
+      if (outcome.status === "shipped") result.shipped = true;
+      else result.partial = outcome.number;
+    } catch (error) {
+      if (!(error instanceof ShipmentError)) throw error;
+      throw new LabelError(
+        `Etikett erstellt, aber nicht versendet: ${error.message} Das Etikett steht als offenes Etikett in der Bestellung.`,
+      );
+    }
+  }
+
   return result;
 }
 

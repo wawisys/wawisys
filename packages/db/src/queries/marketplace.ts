@@ -12,6 +12,8 @@ import {
   orderItems,
   orders,
   productImages,
+  shipmentItems,
+  shipments,
   products,
   shops,
   stockLevels,
@@ -621,6 +623,7 @@ export async function importMarketplaceOrder(
       taxAmount: l.taxAmount,
       lineTotal: l.line.lineTotal,
       discount: 0,
+      channelLineId: l.line.lineItemId || null,
     })),
   );
 
@@ -690,15 +693,23 @@ export interface ShipmentToReport {
   carrier: string | null;
   trackingNumber: string | null;
   shippedAt: Date;
+  /** Teilsendung (L3): ihre ID und Nummer; null = die ganze Bestellung auf einmal */
+  shipmentId: string | null;
+  shipmentNumber: number | null;
+  /** Positionen der Teilsendung; null = alle Positionen der Bestellung */
+  items: { lineItemId: string | null; sku: string; quantity: number }[] | null;
 }
 
-/** Versendete Bestellungen, die der Marktplatz noch nicht als versendet kennt */
+/**
+ * Was der Marktplatz noch nicht als versendet kennt: versendete Bestellungen ohne Teilsendungen
+ * im Ganzen, sonst jede Sendung einzeln (L3) – auch die letzte, die den Rest enthält.
+ */
 export async function shipmentsToReport(
   tx: Tx,
   channel: MarketplaceChannel,
   limit = 50,
 ): Promise<ShipmentToReport[]> {
-  const rows = await tx
+  const whole = await tx
     .select({
       orderId: orders.id,
       number: orders.number,
@@ -713,27 +724,135 @@ export async function shipmentsToReport(
         eq(orders.channel, channel),
         eq(orders.status, "shipped"),
         isNull(orders.channelReportedAt),
+        isNull(orders.partiallyShippedAt),
         isNotNull(orders.channelOrderId),
       ),
     )
     .orderBy(asc(orders.shippedAt))
     .limit(limit);
-  return rows.map((r) => ({
-    orderId: r.orderId,
-    number: r.number,
-    channelOrderId: r.channelOrderId!,
-    carrier: r.carrier,
-    trackingNumber: r.trackingNumber,
-    shippedAt: r.shippedAt ?? new Date(),
-  }));
+  const parts = await tx
+    .select({
+      orderId: orders.id,
+      number: orders.number,
+      channelOrderId: orders.channelOrderId,
+      shipmentId: shipments.id,
+      shipmentNumber: shipments.number,
+      carrier: shipments.carrier,
+      trackingNumber: shipments.trackingNumber,
+      shippedAt: shipments.createdAt,
+    })
+    .from(shipments)
+    .innerJoin(orders, eq(orders.id, shipments.orderId))
+    .where(
+      and(
+        eq(orders.channel, channel),
+        isNull(shipments.channelReportedAt),
+        isNotNull(orders.channelOrderId),
+        sql`${orders.status} in ('paid', 'shipped')`,
+      ),
+    )
+    .orderBy(asc(shipments.createdAt))
+    .limit(limit);
+  const items = parts.length
+    ? await tx
+        .select({
+          shipmentId: shipmentItems.shipmentId,
+          lineItemId: orderItems.channelLineId,
+          sku: orderItems.sku,
+          quantity: shipmentItems.quantity,
+        })
+        .from(shipmentItems)
+        .innerJoin(orderItems, eq(orderItems.id, shipmentItems.orderItemId))
+        .where(
+          inArray(
+            shipmentItems.shipmentId,
+            parts.map((p) => p.shipmentId),
+          ),
+        )
+    : [];
+  return [
+    ...whole.map((r) => ({
+      orderId: r.orderId,
+      number: r.number,
+      channelOrderId: r.channelOrderId!,
+      carrier: r.carrier,
+      trackingNumber: r.trackingNumber,
+      shippedAt: r.shippedAt ?? new Date(),
+      shipmentId: null,
+      shipmentNumber: null,
+      items: null,
+    })),
+    ...parts.map((r) => ({
+      orderId: r.orderId,
+      number: r.number,
+      channelOrderId: r.channelOrderId!,
+      carrier: r.carrier,
+      trackingNumber: r.trackingNumber,
+      shippedAt: r.shippedAt,
+      shipmentId: r.shipmentId,
+      shipmentNumber: r.shipmentNumber,
+      items: items
+        .filter((i) => i.shipmentId === r.shipmentId)
+        .map(({ shipmentId: _, ...rest }) => rest),
+    })),
+  ]
+    .sort((a, b) => a.shippedAt.getTime() - b.shippedAt.getTime())
+    .slice(0, limit);
 }
 
-/** Versand gemeldet – oder nicht meldbar, dann mit Hinweis in der Notiz der Bestellung */
-export async function markShipmentReported(tx: Tx, orderId: string, note?: string): Promise<void> {
+/** „1042“ bzw. „1042, Teillieferung 2“ – für Fehlermeldungen im Abgleich */
+export function shipmentName(s: Pick<ShipmentToReport, "number" | "shipmentNumber">): string {
+  return s.shipmentNumber ? `${s.number}, Teillieferung ${s.shipmentNumber}` : String(s.number);
+}
+
+/**
+ * Positionen einer Teilsendung → Positionen beim Marktplatz. Bekannt ist die Positions-ID seit L3;
+ * ältere Bestellungen über die Artikelnummer. Was sich nicht zuordnen lässt, ist ein Fehler.
+ */
+export function marketplaceLines(
+  items: { lineItemId: string | null; sku: string; quantity: number }[],
+  lines: { id: string; sku: string }[],
+): { id: string; quantity: number }[] {
+  const result = new Map<string, number>();
+  for (const item of items) {
+    const id = item.lineItemId ?? lines.find((l) => l.sku === item.sku)?.id;
+    if (!id)
+      throw new MarketplaceError(`Position ${item.sku} fehlt in der Bestellung beim Marktplatz.`);
+    result.set(id, (result.get(id) ?? 0) + item.quantity);
+  }
+  return [...result].map(([id, quantity]) => ({ id, quantity }));
+}
+
+/**
+ * Versand gemeldet – oder nicht meldbar, dann mit Hinweis in der Notiz der Bestellung. Mit
+ * `shipmentId` nur diese Sendung; war es die letzte, gilt die ganze Bestellung als gemeldet.
+ */
+export async function markShipmentReported(
+  tx: Tx,
+  orderId: string,
+  note?: string,
+  shipmentId?: string | null,
+): Promise<void> {
+  const now = new Date();
+  if (shipmentId) {
+    const [row] = await tx
+      .update(shipments)
+      .set({ channelReportedAt: now })
+      .where(and(eq(shipments.id, shipmentId), eq(shipments.orderId, orderId)))
+      .returning({ final: shipments.final });
+    if (!row?.final) {
+      if (note)
+        await tx
+          .update(orders)
+          .set({ note: sql`trim(both e'\n' from ${orders.note} || e'\n' || ${note})` })
+          .where(eq(orders.id, orderId));
+      return;
+    }
+  }
   await tx
     .update(orders)
     .set({
-      channelReportedAt: new Date(),
+      channelReportedAt: now,
       ...(note ? { note: sql`trim(both e'\n' from ${orders.note} || e'\n' || ${note})` } : {}),
     })
     .where(eq(orders.id, orderId));
