@@ -5,6 +5,9 @@ import { z } from "zod";
 import {
   BatchError,
   bookStock,
+  endBatchOffer,
+  OfferError,
+  startBatchOffer,
   NegativeStockError,
   SetStockError,
   setMinStock,
@@ -247,6 +250,72 @@ export async function setBatchBlockedAction(form: FormData): Promise<void> {
   if (!batchId.success) return;
   const blocked = form.get("blocked") === "1";
   await withTenant(db, tenant.tenantId, (tx) => setBatchBlocked(tx, batchId.data, blocked));
+  revalidatePath("/lager", "layout");
+  revalidatePath("/artikel", "layout");
+}
+
+/* Angebot je Charge (KI Automat Sprint 2) – der Preis sinkt, daher Recht „Artikel ändern“ */
+
+const stepSchema = z.object({
+  percent: z.coerce
+    .number({ error: "Prozent als ganze Zahl" })
+    .int("Prozent als ganze Zahl")
+    .min(1, "Mindestens 1 %")
+    .max(90, "Höchstens 90 %"),
+  daysLeft: z.coerce
+    .number({ error: "Tage als ganze Zahl" })
+    .int("Tage als ganze Zahl")
+    .min(0, "Tage ab 0")
+    .max(3650, "Höchstens 3650 Tage")
+    .nullable(),
+});
+
+export async function startOfferAction(
+  _prev: BatchFormState,
+  form: FormData,
+): Promise<BatchFormState> {
+  const { session, tenant } = await requirePermission("products:write");
+  const batchId = z.uuid().safeParse(form.get("batchId"));
+  if (!batchId.success) return { error: "Charge nicht gefunden." };
+  const raw = [0, 1, 2, 3, 4].flatMap((i) => {
+    const percent = String(form.get(`percent${i}`) ?? "").trim();
+    const days = String(form.get(`days${i}`) ?? "").trim();
+    if (!percent) return [];
+    return [{ percent, daysLeft: i === 0 || !days ? null : days }];
+  });
+  if (raw.length === 0) return { error: "Mindestens eine Stufe mit Prozent angeben." };
+  const steps = z.array(stepSchema).safeParse(raw);
+  if (!steps.success) return { error: steps.error.issues[0]?.message ?? "Ungültige Stufen." };
+  const endDays = z.coerce
+    .number({ error: "Ende in Tagen als ganze Zahl" })
+    .int("Ende in Tagen als ganze Zahl")
+    .min(0, "Ende ab 0 Tagen vor dem MHD")
+    .max(180, "Ende höchstens 180 Tage vor dem MHD")
+    .safeParse(form.get("endDays"));
+  if (!endDays.success) return { error: endDays.error.issues[0]?.message ?? "Ungültiges Ende." };
+  try {
+    await withTenant(db, tenant.tenantId, (tx) =>
+      startBatchOffer(tx, tenant.tenantId, {
+        batchId: batchId.data,
+        steps: steps.data,
+        endDays: endDays.data,
+        userId: session.user.id,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof OfferError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/lager", "layout");
+  revalidatePath("/artikel", "layout");
+  return { saved: "Angebot läuft – die Charge ist jetzt nur noch als Angebot im Shop." };
+}
+
+export async function endOfferAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("products:write");
+  const offerId = z.uuid().safeParse(form.get("offerId"));
+  if (!offerId.success) return;
+  await withTenant(db, tenant.tenantId, (tx) => endBatchOffer(tx, offerId.data));
   revalidatePath("/lager", "layout");
   revalidatePath("/artikel", "layout");
 }

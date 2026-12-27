@@ -79,6 +79,10 @@
     "./batches": {
       "types": "./dist/batch-rules.d.ts",
       "default": "./dist/batch-rules.js"
+    },
+    "./offers": {
+      "types": "./dist/offer-rules.d.ts",
+      "default": "./dist/offer-rules.js"
     }
   },
   "files": [

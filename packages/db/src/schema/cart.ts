@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { BoxItem } from "../box-rules.js";
 import { createdAt, updatedAt } from "./columns.js";
-import { variants } from "./catalog.js";
+import { batchOffers, variants } from "./catalog.js";
 import { sellingPlans } from "./subscription-contracts.js";
 import { shops, tenantId } from "./tenant.js";
 
@@ -89,11 +89,17 @@ export const cartItems = pgTable(
     quantity: integer().notNull(),
     /** Box zum Selbstzusammenstellen (S7): gewählter Inhalt */
     selection: jsonb().$type<BoxItem[]>(),
+    /** Angebot je Charge (KI Automat Sprint 2); null = normale Ware */
+    batchOfferId: uuid(),
+    /** Angebotspreis, den der Kunde zuletzt gesehen hat – weicht er ab, muss er neu bestätigen */
+    seenPrice: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
-    unique("cart_items_line").on(t.cartId, t.variantId, t.sellingPlanId).nullsNotDistinct(),
+    unique("cart_items_line")
+      .on(t.cartId, t.variantId, t.sellingPlanId, t.batchOfferId)
+      .nullsNotDistinct(),
     foreignKey({
       columns: [t.cartId, t.tenantId],
       foreignColumns: [carts.id, carts.tenantId],
@@ -103,6 +109,11 @@ export const cartItems = pgTable(
       columns: [t.variantId, t.tenantId],
       foreignColumns: [variants.id, variants.tenantId],
       name: "cart_items_variant_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.batchOfferId, t.tenantId],
+      foreignColumns: [batchOffers.id, batchOffers.tenantId],
+      name: "cart_items_offer_same_tenant",
     }).onDelete("cascade"),
     foreignKey({
       columns: [t.sellingPlanId, t.tenantId],

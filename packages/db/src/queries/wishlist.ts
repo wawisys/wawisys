@@ -218,6 +218,7 @@ const SKIP_BY_CART_ERROR: Record<CartError["code"], ReorderSkip> = {
   subscription_only: "subscription_only",
   plan_unavailable: "unavailable",
   members_only: "members_only",
+  offer_ended: "gone",
 };
 
 /**

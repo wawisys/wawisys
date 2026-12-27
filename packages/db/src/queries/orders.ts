@@ -5,10 +5,12 @@ import { enqueueBillingMail } from "./billing.js";
 import { tenantLimits } from "./limits.js";
 import { countOrdersThisMonth } from "./usage.js";
 import { includedTax, taxBreakdown } from "../order-rules.js";
+import { offerLabel } from "../offer-rules.js";
 import type { AppliedDiscount } from "../discount-rules.js";
 import { withPrepaidNote, type GiftInfo, type PlanTerms } from "../subscription-rules.js";
 import { cartTotals, zoneForCountry } from "../shipping-rules.js";
 import {
+  batchOffers,
   cartItems,
   carts,
   companyProfiles,
@@ -141,6 +143,11 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
     input.sessionEmail && input.sessionEmail.toLowerCase() === input.email.toLowerCase()
       ? await priceGroupOf(tx, input.sessionEmail)
       : null;
+  // Angebote je Charge (KI Automat Sprint 2) bis zum Commit festhalten: wer eins gleichzeitig
+  // beendet, wartet – oder die Bestellung sieht es schon beendet und bricht ab
+  await tx.execute(sql`select 1 from ${batchOffers} where ${batchOffers.id} in (
+    select ${cartItems.batchOfferId} from ${cartItems} where ${cartItems.cartId} = ${input.cartId}
+  ) for share`);
   const cart = await getCart(tx, input.cartId, input.shopId, member, group);
   if (!cart || cart.lines.length === 0) throw new OrderError("Der Warenkorb ist leer.");
   if (!input.allowSubscriptions && cart.lines.some((l) => l.plan)) {
@@ -224,12 +231,17 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
         variantId: l.variantId as string | null,
         sku: l.sku,
         title: l.productTitle,
-        label: l.plan?.prepaid ? withPrepaidNote(l.label, l.plan.prepaid.deliveries) : l.label,
+        label: l.plan?.prepaid
+          ? withPrepaidNote(l.label, l.plan.prepaid.deliveries)
+          : l.offer
+            ? [l.label, offerLabel(l.offer.bestBefore)].filter(Boolean).join(" · ")
+            : l.label,
         quantity: l.quantity,
         unitPrice: l.priceGross,
         sellingPlanId: l.plan?.id ?? null,
         subscriptionTerms: l.plan ? planTermsOf(l.plan) : null,
         selection: l.selection,
+        batchOfferId: l.offer?.id ?? null,
       },
       line: l as CartLine | null,
       lineTotal,
@@ -253,6 +265,7 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
         sellingPlanId: l.plan!.id,
         subscriptionTerms: null,
         selection: null,
+        batchOfferId: null,
       },
       line: null,
       lineTotal: fee,
@@ -372,6 +385,8 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput): Promise<Order>
           reason: "sale",
           orderId: order!.id,
           note: `Bestellung ${number}`,
+          // Angebot je Charge: genau aus dieser Charge (sie zählt nicht im normalen Bestand)
+          batchId: line.offer?.batchId ?? null,
         });
     } catch (error) {
       // Jemand war schneller (paralleler Kauf) – ganze Bestellung zurückrollen

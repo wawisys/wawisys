@@ -1227,6 +1227,18 @@ gesondert.
 - ☑ Tests: Regeln (`catalog-rules.test.ts`, `build.test.ts`), DB (`prices.db.test.ts`, `batches.db.test.ts`: MHD über zwei Lager, feste Charge), Browsertest `e2e/grundpreis.spec.ts`
   **Done:** Butterkekse 2,99 € mit „200 g“ → Shop zeigt „200 g · 14,95 € / 1 kg“ an Artikel, Kachel und Warenkorb. ☑ im Browsertest
 
+### Sprint M6 – Angebot je Charge ☑ (Len, 27.12.: „20 / 30 / 50 nach Tagen“, „Die ganze Charge“, „Hinweis, neu bestätigen“; zweiter Schritt des MHD-Wochenangebots)
+
+- ☑ `batch_offers` (Migration 0126, RLS, App darf nicht löschen): Stufen nach Restlaufzeit (Vorgabe 20 % ab Start, 30 % ab 30, 50 % ab 24 Tagen vor dem MHD), Ende 17 Tage vor dem MHD; Preis auf volle Cent abgerundet (`offer-rules.ts`, `@wawisys/db/offers`)
+- ☑ Die ganze Charge ist reserviert: `stock_batches.offer_until`, `counted` auch false im Angebot – normale Verkäufe, Abos, Sets und Marktplätze nehmen sie nicht; stündlicher Abgleich gibt sie nach dem Ende zurück
+- ☑ Nur MHD-Ware (kein Verbrauchsdatum), freie Charge mit Bestand im Shop-Lager, höchstens ein laufendes Angebot je Artikel (Charge beim Start gesperrt)
+- ☑ Charge → „Angebot für diese Charge“: Stufen und Ende mit Preisvorschau, laufendes Angebot mit Preis heute, „Angebot beenden“, frühere Angebote; Recht „Artikel ändern“
+- ☑ Shop: Artikelseite mit „Normale Ware“ und „Angebot −x %“ samt Grund („20 % günstiger, weil das MHD am … abläuft“), Grundpreis zum Angebotspreis, `?angebot=1` wählt vor, JSON-LD mit dem Angebotspreis
+- ☑ Warenkorb: eigene Position (`cart_items.batch_offer_id`, `seen_price`), begrenzt auf die Charge, ohne Mitglieder-/Gruppen-/Staffelrabatt obendrauf; neuer Preis → „Neuen Preis übernehmen“, Angebot vorbei → gesperrt bis „Zum normalen Preis nehmen“ oder entfernen
+- ☑ Kasse: Angebote bis zum Commit festgehalten (`for share`), Buchung aus genau dieser Charge, Bezeichnung „Angebot, MHD …“, `order_items.batch_offer_id`; Storno zurück in die Charge
+- ☑ Tests: `offer-rules.test.ts`, `offers.db.test.ts` (Reservierung, Preis, letzte Stück parallel, Ende während des Kaufs, Storno, 7 und 19 %, RLS), Browsertest `e2e/angebot-charge.spec.ts`
+  **Done:** Charge mit MHD in 40 Tagen ins Angebot → Shop zeigt 2,79 € statt 3,49 € mit Grund, Warenkorb übernimmt; nach „Angebot beenden“ ist die Position gesperrt, bis sie zum normalen Preis genommen wird. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).
