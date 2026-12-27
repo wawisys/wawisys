@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
+  AI_ADDON_AVAILABLE,
   BILLING_LABELS,
   grossCents,
   isBilling,
   isPlanId,
   listBillingInvoices,
-  planOf,
   PLAN_LIMITS,
+  tariffLabel,
   TARIFF_COUNTRIES,
   TARIFF_COUNTRY_NOTE,
   tariffBuyerProfile,
@@ -118,7 +119,7 @@ export default async function TariffPage({ searchParams }: Props) {
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">
-                {planOf(current.plan).name} · {BILLING_LABELS[current.billing]}
+                {tariffLabel(current.plan, current.aiRuns)} · {BILLING_LABELS[current.billing]}
               </h2>
               <Badge tone={STATUS[current.status].tone}>{STATUS[current.status].label}</Badge>
             </div>
@@ -126,7 +127,8 @@ export default async function TariffPage({ searchParams }: Props) {
               <dt className="text-muted">Betrag</dt>
               <dd>
                 {EURO.format(current.netCents / 100)} netto,{" "}
-                {EURO.format(grossCents(current.plan, current.billing) / 100)} inkl. USt
+                {EURO.format(grossCents(current.plan, current.billing, current.aiRuns) / 100)} inkl.
+                USt
               </dd>
               {current.paidUntil ? (
                 <>
@@ -141,7 +143,7 @@ export default async function TariffPage({ searchParams }: Props) {
               <Alert tone="info">
                 Ab {upcoming.startsAt ? DATE.format(upcoming.startsAt) : "dem Laufzeitende"}:{" "}
                 <b>
-                  {planOf(upcoming.plan).name} · {BILLING_LABELS[upcoming.billing]}
+                  {tariffLabel(upcoming.plan, upcoming.aiRuns)} · {BILLING_LABELS[upcoming.billing]}
                 </b>{" "}
                 für {EURO.format(upcoming.netCents / 100)} netto. Bis dahin gilt dein bisheriger
                 Tarif.
@@ -213,6 +215,14 @@ export default async function TariffPage({ searchParams }: Props) {
               />
               <dt>REST-API, Webhooks und Claude</dt>
               <dd className="text-right">{limits.api ? "enthalten" : "ab Tarif Shop"}</dd>
+              <dt>KI Automat</dt>
+              <dd className="text-right">
+                {current?.aiRuns
+                  ? `${current.aiRuns} Läufe im Monat`
+                  : AI_ADDON_AVAILABLE
+                    ? "Zusatzpaket „+ KI“ ab Tarif Shop"
+                    : "Zusatzpaket „+ KI“ kommt bald"}
+              </dd>
             </dl>
           </Card>
         ) : null}
@@ -226,6 +236,7 @@ export default async function TariffPage({ searchParams }: Props) {
               current={{
                 plan: current.plan,
                 billing: current.billing,
+                aiRuns: current.aiRuns,
                 cancelled: current.status === "cancelled",
                 until: current.paidUntil ? DATE.format(current.paidUntil) : null,
               }}

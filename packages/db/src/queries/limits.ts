@@ -1,6 +1,13 @@
 import { sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { INTERNAL_LIMITS, PLAN_LIMITS, planOf, type PlanId, type PlanLimits } from "../plans.js";
+import {
+  AI_ADDON_PLANS,
+  INTERNAL_LIMITS,
+  PLAN_LIMITS,
+  planOf,
+  type PlanId,
+  type PlanLimits,
+} from "../plans.js";
 import { tenantBilling } from "./billing.js";
 import { countProducts, countUsers } from "./usage.js";
 
@@ -23,7 +30,9 @@ export async function tenantLimits(tx: Tx, now = new Date()): Promise<TenantLimi
   const billing = await tenantBilling(tx, now);
   if (billing.internal) return { plan: "internal", limits: INTERNAL_LIMITS };
   const plan = billing.current?.plan ?? null;
-  return { plan, limits: PLAN_LIMITS[plan ?? "start"] };
+  // „+ KI“ hängt am laufenden Abo
+  const aiRuns = plan && AI_ADDON_PLANS.includes(plan) ? (billing.current?.aiRuns ?? 0) : 0;
+  return { plan, limits: { ...PLAN_LIMITS[plan ?? "start"], aiRuns } };
 }
 
 /** Name des Tarifs für Meldungen – „ohne Abo“ zählt wie Start */

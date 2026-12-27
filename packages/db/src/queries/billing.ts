@@ -1,11 +1,14 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
 import {
+  AI_ADDON_AVAILABLE,
+  AI_ADDON_PLANS,
   changeKind,
   netCents,
   PAYMENT_GRACE_DAYS,
   planOf,
   PLAN_LIMITS,
+  type AiRuns,
   type Billing,
   type PlanId,
 } from "../plans.js";
@@ -133,9 +136,14 @@ export async function downgradeBlocker(tx: Tx, plan: PlanId): Promise<string | n
 export async function createPendingSubscription(
   tx: Tx,
   tenantId: string,
-  input: { plan: PlanId; billing: Billing; userId: string },
+  input: { plan: PlanId; billing: Billing; aiRuns?: AiRuns; userId: string },
   now = new Date(),
 ): Promise<Subscription> {
+  const aiRuns = input.aiRuns ?? 0;
+  if (aiRuns > 0 && !AI_ADDON_AVAILABLE)
+    throw new BillingError("„+ KI“ kommt bald – buchen geht, sobald der KI Automat läuft.");
+  if (aiRuns > 0 && !AI_ADDON_PLANS.includes(input.plan))
+    throw new BillingError("„+ KI“ gibt es ab dem Tarif Shop.");
   // Firmenzeile sperren: zwei gleichzeitige Klicks laufen nacheinander durch diese Prüfung
   await tx.execute(sql`select 1 from tenants where id = ${tenantId} for update`);
   const billing = await tenantBilling(tx, now);
@@ -172,7 +180,7 @@ export async function createPendingSubscription(
         "Eine Zahlung ist offen. Bitte zuerst die Zahlungsquelle bei PayPal prüfen, dann wechseln.",
       );
     }
-    const kind = changeKind(current, input);
+    const kind = changeKind(current, { ...input, aiRuns });
     if (kind === "same" && current.status === "active") {
       throw new BillingError("Diesen Tarif hast du schon.");
     }
@@ -210,7 +218,8 @@ export async function createPendingSubscription(
       tenantId,
       plan: input.plan,
       billing: input.billing,
-      netCents: netCents(input.plan, input.billing),
+      aiRuns,
+      netCents: netCents(input.plan, input.billing, aiRuns),
       createdBy: input.userId,
       replacesId,
       startsAt,

@@ -85,7 +85,8 @@ export async function recordTariffPayment(
   tx: Tx,
   input: {
     tenantId: string;
-    subscription: Pick<Subscription, "id" | "plan" | "billing" | "paypalId">;
+    subscription: Pick<Subscription, "id" | "plan" | "billing" | "paypalId"> &
+      Partial<Pick<Subscription, "aiRuns">>;
     transactionId: string;
     grossCents: number;
     paidAt: Date;
@@ -106,6 +107,7 @@ export async function recordTariffPayment(
     buyer: await buyerOf(tx),
     plan: input.subscription.plan,
     billing: input.subscription.billing,
+    aiRuns: input.subscription.aiRuns ?? 0,
     grossCents: input.grossCents,
     paidAt: input.paidAt,
     period: servicePeriod(input.paidAt, input.subscription.billing),

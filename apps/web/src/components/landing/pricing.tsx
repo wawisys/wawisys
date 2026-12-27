@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { buttonClass } from "@wawisys/ui";
+import { AI_ADDON_AVAILABLE, AI_ADDONS } from "@wawisys/db/plans";
 import {
   euro,
   monthlyEquivalent,
@@ -105,6 +106,35 @@ export function Pricing() {
           </li>
         ))}
       </ul>
+
+      {/* Zusatzpaket „+ KI“ (KI Automat): ab Shop, buchbar sobald der Automat läuft */}
+      <div className="mt-8 rounded-card border border-border bg-surface p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-xl font-semibold tracking-tight">Zusatzpaket „+ KI“</h3>
+          {AI_ADDON_AVAILABLE ? null : (
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">
+              kommt bald
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          Der KI Automat findet Ware mit nahem MHD, rechnet den Angebotspreis, schreibt Banner und
+          Newsletter und legt dir alles zur Freigabe vor. Zu den Tarifen Shop und Team.
+        </p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-3" aria-live="polite">
+          {AI_ADDONS.map((addon) => (
+            <li key={addon.runs} className="rounded-card border border-border p-4">
+              <p className="font-medium">{addon.runs} Läufe im Monat</p>
+              <p className="flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold tracking-tight">
+                  + {euro(yearly ? addon.yearlyCents : addon.monthlyCents)}
+                </span>
+                <span className="text-sm text-muted">/ {yearly ? "Jahr" : "Monat"}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <p className="mx-auto mt-8 max-w-2xl text-center">{PRICING_NOTE}</p>
       <p className="mt-1 text-center text-sm text-muted">{VAT_NOTE}</p>

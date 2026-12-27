@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { InvoiceData } from "../invoice-rules.js";
-import type { Billing, PlanId } from "../plans.js";
+import type { AiRuns, Billing, PlanId } from "../plans.js";
 import { user } from "./auth.js";
 import { createdAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
@@ -34,7 +34,9 @@ export const subscriptions = pgTable(
     tenantId: tenantId(),
     plan: text().$type<PlanId>().notNull(),
     billing: text().$type<Billing>().notNull(),
-    /** Nettobetrag beim Abschluss – ein späterer Preis ändert laufende Abos nicht */
+    /** Zusatzpaket „+ KI“: Läufe des KI Automaten im Monat (0, 4, 8, 12) – im Betrag enthalten */
+    aiRuns: integer().$type<AiRuns>().notNull().default(0),
+    /** Nettobetrag beim Abschluss (Tarif plus „+ KI“) – ein späterer Preis ändert laufende Abos nicht */
     netCents: integer().notNull(),
     status: text().$type<SubscriptionStatus>().notNull().default("pending"),
     paypalId: text(),
@@ -66,6 +68,7 @@ export const subscriptions = pgTable(
     uniqueIndex().on(t.paypalId),
     index().on(t.tenantId, t.createdAt),
     check("subscriptions_plan", sql`${t.plan} in ('start', 'shop', 'team')`),
+    check("subscriptions_ai_runs", sql`${t.aiRuns} in (0, 4, 8, 12)`),
     check("subscriptions_billing", sql`${t.billing} in ('monthly', 'yearly')`),
     check(
       "subscriptions_status",
