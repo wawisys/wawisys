@@ -38,7 +38,7 @@ export default {
 
     Die ganze Charge ist reserviert: Normale Bestellungen, Abos, Sets und Marktplätze nehmen sie nicht mehr. Steigt der Rabatt auf die nächste Stufe, während die Ware im Warenkorb liegt, muss der Kunde den neuen Preis bestätigen. Endet das Angebot, sperrt der Warenkorb die Position, bis der Kunde sie entfernt oder zum normalen Preis nimmt. Die Kasse bucht nie einen Preis, den der Kunde nicht gesehen hat.
 
-    Das Angebot endet von selbst am letzten Verkaufstag oder wenn die Charge leer ist. Du kannst es auch an der Charge mit „Angebot beenden“ stoppen. Dann zählt die Charge sofort wieder als normale Ware. Wie Chargen und MHD in wawisys zusammenspielen, steht unter [Chargen und MHD](/blog/chargen-und-mhd).
+    Das Angebot endet von selbst am letzten Verkaufstag oder wenn die Charge leer ist. Du kannst es auch an der Charge mit „Angebot beenden“ stoppen. Dann zählt die Charge sofort wieder als normale Ware. Soll wawisys die Charge jede Woche selbst vorschlagen, hilft das [MHD-Wochenangebot](/blog/mhd-wochenangebot). Wie Chargen und MHD in wawisys zusammenspielen, steht unter [Chargen und MHD](/blog/chargen-und-mhd).
   `,
   faq: [
     {
@@ -54,5 +54,10 @@ export default {
       a: "Die Position lässt sich nicht mehr bestellen. Der Kunde entfernt sie oder nimmt sie mit einem Tipp zum normalen Preis.",
     },
   ],
-  related: ["chargen-und-mhd", "grundpreis-im-onlineshop", "rueckruf-einer-charge"],
+  related: [
+    "chargen-und-mhd",
+    "mhd-wochenangebot",
+    "grundpreis-im-onlineshop",
+    "rueckruf-einer-charge",
+  ],
 } satisfies BlogPost;

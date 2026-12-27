@@ -12,6 +12,7 @@ import {
   getProduct,
   hashPassword,
   saveProduct,
+  schema,
   withTenant,
 } from "@wawisys/db";
 import {
@@ -28,6 +29,8 @@ import {
   E2E_UNIT_PRICE_PRODUCT,
   E2E_OFFER_BATCHES,
   E2E_OFFER_PRODUCT,
+  E2E_AUTOMAT_BATCHES,
+  E2E_AUTOMAT_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
   E2E_SET_SIZES,
@@ -95,6 +98,9 @@ export async function cleanup(): Promise<void> {
       await sql`delete from subscription_contracts where id in (${contracts})`;
       await sql`delete from subscription_portal_tokens where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
       await sql`delete from subscription_portal_sessions where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
+      // KI Automat (automat.spec.ts): Automation des Demo-Shops samt Läufen und Protokoll – lokal
+      // gibt es sonst keine, und ein Lauf je Woche würde den nächsten Testlauf sperren
+      await sql`delete from automations where tenant_id = ${t}`;
       // Archiv aus dem weclapp-Nachbau (archiv.spec.ts): Belege, PDFs, Verbindung, Jobs
       const archived = await sql<{ file_path: string | null }[]>`
         delete from archived_documents where tenant_id = ${t} and number like 'E2E-%'
@@ -191,6 +197,8 @@ async function createProduct(
   product: E2eProduct,
   /** Chargen fürs Lager: Nummer, Stück, MHD in Tagen ab heute */
   batches: readonly { number: string; quantity: number; days: number }[] = [],
+  /** Ein Bild (nur der Eintrag, ohne Datei) – der KI Automat nimmt nur Artikel mit Bild */
+  image = false,
 ) {
   const owner = createDb(OWNER_URL, { max: 1 });
   const [demo] = await owner.$client<{ id: string }[]>`select id from tenants where slug = 'demo'`;
@@ -223,6 +231,15 @@ async function createProduct(
           reason: "receipt",
           note: "E2E Startbestand",
           warehouseId: await defaultWarehouseId(tx, demo.id),
+        });
+      if (image)
+        await tx.insert(schema.productImages).values({
+          tenantId: demo.id,
+          productId: id,
+          basePath: `e2e/${product.slug}`,
+          widths: [320],
+          width: 320,
+          height: 320,
         });
       for (const batch of batches)
         await bookStock(tx, demo.id, {
@@ -329,6 +346,7 @@ export default async function globalSetup() {
   await createProduct(E2E_TIER_PRODUCT);
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
   await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);
+  await createProduct(E2E_AUTOMAT_PRODUCT, E2E_AUTOMAT_BATCHES, true);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

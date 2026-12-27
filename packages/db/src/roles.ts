@@ -36,6 +36,8 @@ export const PERMISSIONS = {
   "team:write": "Team und Rollen",
   "apps:write": "Apps installieren und entfernen",
   "billing:write": "Tarif und Abrechnung",
+  "automations:approve": "KI Automat ansehen, Läufe freigeben und anhalten",
+  "automations:write": "KI Automat einschalten, Modus und Grenzen ändern",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -50,8 +52,15 @@ export const ROLES = {
   },
   admin: {
     label: "Verwaltung",
-    description: "Alles außer Team, Tarif, Zahlungszugang und Shop eröffnen/schließen",
-    permissions: except("team:write", "payments:write", "shop:publish", "billing:write"),
+    description:
+      "Alles außer Team, Tarif, Zahlungszugang, Shop eröffnen/schließen und Einstellungen des KI Automaten",
+    permissions: except(
+      "team:write",
+      "payments:write",
+      "shop:publish",
+      "billing:write",
+      "automations:write",
+    ),
   },
   warehouse: {
     label: "Lager",

@@ -60,6 +60,13 @@ lokalen Passwörter) einmal als Superuser ausführen.
   `refresh_batch_expiry()` sie zurück. Verkauft wird sie nur über eine Warenkorb-Position mit
   `cart_items.batch_offer_id`, gebucht mit fester Charge; `order_items.batch_offer_id` merkt sich
   das Angebot (beim Löschen null).
+- `automations`, `automation_runs`, `automation_log` (KI Automat, Migration 0127): eine Zeile je
+  Firma und Ablauf (`mhd_weekly`) mit Ein/Aus, Modus, Grenzen und `paused_at`; ein Lauf je Woche
+  (`period_key`, eindeutig) mit Vorschlag, Texten und Status. Die App-Rolle darf Automat und Läufe
+  nicht löschen, das Protokoll nur anlegen und lesen. Charge und Angebot am Lauf werden beim
+  Löschen null. Über alle Firmen liefert `automation_tenants()` (SECURITY DEFINER) nur die Firmen,
+  deren Automat an ist oder noch einen freigegebenen oder laufenden Lauf hat und nicht angehalten
+  ist; der Worker arbeitet sie stündlich ab.
 - `supplier_price_history` (Preishistorie für den Lagerwert zum Stichtag, Migration 0120) ist ein
   Nachweis: nur anlegen und lesen. Geschrieben wird sie von einem aufgeschobenen Trigger an
   `supplier_items` (am Ende der Transaktion, nur bei echter Änderung); ohne Fremdschlüssel auf
