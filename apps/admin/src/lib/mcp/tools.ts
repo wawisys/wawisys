@@ -18,6 +18,7 @@ import {
   listProducts,
   listStockOverview,
   markOrderPaid,
+  BatchError,
   NegativeStockError,
   SetStockError,
   salesReport,
@@ -51,6 +52,7 @@ import {
   questionStatusCounts,
 } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
+import { parseBestBefore } from "@wawisys/db/batches";
 import { ImportGroupError } from "@wawisys/import";
 import { loadProductJson, upsertProduct } from "../api/products";
 import { productUpsertSchema } from "../api/schemas";
@@ -172,7 +174,7 @@ export const TOOLS = {
   wawisys_upsert_product: tool({
     title: "Artikel anlegen oder ändern",
     description:
-      "Artikel per SKU anlegen oder aktualisieren (Titel, Beschreibung, Kategorie, Preise in Cent brutto, Steuersatz, Optionen, Bestand als Zielwert). Nur angegebene Felder ändern sich. Schreibt – vorher mit der Person abstimmen.",
+      "Artikel per SKU anlegen oder aktualisieren (Titel, Beschreibung, Kategorie, Preise in Cent brutto, Steuersatz, Optionen, Bestand als Zielwert, Inhalt für den Grundpreis wie „250 g“). Nur angegebene Felder ändern sich. Schreibt – vorher mit der Person abstimmen.",
     permission: "products:write",
     readOnly: false,
     input: productUpsertSchema.shape,
@@ -195,7 +197,7 @@ export const TOOLS = {
   wawisys_adjust_stock: tool({
     title: "Bestand buchen",
     description:
-      "Bestand einer Variante (per SKU) um eine Menge ändern und im Lagerjournal festhalten: receipt = Wareneingang (+), shrinkage = Schwund (−), correction = Korrektur (±). Optional warehouse = Name des Lagers, sonst das Standard-Lager. Schreibt.",
+      "Bestand einer Variante (per SKU) um eine Menge ändern und im Lagerjournal festhalten: receipt = Wareneingang (+), shrinkage = Schwund (−), correction = Korrektur (±). Optional warehouse = Name des Lagers, sonst das Standard-Lager. Beim Wareneingang optional batch (Chargennummer) und best_before (MHD, z. B. 2027-03-31); bei Chargenpflicht ist batch nötig. Schreibt.",
     permission: "stock:write",
     readOnly: false,
     input: {
@@ -209,8 +211,26 @@ export const TOOLS = {
       reason: z.enum(MANUAL_STOCK_REASONS),
       note: z.string().trim().max(200).optional(),
       warehouse: z.string().trim().min(1).max(60).optional(),
+      batch: z
+        .string()
+        .trim()
+        .min(1)
+        .max(40)
+        .optional()
+        .describe("Chargennummer, nur Wareneingang"),
+      best_before: z
+        .string()
+        .trim()
+        .max(10)
+        .optional()
+        .describe("MHD der Charge, JJJJ-MM-TT oder TT.MM.JJJJ"),
     },
     async run(actor, args) {
+      if ((args.batch || args.best_before) && args.reason !== "receipt")
+        throw new ToolError("Charge und MHD gibt es nur beim Wareneingang.");
+      if (args.best_before && !args.batch) throw new ToolError("Zum MHD gehört eine Charge.");
+      const bestBefore = parseBestBefore(args.best_before ?? "");
+      if (bestBefore === "invalid") throw new ToolError("MHD bitte als JJJJ-MM-TT angeben.");
       if (args.reason === "receipt" && args.quantity < 0)
         throw new ToolError("Wareneingang muss positiv sein.");
       if (args.reason === "shrinkage" && args.quantity > 0)
@@ -220,6 +240,15 @@ export const TOOLS = {
         if (!variant) throw new ToolError(`Keine Variante mit SKU ${args.sku}.`);
         const warehouse = args.warehouse ? await findWarehouse(tx, args.warehouse) : null;
         if (args.warehouse && !warehouse) throw new ToolError(`Kein Lager „${args.warehouse}“.`);
+        // Chargenpflicht (M2): Wareneingang nur mit Charge
+        if (args.reason === "receipt" && !args.batch) {
+          const [row] = await tx
+            .select({ tracked: schema.products.batchTracked })
+            .from(schema.variants)
+            .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
+            .where(eq(schema.variants.id, variant.id));
+          if (row?.tracked) throw new ToolError("Bitte die Charge angeben (Chargenpflicht).");
+        }
         try {
           const onHand = await bookStock(tx, actor.tenantId, {
             variantId: variant.id,
@@ -227,6 +256,7 @@ export const TOOLS = {
             quantity: args.quantity,
             reason: args.reason,
             note: args.note ?? "Über Claude gebucht",
+            batch: args.batch ? { number: args.batch, bestBefore } : null,
           });
           return {
             sku: args.sku,
@@ -238,7 +268,8 @@ export const TOOLS = {
         } catch (error) {
           if (error instanceof NegativeStockError)
             throw new ToolError("Der Bestand würde negativ.");
-          if (error instanceof SetStockError) throw new ToolError(error.message);
+          if (error instanceof SetStockError || error instanceof BatchError)
+            throw new ToolError(error.message);
           throw error;
         }
       });

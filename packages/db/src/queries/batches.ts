@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
 import { addDays, berlinToday, EXPIRY_WARNING_DAYS, recallProblem } from "../batch-rules.js";
-import type { OptionValues, ProductOption } from "../catalog-rules.js";
+import type { ExpiryType, OptionValues, ProductOption } from "../catalog-rules.js";
 import {
   batchRecalls,
   products,
@@ -54,12 +54,14 @@ export async function setBatchTracked(
   productId: string,
   tracked: boolean,
   showBestBefore?: boolean,
+  expiryType?: ExpiryType,
 ): Promise<void> {
   await tx
     .update(products)
     .set({
       batchTracked: tracked,
       ...(showBestBefore === undefined ? {} : { showBestBefore }),
+      ...(expiryType === undefined ? {} : { expiryType }),
       updatedAt: new Date(),
     })
     .where(eq(products.id, productId));
@@ -204,14 +206,16 @@ export async function batchRecall(tx: Tx, batchId: string): Promise<RecallRow[]>
 }
 
 /** Chargen je Bestellung und Variante (Packliste, Lieferschein) */
-export async function orderBatches(
-  tx: Tx,
-  orderIds: string[],
-): Promise<Map<string, { number: string; bestBefore: string | null; quantity: number }[]>> {
-  const result = new Map<
-    string,
-    { number: string; bestBefore: string | null; quantity: number }[]
-  >();
+/** Charge einer Bestellposition; `useBy` = Verbrauchsdatum statt MHD (KI Automat Sprint 1) */
+export interface OrderBatch {
+  number: string;
+  bestBefore: string | null;
+  quantity: number;
+  useBy?: true;
+}
+
+export async function orderBatches(tx: Tx, orderIds: string[]): Promise<Map<string, OrderBatch[]>> {
+  const result = new Map<string, OrderBatch[]>();
   if (orderIds.length === 0) return result;
   const rows = await tx
     .select({
@@ -220,9 +224,12 @@ export async function orderBatches(
       number: stockBatches.number,
       bestBefore: stockBatches.bestBefore,
       quantity: sql<number>`(-sum(${stockMovements.quantity}))::int`,
+      useBy: sql<boolean>`bool_or(${products.expiryType} = 'use_by')`,
     })
     .from(stockMovements)
     .innerJoin(stockBatches, eq(stockBatches.id, stockMovements.batchId))
+    .innerJoin(variants, eq(variants.id, stockMovements.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
     .where(
       and(
         inArray(stockMovements.orderId, orderIds),
@@ -241,7 +248,12 @@ export async function orderBatches(
     if (r.quantity <= 0) continue;
     const key = `${r.orderId}:${r.variantId}`;
     const list = result.get(key) ?? [];
-    list.push({ number: r.number, bestBefore: r.bestBefore, quantity: r.quantity });
+    list.push({
+      number: r.number,
+      bestBefore: r.bestBefore,
+      quantity: r.quantity,
+      ...(r.useBy ? { useBy: true as const } : {}),
+    });
     result.set(key, list);
   }
   return result;

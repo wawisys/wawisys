@@ -332,3 +332,19 @@ describe("Gewicht (P1)", () => {
     expect(built.groups[0]!.variants[0]!.weight).toBe(250);
   });
 });
+
+describe("Inhalt für den Grundpreis (KI Automat Sprint 1)", () => {
+  it("erkennt die Spalte und liest den Inhalt", () => {
+    expect(suggestMapping(["SKU", "Füllmenge"])).toMatchObject({ sku: 0, content: 1 });
+    const built = buildGroups(
+      ["Titel", "SKU", "Preis", "Inhalt"],
+      [
+        ["Kekse", "K-1", "2,99", "200 g"],
+        ["Saft", "S-1", "3,49", "zwei Liter"],
+      ],
+      { title: 0, sku: 1, price: 2, content: 3 },
+    );
+    expect(built.groups[0]!.variants[0]!.content).toEqual({ amount: 200_000, unit: "g" });
+    expect(built.errors.map((e) => e.message).join(" ")).toMatch(/Inhalt „zwei Liter“/);
+  });
+});

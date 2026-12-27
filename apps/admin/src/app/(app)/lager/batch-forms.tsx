@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { EXPIRY_TYPES, type ExpiryType } from "@wawisys/db/catalog";
 import { Alert, Button, Field, Input } from "@wawisys/ui";
 import {
   sendRecallAction,
@@ -21,11 +22,13 @@ export function BatchTrackedForm({
   productId,
   tracked,
   showBestBefore,
+  expiryType,
   disabled,
 }: {
   productId: string;
   tracked: boolean;
   showBestBefore: boolean;
+  expiryType: ExpiryType;
   disabled: boolean;
 }) {
   const [state, action, pending] = useActionState<BatchFormState, FormData>(
@@ -55,8 +58,29 @@ export function BatchTrackedForm({
             disabled={disabled}
             className="size-5 accent-brand"
           />
-          MHD im Shop zeigen – „Mindestens haltbar bis“ der Charge, die als Nächstes verkauft wird
+          Datum im Shop zeigen – das der Charge, die als Nächstes verkauft wird
         </label>
+        <div className="basis-full">
+          <Field
+            label="Art des Datums"
+            htmlFor="expiry-type"
+            hint="Wie auf der Packung. Ware mit Verbrauchsdatum kommt nie in ein MHD-Angebot."
+          >
+            <select
+              id="expiry-type"
+              name="expiryType"
+              defaultValue={expiryType}
+              disabled={disabled}
+              className="block min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:max-w-sm sm:text-sm"
+            >
+              {Object.entries(EXPIRY_TYPES).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
         {disabled ? null : (
           <Button type="submit" variant="secondary" disabled={pending}>
             Speichern

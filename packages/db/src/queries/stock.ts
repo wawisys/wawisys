@@ -94,33 +94,94 @@ export async function defaultWarehouseId(tx: Tx, tenantId: string): Promise<stri
 /** batchId: undefined = noch zu verteilen, null = ohne Charge */
 type Part = { warehouseId: string; quantity: number; batchId?: string | null };
 
-/** Verkauf: aus den Shop-Lagern nehmen, Standard-Lager zuerst, dann nach Reihenfolge */
+/**
+ * Verkauf aus den Shop-Lagern, nach MHD über alle Lager (KI Automat Sprint 1): erst die Chargen
+ * mit dem frühesten MHD, egal in welchem Lager; danach je Lager (Standard zuerst, dann nach
+ * Reihenfolge) die Chargen ohne MHD und der Bestand ohne Charge. Abgelaufene und gesperrte
+ * Chargen sind nicht verkäuflich. Mit `batchId` genau aus dieser Charge.
+ */
 async function saleParts(tx: Tx, tenantId: string, booking: Booking): Promise<Part[]> {
-  const rows = await tx
+  if (booking.batchId) {
+    const [batch] = await tx
+      .select({ warehouseId: stockBatches.warehouseId })
+      .from(stockBatches)
+      .where(
+        and(eq(stockBatches.id, booking.batchId), eq(stockBatches.variantId, booking.variantId)),
+      );
+    if (!batch) throw new BatchError("Charge nicht gefunden.");
+    return [
+      { warehouseId: batch.warehouseId, quantity: booking.quantity, batchId: booking.batchId },
+    ];
+  }
+  const stores = await tx
     .select({
       warehouseId: warehouseStock.warehouseId,
-      // Abgelaufene Chargen (M2) sind nicht verkäuflich
-      onHand: sql<number>`("warehouse_stock"."on_hand" - coalesce((select sum(b.on_hand)
+      // Bestand ohne Charge = Lagerbestand minus alle Chargen in diesem Lager
+      unbatched: sql<number>`("warehouse_stock"."on_hand" - coalesce((select sum(b.on_hand)
         from ${stockBatches} b where b.variant_id = "warehouse_stock"."variant_id"
-        and b.warehouse_id = "warehouse_stock"."warehouse_id" and not b.counted), 0))::int`,
+        and b.warehouse_id = "warehouse_stock"."warehouse_id"), 0))::int`,
     })
     .from(warehouseStock)
     .innerJoin(warehouses, eq(warehouses.id, warehouseStock.warehouseId))
     .where(and(eq(warehouseStock.variantId, booking.variantId), eq(warehouses.sellable, true)))
     .orderBy(desc(warehouses.isDefault), asc(warehouses.position), asc(warehouses.name));
+  const rank = new Map(stores.map((row, i) => [row.warehouseId, i]));
+  const batches = (
+    await tx
+      .select({
+        id: stockBatches.id,
+        warehouseId: stockBatches.warehouseId,
+        onHand: stockBatches.onHand,
+        bestBefore: stockBatches.bestBefore,
+      })
+      .from(stockBatches)
+      .where(
+        and(
+          eq(stockBatches.variantId, booking.variantId),
+          eq(stockBatches.counted, true),
+          gt(stockBatches.onHand, 0),
+        ),
+      )
+      .orderBy(sql`${stockBatches.bestBefore} asc nulls last`, asc(stockBatches.createdAt))
+  ).filter((b) => rank.has(b.warehouseId));
+  // Reihenfolge: datierte Chargen nach MHD (gleiches Datum: Lager-Reihenfolge), dann je Lager
+  // die Chargen ohne MHD und der Bestand ohne Charge
+  const dated = batches
+    .filter((b) => b.bestBefore)
+    .sort((a, b) =>
+      a.bestBefore === b.bestBefore
+        ? rank.get(a.warehouseId)! - rank.get(b.warehouseId)!
+        : a.bestBefore! < b.bestBefore!
+          ? -1
+          : 1,
+    );
+  const sources: Part[] = dated.map((b) => ({
+    warehouseId: b.warehouseId,
+    quantity: b.onHand,
+    batchId: b.id,
+  }));
+  for (const store of stores) {
+    for (const b of batches)
+      if (!b.bestBefore && b.warehouseId === store.warehouseId)
+        sources.push({ warehouseId: b.warehouseId, quantity: b.onHand, batchId: b.id });
+    if (store.unbatched > 0)
+      sources.push({ warehouseId: store.warehouseId, quantity: store.unbatched, batchId: null });
+  }
   let open = -booking.quantity;
   const parts: Part[] = [];
-  for (const row of rows) {
+  for (const source of sources) {
     if (open === 0) break;
-    const take = Math.min(open, row.onHand);
-    if (take > 0) {
-      parts.push({ warehouseId: row.warehouseId, quantity: -take });
-      open -= take;
-    }
+    const take = Math.min(open, source.quantity);
+    parts.push({ ...source, quantity: -take });
+    open -= take;
   }
-  // Rest (zu wenig da): ins Standard-Lager – der Trigger lehnt dann ab
+  // Rest (zu wenig da): ins Standard-Lager ohne Charge – der Trigger lehnt dann ab
   if (open > 0)
-    parts.push({ warehouseId: await defaultWarehouseId(tx, tenantId), quantity: -open });
+    parts.push({
+      warehouseId: await defaultWarehouseId(tx, tenantId),
+      quantity: -open,
+      batchId: null,
+    });
   return parts;
 }
 

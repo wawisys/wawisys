@@ -20,7 +20,7 @@ import { user } from "./auth.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 import type { BoxConfig } from "../box-rules.js";
-import type { ProductDelivery, ProductOption } from "../catalog-rules.js";
+import type { ContentUnit, ExpiryType, ProductDelivery, ProductOption } from "../catalog-rules.js";
 
 /**
  * Artikel und Varianten (Sprint B1). Jede Tabelle trägt tenant_id mit RLS (Migration 0005).
@@ -77,6 +77,8 @@ export const products = pgTable(
     batchTracked: boolean().notNull().default(false),
     /** MHD im Shop zeigen (Sprint M3): Datum der Charge, die als Nächstes verkauft wird */
     showBestBefore: boolean().notNull().default(false),
+    /** Art des Datums auf der Packung (KI Automat Sprint 1): MHD oder Verbrauchsdatum */
+    expiryType: text().$type<ExpiryType>().notNull().default("best_before"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -85,6 +87,7 @@ export const products = pgTable(
     unique("products_id_tenant").on(t.id, t.tenantId),
     index().on(t.tenantId, t.categoryId),
     check("products_delivery", sql`${t.delivery} in ('ship', 'none')`),
+    check("products_expiry_type", sql`${t.expiryType} in ('best_before', 'use_by')`),
   ],
 );
 
@@ -107,6 +110,9 @@ export const variants = pgTable(
     targetStock: integer(),
     /** Versandgewicht in Gramm (P1, Etiketten); null = Standardgewicht aus dem Versand-Zugang */
     weight: integer(),
+    /** Inhalt für den Grundpreis (KI Automat Sprint 1): Tausendstel von contentUnit, z. B. 250 g = 250000 */
+    contentAmount: integer(),
+    contentUnit: text().$type<ContentUnit>(),
     position: integer().notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -125,6 +131,10 @@ export const variants = pgTable(
     check("variants_weight", sql`${t.weight} is null or ${t.weight} between 0 and 1000000`),
     check("variants_min_stock", sql`${t.minStock} is null or ${t.minStock} >= 0`),
     check("variants_target_stock", sql`${t.targetStock} is null or ${t.targetStock} >= 0`),
+    check(
+      "variants_content",
+      sql`(${t.contentAmount} is null) = (${t.contentUnit} is null) and (${t.contentAmount} is null or ${t.contentAmount} between 1 and 1000000000) and (${t.contentUnit} is null or ${t.contentUnit} in ('g','kg','ml','l','m','m2'))`,
+    ),
     check("variants_ean_digits", sql`${t.ean} is null or ${t.ean} ~ '^[0-9]{8}$|^[0-9]{12,14}$'`),
   ],
 );
@@ -517,5 +527,29 @@ export const batchRecalls = pgTable(
       "batch_recalls_values",
       sql`char_length(${t.subject}) between 1 and 200 and char_length(${t.body}) between 1 and 10000`,
     ),
+  ],
+);
+
+/**
+ * Preisverlauf (KI Automat Sprint 1): jede Änderung von variants.price_gross als Zeile, geschrieben
+ * vom Trigger record_price_history (Migration 0124). Grundlage für den niedrigsten Preis der
+ * letzten 30 Tage (PAngV § 11). Die App liest nur; ändern und löschen darf sie nicht.
+ */
+export const priceHistory = pgTable(
+  "price_history",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    variantId: uuid().notNull(),
+    priceGross: integer().notNull(),
+    validFrom: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "price_history_variant_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.variantId, t.validFrom),
   ],
 );

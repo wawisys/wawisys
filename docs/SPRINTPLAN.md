@@ -1216,6 +1216,17 @@ gesondert.
 - ☑ Tests: Regeln (`build.test.ts`), DB (`import.db.test.ts`: Zielwert, zweiter Import, fehlende Chargen bleiben, anderes MHD abgelehnt), Browsertest `e2e/artikel-import.spec.ts`
   **Done:** CSV mit Kaffee in zwei Zeilen (L1 10 Stück, L2 5 Stück) → beide Chargen im Lagerjournal, Chargenpflicht an, Shop-Bestand 15. ☑ im DB- und Browsertest
 
+### Sprint M5 – Grundpreis, Art des Datums, Preisverlauf ☑ (Len, 27.12.: „Am Artikel“, „Inhalt je Variante“; erster Schritt des MHD-Wochenangebots)
+
+- ☑ Inhalt je Variante (`variants.content_amount` in Tausendsteln, `content_unit` g/kg/ml/l/m/m²); Grundpreis je kg/l/m/m² auf Artikelseite, Kachel (günstigste Variante) und im Warenkorb, B2B netto
+- ☑ Feld „Inhalt“ im Artikelformular mit Grundpreis beim Tippen; Spalte „Inhalt“ im Artikel-Import; `content` in REST-API und `wawisys_upsert_product`
+- ☑ Art des Datums am Artikel (`products.expiry_type`: MHD oder Verbrauchsdatum) im Lagerjournal; Shop „Mindestens haltbar bis“ / „Zu verbrauchen bis“, Packliste „MHD“ / „verbr. bis“
+- ☑ Verkauf nach MHD über alle Shop-Lager (vorher erst Standard-Lager, dann MHD im Lager); Verkauf aus einer festen Charge möglich (für das Angebot je Charge)
+- ☑ Preisverlauf `price_history` per Trigger bei jeder Preisänderung, App nur lesend; `lowestPrices` für den niedrigsten Preis der letzten 30 Tage
+- ☑ `wawisys_adjust_stock`: Wareneingang mit Charge und MHD, Chargenpflicht wie im Admin
+- ☑ Tests: Regeln (`catalog-rules.test.ts`, `build.test.ts`), DB (`prices.db.test.ts`, `batches.db.test.ts`: MHD über zwei Lager, feste Charge), Browsertest `e2e/grundpreis.spec.ts`
+  **Done:** Butterkekse 2,99 € mit „200 g“ → Shop zeigt „200 g · 14,95 € / 1 kg“ an Artikel, Kachel und Warenkorb. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

@@ -30,6 +30,8 @@ export interface PackingBatch {
   number: string;
   bestBefore: string | null;
   quantity: number;
+  /** Verbrauchsdatum statt MHD (KI Automat Sprint 1) */
+  useBy?: true;
 }
 
 export interface PackingLine extends PackingPart {

@@ -6,9 +6,11 @@ import {
   MAX_VARIANTS,
   normalizeOptions,
   parsePrice,
+  parseVariantContent,
   TAX_RATES,
   variantKey,
   type ProductOption,
+  type VariantContent,
 } from "@wawisys/db/catalog";
 
 /*
@@ -37,6 +39,8 @@ const variantSchema = z.object({
       "Gewicht in ganzen Gramm, höchstens 1.000.000.",
     )
     .transform((v) => (v === "" ? null : Number(v))),
+  /** Inhalt für den Grundpreis als Text („250 g“, „0,75 l“); leer = kein Grundpreis */
+  content: z.string().trim().max(30, "Höchstens 30 Zeichen.").default(""),
 });
 
 export const productPayloadSchema = z.object({
@@ -68,6 +72,7 @@ export interface ParsedProduct {
     priceGross: number;
     taxRate: number;
     weight: number | null;
+    content: VariantContent | null;
   }[];
 }
 
@@ -109,6 +114,9 @@ export function parseProductPayload(
     seenSkus.set(skuKey, i);
     const priceGross = parsePrice(v.price);
     if (priceGross === null) errors[`variants.${i}.price`] = "Preis wie 19,99 eingeben.";
+    const content = parseVariantContent(v.content);
+    if (content === "invalid")
+      errors[`variants.${i}.content`] = "Inhalt wie 250 g, 0,75 l, 1 kg oder 2 m eingeben.";
     // Nur gewählte Optionswerte behalten (keine Schlüssel außerhalb der Optionsgruppen)
     const optionValues = Object.fromEntries(
       options.map((o) => [o.name, v.optionValues[o.name] ?? ""]),
@@ -121,6 +129,7 @@ export function parseProductPayload(
       priceGross: priceGross ?? 0,
       taxRate: smallBusiness ? 0 : v.taxRate,
       weight: v.weight,
+      content: content === "invalid" ? null : content,
     });
   });
 

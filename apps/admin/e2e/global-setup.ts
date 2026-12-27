@@ -23,6 +23,7 @@ import {
   E2E_AMAZON_PRODUCT,
   E2E_EBAY_PRODUCT,
   E2E_TIER_PRODUCT,
+  E2E_UNIT_PRICE_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
   E2E_SET_SIZES,
@@ -309,6 +310,7 @@ export default async function globalSetup() {
   await createProduct(E2E_EBAY_PRODUCT);
   await createProduct(E2E_AMAZON_PRODUCT);
   await createProduct(E2E_TIER_PRODUCT);
+  await createProduct(E2E_UNIT_PRICE_PRODUCT);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

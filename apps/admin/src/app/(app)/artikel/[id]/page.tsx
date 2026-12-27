@@ -36,7 +36,7 @@ import {
   type SetComponentView,
 } from "@wawisys/db";
 import { discounted } from "@wawisys/db/groups";
-import { formatPrice } from "@wawisys/db/catalog";
+import { formatContent, formatPrice, variantContent } from "@wawisys/db/catalog";
 import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
@@ -221,6 +221,10 @@ export default async function EditProductPage({
               price: formatPriceInput(v.priceGross),
               taxRate: v.taxRate,
               weight: v.weight === null ? "" : String(v.weight),
+              content: (() => {
+                const content = variantContent(v.contentAmount, v.contentUnit);
+                return content ? formatContent(content) : "";
+              })(),
             })),
           }}
         />

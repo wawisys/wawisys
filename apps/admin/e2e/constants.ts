@@ -106,6 +106,15 @@ export const E2E_TIER_PRODUCT = {
   stock: 50,
 } as const satisfies E2eProduct;
 
+/** Grundpreis (KI Automat Sprint 1, grundpreis.spec.ts): eigener Artikel, Inhalt setzt der Test */
+export const E2E_UNIT_PRICE_PRODUCT = {
+  slug: "e2e-butterkekse",
+  title: "E2E Butterkekse",
+  sku: "E2E-KEKS-1",
+  price: 299,
+  stock: 20,
+} as const satisfies E2eProduct;
+
 /** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
 export const EBAY_FAKE = "http://localhost:3197";
 

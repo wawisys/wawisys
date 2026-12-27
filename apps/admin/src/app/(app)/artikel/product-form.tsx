@@ -4,8 +4,11 @@ import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   combinations,
+  formatUnitPrice,
   MAX_OPTIONS,
   normalizeOptions,
+  parsePrice,
+  parseVariantContent,
   suggestSku,
   TAX_RATES,
   variantKey,
@@ -35,6 +38,16 @@ export interface VariantRow {
   taxRate: number;
   /** Versandgewicht in Gramm als Text, leer = Standardgewicht */
   weight: string;
+  /** Inhalt für den Grundpreis als Text („250 g“), leer = keiner */
+  content: string;
+}
+
+/** Grundpreis zur Eingabe („14,95 € / 1 kg“), null solange Preis oder Inhalt fehlen */
+function unitPriceHint(row: VariantRow): string | null {
+  const price = parsePrice(row.price);
+  const content = parseVariantContent(row.content);
+  if (price === null || !content || content === "invalid") return null;
+  return `Grundpreis ${formatUnitPrice(price, content)}`;
 }
 
 interface Props {
@@ -119,6 +132,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
         price: "",
         taxRate: defaultTax,
         weight: "",
+        content: "",
       }
     );
   });
@@ -154,6 +168,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
       price: v.price,
       taxRate: v.taxRate,
       weight: v.weight,
+      content: v.content,
     })),
   });
 
@@ -346,8 +361,8 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
                   className={cn(
                     "grid gap-3 sm:items-start",
                     smallBusiness
-                      ? "sm:grid-cols-[1fr_1fr_8rem_7rem]"
-                      : "sm:grid-cols-[1fr_1fr_8rem_6rem_7rem]",
+                      ? "sm:grid-cols-[1fr_1fr_8rem_7rem_7rem]"
+                      : "sm:grid-cols-[1fr_1fr_8rem_6rem_7rem_7rem]",
                   )}
                 >
                   <Field label="SKU" htmlFor={`v-${i}-sku`} error={err("sku")}>
@@ -407,6 +422,23 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
                       className="font-mono"
                       aria-invalid={Boolean(err("weight"))}
                       onChange={(e) => updateRow(i, { weight: e.target.value })}
+                    />
+                  </Field>
+                  <Field
+                    label="Inhalt"
+                    htmlFor={`v-${i}-content`}
+                    error={err("content")}
+                    hint={
+                      unitPriceHint(row) ??
+                      (i === 0 ? "Für den Grundpreis, z. B. 250 g oder 0,75 l" : undefined)
+                    }
+                  >
+                    <Input
+                      id={`v-${i}-content`}
+                      value={row.content}
+                      placeholder="optional"
+                      aria-invalid={Boolean(err("content"))}
+                      onChange={(e) => updateRow(i, { content: e.target.value })}
                     />
                   </Field>
                 </div>

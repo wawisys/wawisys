@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { StorefrontProductCard } from "@wawisys/db";
+import { formatUnitPrice } from "@wawisys/db/catalog";
 import { Picture } from "./picture";
 import { Price } from "./price";
 import { Stars } from "./reviews/stars";
@@ -70,6 +71,11 @@ export function ProductCard({
             <Price min={product.minPrice} max={product.maxPrice} />
             {product.net ? <span className="text-xs font-normal text-muted"> netto</span> : null}
           </p>
+          {product.content ? (
+            <p className="text-xs tabular-nums text-muted">
+              {formatUnitPrice(product.minPrice, product.content)}
+            </p>
+          ) : null}
         </div>
       </Link>
     </div>

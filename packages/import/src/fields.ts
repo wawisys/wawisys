@@ -30,6 +30,10 @@ export const IMPORT_FIELDS = {
   bin: { label: "Lagerplatz", hint: "Im Standard-Lager, z. B. A-03-2 (höchstens 40 Zeichen)." },
   weight: { label: "Gewicht (g)", hint: "Versandgewicht in Gramm, z. B. Shopify „Variant Grams“." },
   weightKg: { label: "Gewicht (kg)", hint: "Wird in Gramm umgerechnet, z. B. WooCommerce." },
+  content: {
+    label: "Inhalt",
+    hint: "Für den Grundpreis, z. B. 250 g, 0,75 l oder 1 kg.",
+  },
   batch: {
     label: "Charge",
     hint: "Chargennummer. Dieselbe SKU darf je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge.",
@@ -146,6 +150,14 @@ const ALIASES: Record<ImportField, string[]> = {
     "weight",
   ],
   weightKg: ["weightkg", "gewichtkg", "gewichtinkg"],
+  content: [
+    "inhalt",
+    "fuellmenge",
+    "füllmenge",
+    "nettofuellmenge",
+    "nettofüllmenge",
+    "grundpreisinhalt",
+  ],
   batch: [
     "charge",
     "chargennummer",

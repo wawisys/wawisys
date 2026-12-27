@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
+import { variantContent } from "@wawisys/db/catalog";
 import {
   boxMonth,
   boxOptions,
@@ -294,7 +295,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
             taxRate: v.taxRate,
             stock: v.stock,
             bestBefore: bestBefore.get(v.id) ?? null,
+            content: variantContent(v.contentAmount, v.contentUnit),
           }))}
+          expiryType={product.expiryType}
           netTaxNote={netTaxNote}
           groupName={group?.name ?? null}
           tiers={tiers}

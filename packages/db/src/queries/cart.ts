@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { formatPrice, variantLabel } from "../catalog-rules.js";
+import { formatPrice, variantLabel, type VariantContent } from "../catalog-rules.js";
 import {
   cartItems,
   carts,
@@ -119,6 +119,8 @@ export interface CartLine {
   /** Stückpreis des Artikels ohne Abo-Rabatt */
   listPrice: number;
   taxRate: number;
+  /** Inhalt für den Grundpreis (KI Automat Sprint 1); null = keiner */
+  content: VariantContent | null;
   quantity: number;
   stock: number;
   /** Artikel noch aktiv? Inaktive bleiben sichtbar, können aber nicht bestellt werden */
@@ -185,6 +187,8 @@ export async function getCart(
       optionValues: variants.optionValues,
       listPrice: variants.priceGross,
       taxRate: variants.taxRate,
+      content: sql<VariantContent | null>`case when ${variants.contentAmount} is null then null
+        else json_build_object('amount', ${variants.contentAmount}, 'unit', ${variants.contentUnit}) end`,
       quantity: cartItems.quantity,
       selection: cartItems.selection,
       stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,

@@ -2,7 +2,16 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { formatPrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
+import {
+  expiryLabel,
+  formatContent,
+  formatPrice,
+  formatUnitPrice,
+  type ExpiryType,
+  type OptionValues,
+  type ProductOption,
+  type VariantContent,
+} from "@wawisys/db/catalog";
 import { discounted, netPrice, type PriceTier } from "@wawisys/db/groups";
 import {
   describeDiscount,
@@ -33,6 +42,8 @@ interface Variant {
   stock: number;
   /** MHD der Charge, die als Nächstes verkauft wird (M3), JJJJ-MM-TT; null = nicht zeigen */
   bestBefore?: string | null;
+  /** Inhalt für den Grundpreis (KI Automat Sprint 1); null = keiner */
+  content?: VariantContent | null;
 }
 interface Image {
   id: string;
@@ -90,6 +101,8 @@ interface Props {
   groupName?: string | null;
   /** Staffelpreise (C14) für diesen Kunden, aufsteigend nach Menge */
   tiers?: PriceTier[];
+  /** Art des Datums (KI Automat Sprint 1) für die Zeile zum MHD */
+  expiryType?: ExpiryType;
 }
 
 const LOW_STOCK = 3;
@@ -116,6 +129,7 @@ export function ProductView({
   netTaxNote = null,
   groupName = null,
   tiers = [],
+  expiryType = "best_before",
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -337,9 +351,16 @@ export function ProductView({
           {groupPrice ? (
             <p className="text-sm font-medium text-brand">Dein Preis für „{groupPrice}“</p>
           ) : null}
+          {variant?.content && price !== null ? (
+            <p className="text-sm tabular-nums text-muted">
+              {formatContent(variant.content)} · {formatUnitPrice(shown(price), variant.content)}
+            </p>
+          ) : null}
           <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
           {variant?.bestBefore && !soldOut ? (
-            <p className="text-sm">Mindestens haltbar bis {formatBestBefore(variant.bestBefore)}</p>
+            <p className="text-sm">
+              {expiryLabel(expiryType)} {formatBestBefore(variant.bestBefore)}
+            </p>
           ) : null}
           {tierRows.length > 0 ? (
             <div className="mt-3 rounded-card border border-border p-3 text-sm">
