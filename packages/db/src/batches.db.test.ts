@@ -441,4 +441,62 @@ describe("Chargen und MHD", () => {
       ),
     ).rejects.toThrow(BatchError);
   });
+
+  it("Verkauf nach MHD über alle Shop-Lager, Angebotscharge fest (KI Automat Sprint 1)", async () => {
+    const s = await setup();
+    const other = await s.inTenant((tx) =>
+      saveWarehouse(tx, s.tenant, {
+        name: "Außenlager",
+        street: "",
+        postalCode: "",
+        city: "",
+        country: "DE",
+        sellable: true,
+      }),
+    );
+    // Im Standard-Lager das spätere MHD, im Außenlager das frühere
+    await receive(s, 4, { number: "SPAET", bestBefore: addDays(today, 90) });
+    await receive(s, 2); // ohne Charge im Standard-Lager
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, {
+        variantId: s.variant,
+        quantity: 3,
+        reason: "receipt",
+        warehouseId: other,
+        batch: { number: "FRUEH", bestBefore: addDays(today, 20) },
+      }),
+    );
+    await buy(s, 4);
+    // Erst die 3 aus dem Außenlager (frühestes MHD), dann 1 aus SPAET; ohne Charge bleibt
+    const left = await s.inTenant((tx) => listBatches(tx, s.variant, true));
+    expect(left.map((b) => [b.number, b.onHand])).toEqual([
+      ["FRUEH", 0],
+      ["SPAET", 3],
+    ]);
+    expect((await s.inTenant((tx) => unbatchedStock(tx, s.variant))).get(s.main)).toBe(2);
+    // Mit fester Charge: genau aus ihr, auch wenn eine frühere da wäre
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, {
+        variantId: s.variant,
+        quantity: 2,
+        reason: "receipt",
+        warehouseId: other,
+        batch: { number: "NEU", bestBefore: addDays(today, 5) },
+      }),
+    );
+    const spaet = left.find((b) => b.number === "SPAET")!;
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, {
+        variantId: s.variant,
+        quantity: -1,
+        reason: "sale",
+        batchId: spaet.id,
+      }),
+    );
+    const after = await s.inTenant((tx) => listBatches(tx, s.variant));
+    expect(after.map((b) => [b.number, b.onHand])).toEqual([
+      ["NEU", 2],
+      ["SPAET", 2],
+    ]);
+  });
 });

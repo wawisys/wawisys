@@ -1,6 +1,11 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { UNLIMITED_STOCK, type OptionValues, type ProductOption } from "../catalog-rules.js";
+import {
+  UNLIMITED_STOCK,
+  type OptionValues,
+  type ProductOption,
+  type VariantContent,
+} from "../catalog-rules.js";
 import {
   categories,
   companyProfiles,
@@ -126,6 +131,8 @@ export interface StorefrontProductCard {
   title: string;
   minPrice: number;
   maxPrice: number;
+  /** Inhalt der günstigsten Variante für den Grundpreis (KI Automat Sprint 1); null = keiner */
+  content: VariantContent | null;
   /** Preise netto (B2B-Gruppe mit Nettopreisen, C12) – setzt die Storefront */
   net?: boolean;
   inStock: boolean;
@@ -182,6 +189,11 @@ export async function listStorefrontProducts(
       title: products.title,
       minPrice,
       maxPrice: sql<number>`(select max(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`,
+      // Grundpreis zum „ab“-Preis: Inhalt der günstigsten Variante (nur wenn sie einen hat)
+      content: sql<VariantContent | null>`(select case when v.content_amount is null then null
+        else json_build_object('amount', v.content_amount, 'unit', v.content_unit) end
+        from ${variants} v where v.product_id = ${PRODUCT_ID}
+        order by v.price_gross, v.position limit 1)`,
       inStock: sql<boolean>`exists (select 1 from ${variants} v where v.product_id = ${PRODUCT_ID} and ${variantStock} > 0)`,
       rating: sql<{ average: number; count: number } | null>`(
         select json_build_object('average', round(avg(r.rating)::numeric, 1)::float, 'count', count(*))
@@ -247,6 +259,9 @@ export interface StorefrontVariant {
   priceGross: number;
   taxRate: number;
   stock: number;
+  /** Inhalt für den Grundpreis (KI Automat Sprint 1) */
+  contentAmount: number | null;
+  contentUnit: string | null;
 }
 
 export async function getStorefrontProduct(
@@ -273,6 +288,8 @@ export async function getStorefrontProduct(
       membersOnly: membersOnlyProduct,
       /** MHD im Shop zeigen (M3) */
       showBestBefore: products.showBestBefore,
+      /** Art des Datums (KI Automat Sprint 1): „Mindestens haltbar bis“ oder „Zu verbrauchen bis“ */
+      expiryType: products.expiryType,
       updatedAt: products.updatedAt,
     })
     .from(products)
@@ -287,6 +304,8 @@ export async function getStorefrontProduct(
       optionValues: variants.optionValues,
       priceGross: variants.priceGross,
       taxRate: variants.taxRate,
+      contentAmount: variants.contentAmount,
+      contentUnit: variants.contentUnit,
       stock: product.isSet
         ? setStockSql(sql`${variants.id}`)
         : sql<number>`coalesce(${stockLevels.onHand}, 0)`,

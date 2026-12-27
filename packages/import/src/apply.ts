@@ -90,6 +90,7 @@ export async function applyGroup(
         priceGross: v.priceGross!,
         taxRate: tax(v.taxRate, 19),
         weight: v.weight,
+        content: v.content ?? null,
       })),
     };
     outcome = "created";
@@ -112,6 +113,8 @@ export async function applyGroup(
         taxRate: tax(incoming?.taxRate ?? null, existing.taxRate),
         // Ohne Gewicht in der Datei bleibt das bisherige
         weight: incoming?.weight ?? undefined,
+        // Ohne Inhalt in der Datei bleibt der bisherige
+        content: incoming?.content ?? undefined,
       };
     });
     for (const v of bySku.values()) {
@@ -124,6 +127,7 @@ export async function applyGroup(
         priceGross: v.priceGross,
         taxRate: tax(v.taxRate, 19),
         weight: v.weight,
+        content: v.content ?? null,
       });
     }
     // Jede Variante braucht einen Wert für jede Option (auch die schon vorhandenen)

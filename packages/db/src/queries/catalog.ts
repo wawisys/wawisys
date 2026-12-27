@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { assertCanAddProduct } from "./limits.js";
-import type { OptionValues, ProductOption } from "../catalog-rules.js";
+import type { OptionValues, ProductOption, VariantContent } from "../catalog-rules.js";
 import { categories, productImages, products, variants, wishlistItems } from "../schema/index.js";
 import { assertNotInSet } from "./sets.js";
 import { slugify } from "../slug.js";
@@ -199,6 +199,8 @@ export interface VariantInput {
   taxRate: number;
   /** Versandgewicht in Gramm; undefined = unverändert lassen (z. B. Importe ohne Gewicht) */
   weight?: number | null | undefined;
+  /** Inhalt für den Grundpreis (KI Automat Sprint 1); undefined = unverändert lassen */
+  content?: VariantContent | null | undefined;
 }
 
 export interface ProductInput {
@@ -292,6 +294,9 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
       taxRate: v.taxRate,
       position,
       ...(v.weight !== undefined ? { weight: v.weight } : {}),
+      ...(v.content !== undefined
+        ? { contentAmount: v.content?.amount ?? null, contentUnit: v.content?.unit ?? null }
+        : {}),
     };
     if (v.id) {
       const updated = await tx

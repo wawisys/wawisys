@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { formatPrice } from "@wawisys/db/catalog";
+import { formatPrice, formatUnitPrice } from "@wawisys/db/catalog";
 import { netPrice, tierNotes } from "@wawisys/db/groups";
 import { pickWidth } from "@wawisys/media/srcset";
 import { cx } from "@/lib/cx";
@@ -226,6 +226,14 @@ function CartDrawer({
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{line.productTitle}</p>
                         {line.label ? <p className="text-xs text-muted">{line.label}</p> : null}
+                        {line.content ? (
+                          <p className="text-xs tabular-nums text-muted">
+                            {formatUnitPrice(
+                              net ? netPrice(line.priceGross, line.taxRate) : line.priceGross,
+                              line.content,
+                            )}
+                          </p>
+                        ) : null}
                         {line.planOptions.length > 1 ? (
                           <label className="mt-1 block text-xs font-medium text-brand">
                             <span className="sr-only">Abo-Intervall für {line.productTitle}</span>

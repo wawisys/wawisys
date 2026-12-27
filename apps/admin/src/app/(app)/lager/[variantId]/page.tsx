@@ -177,6 +177,7 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
             productId={product.id}
             tracked={product.batchTracked}
             showBestBefore={product.showBestBefore}
+            expiryType={product.expiryType}
             disabled={!stockWrite}
           />
           {data.batches.length > 0 || (product.batchTracked && data.unbatched.size > 0) ? (

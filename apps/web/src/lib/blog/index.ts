@@ -35,6 +35,7 @@ import saisonaleNachfrage from "./posts/saisonale-nachfrage";
 import verzugszinsenBerechnen from "./posts/verzugszinsen-berechnen";
 import setMitVarianten from "./posts/set-mit-varianten";
 import teillieferungEbayAmazon from "./posts/teillieferung-bei-ebay-und-amazon";
+import grundpreisImOnlineshop from "./posts/grundpreis-im-onlineshop";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -98,6 +99,7 @@ const ALL: BlogPost[] = [
   verzugszinsenBerechnen,
   setMitVarianten,
   teillieferungEbayAmazon,
+  grundpreisImOnlineshop,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,

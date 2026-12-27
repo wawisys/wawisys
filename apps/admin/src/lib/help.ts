@@ -199,6 +199,7 @@ const WAWI: HelpSection = {
         "„Titel“, „Beschreibung“ und „Kategorie“ ausfüllen; „Aktiv“ bestimmt, ob der Artikel im Shop erscheint.",
         "Für Varianten unter „Optionen“ „Option hinzufügen“ tippen, z. B. Name „Größe“ und Werte „S, M, L“.",
         "Je Variante „SKU“, „EAN (optional)“, „Preis brutto €“ und „USt.“ eintragen – „SKU-Basis“ mit „Leere füllen“ und „Preis für alle“ mit „Übernehmen“ füllen alle auf einmal.",
+        "Für Ware nach Gewicht, Volumen oder Länge (Lebensmittel, Kosmetik, Meterware) je Variante „Inhalt“ eintragen, z. B. 250 g, 0,75 l oder 2 m – der Shop zeigt dann den Grundpreis je kg, l oder m an Artikel, Kachel und Warenkorb.",
         "„Speichern“ tippen und danach mit „Bilder hinzufügen“ Fotos hochladen.",
         "Für Downloads oder Mitgliedschaften unter „Lieferung und Zugang“ „Ohne Versand“ wählen – dann erscheint „Downloads“ mit „Datei hochladen“.",
         "Für ein Set (z. B. Geschenkset aus drei Artikeln) einen Artikel anlegen, unter „Set (Stückliste)“ „Dieser Artikel ist ein Set“ anhaken, die Inhalte mit Menge wählen und „Set speichern“ tippen.",
@@ -216,7 +217,7 @@ const WAWI: HelpSection = {
       ],
       href: "/artikel",
       keywords:
-        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis",
+        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
     },
     {
       title: "Kategorien",
@@ -272,7 +273,7 @@ const WAWI: HelpSection = {
         "Leerer Mindestbestand = keine Warnung. Varianten am oder unter dem Mindestbestand stehen auf dem Dashboard.",
         "Buchen darf, wer das Recht „Bestand buchen“ hat, z. B. die Rolle Lager.",
         "Mehrere Lager legst du unter Einstellungen → „Lager“ an. Dann wählst du beim Buchen das Lager, mit „Umbuchung“ bringst du Ware von einem Lager ins andere, und die Liste lässt sich nach Lager filtern.",
-        "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe buchen zuerst vom Standard-Lager ab, dann von den anderen; ein Storno oder eine Rücksendung geht dorthin zurück, woher die Ware kam.",
+        "Im Shop zählt nur der Bestand der Lager mit „Für den Shop“. Verkäufe nehmen zuerst die Charge mit dem frühesten MHD, egal in welchem Shop-Lager; Ware ohne Charge zuerst aus dem Standard-Lager, dann aus den anderen. Ein Storno oder eine Rücksendung geht dorthin zurück, woher die Ware kam.",
         "Die Bestandsspalte beim Artikel-Import gilt für das Standard-Lager.",
         "Lagerplätze: Im Lagerjournal der Variante unter „Lagerplatz“ den Platz je Lager eintragen, z. B. A-03-2 – oder beim Import in der Spalte „Lagerplatz“. Packliste und Wareneingang sortieren danach, die Suche findet ihn.",
         "Chargen und MHD: Im Lagerjournal „Chargenpflicht“ anhaken – dann fragt jeder Wareneingang nach Charge und MHD, auch beim Einkauf. Verkäufe nehmen immer die früheste MHD zuerst; Packliste und Lieferschein nennen die Charge.",
@@ -280,11 +281,12 @@ const WAWI: HelpSection = {
         "Ab dem Tag nach dem MHD verkauft der Shop eine Charge nicht mehr. Unter Lager → „MHD“ steht, was abgelaufen ist oder in 30 Tagen abläuft; dort buchst du abgelaufene Ware aus.",
         "Rückruf: Auf eine Charge tippen – die Rückverfolgung zeigt jede Bestellung mit Kunde und Menge aus dieser Charge, auch aus Sets und Abo-Lieferungen.",
         "Rückruf senden: Auf der Seite der Charge ist die Mail an die Käufer vorbefüllt – prüfen, anpassen, senden. Jede Adresse bekommt sie einmal, du eine Kopie; die Charge ist danach gesperrt und wird nicht mehr verkauft. eBay- und Amazon-Bestellungen stehen nur in der Liste, die schreibst du über den Marktplatz an.",
-        "MHD im Shop: Im Lagerjournal „MHD im Shop zeigen“ anhaken – der Artikel zeigt dann „Mindestens haltbar bis“ der Charge, die als Nächstes verkauft wird.",
+        "Datum im Shop: Im Lagerjournal „Datum im Shop zeigen“ anhaken – der Artikel zeigt dann das Datum der Charge, die als Nächstes verkauft wird.",
+        "Art des Datums: Im Lagerjournal „Mindesthaltbarkeitsdatum (MHD)“ oder „Verbrauchsdatum“ wählen, wie auf der Packung. Der Shop schreibt dann „Mindestens haltbar bis“ oder „Zu verbrauchen bis“, die Packliste „MHD“ oder „verbr. bis“.",
       ],
       href: "/lager",
       keywords:
-        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo",
+        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo verbrauchsdatum zu verbrauchen bis",
     },
     {
       title: "Einkauf",

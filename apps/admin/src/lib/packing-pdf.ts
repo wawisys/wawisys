@@ -299,11 +299,14 @@ export async function renderDeliveryNotes(
   return w.doc.save();
 }
 
-/** Chargen (M2) als Text: „Charge L1, MHD 31.12.2027 (6)“ – Menge nur bei mehreren */
+/**
+ * Chargen (M2) als Text: „Charge L1, MHD 31.12.2027 (6)“ – Menge nur bei mehreren; beim
+ * Verbrauchsdatum „verbr. bis“ statt „MHD“
+ */
 function batchText(batches: PackingBatch[] | undefined, withQuantity: boolean): string {
   if (!batches || batches.length === 0) return "";
   const one = (b: PackingBatch) =>
-    `${b.number}${b.bestBefore ? `, MHD ${formatBestBefore(b.bestBefore)}` : ""}${withQuantity && batches.length > 1 ? ` (${b.quantity})` : ""}`;
+    `${b.number}${b.bestBefore ? `, ${b.useBy ? "verbr. bis" : "MHD"} ${formatBestBefore(b.bestBefore)}` : ""}${withQuantity && batches.length > 1 ? ` (${b.quantity})` : ""}`;
   return `Charge ${batches.map(one).join("; ")}`;
 }
 

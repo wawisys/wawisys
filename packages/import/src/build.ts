@@ -1,4 +1,11 @@
-import { isValidEan, parsePrice, type OptionValues, type ProductOption } from "@wawisys/db/catalog";
+import {
+  isValidEan,
+  parsePrice,
+  parseVariantContent,
+  type OptionValues,
+  type ProductOption,
+  type VariantContent,
+} from "@wawisys/db/catalog";
 import { normalizeBatchNumber, parseBestBefore } from "@wawisys/db/batches";
 import type { Mapping } from "./fields.js";
 
@@ -23,6 +30,8 @@ export interface ImportVariant {
   bin?: string | null;
   /** Versandgewicht in Gramm; null = nicht angegeben (bleibt beim Aktualisieren) */
   weight: number | null;
+  /** Inhalt für den Grundpreis (KI Automat Sprint 1); fehlt/null = bleibt beim Aktualisieren */
+  content?: VariantContent | null;
   /** Einkaufsdaten beim Lieferanten (K5); fehlt = keine Änderung. Leere Felder = alter Wert */
   supplier?: ImportSupplier | null;
   /**
@@ -343,6 +352,11 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
     if (weight === "invalid")
       fail(`Gewicht „${cell(row, "weight") || cell(row, "weightKg")}“ ist keine gültige Zahl.`);
 
+    const contentText = cell(row, "content");
+    const content = parseVariantContent(contentText);
+    if (content === "invalid")
+      fail(`Inhalt „${contentText}“ – bitte wie 250 g, 0,75 l oder 1 kg angeben.`);
+
     const optionValues: OptionValues = {};
     for (const n of optionSlots) {
       const valueIndex = mapping[`option${n}Value`];
@@ -381,6 +395,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       minStock: minStock as number | null,
       bin: bin || null,
       weight: weight as number | null,
+      content: content === "invalid" ? null : content,
       supplier,
       batches: batch ? [batch] : undefined,
     };

@@ -39,6 +39,7 @@ export default async function NewProductPage() {
               price: "",
               taxRate: smallBusiness ? 0 : 19,
               weight: "",
+              content: "",
             },
           ],
         }}

@@ -120,3 +120,112 @@ export function suggestSku(base: string, values: OptionValues, options: ProductO
     .filter(Boolean);
   return parts.join("-");
 }
+
+/*
+ * Grundpreis (PAngV § 4, KI Automat Sprint 1): Inhalt je Variante, z. B. „250 g“ oder „0,75 l“.
+ * Gespeichert als Tausendstel der eingegebenen Einheit (ganze Zahl), damit „0,75 l“ genau bleibt.
+ */
+
+export const CONTENT_UNITS = ["g", "kg", "ml", "l", "m", "m2"] as const;
+export type ContentUnit = (typeof CONTENT_UNITS)[number];
+
+export interface VariantContent {
+  /** Inhalt in Tausendsteln der Einheit: 250 g = 250000, 0,75 l = 750 */
+  amount: number;
+  unit: ContentUnit;
+}
+
+/** Einheit des Grundpreises und Faktor von der eingegebenen Einheit dorthin */
+const BASE_UNITS: Record<ContentUnit, { label: string; perBase: number }> = {
+  g: { label: "kg", perBase: 1000 },
+  kg: { label: "kg", perBase: 1 },
+  ml: { label: "l", perBase: 1000 },
+  l: { label: "l", perBase: 1 },
+  m: { label: "m", perBase: 1 },
+  m2: { label: "m²", perBase: 1 },
+};
+
+const UNIT_ALIASES: Record<string, ContentUnit> = {
+  g: "g",
+  gr: "g",
+  gramm: "g",
+  kg: "kg",
+  kilo: "kg",
+  kilogramm: "kg",
+  ml: "ml",
+  milliliter: "ml",
+  l: "l",
+  liter: "l",
+  ltr: "l",
+  m: "m",
+  meter: "m",
+  m2: "m2",
+  "m²": "m2",
+  qm: "m2",
+};
+
+/** Größter Inhalt: 1.000.000 Einheiten (Tausendstel passen in eine ganze Zahl) */
+const MAX_CONTENT = 1_000_000_000;
+
+/**
+ * „250 g“, „0,75 l“, „1.5kg“, „2 m²“ → Inhalt; null = leer (kein Grundpreis);
+ * "invalid" = nicht lesbar.
+ */
+export function parseVariantContent(input: string): VariantContent | null | "invalid" {
+  const value = input.trim().toLowerCase();
+  if (value === "") return null;
+  const match = /^(\d{1,7})(?:[.,](\d{1,3}))?\s*([a-zäöü²2]+)\.?$/.exec(value);
+  if (!match) return "invalid";
+  const unit = UNIT_ALIASES[match[3]!];
+  if (!unit) return "invalid";
+  const amount = Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
+  if (amount <= 0 || amount > MAX_CONTENT) return "invalid";
+  return { amount, unit };
+}
+
+const amountFormat = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+
+/** { 750, "l" } → „0,75 l“; { 250000, "g" } → „250 g“ */
+export function formatContent(content: VariantContent): string {
+  const unit = content.unit === "m2" ? "m²" : content.unit;
+  return `${amountFormat.format(content.amount / 1000)} ${unit}`;
+}
+
+/** Inhalt aus den Spalten der Variante; unvollständig = kein Inhalt */
+export function variantContent(
+  amount: number | null | undefined,
+  unit: string | null | undefined,
+): VariantContent | null {
+  if (!amount || !unit || !(CONTENT_UNITS as readonly string[]).includes(unit)) return null;
+  return { amount, unit: unit as ContentUnit };
+}
+
+/** Grundpreis in Cent je Basiseinheit (kg, l, m, m²), kaufmännisch gerundet */
+export function unitPrice(
+  priceGross: number,
+  content: VariantContent,
+): { cents: number; base: string } {
+  const { label, perBase } = BASE_UNITS[content.unit];
+  // Preis je Basiseinheit = Preis × 1000 × perBase / Inhalt (in Tausendsteln)
+  const cents = Math.round((priceGross * 1000 * perBase) / content.amount);
+  return { cents, base: label };
+}
+
+/** „12,50 € / 1 kg“; null ohne Inhalt */
+export function formatUnitPrice(priceGross: number, content: VariantContent | null): string | null {
+  if (!content) return null;
+  const { cents, base } = unitPrice(priceGross, content);
+  return `${formatPrice(cents)} / 1 ${base}`;
+}
+
+/** Art des Datums auf der Packung (KI Automat Sprint 1) */
+export const EXPIRY_TYPES = {
+  best_before: "Mindesthaltbarkeitsdatum (MHD)",
+  use_by: "Verbrauchsdatum",
+} as const;
+export type ExpiryType = keyof typeof EXPIRY_TYPES;
+
+/** Text vor dem Datum, wie auf der Packung */
+export function expiryLabel(type: ExpiryType): string {
+  return type === "use_by" ? "Zu verbrauchen bis" : "Mindestens haltbar bis";
+}

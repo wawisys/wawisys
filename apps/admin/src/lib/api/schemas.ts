@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidEan } from "@wawisys/db/catalog";
+import { isValidEan, parseVariantContent, type VariantContent } from "@wawisys/db/catalog";
 import type { ImportGroup } from "@wawisys/import";
 
 /* Eingaben der REST-API (snake_case wie die Antworten). */
@@ -25,6 +25,16 @@ export const productUpsertSchema = z.object({
         min_stock: z.number().int().min(0).max(10_000_000).nullable().optional(),
         /** Versandgewicht in Gramm */
         weight: z.number().int().min(0).max(1_000_000).optional(),
+        /** Inhalt für den Grundpreis, z. B. „250 g“ oder „0,75 l“ (KI Automat Sprint 1) */
+        content: z
+          .string()
+          .trim()
+          .max(30)
+          .refine(
+            (v) => parseVariantContent(v) !== "invalid",
+            "Inhalt wie 250 g, 0,75 l oder 1 kg angeben.",
+          )
+          .optional(),
       }),
     )
     .min(1)
@@ -61,6 +71,10 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
       optionValues: v.option_values ?? {},
       stock: v.stock ?? null,
       weight: v.weight ?? null,
+      ...(v.content === undefined
+        ? {}
+        : // Leer = Inhalt entfernen; ungültig hat das Schema schon abgelehnt
+          { content: parseVariantContent(v.content) as VariantContent | null }),
       minStock: v.min_stock ?? null,
     })),
   };

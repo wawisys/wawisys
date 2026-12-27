@@ -1,4 +1,5 @@
 import type { Customer, ProductImage, ProductWithVariants } from "@wawisys/db";
+import { formatContent, formatUnitPrice, variantContent } from "@wawisys/db/catalog";
 import { pickWidth } from "@wawisys/media/srcset";
 import { env } from "../env";
 
@@ -6,6 +7,19 @@ import { env } from "../env";
  * Stabile JSON-Form der API (snake_case, Preise in Cent, Zeitstempel ISO 8601). Änderungen hier
  * sind Änderungen am öffentlichen Vertrag – nur Felder ergänzen, nie umbenennen.
  */
+
+type VariantRow = ProductWithVariants["variants"][number];
+
+/** Inhalt als Text („250 g“), null ohne Inhalt */
+function contentText(v: VariantRow): string | null {
+  const content = variantContent(v.contentAmount, v.contentUnit);
+  return content ? formatContent(content) : null;
+}
+
+/** Grundpreis als Text („14,95 € / 1 kg“), null ohne Inhalt */
+function unitPriceText(v: VariantRow): string | null {
+  return formatUnitPrice(v.priceGross, variantContent(v.contentAmount, v.contentUnit));
+}
 
 export function productJson(
   product: ProductWithVariants & { categoryName?: string | null },
@@ -31,6 +45,8 @@ export function productJson(
       stock: stock.get(v.id) ?? 0,
       min_stock: v.minStock,
       weight: v.weight,
+      content: contentText(v),
+      unit_price: unitPriceText(v),
     })),
     images: images.map((i) => ({
       id: i.id,

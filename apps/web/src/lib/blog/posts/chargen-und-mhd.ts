@@ -32,7 +32,7 @@ export default {
 
     Immer die mit dem frühesten MHD (first expired, first out). Das gilt für Bestellungen im Shop, für [Sets](/blog/sets-und-stuecklisten), für Abo-Lieferungen und für Umbuchungen in ein anderes Lager; Chargen ohne MHD kommen danach. Beim Schwund kannst du eine bestimmte Charge wählen. Ein Storno oder eine [Rücksendung](/blog/gutschrift-bei-ruecksendung) geht in dieselbe Charge zurück.
 
-    Die [Packliste und der Lieferschein](/blog/lieferschein-und-packliste) nennen zu jedem Artikel Charge und MHD, so greifst du beim Packen gleich die richtige Ware.
+    Die [Packliste und der Lieferschein](/blog/lieferschein-und-packliste) nennen zu jedem Artikel Charge und MHD, so greifst du beim Packen gleich die richtige Ware. Bei mehreren Shop-Lagern nimmt wawisys die früheste Charge über alle Lager; für Lebensmittel zeigt der Shop auch den [Grundpreis im Onlineshop](/blog/grundpreis-im-onlineshop).
 
     ## Was passiert, wenn das MHD abläuft?
 

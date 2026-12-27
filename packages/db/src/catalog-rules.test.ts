@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   combinations,
+  expiryLabel,
+  formatContent,
   formatPrice,
   formatPriceInput,
   isValidEan,
   normalizeOptions,
+  formatUnitPrice,
   parsePrice,
+  parseVariantContent,
   suggestSku,
   variantLabel,
+  type VariantContent,
 } from "./catalog-rules.js";
 
 describe("parsePrice", () => {
@@ -78,5 +83,36 @@ describe("Varianten", () => {
     expect(suggestSku("Merino-Shirt", { Größe: "M", Farbe: "Grün" }, options)).toBe(
       "MERINO-SHIRT-M-GRUEN",
     );
+  });
+});
+
+describe("Grundpreis (KI Automat Sprint 1)", () => {
+  it("liest Inhalt mit Einheit", () => {
+    expect(parseVariantContent("250 g")).toEqual({ amount: 250_000, unit: "g" });
+    expect(parseVariantContent("0,75 l")).toEqual({ amount: 750, unit: "l" });
+    expect(parseVariantContent("1.5kg")).toEqual({ amount: 1500, unit: "kg" });
+    expect(parseVariantContent("2 m²")).toEqual({ amount: 2000, unit: "m2" });
+    expect(parseVariantContent("500 Gramm")).toEqual({ amount: 500_000, unit: "g" });
+    expect(parseVariantContent("")).toBeNull();
+    for (const bad of ["g", "250", "250 stk", "0 g", "-5 g", "1,2345 kg"])
+      expect(parseVariantContent(bad)).toBe("invalid");
+  });
+
+  it("rechnet den Preis je kg, l, m, m²", () => {
+    const at = (price: number, text: string) =>
+      formatUnitPrice(price, parseVariantContent(text) as VariantContent)?.replace(/\u00a0/g, " ");
+    expect(at(299, "200 g")).toBe("14,95 € / 1 kg");
+    expect(at(899, "0,75 l")).toBe("11,99 € / 1 l");
+    expect(at(1250, "1 kg")).toBe("12,50 € / 1 kg");
+    expect(at(450, "330 ml")).toBe("13,64 € / 1 l");
+    expect(at(2000, "2,5 m")).toBe("8,00 € / 1 m");
+    expect(formatUnitPrice(299, null)).toBeNull();
+    expect(formatContent({ amount: 750, unit: "l" })).toBe("0,75 l");
+    expect(formatContent({ amount: 250_000, unit: "g" })).toBe("250 g");
+  });
+
+  it("nennt die Art des Datums wie auf der Packung", () => {
+    expect(expiryLabel("best_before")).toBe("Mindestens haltbar bis");
+    expect(expiryLabel("use_by")).toBe("Zu verbrauchen bis");
   });
 });

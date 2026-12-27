@@ -55,7 +55,7 @@ test("Lagerplatz, Chargenpflicht, Verkauf nach MHD, Rückverfolgung, Rückruf, A
 
   // Chargenpflicht einschalten
   await page.getByRole("checkbox", { name: /Chargenpflicht/ }).check();
-  await page.getByRole("checkbox", { name: /MHD im Shop zeigen/ }).check();
+  await page.getByRole("checkbox", { name: /Datum im Shop zeigen/ }).check();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText(/^Chargenpflicht an/)).toBeVisible();
   await page.reload();

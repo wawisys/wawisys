@@ -23,6 +23,7 @@ import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { parseBestBefore } from "@wawisys/db/batches";
+import { EXPIRY_TYPES, type ExpiryType } from "@wawisys/db/catalog";
 import { bookingSchema, transferSchema, type BookingInput, type TransferInput } from "./rules";
 
 export type BookingResult = { ok: true; onHand: number } | { ok: false; error: string };
@@ -130,8 +131,12 @@ export async function setBatchTrackedAction(
   if (!productId.success) return { error: "Artikel nicht gefunden." };
   const tracked = form.get("tracked") === "on";
   const showBestBefore = form.get("showBestBefore") === "on";
+  const expiryType = z
+    .enum(Object.keys(EXPIRY_TYPES) as [ExpiryType, ...ExpiryType[]])
+    .safeParse(form.get("expiryType") ?? "best_before");
+  if (!expiryType.success) return { error: "Art des Datums ist ungültig." };
   await withTenant(db, tenant.tenantId, (tx) =>
-    setBatchTracked(tx, productId.data, tracked, showBestBefore),
+    setBatchTracked(tx, productId.data, tracked, showBestBefore, expiryType.data),
   );
   revalidatePath("/lager", "layout");
   return {
