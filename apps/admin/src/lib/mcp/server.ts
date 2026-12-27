@@ -28,7 +28,7 @@ const INSTRUCTIONS =
   "wawisys_import (action status, " +
   "mit Stand des Umzugs-Assistenten). " +
   "Schreibend – vorher mit der Person abstimmen: wawisys_upsert_product (per SKU), " +
-  "wawisys_adjust_stock, wawisys_update_order (bezahlt/versendet), wawisys_update_subscription " +
+  "wawisys_adjust_stock, wawisys_update_order (bezahlt/versendet/Teillieferung), wawisys_update_subscription " +
   "(pausieren, fortsetzen, überspringen, kündigen), wawisys_reply_review (öffentliche Antwort " +
   "auf eine Bewertung, Text vorher zeigen), wawisys_answer_question (Antwort auf eine " +
   "Kundenfrage, Text vorher zeigen), wawisys_import (dryrun/import, " +

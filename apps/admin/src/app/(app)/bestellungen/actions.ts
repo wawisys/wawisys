@@ -32,6 +32,7 @@ import {
 import { formatPrice, parsePrice } from "@wawisys/db/catalog";
 import { db } from "@/lib/db";
 import { issueInvoice } from "@/lib/invoices";
+import { createLabel, isProviderError } from "@/lib/labels";
 import { MollieRefundError, refundMolliePayment } from "@/lib/mollie";
 import { ONLINE_LABEL, refundOnlineOrder } from "@/lib/online-payment";
 import { refundReturn } from "@/lib/returns";
@@ -108,12 +109,6 @@ export async function shipPartialAction(
   form: FormData,
 ): Promise<OrderActionState> {
   const { tenant, session } = await requirePermission("orders:ship");
-  const parsed = shipSchema.safeParse({
-    id: form.get("id"),
-    carrier: form.get("carrier"),
-    trackingNumber: form.get("trackingNumber") ?? "",
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const lines: { orderItemId: string; quantity: number }[] = [];
   for (const [key, value] of form.entries()) {
     if (!key.startsWith("qty:")) continue;
@@ -123,6 +118,46 @@ export async function shipPartialAction(
     if (!orderItemId.success) return { error: "Diese Position gehört nicht zur Bestellung." };
     lines.push({ orderItemId: orderItemId.data, quantity });
   }
+  // Etikett nur für diese Sendung (L3): Sendungsnummer und Versanddienst kommen vom Etikett
+  if (form.get("withLabel") === "on") {
+    const parsed = partialLabelSchema.safeParse({
+      id: form.get("id"),
+      optionCode: form.get("optionCode") ?? "",
+      optionName: form.get("optionName") ?? "",
+      weight: form.get("weight") ?? "",
+    });
+    if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+    const { id, optionCode, optionName, weight } = parsed.data;
+    try {
+      const made = await createLabel(tenant.tenantId, {
+        orderId: id,
+        optionCode,
+        optionName: optionName || optionCode,
+        weightGrams: weight,
+        markShipped: false,
+        userId: session.user.id,
+        lines,
+      });
+      refresh(id);
+      const tracking = made.label.trackingNumber ? ` (${made.label.trackingNumber})` : "";
+      return {
+        message: made.shipped
+          ? `Etikett erstellt${tracking} – damit ist alles raus, der Kunde bekommt die Rechnung per Mail.`
+          : `Etikett erstellt${tracking}, Teillieferung ${made.partial} gespeichert – der Kunde bekommt eine Mail mit dem, was noch folgt.`,
+      };
+    } catch (error) {
+      if (error instanceof ShipmentError || isProviderError(error)) return { error: error.message };
+      throw error;
+    }
+  }
+  const parsed = shipSchema.safeParse({
+    id: form.get("id"),
+    carrier: form.get("carrier"),
+    trackingNumber: form.get("trackingNumber") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const labelId = form.get("labelId") ? idSchema.safeParse(form.get("labelId")) : null;
+  if (labelId && !labelId.success) return { error: "Etikett nicht gefunden." };
   const { id, carrier, trackingNumber } = parsed.data;
   try {
     const result = await withTenant(db, tenant.tenantId, (tx) =>
@@ -131,6 +166,7 @@ export async function shipPartialAction(
         carrier,
         trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
         userId: session.user.id,
+        labelId: labelId?.data ?? null,
       }),
     );
     refresh(id);
@@ -145,6 +181,24 @@ export async function shipPartialAction(
     throw error;
   }
 }
+
+const partialLabelSchema = z.object({
+  id: z.uuid(),
+  optionCode: z.string().trim().min(1, "Bitte eine Versandart wählen.").max(120),
+  optionName: z.string().trim().max(160),
+  weight: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 70_000) {
+        ctx.addIssue({ code: "custom", message: "Gewicht: ganze Gramm von 1 bis 70 000." });
+        return z.NEVER;
+      }
+      return n;
+    }),
+});
 
 /** Sendungsnummer einer Teilsendung nachtragen */
 export async function shipmentTrackingAction(

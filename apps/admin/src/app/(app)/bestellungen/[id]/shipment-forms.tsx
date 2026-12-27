@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Alert, Button, Field, Input } from "@wawisys/ui";
 import { shipmentTrackingAction, shipPartialAction, type OrderActionState } from "../actions";
 
 /*
  * Teillieferungen (Versand ausbauen): Teil einer Bestellung versenden und die Sendungsnummer einer
- * Teilsendung nachtragen.
+ * Teilsendung nachtragen. Seit L3 auf Wunsch mit einem Etikett nur für diese Sendung.
  */
 
 const SELECT =
@@ -68,12 +68,21 @@ export function useOpenAfterShip(state: OrderActionState, url: string | null) {
   }, [state, url]);
 }
 
+export interface PartialLabel {
+  options: { code: string; name: string }[];
+  defaultCode: string | null;
+  /** Testbestellung: kostenloses Test-Etikett */
+  test: boolean;
+}
+
 export function PartialShipForm({
   id,
   lines,
   carriers,
   carrier,
   trackingNumber,
+  labelId,
+  label,
   deliveryNoteUrl,
 }: {
   id: string;
@@ -81,6 +90,10 @@ export function PartialShipForm({
   carriers: [string, string][];
   carrier: string | null;
   trackingNumber: string | null;
+  /** Offenes Etikett, das mit dieser Sendung rausgeht */
+  labelId: string | null;
+  /** Etikett mit erstellen (L3); null, wenn es schon eins gibt oder kein Anbieter verbunden ist */
+  label: PartialLabel | null;
   /** gesetzt, wenn der Lieferschein nach dem Versenden aufgehen soll */
   deliveryNoteUrl: string | null;
 }) {
@@ -88,10 +101,13 @@ export function PartialShipForm({
     shipPartialAction,
     {},
   );
+  const [withLabel, setWithLabel] = useState(false);
+  const [optionCode, setOptionCode] = useState(label?.defaultCode ?? label?.options[0]?.code ?? "");
   useOpenAfterShip(state, deliveryNoteUrl);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
+      {labelId ? <input type="hidden" name="labelId" value={labelId} /> : null}
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.message ? <Alert tone="success">{state.message}</Alert> : null}
       <p className="text-sm text-muted">
@@ -122,14 +138,74 @@ export function PartialShipForm({
           </li>
         ))}
       </ul>
-      <CarrierFields
-        idPrefix="partial"
-        carriers={carriers}
-        carrier={carrier}
-        trackingNumber={trackingNumber}
-      />
+      {label ? (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="withLabel"
+            checked={withLabel}
+            onChange={(e) => setWithLabel(e.target.checked)}
+            className="size-5"
+          />
+          <span>
+            <span className="block font-medium">Etikett für diese Sendung erstellen</span>
+            <span className="block text-muted">
+              Gewicht aus den Mengen oben; die Sendungsnummer kommt vom Etikett.
+            </span>
+          </span>
+        </label>
+      ) : null}
+      {label && withLabel ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {label.test ? (
+            <p className="text-sm text-muted sm:col-span-2">
+              Testbestellung – es entsteht ein kostenloses Test-Etikett.
+            </p>
+          ) : null}
+          <Field label="Versandart" htmlFor="partial-option">
+            <input
+              type="hidden"
+              name="optionName"
+              value={label.options.find((o) => o.code === optionCode)?.name ?? optionCode}
+            />
+            <select
+              id="partial-option"
+              name="optionCode"
+              value={optionCode}
+              onChange={(e) => setOptionCode(e.target.value)}
+              className={SELECT}
+            >
+              {label.options.map((o) => (
+                <option key={o.code} value={o.code}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Gewicht in g (optional)" htmlFor="partial-weight">
+            <Input
+              id="partial-weight"
+              name="weight"
+              inputMode="numeric"
+              placeholder="berechnet"
+              className="font-mono"
+            />
+          </Field>
+        </div>
+      ) : (
+        <CarrierFields
+          idPrefix="partial"
+          carriers={carriers}
+          carrier={carrier}
+          trackingNumber={trackingNumber}
+        />
+      )}
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Wird gespeichert …" : "Diese Mengen versenden"}
+        {pending
+          ? "Wird gespeichert …"
+          : withLabel
+            ? "Etikett erstellen und versenden"
+            : "Diese Mengen versenden"}
       </Button>
     </form>
   );

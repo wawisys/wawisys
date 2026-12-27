@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.js";
 import { createdAt, updatedAt } from "./columns.js";
-import { orders } from "./orders.js";
+import { orders, shipments } from "./orders.js";
 import { tenantId } from "./tenant.js";
 
 /** DHL direkt (P1b): Absender wie er aufs Etikett kommt */
@@ -106,12 +106,22 @@ export const shippingLabels = pgTable(
     deliveredAt: timestamp({ withTimezone: true }),
     /** Letzte Abfrage der DHL-Sendungsverfolgung (P1b Schritt 3) */
     trackingCheckedAt: timestamp({ withTimezone: true }),
+    /**
+     * Teilsendung, zu der das Etikett gehört (L3). Ohne Sendung ist es das offene Etikett der
+     * Bestellung; davon gibt es höchstens eins.
+     */
+    orderShipmentId: uuid(),
   },
   (t) => [
     foreignKey({
       columns: [t.orderId, t.tenantId],
       foreignColumns: [orders.id, orders.tenantId],
       name: "shipping_labels_order_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.orderShipmentId, t.tenantId],
+      foreignColumns: [shipments.id, shipments.tenantId],
+      name: "shipping_labels_shipment_same_tenant",
     }).onDelete("cascade"),
     index().on(t.orderId),
     index().on(t.tenantId, t.parcelId),

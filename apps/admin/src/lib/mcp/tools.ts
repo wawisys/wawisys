@@ -25,6 +25,10 @@ import {
   marginReport,
   schema,
   shipOrder,
+  linesBySku,
+  shipPartial,
+  shippableItems,
+  ShipmentError,
   withTenant,
   CARRIERS,
   MANUAL_STOCK_REASONS,
@@ -97,11 +101,16 @@ export function failure(message: string): ToolResult {
   return { content: [{ type: "text", text: `Fehler: ${message}` }], isError: true };
 }
 
-function orderJson(o: Order, items?: string) {
+/** Offene Positionen einer zu versendenden Bestellung (für ship_partial, L3) */
+type OpenItems = { sku: string; title: string; ordered: number; shipped: number; open: number }[];
+
+function orderJson(o: Order, items?: string, open?: OpenItems) {
   return {
     number: o.number,
     created_at: o.createdAt.toISOString(),
     status: o.status,
+    ...(o.channel !== "shop" ? { channel: o.channel } : {}),
+    ...(o.partiallyShippedAt ? { partially_shipped: true } : {}),
     test: o.test,
     payment: o.paymentProvider,
     total: money(o.total),
@@ -109,6 +118,7 @@ function orderJson(o: Order, items?: string) {
     customer: o.billingAddress.name,
     city: `${o.shippingAddress.postalCode} ${o.shippingAddress.city} (${o.shippingAddress.country})`,
     ...(items ? { items } : {}),
+    ...(open && open.length > 0 ? { open_items: open } : {}),
     ...(o.trackingNumber ? { tracking: `${o.carrier ?? ""} ${o.trackingNumber}`.trim() } : {}),
   };
 }
@@ -280,7 +290,26 @@ export const TOOLS = {
           tx,
           orders.map((o) => o.id),
         );
-        return { count: orders.length, orders: orders.map((o) => orderJson(o, items.get(o.id))) };
+        // Zu versendende Bestellungen: offene Mengen je Artikelnummer (für ship_partial)
+        const open = new Map<string, OpenItems>();
+        for (const o of orders)
+          if (o.status === "paid" && o.ships)
+            open.set(
+              o.id,
+              (await shippableItems(tx, o.id))
+                .filter((i) => i.open > 0)
+                .map((i) => ({
+                  sku: i.sku,
+                  title: i.label ? `${i.title} (${i.label})` : i.title,
+                  ordered: i.quantity,
+                  shipped: i.shipped,
+                  open: i.open,
+                })),
+            );
+        return {
+          count: orders.length,
+          orders: orders.map((o) => orderJson(o, items.get(o.id), open.get(o.id))),
+        };
       });
     },
   }),
@@ -288,12 +317,22 @@ export const TOOLS = {
   wawisys_update_order: tool({
     title: "Bestellung bearbeiten",
     description:
-      "Bestellung per Nummer bearbeiten: mark_paid = Zahlungseingang (Vorkasse) bestätigen; ship = als versendet markieren, optional mit Versanddienst und Sendungsnummer – der Kunde bekommt eine Mail mit Rechnung. Stornieren geht nur im Admin. Schreibt.",
+      "Bestellung per Nummer bearbeiten: mark_paid = Zahlungseingang (Vorkasse) bestätigen; ship = als versendet markieren (alles, bzw. der Rest nach Teillieferungen), optional mit Versanddienst und Sendungsnummer – der Kunde bekommt eine Mail mit Rechnung; ship_partial = Teillieferung mit items (Artikelnummer und Menge, offene Mengen zeigt wawisys_list_orders als open_items) – der Kunde bekommt eine Mail mit dem, was noch folgt; ist damit alles raus, ist es der normale Versand. eBay und Amazon bekommen jede Sendung gemeldet. Stornieren geht nur im Admin. Schreibt.",
     permission: ["orders:pay", "orders:ship"],
     readOnly: false,
     input: {
       number: z.number().int().min(1),
-      action: z.enum(["mark_paid", "ship"]),
+      action: z.enum(["mark_paid", "ship", "ship_partial"]),
+      items: z
+        .array(
+          z.object({
+            sku: z.string().trim().min(1).max(100),
+            quantity: z.number().int().min(1).max(10_000),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .optional(),
       carrier: z.enum(Object.keys(CARRIERS) as [Carrier, ...Carrier[]]).optional(),
       tracking_number: z
         .string()
@@ -323,9 +362,28 @@ export const TOOLS = {
         if (!actor.permissions.includes("orders:ship")) {
           throw new ToolError("Versenden darf dieser Zugang nicht.");
         }
+        const trackingNumber = args.tracking_number?.replace(/\s+/g, "") || null;
+        if (args.action === "ship_partial") {
+          if (!args.items?.length)
+            throw new ToolError("ship_partial braucht items mit Artikelnummer und Menge.");
+          try {
+            const lines = await linesBySku(tx, order.id, args.items);
+            const result = await shipPartial(tx, actor.tenantId, order.id, {
+              lines,
+              carrier: args.carrier ?? null,
+              trackingNumber,
+            });
+            return result.status === "shipped"
+              ? { number: args.number, status: "shipped", changed: "shipped" }
+              : { number: args.number, status: "partially_shipped", shipment: result.number };
+          } catch (error) {
+            if (error instanceof ShipmentError) throw new ToolError(error.message);
+            throw error;
+          }
+        }
         const result = await shipOrder(tx, actor.tenantId, order.id, {
           carrier: args.carrier ?? null,
-          trackingNumber: args.tracking_number?.replace(/\s+/g, "") || null,
+          trackingNumber,
         });
         if (!result) throw new ToolError("Nur bezahlte Bestellungen lassen sich versenden.");
         return { number: args.number, status: "shipped", changed: result };

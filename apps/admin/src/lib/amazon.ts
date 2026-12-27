@@ -26,6 +26,8 @@ import {
   marketplaceTenants,
   markListingPushed,
   markShipmentReported,
+  marketplaceLines,
+  shipmentName,
   normalizeAmazonOrder,
   openRefreshToken,
   recordMarketplaceSync,
@@ -316,30 +318,44 @@ export async function syncAmazonTenant(tenantId: string): Promise<AmazonSyncResu
             markShipmentReported(
               tx,
               shipment.orderId,
-              "Versand ohne Sendungsnummer – bitte in Seller Central als versendet bestätigen.",
+              `${shipment.shipmentNumber ? `Teillieferung ${shipment.shipmentNumber}` : "Versand"} ohne Sendungsnummer – bitte in Seller Central als versendet bestätigen.`,
+              shipment.shipmentId,
             ),
           );
           errors.push(
-            `Versand ${shipment.number}: ohne Sendungsnummer – bitte in Seller Central bestätigen`,
+            `Versand ${shipmentName(shipment)}: ohne Sendungsnummer – bitte in Seller Central bestätigen`,
           );
           continue;
         }
         const order = await amazonOrder(c, shipment.channelOrderId);
         const carrier = amazonCarrier(shipment.carrier);
+        // Teilsendung (L3): nur ihre Positionen, je Paket eine eigene Referenz
+        const items = shipment.items
+          ? marketplaceLines(
+              shipment.items,
+              (order.orderItems ?? []).map((i) => ({
+                id: i.orderItemId,
+                sku: i.product?.sellerSku ?? "",
+              })),
+            ).map((l) => ({ orderItemId: l.id, quantity: l.quantity }))
+          : (order.orderItems ?? []).map((i) => ({
+              orderItemId: i.orderItemId,
+              quantity: Math.max(1, i.quantityOrdered ?? 1),
+            }));
         await amazonConfirmShipment(c, shipment.channelOrderId, {
-          items: (order.orderItems ?? []).map((i) => ({
-            orderItemId: i.orderItemId,
-            quantity: Math.max(1, i.quantityOrdered ?? 1),
-          })),
+          items,
+          packageReferenceId: String(shipment.shipmentNumber ?? 1),
           carrierCode: carrier.code,
           carrierName: carrier.name,
           trackingNumber: shipment.trackingNumber,
           shippedAt: shipment.shippedAt,
         });
-        await withTenant(db, tenantId, (tx) => markShipmentReported(tx, shipment.orderId));
+        await withTenant(db, tenantId, (tx) =>
+          markShipmentReported(tx, shipment.orderId, undefined, shipment.shipmentId),
+        );
         result.reported++;
       } catch (error) {
-        errors.push(`Versand ${shipment.number}: ${amazonMessage(error)}`);
+        errors.push(`Versand ${shipmentName(shipment)}: ${amazonMessage(error)}`);
       }
     }
   } catch (error) {

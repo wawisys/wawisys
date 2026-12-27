@@ -32,6 +32,8 @@ import {
   marketplaceTenants,
   markListingPushed,
   markShipmentReported,
+  marketplaceLines,
+  shipmentName,
   normalizeEbayOrder,
   openRefreshToken,
   recordMarketplaceSync,
@@ -338,19 +340,28 @@ export async function syncEbayTenant(tenantId: string): Promise<EbaySyncResult> 
       try {
         const order = await ebayOrder(c, shipment.channelOrderId);
         const carrierCode = ebayCarrier(shipment.carrier);
+        // Teilsendung (L3): nur ihre Positionen; sonst die ganze Bestellung
+        const lineItems = shipment.items
+          ? marketplaceLines(
+              shipment.items,
+              (order.lineItems ?? []).map((l) => ({ id: l.lineItemId, sku: l.sku ?? "" })),
+            ).map((l) => ({ lineItemId: l.id, quantity: l.quantity }))
+          : (order.lineItems ?? []).map((l) => ({
+              lineItemId: l.lineItemId,
+              quantity: l.quantity ?? 1,
+            }));
         await ebayShip(c, shipment.channelOrderId, {
-          lineItems: (order.lineItems ?? []).map((l) => ({
-            lineItemId: l.lineItemId,
-            quantity: l.quantity ?? 1,
-          })),
+          lineItems,
           carrierCode,
           trackingNumber: carrierCode ? shipment.trackingNumber : null,
           shippedAt: shipment.shippedAt,
         });
-        await withTenant(db, tenantId, (tx) => markShipmentReported(tx, shipment.orderId));
+        await withTenant(db, tenantId, (tx) =>
+          markShipmentReported(tx, shipment.orderId, undefined, shipment.shipmentId),
+        );
         result.reported++;
       } catch (error) {
-        errors.push(`Versand ${shipment.number}: ${ebayMessage(error)}`);
+        errors.push(`Versand ${shipmentName(shipment)}: ${ebayMessage(error)}`);
       }
     }
   } catch (error) {

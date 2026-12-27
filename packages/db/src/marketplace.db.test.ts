@@ -9,6 +9,7 @@ import {
   cancelMarketplaceOrder,
   getMarketplaceConnection,
   importMarketplaceOrder,
+  marketplaceLines,
   listingsToPush,
   listListings,
   marketplaceAccountDeleted,
@@ -21,11 +22,19 @@ import {
   setListingResult,
   shipmentsToReport,
 } from "./queries/marketplace.js";
-import { shipOrder } from "./queries/orders.js";
+import { getOrder, shipOrder } from "./queries/orders.js";
+import { shipPartial } from "./queries/shipments.js";
 import { bookStock, stockForVariants } from "./queries/stock.js";
 import { createTenant } from "./queries/tenants.js";
 import { derivedKeyring } from "./secret-box.js";
-import { customers, marketplaceConnections, orders, tenants, user } from "./schema/index.js";
+import {
+  customers,
+  marketplaceConnections,
+  orders,
+  shipments,
+  tenants,
+  user,
+} from "./schema/index.js";
 
 /* Marktplätze (Phase N): Verbindung, Bestandsabgleich, Bestell-Import, Versand, Kontolöschung. */
 const owner = createDb(
@@ -315,6 +324,80 @@ describe("Marktplätze", () => {
     ).toBe(false);
     await s.inTenant((tx) => markShipmentReported(tx, b.order.id));
     expect(await s.inTenant((tx) => shipmentsToReport(tx, "ebay"))).toEqual([]);
+  });
+
+  it("L3: meldet Teilsendungen einzeln mit ihren Positionen, die letzte schließt die Bestellung", async () => {
+    const s = await setup();
+    const imported = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "ebay", ebayOrder(s, `o-${run}-t`, 3)),
+    );
+    if (imported.status !== "created") throw new Error("nicht angelegt");
+    const order = (await s.inTenant((tx) => getOrder(tx, imported.order.id)))!;
+    expect(order.items[0]!.channelLineId).toBe("1");
+    const part = await s.inTenant((tx) =>
+      shipPartial(tx, s.tenant, order.id, {
+        lines: [{ orderItemId: order.items[0]!.id, quantity: 1 }],
+        carrier: "dhl",
+        trackingNumber: "TEIL1",
+      }),
+    );
+    expect(part.status).toBe("partial");
+    const first = await s.inTenant((tx) => shipmentsToReport(tx, "ebay"));
+    expect(first).toMatchObject([
+      {
+        orderId: order.id,
+        shipmentNumber: 1,
+        trackingNumber: "TEIL1",
+        items: [{ lineItemId: "1", sku: s.sku, quantity: 1 }],
+      },
+    ]);
+    await s.inTenant((tx) => markShipmentReported(tx, order.id, undefined, first[0]!.shipmentId));
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "ebay"))).toEqual([]);
+    // Bestellung noch nicht als gemeldet vermerkt – erst mit der letzten Sendung
+    const [open] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, order.id)),
+    );
+    expect(open!.channelReportedAt).toBeNull();
+    // Der Rest als letzte Sendung
+    await s.inTenant((tx) =>
+      shipOrder(tx, s.tenant, order.id, { carrier: "dhl", trackingNumber: "REST2" }),
+    );
+    const last = await s.inTenant((tx) => shipmentsToReport(tx, "ebay"));
+    expect(last).toMatchObject([
+      { shipmentNumber: 2, trackingNumber: "REST2", items: [{ lineItemId: "1", quantity: 2 }] },
+    ]);
+    await s.inTenant((tx) => markShipmentReported(tx, order.id, undefined, last[0]!.shipmentId));
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "ebay"))).toEqual([]);
+    const [done] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, order.id)),
+    );
+    expect(done!.channelReportedAt).not.toBeNull();
+    const rows = await s.inTenant((tx) =>
+      tx.select().from(shipments).where(eq(shipments.orderId, order.id)),
+    );
+    expect(rows.every((r) => r.channelReportedAt)).toBe(true);
+  });
+
+  it("L3: ordnet Positionen über die ID zu, ältere über die Artikelnummer", () => {
+    const lines = [
+      { id: "L1", sku: "A" },
+      { id: "L2", sku: "B" },
+    ];
+    expect(
+      marketplaceLines(
+        [
+          { lineItemId: null, sku: "B", quantity: 2 },
+          { lineItemId: "L1", sku: "egal", quantity: 1 },
+        ],
+        lines,
+      ),
+    ).toEqual([
+      { id: "L2", quantity: 2 },
+      { id: "L1", quantity: 1 },
+    ]);
+    expect(() => marketplaceLines([{ lineItemId: null, sku: "X", quantity: 1 }], lines)).toThrow(
+      /Position X fehlt/,
+    );
   });
 
   it("löscht bei Kontoschließung Verbindung und Mitgliedsname, die Bestellung bleibt", async () => {

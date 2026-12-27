@@ -862,6 +862,13 @@
       "when": 1798371463831,
       "tag": "0122_invoice_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798384586103,
+      "tag": "0123_partial_shipments_channels",
+      "breakpoints": true
     }
   ]
 }

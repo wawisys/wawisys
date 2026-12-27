@@ -192,6 +192,8 @@ export const orderItems = pgTable(
      */
     unitCost: integer(),
     costEstimated: boolean().notNull().default(false),
+    /** Position beim Marktplatz (eBay lineItemId, Amazon orderItemId) – für Teilsendungen (L3) */
+    channelLineId: text(),
   },
   (t) => [
     foreignKey({
@@ -225,6 +227,8 @@ export const shipments = pgTable(
     trackingNumber: text(),
     /** Mit dieser Sendung war die Bestellung vollständig */
     final: boolean().notNull().default(false),
+    /** Marktplatz-Bestellung (L3): wann diese Sendung an eBay bzw. Amazon gemeldet wurde */
+    channelReportedAt: timestamp({ withTimezone: true }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },

@@ -119,6 +119,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         : null;
     // Gewichte (Verpackung, Standard) vom Anbieter der Versandart der Zone
     const weightAccount = (dhlProductOf(zoneOption?.code) ? dhl : account) ?? dhl ?? account;
+    const shippable = order?.ships ? await shippableItems(tx, id) : [];
+    // Nach Teilsendungen wiegt das nächste Etikett nur den Rest (L3)
+    const rest = order?.partiallyShippedAt
+      ? shippable
+          .filter((i) => i.open > 0)
+          .map((i) => ({ orderItemId: i.orderItemId, quantity: i.open }))
+      : undefined;
     return {
       order,
       invoice: await getInvoiceForOrder(tx, id),
@@ -127,7 +134,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       account,
       dhl,
       labels: await listShippingLabels(tx, id),
-      weight: weightAccount && order?.ships ? await orderParcelWeight(tx, id, weightAccount) : 0,
+      weight:
+        weightAccount && order?.ships ? await orderParcelWeight(tx, id, weightAccount, rest) : 0,
       zoneOption,
       reminders: await getReminderSettings(tx),
       invoiceSettings: await getInvoiceSettings(tx),
@@ -138,7 +146,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       returns: await listReturns(tx, id),
       // Teillieferungen (Versand ausbauen)
       shipments: await listShipments(tx, id),
-      shippable: order?.ships ? await shippableItems(tx, id) : [],
+      shippable,
       openAfterShip: order
         ? ((
             await tx
@@ -171,7 +179,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     order.ships &&
     !!order.shippingAddress &&
     (order.status === "paid" || order.status === "shipped" || labels.length > 0);
-  const activeLabel = labels.find((l) => l.status === "created");
+  // Offenes Etikett: erstellt und noch keiner Teilsendung zugeordnet (L3)
+  const activeLabel = labels.find((l) => l.status === "created" && !l.orderShipmentId);
   let labelOptions: { code: string; name: string }[] = [];
   let labelError: string | null = null;
   if (showLabels && !activeLabel && EU_COUNTRIES.has(labelCountry)) {
@@ -224,13 +233,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     .filter((l) => l.quantity > 0);
   const shippingLeft = order.shippingCost - returns.reduce((a, r) => a + r.shippingAmount, 0);
   const tracking = trackingUrl(order.carrier, order.trackingNumber);
-  // Teillieferungen (Versand ausbauen): nur Shop-Bestellungen, solange mehr als ein Stück offen ist
+  // Teillieferungen (Versand ausbauen; seit L3 auch eBay und Amazon), solange mehr als ein Stück
+  // offen ist
   const openLines = shippable.filter((i) => i.open > 0);
   const mayShipPartial =
     mayShip &&
     order.status === "paid" &&
     order.ships &&
-    order.channel === "shop" &&
     openLines.reduce((a, i) => a + i.open, 0) > 1;
   const deliveryNoteUrl = data.openAfterShip ? `/bestellungen/${order.id}/lieferschein` : null;
   const steps: [string, Date | null][] = [
@@ -604,6 +613,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       activeLabel?.trackingNumber ? carrierFromCode(activeLabel.carrierCode) : null
                     }
                     trackingNumber={activeLabel?.trackingNumber ?? null}
+                    // Offenes Etikett gehört dann zu dieser Sendung; sonst eins mit erstellen (L3)
+                    labelId={activeLabel?.trackingNumber ? activeLabel.id : null}
+                    label={
+                      !activeLabel && labelOptions.length > 0
+                        ? {
+                            options: labelOptions,
+                            defaultCode:
+                              zoneOption && labelOptions.some((o) => o.code === zoneOption.code)
+                                ? zoneOption.code
+                                : null,
+                            test: order.test,
+                          }
+                        : null
+                    }
                     deliveryNoteUrl={deliveryNoteUrl}
                   />
                 </div>
@@ -688,6 +711,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                         : `Teillieferung ${sh.number}`}{" "}
                       (PDF)
                     </a>
+                    {sh.labelId ? (
+                      <a
+                        href={`/bestellungen/${order.id}/etikett/${sh.labelId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-4 inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:underline"
+                      >
+                        <Printer aria-hidden className="size-4" />
+                        Etikett (PDF)
+                      </a>
+                    ) : null}
                   </p>
                   {mayShip && !sh.final ? (
                     <details>
@@ -794,6 +828,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       <span className="font-mono"> · {l.trackingNumber}</span>
                     ) : null}{" "}
                     · {formatDate(l.createdAt)} · {(l.weight / 1000).toLocaleString("de-DE")} kg
+                    {l.orderShipmentId
+                      ? ` · ${(() => {
+                          const sh = shipments.find((x) => x.id === l.orderShipmentId);
+                          return sh?.final ? "letzte Sendung" : `Teillieferung ${sh?.number ?? ""}`;
+                        })()}`
+                      : ""}
                   </p>
                   {l.statusMessage && l.status === "created" ? (
                     <p className="text-xs text-muted">

@@ -1088,12 +1088,30 @@ der Bestellung), denn der wird gepackt.
   Versenden öffnen“, beide aus
 - ☑ Tests: Regeln, DB (`shipments.db.test.ts`), PDF, Browsertest `e2e/teillieferung.spec.ts`
 
+### Sprint L3 – Teilsendungen über Claude und Marktplätze, Etikett je Sendung ☑ (Len, 27.12.: „Alle drei“, „Jede Sendung sofort“, „SKU und Menge“, „Etikett, dann Teilsendung“)
+
+- ☑ Teillieferungen auch für eBay und Amazon: der Abgleich meldet jede Sendung einzeln mit ihren
+  Positionen und Mengen (eBay `shipping_fulfillment` je Sendung, Amazon `confirmShipment` mit
+  `packageReferenceId` = Sendungsnummer); die letzte Sendung schließt die Meldung der Bestellung.
+  Migration 0123: `shipments.channel_reported_at` (App darf nur diese Spalte zusätzlich ändern),
+  `order_items.channel_line_id` (Position beim Marktplatz; ältere Bestellungen über die SKU)
+- ☑ Amazon ohne Sendungsnummer: Hinweis in der Notiz je Sendung, Bestätigung in Seller Central
+- ☑ Claude: `wawisys_update_order` mit `ship_partial` und `items` (SKU und Menge, verteilt auf
+  offene Positionen); `wawisys_list_orders` zeigt bei zu versendenden Bestellungen `open_items`
+- ☑ Etikett je Sendung: in „Teilweise versenden“ „Etikett für diese Sendung erstellen“ mit
+  Versandart und Gewicht aus den Mengen; `shipping_labels.order_shipment_id` hängt das Etikett an
+  die Sendung, danach ist ein neues Etikett möglich. Scheitert der Versand nach dem Kauf, bleibt
+  das Etikett offen in der Bestellung. Nach Teilsendungen wiegt das Etikett der Bestellung nur
+  den Rest
+- ☑ Tests: DB (Meldung je Sendung, Zuordnung der Positionen, SKU-Verteilung, Etikett je Sendung),
+  Browsertest `e2e/ebay.spec.ts` mit Teillieferung
+
 ### Später
 
 - ~~Lagerplätze (Sortierung der Packliste nach Lagerplatz statt Art.-Nr.)~~ – Sprint M1
 - ~~Teillieferungen mit eigenem Lieferschein je Sendung~~ – Sprint L2
 - ~~Lieferschein beim Versand automatisch mitdrucken bzw. per Mail an den Kunden~~ – Sprint L2
-- Teilsendungen über Claude (MCP) und für Marktplätze; Etikett je Teilsendung
+- ~~Teilsendungen über Claude (MCP) und für Marktplätze; Etikett je Teilsendung~~ – Sprint L3
 
 ## Phase O – Mahnwesen (Len, 22.12.)
 

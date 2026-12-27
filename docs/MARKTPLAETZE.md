@@ -16,7 +16,9 @@ Bestellungen und meldet den Versand zurück. eBay steht in den ersten Abschnitte
      Preis sich seit der letzten Übertragung geändert hat
   2. Bestellungen von eBay – geändert seit dem letzten Lauf, nur bezahlte; Storno vor dem Versand
      wird übernommen
-  3. Versand zu eBay – mit Sendungsnummer, wenn der Versanddienst bekannt ist
+  3. Versand zu eBay – mit Sendungsnummer, wenn der Versanddienst bekannt ist; Teillieferungen
+     (seit L3) einzeln mit ihren Positionen (`shipping_fulfillment` je Sendung, Position über
+     `order_items.channel_line_id`, bei älteren Bestellungen über die SKU)
 - **Aufrufe** ohne SDK in `packages/db/src/ebay.ts`, nach eBays OpenAPI-Beschreibungen
   (`developer.ebay.com/develop/api/spec/…`): Inventory, Fulfillment, Taxonomy, Account,
   Notification, Identity.
@@ -173,7 +175,8 @@ Gebaut nach Amazons API-Modellen (github.com/amzn/selling-partner-api-models) un
 - **Versand:** Amazon verlangt eine Sendungsnummer. Mit Nummer meldet wawisys sie mit dem
   Versanddienst (DHL → `DHL`, Deutsche Post → `Deutsche Post`, DPD, GLS, UPS, Hermes; sonst
   `Other` mit Namen). Ohne Nummer meldet wawisys nichts und schreibt in die Notiz, dass der Händler
-  den Versand in Seller Central bestätigt.
+  den Versand in Seller Central bestätigt. Teillieferungen (seit L3) gehen einzeln mit ihren
+  Positionen und der Sendungsnummer als `packageReferenceId` an `confirmShipment`.
 - **Storno und Erstattung** nur in Seller Central.
 
 ### Noch zu prüfen mit der App im Entwurf

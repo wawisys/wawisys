@@ -4,6 +4,7 @@ import type { BoxItem } from "../box-rules.js";
 import { products, variants } from "../schema/catalog.js";
 import { jobs } from "../schema/jobs.js";
 import { orderItems, orders, shipmentItems, shipments } from "../schema/orders.js";
+import { shippingLabels } from "../schema/shipping.js";
 import { shops } from "../schema/tenant.js";
 import {
   checkShipment,
@@ -18,8 +19,8 @@ import { enqueueEvent } from "./webhooks.js";
 /*
  * Teillieferungen (Versand ausbauen). Eine Bestellung kann in mehreren Sendungen rausgehen; erst
  * mit der letzten wird sie „versendet“ (Rechnung, Bewertungsanfrage, order.shipped – shipOrder).
- * Nur Shop-Bestellungen: eBay und Amazon erwarten die Sendung je Bestellung. Alle Funktionen
- * erwarten withTenant.
+ * Seit L3 auch für eBay und Amazon (jede Sendung wird dort gemeldet), über Claude und mit einem
+ * Etikett je Sendung. Alle Funktionen erwarten withTenant.
  */
 
 export class ShipmentError extends Error {}
@@ -46,6 +47,8 @@ export interface ShipmentView {
   trackingNumber: string | null;
   final: boolean;
   createdAt: Date;
+  /** Etikett dieser Sendung (L3) */
+  labelId: string | null;
   items: { orderItemId: string; sku: string; title: string; label: string; quantity: number }[];
 }
 
@@ -112,6 +115,16 @@ export async function listShipments(tx: Tx, orderId: string): Promise<ShipmentVi
       ),
     )
     .orderBy(asc(orderItems.title), asc(orderItems.label));
+  const labels = await tx
+    .select({ id: shippingLabels.id, shipmentId: shippingLabels.orderShipmentId })
+    .from(shippingLabels)
+    .where(
+      and(
+        eq(shippingLabels.orderId, orderId),
+        eq(shippingLabels.status, "created"),
+        sql`${shippingLabels.orderShipmentId} is not null`,
+      ),
+    );
   return heads.map((h) => ({
     id: h.id,
     number: h.number,
@@ -119,6 +132,7 @@ export async function listShipments(tx: Tx, orderId: string): Promise<ShipmentVi
     trackingNumber: h.trackingNumber,
     final: h.final,
     createdAt: h.createdAt,
+    labelId: labels.find((l) => l.shipmentId === h.id)?.id ?? null,
     items: items.filter((i) => i.shipmentId === h.id).map(({ shipmentId: _, ...rest }) => rest),
   }));
 }
@@ -178,9 +192,82 @@ export async function finalShipment(
 }
 
 /**
- * Teil einer bezahlten Shop-Bestellung versenden. Ist damit alles raus, ist es der normale
- * Versand (shipOrder: Status „versendet“, Rechnung mit der Versandmail). Sonst eine Teilsendung mit
- * eigener Mail und Webhook `order.partially_shipped`; der Status bleibt „bezahlt“.
+ * Mengen einer geplanten Sendung prüfen, ohne zu buchen – etwa bevor ein Etikett gekauft wird.
+ * Gibt die geprüften Zeilen zurück und ob damit alles raus ist.
+ */
+export async function planShipment(
+  tx: Tx,
+  orderId: string,
+  lines: ShipmentLine[],
+): Promise<{ lines: ShipmentLine[]; completes: boolean }> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
+  if (!order) throw new ShipmentError("Bestellung nicht gefunden.");
+  if (order.status !== "paid")
+    throw new ShipmentError(
+      order.status === "shipped"
+        ? "Die Bestellung ist schon versendet."
+        : "Versenden geht erst, wenn die Bestellung bezahlt ist.",
+    );
+  if (!order.ships) throw new ShipmentError("Diese Bestellung wird nicht verschickt.");
+  const shippable = (await shippableItems(tx, orderId)).map((i) => ({
+    id: i.orderItemId,
+    quantity: i.quantity,
+    shipped: i.shipped,
+  }));
+  const checked = checkShipment(shippable, lines);
+  if (!checked.ok) throw new ShipmentError(checked.error);
+  return { lines: checked.lines, completes: completesOrder(shippable, checked.lines) };
+}
+
+/**
+ * Zeilen einer Sendung per Artikelnummer (Claude, L3): je SKU die Menge, verteilt auf die offenen
+ * Positionen mit dieser SKU. Unbekannte SKUs und mehr als offen sind Fehler.
+ */
+export async function linesBySku(
+  tx: Tx,
+  orderId: string,
+  items: { sku: string; quantity: number }[],
+): Promise<ShipmentLine[]> {
+  const open = (await shippableItems(tx, orderId)).filter((i) => i.open > 0);
+  const lines = new Map<string, number>();
+  for (const item of items) {
+    const sku = item.sku.trim();
+    const matches = open.filter((i) => i.sku.toLowerCase() === sku.toLowerCase());
+    if (matches.length === 0)
+      throw new ShipmentError(`${sku}: keine offene Position mit dieser Artikelnummer.`);
+    let rest = item.quantity;
+    for (const m of matches) {
+      const free = m.open - (lines.get(m.orderItemId) ?? 0);
+      const take = Math.min(free, rest);
+      if (take <= 0) continue;
+      lines.set(m.orderItemId, (lines.get(m.orderItemId) ?? 0) + take);
+      rest -= take;
+    }
+    if (rest > 0) throw new ShipmentError(`${sku}: nur ${item.quantity - rest} offen.`);
+  }
+  return [...lines].map(([orderItemId, quantity]) => ({ orderItemId, quantity }));
+}
+
+/** Offenes Etikett der Bestellung an eine Sendung hängen (L3) */
+async function attachLabel(tx: Tx, orderId: string, labelId: string, shipmentId: string) {
+  await tx
+    .update(shippingLabels)
+    .set({ orderShipmentId: shipmentId })
+    .where(
+      and(
+        eq(shippingLabels.id, labelId),
+        eq(shippingLabels.orderId, orderId),
+        eq(shippingLabels.status, "created"),
+        sql`${shippingLabels.orderShipmentId} is null`,
+      ),
+    );
+}
+
+/**
+ * Teil einer bezahlten Bestellung versenden. Ist damit alles raus, ist es der normale Versand
+ * (shipOrder: Status „versendet“, Rechnung mit der Versandmail). Sonst eine Teilsendung mit eigener
+ * Mail und Webhook `order.partially_shipped`; der Status bleibt „bezahlt“. Bei eBay und Amazon
+ * meldet der Abgleich jede Sendung einzeln. `labelId`: das offene Etikett gehört zu dieser Sendung.
  */
 export async function shipPartial(
   tx: Tx,
@@ -191,29 +278,15 @@ export async function shipPartial(
     carrier: Carrier | null;
     trackingNumber: string | null;
     userId?: string | null;
+    labelId?: string | null;
   },
 ): Promise<{ status: "partial"; shipmentId: string; number: number } | { status: "shipped" }> {
   const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
   if (!order) throw new ShipmentError("Bestellung nicht gefunden.");
-  if (order.status !== "paid")
-    throw new ShipmentError(
-      order.status === "shipped"
-        ? "Die Bestellung ist schon versendet."
-        : "Versenden geht erst, wenn die Bestellung bezahlt ist.",
-    );
-  if (!order.ships) throw new ShipmentError("Diese Bestellung wird nicht verschickt.");
-  if (order.channel !== "shop")
-    throw new ShipmentError("Bestellungen von eBay und Amazon gehen nur als Ganzes raus.");
+  const checked = await planShipment(tx, orderId, input.lines);
   const items = await shippableItems(tx, orderId);
-  const shippable = items.map((i) => ({
-    id: i.orderItemId,
-    quantity: i.quantity,
-    shipped: i.shipped,
-  }));
-  const checked = checkShipment(shippable, input.lines);
-  if (!checked.ok) throw new ShipmentError(checked.error);
 
-  if (completesOrder(shippable, checked.lines)) {
+  if (checked.completes) {
     const result = await shipOrder(
       tx,
       tenantId,
@@ -222,6 +295,13 @@ export async function shipPartial(
       { userId: input.userId },
     );
     if (result !== "shipped") throw new ShipmentError("Die Bestellung ließ sich nicht versenden.");
+    if (input.labelId) {
+      const [last] = await tx
+        .select({ id: shipments.id })
+        .from(shipments)
+        .where(and(eq(shipments.orderId, orderId), eq(shipments.final, true)));
+      if (last) await attachLabel(tx, orderId, input.labelId, last.id);
+    }
     return { status: "shipped" };
   }
 
@@ -232,6 +312,7 @@ export async function shipPartial(
     final: false,
     userId: input.userId,
   });
+  if (input.labelId) await attachLabel(tx, orderId, input.labelId, shipment.id);
   const now = new Date();
   await tx
     .update(orders)
