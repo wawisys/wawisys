@@ -359,11 +359,12 @@ const WAWI: HelpSection = {
         "Viele auf einmal: In „Bestellungen“ oben „Etiketten erstellen“ tippen – bezahlte Bestellungen ohne Etikett anhaken (höchstens 20), „Etiketten erstellen“ und dann „Alle drucken (PDF)“.",
         "Zugestellt: Trägst du in Sendcloud die Webhook-Adresse aus Einstellungen → Versand ein, zeigt jede Bestellung den Stand von Sendcloud und „Zugestellt“ mit Datum.",
         "Ohne Sendcloud trägst du die Sendungsnummer selbst ein. Fehlen im Firmenprofil Angaben, geht der Versand trotzdem; die Rechnung erstellst du danach.",
-        "Kauf auf Rechnung: Solche Bestellungen stehen gleich unter „Zu versenden“ – du versendest vor der Zahlung. In „Bestellungen“ oben „Offene Posten“ tippen: alle unbezahlten Rechnungen mit Fälligkeit und Mahnstufe. „Zahlung eingegangen“ mit dem Datum vom Kontoauszug bucht die Zahlung, „Zahlungserinnerung senden“ bzw. „1. Mahnung senden“ schickt die nächste Stufe als PDF.",
+        "Kauf auf Rechnung: Solche Bestellungen stehen gleich unter „Zu versenden“ – du versendest vor der Zahlung. In „Bestellungen“ oben „Offene Posten“ tippen: alle unbezahlten Rechnungen mit Fälligkeit und Mahnstufe. „Zahlung eingegangen“ mit Betrag und Datum vom Kontoauszug bucht die Zahlung – weniger als offen ist eine Teilzahlung, der Rest bleibt offen; „Zahlungserinnerung senden“ bzw. „1. Mahnung senden“ schickt die nächste Stufe als PDF.",
+        "Teilzahlungen stehen in der Bestellung unter „Zahlungseingänge“; „Zurücknehmen“ löscht eine Fehlbuchung (die Rechnung ist dann wieder offen). Zahlungen tilgen zuerst Mahngebühren, dann Zinsen, dann die Rechnung.",
       ],
       href: "/bestellungen",
       keywords:
-        "auftrag rechnung pdf storno erstattung rückerstattung retoure rücksendung gutschrift rechnungskorrektur teilerstattung versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren offene posten mahnung mahngebühr kauf auf rechnung zahlungsziel überfällig",
+        "auftrag rechnung pdf storno erstattung rückerstattung retoure rücksendung gutschrift rechnungskorrektur teilerstattung versand bezahlt widerruf sendungsnummer etikett versandetikett label sendcloud drucken lieferschein packliste pickliste packen kommissionieren offene posten mahnung mahngebühr kauf auf rechnung zahlungsziel überfällig teilzahlung ratenzahlung zahlungseingang verzugszinsen",
     },
     {
       title: "Kunden",
@@ -802,11 +803,12 @@ const SHOP: HelpSection = {
         "Vorkasse ist aktiv, sobald im Firmenprofil eine IBAN steht.",
         "Zahlungserinnerungen: Unter „Vorkasse per Überweisung“ einschalten und die Fristen festlegen (Standard: Erinnerung nach 7, letzte nach 14, Storno nach 21 Tagen). Leere Felder schalten die letzte Erinnerung bzw. das Storno ab. Beim Storno geht der Bestand zurück, und du bekommst eine Mail.",
         "Kauf auf Rechnung: Unter „Kauf auf Rechnung“ einschalten und das Zahlungsziel festlegen (Standard 14 Tage ab Versand). Angeboten wird die Zahlart nur Kunden, die du freigibst. Im Mahnwesen wählst du 1 bis 3 Stufen, wann die gebührenfreie Zahlungserinnerung kommt, die Frist je Mahnung und die Mahngebühr; „Überfällige Rechnungen automatisch mahnen“ lässt das stündlich laufen.",
+        "Verzugszinsen: Unter „Kauf auf Rechnung“ → „Verzugszinsen berechnen“ anhaken und den aktuellen Basiszinssatz der Bundesbank eintragen (ändert sich zum 1.1. und 1.7.). Zinsen laufen ab dem Tag nach der Zahlungserinnerung auf den offenen Rechnungsbetrag: Basiszins + 5 Prozentpunkte, bei Rechnungsanschrift mit Firma + 9. Mahnungen weisen sie aus; wie Mahngebühren ohne Umsatzsteuer.",
         "Zahlungsanbieter verbinden und trennen darf nur der Inhaber.",
       ],
       href: "/einstellungen/zahlung",
       keywords:
-        "mollie kasse karte zahlart vorkasse überweisung mahnung mahnwesen zahlungserinnerung erinnerung kauf auf rechnung rechnungskauf zahlungsziel mahngebühr mahnstufe",
+        "mollie kasse karte zahlart vorkasse überweisung mahnung mahnwesen zahlungserinnerung erinnerung kauf auf rechnung rechnungskauf zahlungsziel mahngebühr mahnstufe verzugszinsen zinsen basiszinssatz teilzahlung",
     },
     {
       title: "Domains",

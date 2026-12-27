@@ -91,6 +91,50 @@ export function InvoiceForm({ settings }: { settings: InvoiceSettings }) {
         Hinweis an dich. Danach geht nichts mehr automatisch – über Mahnbescheid oder Inkasso
         entscheidest du.
       </p>
+
+      <h3 className="border-t border-border pt-4 font-medium">Verzugszinsen</h3>
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="interestEnabled"
+          defaultChecked={settings.interestEnabled}
+          className="size-5 accent-brand"
+        />
+        Verzugszinsen berechnen
+      </label>
+      <Field
+        label="Basiszinssatz"
+        htmlFor="invoice-baseRate"
+        hint="Prozent, z. B. 1,27 oder -0,88; ändert sich zum 1. Januar und 1. Juli"
+      >
+        <Input
+          id="invoice-baseRate"
+          name="baseRate"
+          inputMode="decimal"
+          defaultValue={
+            settings.baseRate === null
+              ? ""
+              : (settings.baseRate / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })
+          }
+          className="max-w-40"
+        />
+      </Field>
+      <p className="text-sm text-muted">
+        Zinsen laufen ab dem Tag nach der Zahlungserinnerung auf den offenen Rechnungsbetrag:
+        Basiszinssatz plus 5 Prozentpunkte, bei Rechnungen an eine Firma plus 9 (§ 288 BGB). Den
+        aktuellen Basiszinssatz veröffentlicht die{" "}
+        <a
+          href="https://www.bundesbank.de/de/bundesbank/organisation/agb-und-regelungen/basiszinssatz-607820"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          Deutsche Bundesbank
+        </a>
+        ; trag ihn nach jeder Änderung neu ein, er gilt dann für die ganze Laufzeit. Mahnungen
+        weisen die Zinsen aus; wie die Mahngebühr sind sie nicht umsatzsteuerbar. Zahlungen tilgen
+        zuerst Gebühren, dann Zinsen, dann die Rechnung.
+      </p>
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird gespeichert …" : "Speichern"}
       </Button>

@@ -323,9 +323,27 @@ const invoiceSchema = z.object({
       }
       return cents;
     }),
+  interestEnabled: z.boolean(),
+  /** „1,27“ oder „-0,88“ Prozent → Hundertstel Prozent; leer = nicht eingetragen */
+  baseRate: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const m = /^([-−]?)(\d{1,2})(?:[.,](\d{1,2}))?\s*%?$/.exec(v);
+      if (!m) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Basiszinssatz: bitte eine Zahl wie 1,27 oder -0,88 eingeben.",
+        });
+        return z.NEVER;
+      }
+      const value = Number(m[2]) * 100 + Number((m[3] ?? "").padEnd(2, "0"));
+      return m[1] ? -value : value;
+    }),
 });
 
-/** Kauf auf Rechnung und Mahnwesen (Phase O2) */
+/** Kauf auf Rechnung und Mahnwesen (Phase O2), Verzugszinsen (O3) */
 export async function saveInvoiceAction(
   _prev: InvoiceState,
   form: FormData,
@@ -339,6 +357,8 @@ export async function saveInvoiceAction(
     firstDays: form.get("firstDays"),
     intervalDays: form.get("intervalDays"),
     fee: String(form.get("fee") ?? ""),
+    interestEnabled: form.get("interestEnabled") === "on",
+    baseRate: String(form.get("baseRate") ?? ""),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try {

@@ -1124,7 +1124,16 @@ Kauf auf Rechnung mit echtem Mahnwesen (O2).
 - ☑ Mahngebühren sind nicht umsatzsteuerbar: nicht in `total`, nicht in Rechnung und DATEV-Export
 - ☑ Tests: Regeln, DB (Freigabe, Limit, Ablauf bis zur Zahlung, von Hand, RLS), Mahn-PDF,
   XRechnung, Browsertest `e2e/kauf-auf-rechnung.spec.ts`
-- Später: Teilzahlungen, Verzugszinsen; ~~Gutschrift bei Rücksendung~~ – Sprint C8
+- ~~Später: Teilzahlungen, Verzugszinsen~~ – Sprint O3; ~~Gutschrift bei Rücksendung~~ – Sprint C8
+
+### Sprint O3 – Teilzahlungen und Verzugszinsen ☑ (Len, 27.12.: „Betrag + Datum, mehrere“, „Schalter, Standard aus“, „automatisch nach Anschrift“)
+
+- ☑ Zahlungseingang mit Betrag und Datum, beliebig oft (`invoice_payments`, Migration 0122, RLS, ohne UPDATE); Summe in `orders.paid_amount`. Mehr als am Zahlungstag offen geht nicht; reicht die Summe, ist die Rechnung bezahlt (wie bisher). Gebucht wird zum Ende des Tages (heute: jetzt), damit eine Mahnung vom selben Tag mitzählt. „Zurücknehmen“ löscht eine Fehlbuchung und öffnet die Rechnung wieder
+- ☑ Verzugszinsen (Einstellungen → Zahlung, Standard aus, Basiszinssatz selbst eingetragen): ab dem Tag nach der ersten Zahlungserinnerung auf die offene Hauptforderung, Basiszins + 5 Prozentpunkte, + 9 bei Rechnungsanschrift mit Firma (§ 288 BGB). Zahlungen tilgen Gebühren, dann Zinsen, dann die Rechnung (§ 367 BGB). Reine Regel `invoiceBalance` in `dunning-rules.ts`
+- ☑ Mahnung: speichert Zahlungen und Zinsen; das PDF führt Verzugszinsen (Satz, Beginn) und „abzüglich Zahlungen“ auf, der Text nennt „noch nicht der ganze Betrag“. Offene Posten und Bestellung zeigen den Rest mit Zinsen bis heute, der Kreditrahmen rechnet mit dem Rest, der Shop nennt den Rest
+- ☑ Tests: Regeln (`invoice-balance.test.ts`), DB (`invoicing.db.test.ts`: Teilzahlung, Überzahlung, Zinsen, Mahnung, Rest, Rücknahme, RLS), PDF, Browsertest `e2e/kauf-auf-rechnung.spec.ts` (Teilzahlung)
+- Später: Basiszinssatz mit Verlauf (Wechsel zum 1.1./1.7. innerhalb der Laufzeit)
+  **Done:** Rechnung, Erinnerung am Tag 7, 10 € am Tag 8, 10 % Zinsen → 73 Tage später nennt die 1. Mahnung Zahlung, Zinsen und Gebühr; Rest gezahlt → erledigt; Rücknahme → wieder offen. ☑ im DB-Test
 
 ### Danach (Reihenfolge laut Abgleich vom 21.12.)
 

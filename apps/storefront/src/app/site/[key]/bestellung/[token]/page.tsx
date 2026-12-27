@@ -206,7 +206,11 @@ export default async function OrderStatusPage({ params }: Params) {
         <section className="space-y-1 rounded-card border border-border p-4 text-sm">
           <h2 className="font-display text-lg font-semibold">Rechnung offen</h2>
           <p className="text-muted">
-            Bitte überweise {formatPrice(order.total + order.dunningFees)} bis{" "}
+            Bitte überweise{" "}
+            {formatPrice(
+              Math.max(0, order.total - order.credited + order.dunningFees - order.paidAmount),
+            )}{" "}
+            bis{" "}
             {order.paymentDueAt.toLocaleDateString("de-DE", {
               dateStyle: "long",
               timeZone: "Europe/Berlin",

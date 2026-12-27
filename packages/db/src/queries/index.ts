@@ -61,6 +61,7 @@ export * from "./accounting.js";
 export * from "./archive.js";
 export * from "./dunning.js";
 export * from "./invoicing.js";
+export * from "./invoice-payments.js";
 export * from "./packing.js";
 export * from "./margin.js";
 export * from "./purchasing.js";

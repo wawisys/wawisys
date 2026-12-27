@@ -9,6 +9,9 @@ import {
   dunningLabel,
   getInvoiceSettings,
   listDunningNotices,
+  listInvoicePayments,
+  invoiceState,
+  formatRate,
   getInvoiceForOrder,
   getReminderSettings,
   reminderCount,
@@ -57,6 +60,7 @@ import {
   CreateInvoiceForm,
   DunningForm,
   InvoicePaidForm,
+  RemoveInvoicePaymentForm,
   RemindPaymentForm,
   ShipForm,
 } from "./order-actions";
@@ -128,6 +132,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       reminders: await getReminderSettings(tx),
       invoiceSettings: await getInvoiceSettings(tx),
       notices: await listDunningNotices(tx, id),
+      // Teilzahlungen und Verzugszinsen (O3)
+      payments: order?.paymentProvider === "invoice" ? await listInvoicePayments(tx, id) : [],
+      balance: order?.paymentProvider === "invoice" ? await invoiceState(tx, id) : null,
       returns: await listReturns(tx, id),
       // Teillieferungen (Versand ausbauen)
       shipments: await listShipments(tx, id),
@@ -144,6 +151,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
   const { reminders, invoiceSettings, notices, returns, shipments, shippable } = data;
+  const { payments, balance } = data;
   if (!order) notFound();
   // Kauf auf Rechnung (O2): offen, solange nicht bezahlt und nicht ganz gutgeschrieben (C8)
   const openInvoice =
@@ -443,9 +451,23 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 ) : (
                   <p className="text-sm">
                     Rechnung offen:{" "}
-                    <strong>{formatPrice(order.total - order.credited + order.dunningFees)}</strong>
-                    {order.dunningFees > 0
-                      ? ` (davon ${formatPrice(order.dunningFees)} Mahngebühren)`
+                    <strong>
+                      {formatPrice(
+                        balance?.open ?? order.total - order.credited + order.dunningFees,
+                      )}
+                    </strong>
+                    {balance && (balance.fees > 0 || balance.interest > 0)
+                      ? ` (davon ${[
+                          balance.fees > 0 ? `${formatPrice(balance.fees)} Mahngebühren` : "",
+                          balance.interest > 0
+                            ? `${formatPrice(balance.interest)} Zinsen${balance.rate ? `, ${formatRate(balance.rate)} im Jahr` : ""}`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")})`
+                      : ""}
+                    {balance && balance.paid > 0
+                      ? ` · ${formatPrice(balance.paid)} schon bezahlt`
                       : ""}
                     {order.credited > 0 ? ` · ${formatPrice(order.credited)} gutgeschrieben` : ""}
                     {order.paymentDueAt ? (
@@ -466,6 +488,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <InvoicePaidForm
                     id={order.id}
                     today={today}
+                    open={balance?.open ?? order.total - order.credited + order.dunningFees}
                     question={`Zahlungseingang für Bestellung ${order.number} buchen?`}
                   />
                 ) : null}
@@ -487,6 +510,29 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+            ) : null}
+            {payments.length > 0 ? (
+              <div className="space-y-1 border-t border-border pt-4 text-sm">
+                <p className="font-medium">Zahlungseingänge</p>
+                <ul className="divide-y divide-border">
+                  {payments.map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-1"
+                    >
+                      <span>
+                        {formatDeliveryDate(p.paidAt)} · <strong>{formatPrice(p.amount)}</strong>
+                      </span>
+                      {mayPay && (order.status === "paid" || order.status === "shipped") ? (
+                        <RemoveInvoicePaymentForm
+                          id={p.id}
+                          question={`Zahlung über ${formatPrice(p.amount)} vom ${formatDeliveryDate(p.paidAt)} zurücknehmen?`}
+                        />
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
             {notices.length > 0 ? (

@@ -109,6 +109,10 @@ export interface InvoiceSettings {
   intervalDays: number;
   /** Mahngebühr in Cent ab Stufe 2 */
   fee: number;
+  /** Verzugszinsen berechnen (O3) */
+  interestEnabled: boolean;
+  /** Basiszinssatz in Hundertstel Prozent (127 = 1,27 %); null = nicht eingetragen */
+  baseRate: number | null;
 }
 
 export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
@@ -119,6 +123,8 @@ export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
   firstDays: 7,
   intervalDays: 10,
   fee: 250,
+  interestEnabled: false,
+  baseRate: null,
 };
 
 export const INVOICE_LIMITS = {
@@ -142,6 +148,10 @@ export function checkInvoiceSettings(s: InvoiceSettings): string | null {
   if (!isInt(s.intervalDays, INVOICE_LIMITS.intervalMin, INVOICE_LIMITS.intervalMax))
     return `Zahlungsfrist je Mahnung: ${INVOICE_LIMITS.intervalMin} bis ${INVOICE_LIMITS.intervalMax} Tage.`;
   if (!isInt(s.fee, 0, INVOICE_LIMITS.fee)) return "Mahngebühr: 0 bis 40,00 €.";
+  if (s.baseRate !== null && !isInt(s.baseRate, -1000, 1000))
+    return "Basiszinssatz: −10,00 bis 10,00 %.";
+  if (s.interestEnabled && s.baseRate === null)
+    return "Für Verzugszinsen bitte den aktuellen Basiszinssatz eintragen.";
   return null;
 }
 
@@ -209,3 +219,121 @@ export function creditProblem(limit: number | null, open: number, total: number)
   if (open + total <= limit) return null;
   return "Dein Rahmen für Kauf auf Rechnung reicht für diese Bestellung nicht. Bitte wähle eine andere Zahlart.";
 }
+
+/*
+ * Teilzahlungen und Verzugszinsen (Phase O, Sprint O3) – reine Regeln. Zinsen laufen ab dem Tag
+ * nach der ersten Zahlungserinnerung (die Mahnung setzt in Verzug) auf die offene Hauptforderung:
+ * Basiszinssatz + 5 Prozentpunkte, + 9 bei Rechnungen an eine Firma (§ 288 BGB). Zahlungen tilgen
+ * zuerst die Kosten (Mahngebühren), dann die Zinsen, dann die Hauptforderung (§ 367 BGB).
+ */
+
+export const INTEREST_POINTS = { consumer: 5, business: 9 } as const;
+
+/** Zinssatz in Prozent pro Jahr; null = keine Zinsen */
+export function interestRate(
+  s: Pick<InvoiceSettings, "interestEnabled" | "baseRate">,
+  business: boolean,
+): number | null {
+  if (!s.interestEnabled || s.baseRate === null) return null;
+  const points = business ? INTEREST_POINTS.business : INTEREST_POINTS.consumer;
+  return Math.max(0, s.baseRate / 100 + points);
+}
+
+/** „1,27 %“ */
+export function formatRate(percent: number): string {
+  return `${percent.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+}
+
+export interface BalanceInput {
+  /** Rechnungsbetrag abzüglich Gutschriften */
+  principal: number;
+  /** Mahngebühren mit Zeitpunkt */
+  fees: { at: Date; amount: number }[];
+  payments: { at: Date; amount: number }[];
+  /** Beginn der Verzinsung; null = keine Zinsen */
+  interestFrom: Date | null;
+  /** Prozent pro Jahr; null = keine Zinsen */
+  rate: number | null;
+  asOf: Date;
+}
+
+export interface Balance {
+  /** Offen insgesamt in Cent (gerundet) */
+  open: number;
+  principal: number;
+  fees: number;
+  /** Offene Zinsen */
+  interest: number;
+  /** Alle bis `asOf` angefallenen Zinsen */
+  interestTotal: number;
+  paid: number;
+}
+
+/** Stand einer Rechnung zum Zeitpunkt `asOf` */
+export function invoiceBalance(input: BalanceInput): Balance {
+  type Event = { at: number; kind: "fee" | "payment"; amount: number };
+  const asOf = input.asOf.getTime();
+  const events: Event[] = [
+    ...input.fees.map((f) => ({ at: f.at.getTime(), kind: "fee" as const, amount: f.amount })),
+    ...input.payments.map((p) => ({
+      at: p.at.getTime(),
+      kind: "payment" as const,
+      amount: p.amount,
+    })),
+  ]
+    .filter((e) => e.at <= asOf)
+    // Gebühren vor Zahlungen am selben Zeitpunkt
+    .sort((a, b) => a.at - b.at || (a.kind === b.kind ? 0 : a.kind === "fee" ? -1 : 1));
+  let principal = Math.max(0, input.principal);
+  let fees = 0;
+  let interest = 0;
+  let interestTotal = 0;
+  let paid = 0;
+  const start = input.interestFrom && input.rate ? input.interestFrom.getTime() : null;
+  let last = start ?? asOf;
+  const accrue = (until: number) => {
+    if (start === null || until <= last) return;
+    const from = Math.max(last, start);
+    if (until > from) {
+      const amount = (principal * input.rate! * (until - from)) / (100 * 365 * DAY_MS);
+      interest += amount;
+      interestTotal += amount;
+    }
+    last = until;
+  };
+  for (const e of events) {
+    accrue(e.at);
+    if (e.kind === "fee") {
+      fees += e.amount;
+      continue;
+    }
+    paid += e.amount;
+    let rest = e.amount;
+    const take = (open: number) => {
+      const used = Math.min(open, rest);
+      rest -= used;
+      return open - used;
+    };
+    fees = take(fees);
+    interest = take(interest);
+    principal = take(principal);
+  }
+  accrue(asOf);
+  const roundedInterest = Math.round(interest);
+  return {
+    open: Math.max(0, Math.round(principal + fees) + roundedInterest),
+    principal,
+    fees,
+    interest: roundedInterest,
+    interestTotal: Math.round(interestTotal),
+    paid,
+  };
+}
+
+/** Beginn der Verzinsung: einen Tag nach der ersten Zahlungserinnerung */
+export const interestStart = (firstNoticeAt: Date | null) =>
+  firstNoticeAt ? new Date(firstNoticeAt.getTime() + DAY_MS) : null;
+
+/** Rechnung an eine Firma? (Anschrift mit Firmenname) */
+export const isBusinessAddress = (address: { company?: string | null }) =>
+  Boolean(address.company?.trim());

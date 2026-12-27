@@ -8,9 +8,11 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { orders } from "./orders.js";
 import { tenantId, tenants } from "./tenant.js";
@@ -59,12 +61,20 @@ export const invoiceSettings = pgTable(
     intervalDays: integer().notNull().default(10),
     /** Mahngebühr in Cent ab Stufe 2 */
     fee: integer().notNull().default(250),
+    /** Verzugszinsen ab dem Tag nach der Zahlungserinnerung (O3) */
+    interestEnabled: boolean().notNull().default(false),
+    /** Basiszinssatz in Hundertstel Prozent (127 = 1,27 %); null = keine Zinsen */
+    baseRate: integer(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check(
       "invoice_settings_ranges",
       sql`${t.termDays} between 0 and 120 and ${t.levels} between 1 and 3 and ${t.firstDays} between 1 and 60 and ${t.intervalDays} between 3 and 30 and ${t.fee} between 0 and 4000`,
+    ),
+    check(
+      "invoice_settings_base_rate",
+      sql`${t.baseRate} is null or ${t.baseRate} between -1000 and 1000`,
     ),
   ],
 );
@@ -85,6 +95,10 @@ export const dunningNotices = pgTable(
     fee: integer().notNull(),
     fees: integer().notNull(),
     amount: integer().notNull(),
+    /** Teilzahlungen bis zur Mahnung (O3) */
+    paid: integer().notNull().default(0),
+    /** Verzugszinsen bis zur Mahnung, insgesamt (O3) */
+    interest: integer().notNull().default(0),
     /** Neue Zahlungsfrist (Berliner Tag) */
     deadline: date({ mode: "string" }).notNull(),
     /** Von Hand oder automatisch */
@@ -98,5 +112,32 @@ export const dunningNotices = pgTable(
     }).onDelete("cascade"),
     index().on(t.tenantId, t.orderId),
     uniqueIndex().on(t.orderId, t.level, t.createdAt),
+  ],
+);
+
+/**
+ * Zahlungseingänge auf Rechnungen (O3): auch Teilbeträge, mehrere je Bestellung. Die Summe steht
+ * zusätzlich in `orders.paid_amount`; erreicht sie den offenen Betrag, ist die Rechnung bezahlt.
+ */
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    orderId: uuid().notNull(),
+    amount: integer().notNull(),
+    /** Tag des Zahlungseingangs (Kontoauszug) */
+    paidAt: timestamp({ withTimezone: true }).notNull(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.orderId, t.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: "invoice_payments_order_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.tenantId, t.orderId),
+    check("invoice_payments_amount", sql`${t.amount} > 0`),
   ],
 );
