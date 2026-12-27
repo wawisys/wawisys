@@ -31,6 +31,7 @@ import lagerwertZumStichtag from "./posts/lagerwert-zum-stichtag";
 import lieferantenImportieren from "./posts/lieferanten-importieren";
 import chargenImportieren from "./posts/chargen-importieren";
 import lieferantenlisteImportieren from "./posts/lieferantenliste-importieren";
+import saisonaleNachfrage from "./posts/saisonale-nachfrage";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -90,6 +91,7 @@ const ALL: BlogPost[] = [
   lieferantenImportieren,
   chargenImportieren,
   lieferantenlisteImportieren,
+  saisonaleNachfrage,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,

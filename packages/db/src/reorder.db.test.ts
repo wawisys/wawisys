@@ -10,7 +10,9 @@ import {
   reorderSuggestions,
   saveSupplier,
   saveSupplierItem,
+  getReorderSettings,
   setCoverageDays,
+  setSeasonal,
 } from "./queries/purchasing.js";
 import { bookStock } from "./queries/stock.js";
 import { purchaseSettings, stockMovements, tenants, user } from "./schema/index.js";
@@ -143,5 +145,68 @@ describe("Bestellvorschlag aus Abverkauf und Abo", () => {
     expect(await a.inTenant((tx) => getCoverageDays(tx))).toBe(84);
     expect(await b.inTenant((tx) => getCoverageDays(tx))).toBe(28);
     expect(await b.inTenant((tx) => tx.select().from(purchaseSettings))).toEqual([]);
+  });
+});
+
+describe("Saison aus dem Vorjahr (K7)", () => {
+  it("multipliziert den Abverkauf mit dem Verhältnis aus dem Vorjahr", async () => {
+    const s = await setup();
+    const at = async (quantity: number, reason: "receipt" | "sale", daysAgo: number) => {
+      await s.inTenant((tx) => bookStock(tx, s.tenant, { variantId: s.variant, quantity, reason }));
+      await owner
+        .update(stockMovements)
+        .set({ createdAt: new Date(s.now.getTime() - daysAgo * DAY) })
+        .where(
+          and(
+            eq(stockMovements.variantId, s.variant),
+            eq(stockMovements.quantity, quantity),
+            eq(stockMovements.reason, reason),
+          ),
+        );
+    };
+    // Vor einem Jahr: 30 in den 90 Tagen davor (⅓ am Tag), 21 in den 42 Tagen danach (½ am Tag)
+    await at(51, "receipt", 500);
+    await at(-30, "sale", 365 + 45);
+    await at(-21, "sale", 365 - 10);
+    expect(await s.stock()).toBe(3);
+
+    // 0,5 × 1,5 = 0,75 am Tag × 42 = 31,5, dazu das Abo (2) → 34 − 3
+    const [season] = await s.inTenant((tx) => reorderSuggestions(tx, s.now));
+    expect(season).toMatchObject({ sold: 45, seasonFactor: 1.5, demand: 34, quantity: 31 });
+
+    // Schalter aus → wie in K3
+    await s.inTenant((tx) => setSeasonal(tx, s.tenant, false));
+    expect(await s.inTenant((tx) => getReorderSettings(tx))).toEqual({
+      coverageDays: 28,
+      seasonal: false,
+    });
+    const [plain] = await s.inTenant((tx) => reorderSuggestions(tx, s.now));
+    expect(plain).toMatchObject({ seasonFactor: null, demand: 23, quantity: 20 });
+  });
+
+  it("ohne ein volles Vorjahr oder mit zu wenig Verkäufen kein Faktor", async () => {
+    const s = await setup();
+    expect(await s.inTenant((tx) => getReorderSettings(tx))).toEqual({
+      coverageDays: 28,
+      seasonal: true,
+    });
+    // Erste Buchung vor 100 Tagen → kein Vorjahr
+    const [young] = await s.inTenant((tx) => reorderSuggestions(tx, s.now));
+    expect(young).toMatchObject({ seasonFactor: null, demand: 23 });
+    // Alt genug, aber nur 9 Verkäufe im Vergleichszeitraum
+    await s.inTenant(async (tx) => {
+      await bookStock(tx, s.tenant, { variantId: s.variant, quantity: 9, reason: "receipt" });
+      await bookStock(tx, s.tenant, { variantId: s.variant, quantity: -9, reason: "sale" });
+    });
+    await owner
+      .update(stockMovements)
+      .set({ createdAt: new Date(s.now.getTime() - (365 + 30) * DAY) })
+      .where(and(eq(stockMovements.variantId, s.variant), eq(stockMovements.quantity, -9)));
+    await owner
+      .update(stockMovements)
+      .set({ createdAt: new Date(s.now.getTime() - 500 * DAY) })
+      .where(and(eq(stockMovements.variantId, s.variant), eq(stockMovements.reason, "receipt")));
+    const [few] = await s.inTenant((tx) => reorderSuggestions(tx, s.now));
+    expect(few).toMatchObject({ seasonFactor: null, demand: 23 });
   });
 });

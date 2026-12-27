@@ -221,6 +221,8 @@ export const purchaseSettings = pgTable(
   {
     tenantId: tenantId().primaryKey(),
     coverageDays: integer().notNull().default(28),
+    /** Saisonfaktor aus dem Vorjahr im Bestellvorschlag (K7) */
+    seasonal: boolean().notNull().default(true),
     updatedAt: updatedAt(),
   },
   (t) => [check("purchase_settings_coverage", sql`${t.coverageDays} between 7 and 180`)],

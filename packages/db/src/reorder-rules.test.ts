@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { coverageLabel, perWeek, reorderPlan, salesWindowDays } from "./reorder-rules.js";
+import {
+  coverageLabel,
+  perWeek,
+  reorderPlan,
+  salesWindowDays,
+  seasonFactor,
+  seasonLabel,
+} from "./reorder-rules.js";
 
 /* Bestellvorschlag aus Abverkauf und Abo-Prognose (Sprint K3) */
 const base = {
@@ -63,5 +70,24 @@ describe("Bestellvorschlag", () => {
     expect(perWeek(36, 90)).toBe("2,8 pro Woche");
     expect(coverageLabel(28)).toBe("4 Wochen");
     expect(coverageLabel(10)).toBe("10 Tage");
+  });
+
+  it("Saison aus dem Vorjahr (K7)", () => {
+    // Vorjahr: 30 in 90 Tagen, danach 42 in 42 Tagen → doppelt so viel am Tag → ×3 begrenzt
+    expect(seasonFactor({ base: 30, baseDays: 90, upcoming: 42, upcomingDays: 42 })).toBe(3);
+    expect(seasonFactor({ base: 45, baseDays: 90, upcoming: 42, upcomingDays: 42 })).toBe(2);
+    expect(seasonFactor({ base: 90, baseDays: 90, upcoming: 34, upcomingDays: 42 })).toBe(0.8);
+    expect(seasonFactor({ base: 90, baseDays: 90, upcoming: 0, upcomingDays: 42 })).toBe(0.5);
+    // Zu wenig Verkäufe im Vergleichszeitraum → kein Faktor
+    expect(seasonFactor({ base: 9, baseDays: 90, upcoming: 40, upcomingDays: 42 })).toBeNull();
+    expect(seasonLabel(2)).toBe("×2,0");
+    expect(seasonLabel(1.8)).toBe("×1,8");
+    // 0,5 am Tag × 2 → Bedarf 42 in 42 Tagen, bis zum Eintreffen 14
+    expect(reorderPlan({ ...base, seasonFactor: 2 })).toEqual({
+      quantity: 39,
+      leadDemand: 14,
+      demand: 42,
+    });
+    expect(reorderPlan({ ...base, seasonFactor: null })).toEqual(reorderPlan(base));
   });
 });

@@ -6,6 +6,8 @@ import {
   DEFAULT_COVERAGE_DAYS,
   reorderPlan,
   salesWindowDays,
+  seasonFactor,
+  YEAR_DAYS,
   SALES_WINDOW_DAYS,
 } from "../reorder-rules.js";
 import {
@@ -981,12 +983,35 @@ export interface ReorderSuggestion {
   leadTimeDays: number | null;
   /** Bedarf bis zum Ende der Reichweite (Abverkauf und Abo) */
   demand: number;
+  /** Saisonfaktor aus dem Vorjahr (K7); null = nicht angewendet */
+  seasonFactor: number | null;
 }
 
 /** Reichweite für den Bestellvorschlag (K3); ohne Einstellung 4 Wochen */
 export async function getCoverageDays(tx: Tx): Promise<number> {
   const [row] = await tx.select().from(purchaseSettings);
   return row?.coverageDays ?? DEFAULT_COVERAGE_DAYS;
+}
+
+/** Einstellungen des Bestellvorschlags: Reichweite (K3) und Saison aus dem Vorjahr (K7) */
+export async function getReorderSettings(
+  tx: Tx,
+): Promise<{ coverageDays: number; seasonal: boolean }> {
+  const [row] = await tx.select().from(purchaseSettings);
+  return {
+    coverageDays: row?.coverageDays ?? DEFAULT_COVERAGE_DAYS,
+    seasonal: row?.seasonal ?? true,
+  };
+}
+
+export async function setSeasonal(tx: Tx, tenantId: string, seasonal: boolean): Promise<void> {
+  await tx
+    .insert(purchaseSettings)
+    .values({ tenantId, seasonal })
+    .onConflictDoUpdate({
+      target: purchaseSettings.tenantId,
+      set: { seasonal, updatedAt: new Date() },
+    });
 }
 
 export async function setCoverageDays(tx: Tx, tenantId: string, days: number): Promise<void> {
@@ -1030,6 +1055,42 @@ async function salesByVariant(tx: Tx, since: Date) {
 }
 
 /**
+ * Verkäufe vor einem Jahr je Variante und Tag (ohne Abo-Positionen, abzüglich Stornos) von
+ * `from` bis `to` – für den Saisonfaktor (K7). Tag = Abstand zu `from` in ganzen Tagen.
+ */
+async function lastYearDaily(tx: Tx, variantIds: string[], from: Date, to: Date) {
+  const result = new Map<string, Map<number, number>>();
+  if (variantIds.length === 0) return result;
+  const fromSubscription = sql`exists (select 1 from ${orderItems} oi where oi.order_id = ${stockMovements.orderId}
+      and oi.variant_id = ${stockMovements.variantId} and oi.selling_plan_id is not null)`;
+  const day = sql<number>`floor(extract(epoch from (${stockMovements.createdAt} - ${from.toISOString()}::timestamptz)) / 86400)::int`;
+  const rows = await tx
+    .select({
+      variantId: stockMovements.variantId,
+      day,
+      sold: sql<number>`(-sum(${stockMovements.quantity}))::int`,
+    })
+    .from(stockMovements)
+    .where(
+      and(
+        inArray(stockMovements.variantId, variantIds),
+        inArray(stockMovements.reason, ["sale", "cancellation"]),
+        sql`${stockMovements.createdAt} >= ${from.toISOString()}::timestamptz`,
+        sql`${stockMovements.createdAt} < ${to.toISOString()}::timestamptz`,
+        sql`not ${fromSubscription}`,
+      ),
+    )
+    // Nach Spalte 1 und 2 – der Tag hängt an einem Parameter, den Postgres sonst nicht wiedererkennt
+    .groupBy(sql`1`, sql`2`);
+  for (const r of rows) {
+    const days = result.get(r.variantId) ?? new Map<number, number>();
+    days.set(Number(r.day), Number(r.sold));
+    result.set(r.variantId, days);
+  }
+  return result;
+}
+
+/**
  * Bestellvorschlag (K1, seit K3 mit Abverkauf und Abo-Prognose): jede versendete Variante mit
  * Mindestbestand, Verkäufen in den letzten 90 Tagen oder Abo-Bedarf. Vorgeschlagen wird, sobald
  * Bestand plus Bestelltes nicht bis zum Eintreffen der Ware reicht (`reorderPlan`), mit dem
@@ -1037,7 +1098,7 @@ async function salesByVariant(tx: Tx, since: Date) {
  * eigenen Bestand – ihr Verkauf bucht schon die Inhalte.
  */
 export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<ReorderSuggestion[]> {
-  const coverageDays = await getCoverageDays(tx);
+  const { coverageDays, seasonal } = await getReorderSettings(tx);
   const sales = await salesByVariant(tx, new Date(now.getTime() - SALES_WINDOW_DAYS * 86_400_000));
   // Abo-Lieferungen bis zur längsten denkbaren Lieferzeit plus Reichweite
   const [longest] = await tx
@@ -1092,6 +1153,23 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
     .orderBy(desc(supplierItems.preferred), asc(suppliers.name));
   const itemOf = new Map<string, (typeof items)[number]>();
   for (const item of items) if (!itemOf.has(item.variantId)) itemOf.set(item.variantId, item);
+  // Saison (K7): vor einem Jahr die 90 Tage davor und Lieferzeit + Reichweite danach
+  const yearAgo = now.getTime() - YEAR_DAYS * 86_400_000;
+  const baseStart = new Date(yearAgo - SALES_WINDOW_DAYS * 86_400_000);
+  const seasonIds = seasonal
+    ? candidates
+        .filter((r) => {
+          const first = sales.get(r.variantId)?.first;
+          return r.active && first !== null && first !== undefined && first <= baseStart;
+        })
+        .map((r) => r.variantId)
+    : [];
+  const lastYear = await lastYearDaily(
+    tx,
+    seasonIds,
+    baseStart,
+    new Date(yearAgo + horizon * 86_400_000),
+  );
   const result: ReorderSuggestion[] = [];
   for (const r of candidates) {
     const item = itemOf.get(r.variantId);
@@ -1108,6 +1186,22 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       if (n.date.getTime() <= arrives) subscriptionLead += n.quantity;
       if (n.date.getTime() <= ends) subscriptionTotal += n.quantity;
     }
+    let factor: number | null = null;
+    const daily = lastYear.get(r.variantId);
+    if (daily) {
+      let base = 0;
+      let upcoming = 0;
+      for (const [d, n] of daily) {
+        if (d < SALES_WINDOW_DAYS) base += n;
+        else if (d < SALES_WINDOW_DAYS + lead + coverageDays) upcoming += n;
+      }
+      factor = seasonFactor({
+        base,
+        baseDays: SALES_WINDOW_DAYS,
+        upcoming,
+        upcomingDays: lead + coverageDays,
+      });
+    }
     const open = onOrder.get(r.variantId) ?? 0;
     const plan = reorderPlan({
       onHand: Number(r.onHand),
@@ -1121,6 +1215,7 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       coverageDays,
       subscriptionLead,
       subscriptionTotal,
+      seasonFactor: factor,
     });
     if (plan.quantity === 0) continue;
     result.push({
@@ -1141,6 +1236,7 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       subscriptionNeed: subscriptionTotal,
       leadTimeDays: item?.leadTimeDays ?? null,
       demand: plan.demand,
+      seasonFactor: factor,
     });
   }
   return result;

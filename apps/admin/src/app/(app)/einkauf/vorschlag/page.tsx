@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  getCoverageDays,
+  getReorderSettings,
   reorderSuggestions,
   withTenant,
   type ReorderSuggestion,
 } from "@wawisys/db";
-import { COVERAGE_CHOICES, coverageLabel, perWeek } from "@wawisys/db/reorder";
+import { COVERAGE_CHOICES, coverageLabel, perWeek, seasonLabel } from "@wawisys/db/reorder";
 import { formatPrice } from "@wawisys/db/catalog";
 import { Alert, Button, Card, Input } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
@@ -24,10 +24,11 @@ export const metadata: Metadata = { title: "Bestellvorschlag" };
  */
 export default async function SuggestionPage() {
   const context = await requirePermission("purchasing:read");
-  const { suggestions, coverage } = await withTenant(db, context.tenant.tenantId, async (tx) => ({
+  const { suggestions, settings } = await withTenant(db, context.tenant.tenantId, async (tx) => ({
     suggestions: await reorderSuggestions(tx),
-    coverage: await getCoverageDays(tx),
+    settings: await getReorderSettings(tx),
   }));
+  const coverage = settings.coverageDays;
   const write = allowed(context, "purchasing:write");
   const groups = new Map<string, { name: string | null; rows: ReorderSuggestion[] }>();
   for (const s of suggestions) {
@@ -49,8 +50,12 @@ export default async function SuggestionPage() {
         90 Tage (ohne Abos) und kommende Abo-Lieferungen während der Lieferzeit des Lieferanten,
         dazu der Mindestbestand als Puffer. Die Menge reicht danach noch {coverageLabel(coverage)} –
         mindestens bis „Auffüllen bis“, abzüglich schon bestellter Ware und mindestens die
-        Mindestmenge des Lieferanten. Lieferzeit und Lieferanten stellst du unter Einkauf →
-        Lieferanten ein, Mindestbestand und „Auffüllen bis“ im Lager beim Artikel.
+        Mindestmenge des Lieferanten.{" "}
+        {settings.seasonal
+          ? "Mit „Saison aus dem Vorjahr“ zählt der Abverkauf so viel mehr oder weniger, wie er vor einem Jahr im kommenden Zeitraum gegenüber den 90 Tagen davor stieg oder fiel. "
+          : ""}
+        Lieferzeit und Lieferanten stellst du unter Einkauf → Lieferanten ein, Mindestbestand und
+        „Auffüllen bis“ im Lager beim Artikel.
       </p>
       {write ? (
         <Card className="mb-4">
@@ -68,6 +73,15 @@ export default async function SuggestionPage() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="seasonal"
+                defaultChecked={settings.seasonal}
+                className="size-5 accent-brand"
+              />
+              Saison aus dem Vorjahr berücksichtigen
             </label>
             <Button type="submit" variant="secondary">
               Speichern
@@ -146,6 +160,7 @@ function SuggestionRows({
                 {r.sold > 0
                   ? `Verkauft ${r.sold} in ${r.windowDays} Tagen (${perWeek(r.sold, r.windowDays)})`
                   : "Keine Einzelverkäufe"}
+                {r.seasonFactor !== null ? ` · Saison ${seasonLabel(r.seasonFactor)}` : ""}
                 {r.subscriptionNeed > 0 ? ` · Abos ${r.subscriptionNeed}` : ""}
                 {r.leadTimeDays !== null
                   ? ` · Lieferzeit ${r.leadTimeDays} Tage`
