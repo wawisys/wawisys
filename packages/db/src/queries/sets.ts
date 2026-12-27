@@ -154,103 +154,140 @@ export async function setCandidates(tx: Tx, exceptProductId: string) {
 /** Warum der Artikel kein Set sein kann; null = geht */
 async function setBlocker(tx: Tx, productId: string): Promise<string | null> {
   const [product] = await tx
-    .select({ options: products.options, box: products.box, delivery: products.delivery })
+    .select({ box: products.box, delivery: products.delivery })
     .from(products)
     .where(eq(products.id, productId));
   if (!product) return "Artikel nicht gefunden.";
-  if (product.options.length > 0)
-    return "Ein Set hat keine Varianten – erst die Optionen entfernen.";
   if (product.box) return "Eine Abo-Box kann kein Set sein.";
   if (product.delivery === "none")
     return "Ein Set wird versendet – Lieferart „ohne Versand“ geht nicht.";
   return null;
 }
 
+export interface SetItem {
+  variantId: string;
+  quantity: number;
+}
+
+/** Inhalt je Set-Variante (Set-Variante → Inhalt); ohne Eintrag bleibt eine Variante leer */
+export type SetContents = Record<string, SetItem[]>;
+
 /**
- * Artikel zum Set machen (mit Inhalt) oder wieder zum normalen Artikel (`items` = null).
- * Der Inhalt wird ersetzt. Beim Umstellen zum Set muss der eigene Bestand 0 sein – er zählte sonst
- * nirgends mehr. Inhalte: versendete Artikel, keine Sets oder Boxen, jeder nur einmal.
+ * Artikel zum Set machen (mit Inhalt) oder wieder zum normalen Artikel (`contents` = null).
+ * Seit Sprint J3 hat jede Set-Variante ihren eigenen Inhalt: `contents` je Variante; eine Liste
+ * gilt für einen Artikel ohne Varianten. Der Inhalt wird ersetzt; Varianten ohne Inhalt sind
+ * nicht bestellbar. Beim Umstellen zum Set muss der eigene Bestand aller Varianten 0 sein – er
+ * zählte sonst nirgends mehr. Inhalte: versendete Artikel, keine Sets oder Boxen, nicht der
+ * Artikel selbst, je Variante jeder nur einmal.
  */
 export async function saveSet(
   tx: Tx,
   tenantId: string,
   productId: string,
-  items: { variantId: string; quantity: number }[] | null,
+  contents: SetItem[] | SetContents | null,
 ): Promise<void> {
-  const [variant, more] = await tx
-    .select({ id: variants.id, isSet: products.isSet })
+  const own = await tx
+    .select({ id: variants.id, isSet: products.isSet, sku: variants.sku })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .where(eq(variants.productId, productId))
-    .limit(2);
-  if (!variant) throw new SetError("Artikel nicht gefunden.");
-  if (items === null) {
-    await tx.delete(setComponents).where(eq(setComponents.setVariantId, variant.id));
+    .orderBy(asc(variants.position));
+  if (own.length === 0) throw new SetError("Artikel nicht gefunden.");
+  const ownIds = own.map((v) => v.id);
+  if (contents === null) {
+    await tx.delete(setComponents).where(inArray(setComponents.setVariantId, ownIds));
     await tx
       .update(products)
       .set({ isSet: false, updatedAt: new Date() })
       .where(eq(products.id, productId));
     return;
   }
-  if (more) throw new SetError("Ein Set hat keine Varianten – erst die Optionen entfernen.");
+  let byVariant: SetContents;
+  if (Array.isArray(contents)) {
+    if (own.length > 1) throw new SetError("Bitte den Inhalt je Variante angeben.");
+    byVariant = { [own[0]!.id]: contents };
+  } else {
+    byVariant = contents;
+    if (Object.keys(byVariant).some((id) => !ownIds.includes(id)))
+      throw new SetError("Variante nicht gefunden.");
+  }
   const blocker = await setBlocker(tx, productId);
   if (blocker) throw new SetError(blocker);
-  if (items.length > MAX_SET_COMPONENTS)
-    throw new SetError(`Höchstens ${MAX_SET_COMPONENTS} verschiedene Inhalte.`);
-  const ids = items.map((i) => i.variantId);
-  if (new Set(ids).size !== ids.length) throw new SetError("Jeden Artikel nur einmal eintragen.");
-  if (
-    items.some(
-      (i) => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > MAX_SET_QUANTITY,
+  const all: string[] = [];
+  for (const items of Object.values(byVariant)) {
+    if (items.length > MAX_SET_COMPONENTS)
+      throw new SetError(`Höchstens ${MAX_SET_COMPONENTS} verschiedene Inhalte je Variante.`);
+    const ids = items.map((i) => i.variantId);
+    if (new Set(ids).size !== ids.length)
+      throw new SetError("Jeden Artikel je Variante nur einmal eintragen.");
+    if (
+      items.some(
+        (i) => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > MAX_SET_QUANTITY,
+      )
     )
-  )
-    throw new SetError(`Menge 1 bis ${MAX_SET_QUANTITY}.`);
-  if (ids.length > 0) {
+      throw new SetError(`Menge 1 bis ${MAX_SET_QUANTITY}.`);
+    all.push(...ids);
+  }
+  const distinct = [...new Set(all)];
+  if (distinct.length > 0) {
     const valid = await tx
       .select({ id: variants.id })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
       .where(
         and(
-          inArray(variants.id, ids),
+          inArray(variants.id, distinct),
           eq(products.isSet, false),
           sql`${products.box} is null`,
           eq(products.delivery, "ship"),
           sql`${products.id} <> ${productId}`,
         ),
       );
-    if (valid.length !== ids.length)
+    if (valid.length !== distinct.length)
       throw new SetError(
         "In ein Set gehören nur versendete Artikel – keine Sets, Boxen oder es selbst.",
       );
   }
-  if (!variant.isSet) {
+  if (!own[0]!.isSet) {
     // Steckt der Artikel selbst in einem Set, ginge es im Kreis
-    await assertNotInSet(tx, [variant.id], "Der Artikel");
-    const [level] = await tx
-      .select({ onHand: stockLevels.onHand })
+    await assertNotInSet(tx, ownIds, "Der Artikel");
+    const levels = await tx
+      .select({ variantId: stockLevels.variantId, onHand: stockLevels.onHand })
       .from(stockLevels)
-      .where(eq(stockLevels.variantId, variant.id));
-    if ((level?.onHand ?? 0) !== 0)
+      .where(inArray(stockLevels.variantId, ownIds));
+    const stocked = levels.find((l) => l.onHand !== 0);
+    if (stocked) {
+      const sku = own.find((v) => v.id === stocked.variantId)?.sku;
       throw new SetError(
-        `Der Artikel hat noch ${level!.onHand} Stück eigenen Bestand – erst unter Lager auf 0 buchen.`,
+        `${own.length > 1 && sku ? `Die Variante ${sku}` : "Der Artikel"} hat noch ${stocked.onHand} Stück eigenen Bestand – erst unter Lager auf 0 buchen.`,
       );
+    }
   }
-  await tx.delete(setComponents).where(eq(setComponents.setVariantId, variant.id));
-  if (items.length > 0)
-    await tx.insert(setComponents).values(
-      items.map((i, position) => ({
-        tenantId,
-        setVariantId: variant.id,
-        variantId: i.variantId,
-        quantity: i.quantity,
-        position,
-      })),
-    );
+  await tx.delete(setComponents).where(inArray(setComponents.setVariantId, ownIds));
+  const rows = Object.entries(byVariant).flatMap(([setVariantId, items]) =>
+    items.map((i, position) => ({
+      tenantId,
+      setVariantId,
+      variantId: i.variantId,
+      quantity: i.quantity,
+      position,
+    })),
+  );
+  if (rows.length > 0) await tx.insert(setComponents).values(rows);
   await tx
     .update(products)
     .set({ isSet: true, updatedAt: new Date() })
     .where(eq(products.id, productId));
+}
+
+/** Inhalt aller Varianten eines Sets mit Bestand – für die Artikelseite im Admin (J3) */
+export async function setComponentsByVariant(
+  tx: Tx,
+  setVariantIds: string[],
+): Promise<Map<string, SetComponentView[]>> {
+  const result = new Map<string, SetComponentView[]>(setVariantIds.map((id) => [id, []]));
+  for (const id of setVariantIds) result.set(id, await setComponentsWithStock(tx, id));
+  return result;
 }
 
 /**

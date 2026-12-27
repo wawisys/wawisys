@@ -80,7 +80,8 @@ interface Props {
   base?: string;
   box?: ProductBox | null;
   /** Set (Phase J): fester Inhalt, einzeln kaufbar */
-  setItems?: { title: string; quantity: number }[] | null;
+  /** Set (J): Inhalt je Variante (J3) */
+  setItems?: Record<string, { title: string; quantity: number }[]> | null;
   /** Bewertungen (Phase R1); null = im Shop aus */
   rating?: { average: number | null; count: number } | null;
   /** B2B-Preise (C12): Hinweis für Nettopreise; null = brutto */
@@ -577,11 +578,11 @@ export function ProductView({
               ? box.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")
               : "steht noch nicht fest"}
           </p>
-        ) : setItems && setItems.length > 0 ? (
+        ) : variant && setItems && (setItems[variant.id]?.length ?? 0) > 0 ? (
           <div className="rounded-control border border-border px-4 py-3 text-sm">
             <p className="font-medium">Im Set enthalten:</p>
             <ul className="mt-1 list-inside list-disc">
-              {setItems.map((i) => (
+              {setItems[variant.id]!.map((i) => (
                 <li key={i.title}>
                   {i.quantity} × {i.title}
                 </li>

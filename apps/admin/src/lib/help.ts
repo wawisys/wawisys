@@ -201,7 +201,8 @@ const WAWI: HelpSection = {
         "Je Variante „SKU“, „EAN (optional)“, „Preis brutto €“ und „USt.“ eintragen – „SKU-Basis“ mit „Leere füllen“ und „Preis für alle“ mit „Übernehmen“ füllen alle auf einmal.",
         "„Speichern“ tippen und danach mit „Bilder hinzufügen“ Fotos hochladen.",
         "Für Downloads oder Mitgliedschaften unter „Lieferung und Zugang“ „Ohne Versand“ wählen – dann erscheint „Downloads“ mit „Datei hochladen“.",
-        "Für ein Set (z. B. Geschenkset aus drei Artikeln) einen Artikel ohne Varianten anlegen, unter „Set (Stückliste)“ „Dieser Artikel ist ein Set“ anhaken, die Inhalte mit Menge wählen und „Set speichern“ tippen.",
+        "Für ein Set (z. B. Geschenkset aus drei Artikeln) einen Artikel anlegen, unter „Set (Stückliste)“ „Dieser Artikel ist ein Set“ anhaken, die Inhalte mit Menge wählen und „Set speichern“ tippen.",
+        "Ein Set mit Varianten (z. B. Größe S, M, L) bekommt je Variante eine eigene Inhaltsliste; „Inhalt von … übernehmen“ kopiert die Liste einer anderen Variante. Eine Variante ohne Inhalt ist im Shop nicht bestellbar.",
       ],
       tips: [
         "Ein Set hat seinen eigenen Preis, aber keinen eigenen Bestand: Es ist so oft lieferbar, wie alle Inhalte reichen, und beim Verkauf gehen die Inhalte vom Lager (beim Storno zurück). Ein Artikel, der in einem Set steckt, lässt sich erst löschen, wenn er dort herausgenommen ist.",

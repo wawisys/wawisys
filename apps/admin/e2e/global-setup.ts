@@ -25,6 +25,7 @@ import {
   E2E_TIER_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
+  E2E_SET_SIZES,
   type E2eProduct,
   MAILPIT,
   OPERATOR,
@@ -195,16 +196,14 @@ async function createProduct(product: E2eProduct) {
         description: "Artikel der Browsertests – wird nach jedem Lauf gelöscht.",
         categoryId: null,
         active: true,
-        options: [],
-        variants: [
-          {
-            optionValues: {},
-            sku: product.sku,
-            ean: product.ean ?? null,
-            priceGross: product.price,
-            taxRate: 19,
-          },
-        ],
+        options: product.sizes ? [{ name: "Größe", values: [...product.sizes] }] : [],
+        variants: (product.sizes ?? [null]).map((size) => ({
+          optionValues: (size ? { Größe: size } : {}) as Record<string, string>,
+          sku: size ? `${product.sku}-${size}` : product.sku,
+          ean: product.ean ?? null,
+          priceGross: product.price,
+          taxRate: 19,
+        })),
       });
       const variant = (await getProduct(tx, id))?.variants[0];
       if (!variant) throw new Error("Variante fehlt");
@@ -304,7 +303,7 @@ export default async function globalSetup() {
   const restoreReviewSettings = await rememberReviewSettings();
   await createProduct(E2E_PRODUCT);
   await createProduct(E2E_MEMBER_PRODUCT);
-  for (const part of [...E2E_SET_PARTS, E2E_SET]) await createProduct(part);
+  for (const part of [...E2E_SET_PARTS, E2E_SET, E2E_SET_SIZES]) await createProduct(part);
   await createProduct(E2E_PURCHASE);
   await createProduct(E2E_BATCH_PRODUCT);
   await createProduct(E2E_EBAY_PRODUCT);

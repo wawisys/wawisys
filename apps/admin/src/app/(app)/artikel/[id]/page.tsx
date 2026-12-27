@@ -20,7 +20,7 @@ import {
   MAX_SET_COMPONENTS,
   plansForProduct,
   setCandidates,
-  setComponentsWithStock,
+  setComponentsByVariant,
   setsContaining,
   schema,
   stockForVariants,
@@ -33,6 +33,7 @@ import {
   withTenant,
   listCustomerGroups,
   listPriceTiers,
+  type SetComponentView,
 } from "@wawisys/db";
 import { discounted } from "@wawisys/db/groups";
 import { formatPrice } from "@wawisys/db/catalog";
@@ -60,9 +61,9 @@ import { stocksFor } from "@/lib/warehouses";
 
 export const metadata: Metadata = { title: "Artikel bearbeiten" };
 
-/** Set (J) geht nur ohne Varianten, mit Versand und nicht als Abo-Box */
-function canBecomeSet(product: { options: unknown[]; box: unknown; delivery: string }) {
-  return product.options.length === 0 && !product.box && product.delivery === "ship";
+/** Set (J) geht mit Versand und nicht als Abo-Box; seit J3 auch mit Varianten */
+function canBecomeSet(product: { box: unknown; delivery: string }) {
+  return !product.box && product.delivery === "ship";
 }
 
 /** Sets, in denen der Artikel steckt (für den Hinweis nach gescheitertem Löschen) */
@@ -114,8 +115,10 @@ export default async function EditProductPage({
       files: product ? await listProductFiles(tx, product.id) : [],
       // Abo-Box (S7): Kandidaten und Monatsplan nur bei kuratierten Boxen
       boxPlan: product?.box?.kind === "curated" ? await listBoxPlan(tx, product.id) : [],
-      // Set (J): Inhalt mit Bestand, lieferbare Menge und wählbare Artikel
-      setItems: product?.isSet ? await setComponentsWithStock(tx, product.variants[0]!.id) : [],
+      // Set (J): Inhalt je Variante (J3) mit Bestand, lieferbare Menge und wählbare Artikel
+      setItems: product?.isSet
+        ? await setComponentsByVariant(tx, variantIds)
+        : new Map<string, SetComponentView[]>(),
       setStock: product?.isSet ? await availableStock(tx, variantIds) : null,
       setCandidates:
         product && mayWrite && (product.isSet || canBecomeSet(product))
@@ -327,43 +330,63 @@ export default async function EditProductPage({
 
       {product.isSet ? (
         <Card className="mt-6 space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-medium">Set-Inhalt</h2>
-            <span className="text-sm text-muted">
-              lieferbar:{" "}
-              <span
-                className={`font-mono text-lg font-semibold ${(setStock?.get(product.variants[0]!.id) ?? 0) === 0 ? "text-danger" : "text-text"}`}
-              >
-                {setStock?.get(product.variants[0]!.id) ?? 0}
-              </span>
-            </span>
-          </div>
-          {setItems.length === 0 ? (
-            <p className="text-sm text-danger">
-              Noch kein Inhalt – ohne Inhalt ist das Set nicht bestellbar.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {setItems.map((item) => (
-                <li key={item.variantId} className="flex items-center gap-3 py-2">
-                  <Link
-                    href={`/artikel/${item.productId}`}
-                    className="min-w-0 flex-1 hover:underline"
-                  >
-                    <span className="block truncate text-sm">
-                      {item.quantity} × {item.title}
+          <h2 className="font-medium">Set-Inhalt</h2>
+          {product.variants.map((v) => {
+            const items = setItems.get(v.id) ?? [];
+            const available = setStock?.get(v.id) ?? 0;
+            const label =
+              product.variants.length > 1 ? variantLabel(v.optionValues, product.options) : null;
+            return (
+              <section key={v.id} className="space-y-1" aria-label={label ?? "Set-Inhalt"}>
+                <div className="flex items-baseline justify-between gap-3">
+                  {label ? (
+                    <h3 className="text-sm font-medium">
+                      {label} <span className="font-mono text-xs text-muted">{v.sku}</span>
+                    </h3>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-sm text-muted">
+                    lieferbar:{" "}
+                    <span
+                      className={`font-mono text-lg font-semibold ${available === 0 ? "text-danger" : "text-text"}`}
+                    >
+                      {available}
                     </span>
-                    <span className="block truncate font-mono text-xs text-muted">{item.sku}</span>
-                  </Link>
-                  <span
-                    className={`font-mono text-sm ${item.stock < item.quantity ? "text-danger" : "text-muted"}`}
-                  >
-                    {item.stock} auf Lager
                   </span>
-                </li>
-              ))}
-            </ul>
-          )}
+                </div>
+                {items.length === 0 ? (
+                  <p className="text-sm text-danger">
+                    {label ? `${label}: noch kein Inhalt` : "Noch kein Inhalt"} – ohne Inhalt ist{" "}
+                    {label ? "die Variante" : "das Set"} nicht bestellbar.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {items.map((item) => (
+                      <li key={item.variantId} className="flex items-center gap-3 py-2">
+                        <Link
+                          href={`/artikel/${item.productId}`}
+                          className="min-w-0 flex-1 hover:underline"
+                        >
+                          <span className="block truncate text-sm">
+                            {item.quantity} × {item.title}
+                          </span>
+                          <span className="block truncate font-mono text-xs text-muted">
+                            {item.sku}
+                          </span>
+                        </Link>
+                        <span
+                          className={`font-mono text-sm ${item.stock < item.quantity ? "text-danger" : "text-muted"}`}
+                        >
+                          {item.stock} auf Lager
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
           <p className="text-sm text-muted">
             Ein Set hat keinen eigenen Bestand. Es ist so oft lieferbar, wie alle Inhalte reichen;
             beim Verkauf gehen die Inhalte vom Lager.
@@ -526,7 +549,17 @@ export default async function EditProductPage({
           <SetForm
             productId={product.id}
             isSet={product.isSet}
-            items={setItems.map((i) => ({ variantId: i.variantId, quantity: i.quantity }))}
+            variants={product.variants.map((v) => ({
+              id: v.id,
+              label:
+                product.variants.length > 1
+                  ? `${variantLabel(v.optionValues, product.options)} · ${v.sku}`
+                  : null,
+              items: (setItems.get(v.id) ?? []).map((i) => ({
+                variantId: i.variantId,
+                quantity: i.quantity,
+              })),
+            }))}
             candidates={setOptions.map((c) => ({
               variantId: c.variantId,
               title: c.title,

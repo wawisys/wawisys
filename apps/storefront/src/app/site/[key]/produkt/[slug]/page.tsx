@@ -75,11 +75,13 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       box = { kind: "curated", month: describeMonth(boxMonth(now)), items: packed.items ?? [] };
       product.variants = product.variants.map((v) => ({ ...v, stock: packed.stock ?? 0 }));
     }
-    // Set (J): Inhalt zeigen; der Bestand kommt schon aus den Inhalten
-    const setItems =
-      product.isSet && product.variants[0]
-        ? ((await packBox(tx, product.variants[0].id, null, new Date())).items ?? [])
-        : null;
+    // Set (J): Inhalt je Variante zeigen (J3); der Bestand kommt schon aus den Inhalten
+    const setItems: Record<string, { title: string; quantity: number }[]> | null = product.isSet
+      ? {}
+      : null;
+    if (setItems)
+      for (const v of product.variants)
+        setItems[v.id] = (await packBox(tx, v.id, null, new Date())).items ?? [];
     return {
       front,
       product,

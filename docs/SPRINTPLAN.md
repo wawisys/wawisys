@@ -916,7 +916,7 @@ Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
 - ☑ Tabelle `set_components` (Inhalt je Set-Variante mit Menge) mit RLS, `products.is_set`
 - ☑ Bestand aus den Inhalten in Shop, Warenkorb, Kasse, Feed, REST-API und Claude; Verkauf,
   Storno und Abo-Lieferungen buchen die Inhalte; keine Buchung auf das Set selbst
-- ☑ Regeln: Set ohne Varianten, mit Versand, keine Box; keine Sets oder Boxen im Set; ein Inhalt
+- ☑ Regeln: Set ohne Varianten (seit J3 mit), mit Versand, keine Box; keine Sets oder Boxen im Set; ein Inhalt
   lässt sich nicht löschen, solange ein Set ihn enthält; Sets nicht in Lagerliste und Warnliste
 - ☑ Artikel → „Set (Stückliste)“: Schalter und Inhalt; Bestandskarte zeigt Inhalt und lieferbare
   Menge; „Set“ in der Artikelliste; im Shop „Im Set enthalten“
@@ -931,11 +931,23 @@ Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
   (`salesBillOfMaterialItems`, sonst `billOfMaterialItems`) und plentyONE `variationBundles`
   sind nicht gegen die echte API geprüft
 
+### Sprint J3 – Sets mit Varianten ☑ (Len, 27.12.: „Eigene Liste je Variante“, „Nicht bestellbar, Hinweis“)
+
+- ☑ Ein Set darf Optionen haben; jede Set-Variante hat ihren eigenen Inhalt (`set_components`
+  hing schon an der Set-Variante, keine Migration). `saveSet` nimmt den Inhalt je Variante, eine
+  Liste nur bei einem Artikel ohne Varianten (Umzug per SKU unverändert)
+- ☑ Umstellen zum Set: eigener Bestand jeder Variante muss 0 sein; neue Varianten eines Sets
+  starten leer
+- ☑ Admin: Inhaltsliste je Variante mit „Inhalt von … übernehmen“, Bestandskarte je Variante mit
+  lieferbarer Menge und Hinweis „XL: noch kein Inhalt“; Variante ohne Inhalt nicht bestellbar
+- ☑ Shop: „Im Set enthalten“ zeigt den Inhalt der gewählten Variante
+- ☑ Tests: DB (Inhalt je Variante, Bestand, Kauf, Regeln), Browsertest `e2e/sets.spec.ts`
+
 ### Später
 
 - Fertigung (Stückliste mit eigenem Bestand): Inhalte zu fertigen Sets zusammenbauen und
   einbuchen – erst, wenn ein Händler vorproduziert
-- Sets mit Varianten (z. B. Set in Größe S/M/L)
+- ~~Sets mit Varianten (z. B. Set in Größe S/M/L)~~ – Sprint J3
 
 ## Phase K – Einkauf (21.12.)
 
