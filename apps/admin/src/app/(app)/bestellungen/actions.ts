@@ -16,6 +16,9 @@ import {
   InvoiceError,
   isOnlineProvider,
   markOrderPaid,
+  InvoicePaymentError,
+  recordInvoicePayment,
+  removeInvoicePayment,
   OnlinePaymentError,
   ReminderError,
   sendPaymentReminder,
@@ -26,6 +29,7 @@ import {
   withTenant,
   type Carrier,
 } from "@wawisys/db";
+import { formatPrice, parsePrice } from "@wawisys/db/catalog";
 import { db } from "@/lib/db";
 import { issueInvoice } from "@/lib/invoices";
 import { MollieRefundError, refundMolliePayment } from "@/lib/mollie";
@@ -286,29 +290,69 @@ export async function remindPaymentAction(
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Kauf auf Rechnung (O2): Zahlungseingang mit Datum (Kontoauszug). Nicht in der Zukunft, höchstens
- * ein Jahr zurück. Der Status bleibt – nur „bezahlt am“.
+ * Kauf auf Rechnung (O2): Zahlungseingang mit Datum (Kontoauszug), seit O3 auch als Teilbetrag.
+ * Nicht in der Zukunft, höchstens ein Jahr zurück. Der Status bleibt – reicht die Zahlung, steht
+ * „bezahlt am“. Gebucht wird zum Ende des Tages (heute: jetzt), damit eine Mahnung vom selben Tag
+ * schon mitzählt.
  */
 export async function invoicePaidAction(
   _prev: OrderActionState,
   form: FormData,
 ): Promise<OrderActionState> {
-  const { tenant } = await requirePermission("orders:pay");
+  const { tenant, session } = await requirePermission("orders:pay");
   const id = idSchema.safeParse(form.get("id"));
   if (!id.success) return { error: "Bestellung nicht gefunden." };
+  const amount = parsePrice(String(form.get("amount") ?? "").trim());
+  if (amount === null || amount <= 0)
+    return { error: "Bitte den eingegangenen Betrag eingeben, z. B. 49,90." };
   const now = new Date();
-  const paidAt = atBerlinDay(String(form.get("paidOn") ?? ""), now);
-  if (!paidAt) return { error: "Bitte das Datum des Zahlungseingangs wählen." };
-  if (paidAt.getTime() > now.getTime() + 60_000)
+  const day = atBerlinDay(String(form.get("paidOn") ?? ""), now);
+  if (!day) return { error: "Bitte das Datum des Zahlungseingangs wählen." };
+  if (day.getTime() > now.getTime() + 60_000)
     return { error: "Der Zahlungseingang kann nicht in der Zukunft liegen." };
-  if (paidAt.getTime() < now.getTime() - 366 * DAY_MS)
+  if (day.getTime() < now.getTime() - 366 * DAY_MS)
     return { error: "Der Zahlungseingang liegt mehr als ein Jahr zurück." };
-  const done = await withTenant(db, tenant.tenantId, (tx) =>
-    markOrderPaid(tx, tenant.tenantId, id.data, paidAt),
-  );
-  if (!done) return { error: "Diese Rechnung ist schon bezahlt oder storniert." };
-  refresh(id.data);
-  return { message: "Zahlung gebucht – die Rechnung ist erledigt." };
+  const paidAt = new Date(Math.min(day.getTime() + DAY_MS - 1000, now.getTime()));
+  try {
+    const result = await withTenant(db, tenant.tenantId, (tx) =>
+      recordInvoicePayment(tx, tenant.tenantId, id.data, {
+        amount,
+        paidAt,
+        userId: session.user.id,
+      }),
+    );
+    refresh(id.data);
+    return {
+      message: result.settled
+        ? "Zahlung gebucht – die Rechnung ist erledigt."
+        : `Teilzahlung gebucht – offen bleiben ${formatPrice(result.open)}.`,
+    };
+  } catch (error) {
+    if (error instanceof InvoicePaymentError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Fehlbuchung zurücknehmen (O3); war die Rechnung damit bezahlt, ist sie wieder offen */
+export async function removeInvoicePaymentAction(
+  _prev: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  const { tenant } = await requirePermission("orders:pay");
+  const id = idSchema.safeParse(form.get("id"));
+  if (!id.success) return { error: "Zahlung nicht gefunden." };
+  try {
+    const result = await withTenant(db, tenant.tenantId, (tx) => removeInvoicePayment(tx, id.data));
+    refresh(result.orderId);
+    return {
+      message: result.reopened
+        ? "Zahlung zurückgenommen – die Rechnung ist wieder offen."
+        : "Zahlung zurückgenommen.",
+    };
+  } catch (error) {
+    if (error instanceof InvoicePaymentError) return { error: error.message };
+    throw error;
+  }
 }
 
 /** Mahnung von Hand (O2): die nächste Stufe mit PDF per Mail */

@@ -17,6 +17,13 @@ import {
 } from "./queries/dunning.js";
 import { createInvoice } from "./queries/invoices.js";
 import {
+  InvoicePaymentError,
+  invoiceState,
+  listInvoicePayments,
+  recordInvoicePayment,
+  removeInvoicePayment,
+} from "./queries/invoice-payments.js";
+import {
   getInvoiceSettings,
   invoiceCustomer,
   InvoiceSettingsError,
@@ -31,6 +38,7 @@ import { DEFAULT_INVOICE_SETTINGS } from "./dunning-rules.js";
 import {
   companyProfiles,
   dunningNotices,
+  invoicePayments,
   invoiceSettings,
   jobs,
   orders,
@@ -364,5 +372,128 @@ describe("Kauf auf Rechnung", () => {
       expect(await tx.select().from(dunningNotices)).toHaveLength(0);
       expect((await getInvoiceSettings(tx)).enabled).toBe(false);
     });
+  });
+});
+
+describe("Teilzahlungen und Verzugszinsen (O3)", () => {
+  it("Teilzahlung, Zinsen ab der Erinnerung, Mahnung mit Rest, Rest bezahlt, Rücknahme", async () => {
+    const s = await setup();
+    await approve(s);
+    const placed = await order(s);
+    await s.inTenant((tx) =>
+      shipOrder(tx, s.tenant, placed.id, { carrier: "dhl", trackingNumber: null }),
+    );
+    // Basiszins 1 % + 9 Punkte (Rechnung an eine Firma) = 10 % im Jahr
+    await s.inTenant((tx) =>
+      saveInvoiceSettings(tx, s.tenant, { ...on, interestEnabled: true, baseRate: 100 }),
+    );
+    const due = (await row(placed.id)).paymentDueAt!;
+    const at = (days: number) => new Date(due.getTime() + days * DAY);
+    const total = placed.total;
+
+    // Erinnerung am Tag 7 → Zinsen ab Tag 8; 10 € am Tag 8 noch ohne Zinsen
+    await s.inTenant((tx) => sendDunningNotice(tx, s.tenant, placed.id, at(7)));
+    const first = await s.inTenant((tx) =>
+      recordInvoicePayment(tx, s.tenant, placed.id, { amount: 1000, paidAt: at(8), userId: null }),
+    );
+    expect(first).toEqual({ open: total - 1000, settled: false });
+    expect(await row(placed.id)).toMatchObject({ paidAmount: 1000, paidAt: null });
+    await expect(
+      s.inTenant((tx) =>
+        recordInvoicePayment(tx, s.tenant, placed.id, {
+          amount: total,
+          paidAt: at(8),
+          userId: null,
+        }),
+      ),
+    ).rejects.toThrow(/mehr geht nicht/);
+    await expect(
+      s.inTenant((tx) =>
+        recordInvoicePayment(tx, s.tenant, placed.id, { amount: 0, paidAt: at(8), userId: null }),
+      ),
+    ).rejects.toBeInstanceOf(InvoicePaymentError);
+
+    // 73 Tage später: 10 % × 0,2 Jahre auf den Rest
+    const interest = Math.round((total - 1000) * 0.02);
+    const state = await s.inTenant((tx) => invoiceState(tx, placed.id, at(81)));
+    expect(state).toMatchObject({ rate: 10, interest, open: total - 1000 + interest, paid: 1000 });
+    expect(state!.interestFrom).toEqual(at(8));
+
+    // 1. Mahnung nennt Teilzahlung, Zinsen und Gebühr
+    const notice = await s.inTenant((tx) => sendDunningNotice(tx, s.tenant, placed.id, at(81)));
+    expect(notice).toMatchObject({
+      level: 2,
+      fee: 250,
+      paid: 1000,
+      interest,
+      amount: total - 1000 + interest + 250,
+    });
+    const letter = await s.inTenant((tx) => dunningLetter(tx, notice.id, "Fallback"));
+    expect(letter!.interest).toEqual({ rate: 10, from: at(8) });
+    // Offene Posten und Kreditrahmen ohne die Teilzahlung
+    const [item] = await s.inTenant((tx) => listOpenItems(tx, { includeTest: true }));
+    expect(item).toMatchObject({ paidAmount: 1000, dunningFees: 250 });
+    expect((await s.inTenant((tx) => invoiceCustomer(tx, buyer)))!.open).toBe(total - 1000 + 250);
+
+    // Rest am selben Tag → bezahlt
+    const rest = await s.inTenant((tx) =>
+      recordInvoicePayment(tx, s.tenant, placed.id, {
+        amount: notice.amount,
+        paidAt: at(81),
+        userId: null,
+      }),
+    );
+    expect(rest).toEqual({ open: 0, settled: true });
+    expect(await row(placed.id)).toMatchObject({ status: "shipped", paidAt: at(81) });
+    expect(await s.inTenant((tx) => listOpenItems(tx, { includeTest: true }))).toHaveLength(0);
+    const payments = await s.inTenant((tx) => listInvoicePayments(tx, placed.id));
+    expect(payments.map((p) => p.amount)).toEqual([1000, notice.amount]);
+
+    // Fehlbuchung zurücknehmen → wieder offen
+    expect(await s.inTenant((tx) => removeInvoicePayment(tx, payments[1]!.id))).toEqual({
+      orderId: placed.id,
+      reopened: true,
+    });
+    expect(await row(placed.id)).toMatchObject({ paidAt: null, paidAmount: 1000 });
+
+    // Andere Firma sieht die Zahlungen nicht; ändern darf die App sie nicht
+    const other = await setup();
+    expect(await other.inTenant((tx) => tx.select().from(invoicePayments))).toEqual([]);
+    await expect(
+      s.inTenant((tx) => tx.update(invoicePayments).set({ amount: 1 })),
+    ).rejects.toThrow();
+  });
+
+  it("ohne Zinsen: Teilbeträge bis zur vollen Zahlung", async () => {
+    const s = await setup();
+    await approve(s);
+    const placed = await order(s);
+    await s.inTenant((tx) =>
+      shipOrder(tx, s.tenant, placed.id, { carrier: "dhl", trackingNumber: null }),
+    );
+    const now = new Date();
+    const half = Math.floor(placed.total / 2);
+    await s.inTenant((tx) =>
+      recordInvoicePayment(tx, s.tenant, placed.id, { amount: half, paidAt: now, userId: null }),
+    );
+    expect((await s.inTenant((tx) => invoiceState(tx, placed.id, now)))!).toMatchObject({
+      rate: null,
+      interest: 0,
+      open: placed.total - half,
+    });
+    expect(
+      await s.inTenant((tx) =>
+        recordInvoicePayment(tx, s.tenant, placed.id, {
+          amount: placed.total - half,
+          paidAt: now,
+          userId: null,
+        }),
+      ),
+    ).toEqual({ open: 0, settled: true });
+    await expect(
+      s.inTenant((tx) =>
+        recordInvoicePayment(tx, s.tenant, placed.id, { amount: 1, paidAt: now, userId: null }),
+      ),
+    ).rejects.toThrow(/schon bezahlt/);
   });
 });

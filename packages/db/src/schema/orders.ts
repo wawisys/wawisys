@@ -105,6 +105,8 @@ export const orders = pgTable(
     dunningLevel: integer().notNull().default(0),
     dunningAt: timestamp({ withTimezone: true }),
     dunningFees: integer().notNull().default(0),
+    /** Teilzahlungen auf die Rechnung (O3), Summe aus `invoice_payments` */
+    paidAmount: integer().notNull().default(0),
     /**
      * Rücksendungen (C8): Summe aller Erstattungen und Gutschriften (Cent, brutto). Bei Kauf auf
      * Rechnung mindert sie den offenen Betrag; mehr als `total` geht nicht.

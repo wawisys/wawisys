@@ -149,6 +149,13 @@ test("Freigeben, auf Rechnung bestellen, versenden, mahnen, Zahlung buchen", asy
     await page.getByRole("link", { name: "Offene Posten" }).click();
     const row = page.getByRole("listitem").filter({ hasText: `${number} · ${who.name}` });
     await expect(row.getByText("1. Mahnung", { exact: true })).toBeVisible();
+    // Teilzahlung (O3): 10 € – die Zeile bleibt mit dem Rest
+    await row.getByLabel("Betrag").fill("10,00");
+    acceptNextDialog(page);
+    await row.getByRole("button", { name: "Zahlung eingegangen" }).click();
+    await expect(row.getByText(/^Teilzahlung gebucht – offen bleiben/)).toBeVisible();
+    await expect(row.getByText(/10,00\s€ bezahlt/)).toBeVisible();
+    // Den Rest schlägt das Feld vor
     acceptNextDialog(page);
     await row.getByRole("button", { name: "Zahlung eingegangen" }).click();
     // Bezahlt: die Zeile verschwindet aus den offenen Posten
@@ -156,6 +163,8 @@ test("Freigeben, auf Rechnung bestellen, versenden, mahnen, Zahlung buchen", asy
     await openOrder(page, number);
     await expect(page.locator("main header")).toContainText("Versendet");
     await expect(page.locator("main header")).not.toContainText("Rechnung offen");
+    await expect(page.getByText("Zahlungseingänge")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Zurücknehmen" })).toHaveCount(2);
   } finally {
     const form = await saveInvoice(page, { enabled: false, fee: "2,50" });
     await expect(form.getByText("Gespeichert – Kauf auf Rechnung ist aus.")).toBeVisible();

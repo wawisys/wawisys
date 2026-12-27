@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { SHIPPING_COUNTRIES, type DunningLetter } from "@wawisys/db";
+import { formatRate, SHIPPING_COUNTRIES, type DunningLetter } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
 import { pdfSafe, wrap } from "./invoice-pdf";
 import { embedPdfaFonts } from "./pdfa";
@@ -42,17 +42,19 @@ export function dunningParagraphs(letter: DunningLetter, levels: number): string
     : `deine Bestellung ${order.number}`;
   const due = order.paymentDueAt ? ` (fällig am ${day(order.paymentDueAt)})` : "";
   const text: string[] = [];
+  // Teilzahlung da (O3)? Dann fehlt nur noch ein Rest
+  const missing = notice.paid > 0 ? "noch nicht der ganze Betrag" : "noch keine Zahlung";
   if (notice.level <= 1) {
     text.push(
-      `für ${ref}${due} ist noch keine Zahlung bei uns eingegangen. Vielleicht ist sie nur untergegangen – bitte überweise den offenen Betrag bis zum ${deadline}.`,
+      `für ${ref}${due} ist ${missing} bei uns eingegangen. Vielleicht ist sie nur untergegangen – bitte überweise den offenen Betrag bis zum ${deadline}.`,
     );
   } else if (notice.level < levels) {
     text.push(
-      `trotz unserer Zahlungserinnerung ist für ${ref}${due} noch keine Zahlung eingegangen. Bitte überweise den offenen Betrag einschließlich der Mahngebühr bis zum ${deadline}.`,
+      `trotz unserer Zahlungserinnerung ist für ${ref}${due} ${missing} eingegangen. Bitte überweise den offenen Betrag einschließlich der Mahngebühr bis zum ${deadline}.`,
     );
   } else {
     text.push(
-      `für ${ref}${due} ist trotz unserer Erinnerungen noch keine Zahlung eingegangen. Dies ist unsere letzte Mahnung: Bitte überweise den offenen Betrag bis spätestens ${deadline}.`,
+      `für ${ref}${due} ist trotz unserer Erinnerungen ${missing} eingegangen. Dies ist unsere letzte Mahnung: Bitte überweise den offenen Betrag bis spätestens ${deadline}.`,
       "Geht bis dahin keine Zahlung ein, behalten wir uns weitere Schritte vor, etwa ein gerichtliches Mahnverfahren – ohne dich noch einmal zu erinnern.",
     );
   }
@@ -79,6 +81,18 @@ export function dunningRows(letter: DunningLetter): { label: string; amount: num
       amount: e.fee,
     })),
     ...(notice.fee > 0 ? [{ label: `Mahngebühr (${notice.label})`, amount: notice.fee }] : []),
+    // Verzugszinsen und Teilzahlungen (O3)
+    ...(notice.interest > 0
+      ? [
+          {
+            label: letter.interest
+              ? `Verzugszinsen (${formatRate(letter.interest.rate)} im Jahr seit ${day(letter.interest.from)})`
+              : "Verzugszinsen",
+            amount: notice.interest,
+          },
+        ]
+      : []),
+    ...(notice.paid > 0 ? [{ label: "abzüglich Zahlungen", amount: -notice.paid }] : []),
   ];
 }
 

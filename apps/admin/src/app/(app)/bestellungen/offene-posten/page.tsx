@@ -4,6 +4,7 @@ import {
   daysOverdue,
   dunningLabel,
   getInvoiceSettings,
+  invoiceStates,
   listOpenItems,
   withTenant,
 } from "@wawisys/db";
@@ -25,16 +26,31 @@ export default async function OpenItemsPage() {
   const context = await requirePermission("orders:read");
   const { tenant } = context;
   const mayPay = allowed(context, "orders:pay");
-  const { items, settings } = await withTenant(db, tenant.tenantId, async (tx) => ({
-    items: await listOpenItems(tx, { includeTest: true }),
-    settings: await getInvoiceSettings(tx),
-  }));
   const now = new Date();
+  const { items, settings, states } = await withTenant(db, tenant.tenantId, async (tx) => {
+    const items = await listOpenItems(tx, { includeTest: true });
+    const settings = await getInvoiceSettings(tx);
+    // Rest nach Teilzahlungen, mit Mahngebühren und Zinsen (O3)
+    const states = await invoiceStates(
+      tx,
+      items.map((i) => ({
+        id: i.id,
+        total: i.total,
+        credited: i.credited,
+        billingAddress: { company: i.company },
+      })),
+      now,
+      settings,
+    );
+    return { items, settings, states };
+  });
+  const openOf = (i: (typeof items)[number]) =>
+    states.get(i.id)?.open ?? i.total - i.credited + i.dunningFees - i.paidAmount;
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const real = items.filter((i) => !i.test);
-  const sum = real.reduce((a, i) => a + i.total + i.dunningFees, 0);
+  const sum = real.reduce((a, i) => a + openOf(i), 0);
   const overdue = real.filter((i) => daysOverdue(i.paymentDueAt, now) > 0);
-  const overdueSum = overdue.reduce((a, i) => a + i.total + i.dunningFees, 0);
+  const overdueSum = overdue.reduce((a, i) => a + openOf(i), 0);
 
   return (
     <>
@@ -88,7 +104,10 @@ export default async function OpenItemsPage() {
                       </span>
                     </Link>
                     <span className="flex flex-wrap items-center justify-end gap-1 text-right">
-                      <strong className="mr-1">{formatPrice(item.total + item.dunningFees)}</strong>
+                      <strong className="mr-1">{formatPrice(openOf(item))}</strong>
+                      {item.paidAmount > 0 ? (
+                        <Badge tone="neutral">{formatPrice(item.paidAmount)} bezahlt</Badge>
+                      ) : null}
                       {late > 0 ? (
                         <Badge tone="danger">{late} Tage überfällig</Badge>
                       ) : (
@@ -107,6 +126,7 @@ export default async function OpenItemsPage() {
                       <InvoicePaidForm
                         id={item.id}
                         today={today}
+                        open={openOf(item)}
                         question={`Zahlungseingang für Bestellung ${item.number} buchen?`}
                       />
                       {next ? (
@@ -125,8 +145,9 @@ export default async function OpenItemsPage() {
             })}
           </ul>
           <p className="text-sm text-muted">
-            Summen ohne Testbestellungen. Mahngebühren sind nicht umsatzsteuerbar und stehen nicht
-            in der Rechnung oder im DATEV-Export.
+            Summen ohne Testbestellungen, nach Teilzahlungen, mit Mahngebühren
+            {settings.interestEnabled ? " und Verzugszinsen bis heute" : ""}. Mahngebühren und
+            Zinsen sind nicht umsatzsteuerbar und stehen nicht in der Rechnung oder im DATEV-Export.
           </p>
         </div>
       )}

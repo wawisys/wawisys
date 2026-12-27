@@ -29,7 +29,7 @@ export default {
 
     ## Wo sehe ich offene Posten?
 
-    Unter „Bestellungen“ → „Offene Posten“: alle unbezahlten Rechnungen mit Fälligkeit, Tagen im Verzug und Mahnstufe. Kommt das Geld, tippst du „Zahlung eingegangen“ mit dem Datum vom Kontoauszug.
+    Unter „Bestellungen“ → „Offene Posten“: alle unbezahlten Rechnungen mit Fälligkeit, Tagen im Verzug und Mahnstufe. Kommt das Geld, tippst du „Zahlung eingegangen“ mit Betrag und Datum vom Kontoauszug – auch als Teilzahlung. Wie du [Verzugszinsen berechnen](/blog/verzugszinsen-berechnen) lässt und Teilzahlungen buchst, steht in einem eigenen Beitrag.
 
     ## Wie funktioniert das Mahnwesen?
 
@@ -60,6 +60,7 @@ export default {
     },
   ],
   related: [
+    "verzugszinsen-berechnen",
     "gutschrift-bei-ruecksendung",
     "zahlungserinnerungen-vorkasse",
     "zahlarten-im-shop",

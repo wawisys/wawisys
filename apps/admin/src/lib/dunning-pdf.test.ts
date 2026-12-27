@@ -16,6 +16,8 @@ const letter = (level: number, extra: Partial<DunningLetter> = {}): DunningLette
     fees: level > 1 ? (level - 1) * 250 : 0,
     amount: 11900 + (level > 1 ? (level - 1) * 250 : 0),
     deadline: "2027-01-31",
+    paid: 0,
+    interest: 0,
     manual: false,
     createdAt: new Date("2027-01-21T09:00:00Z"),
   },
@@ -53,6 +55,7 @@ const letter = (level: number, extra: Partial<DunningLetter> = {}): DunningLette
     paymentDueAt: new Date("2027-01-01T09:00:00Z"),
   },
   invoice: { number: "R-2027-0007", issuedAt: new Date("2026-12-02T09:00:00Z") },
+  interest: null,
   ...extra,
 });
 
@@ -91,5 +94,21 @@ describe("Mahnung", () => {
       "Verwendungszweck: Rechnung R-2027-0007",
     ])
       expect(text).toContain(part);
+  });
+
+  it("Teilzahlung und Verzugszinsen (O3): eigene Posten, Text nennt den Rest", () => {
+    const base = letter(2);
+    const partial = letter(2, {
+      notice: { ...base.notice, paid: 5000, interest: 123, amount: 11900 + 250 + 123 - 5000 },
+      interest: { rate: 10.27, from: new Date("2027-01-09T09:00:00Z") },
+    });
+    const rows = dunningRows(partial);
+    expect(rows.slice(-2)).toEqual([
+      { label: "Verzugszinsen (10,27 % im Jahr seit 09.01.2027)", amount: 123 },
+      { label: "abzüglich Zahlungen", amount: -5000 },
+    ]);
+    expect(rows.reduce((a, r) => a + r.amount, 0)).toBe(partial.notice.amount);
+    expect(dunningParagraphs(partial, 3)[0]).toContain("noch nicht der ganze Betrag eingegangen");
+    expect(dunningParagraphs(base, 3)[0]).toContain("noch keine Zahlung eingegangen");
   });
 });

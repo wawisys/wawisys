@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { formatPriceInput } from "@wawisys/db/catalog";
 import { Alert, Button, Field, Input } from "@wawisys/ui";
 import {
   cancelAction,
   createInvoiceAction,
   dunningAction,
   invoicePaidAction,
+  removeInvoicePaymentAction,
   remindPaymentAction,
   shipAction,
   type OrderActionState,
@@ -129,17 +131,27 @@ export function RemindPaymentForm({ id, question }: { id: string; question: stri
 export function InvoicePaidForm({
   id,
   today,
+  open,
   question,
 }: {
   id: string;
   /** YYYY-MM-DD, Berliner Tag */
   today: string;
+  /** Offener Betrag in Cent – Vorschlag für den Betrag (O3) */
+  open: number;
   question: string;
 }) {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(
     invoicePaidAction,
     {},
   );
+  // Nach einer Teilzahlung den neuen Rest vorschlagen
+  const [amount, setAmount] = useState(formatPriceInput(open));
+  const [shown, setShown] = useState(open);
+  if (shown !== open) {
+    setShown(open);
+    setAmount(formatPriceInput(open));
+  }
   return (
     <form
       action={action}
@@ -152,6 +164,16 @@ export function InvoicePaidForm({
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.message ? <Alert tone="success">{state.message}</Alert> : null}
       <div className="flex flex-wrap items-end gap-3">
+        <Field label="Betrag" htmlFor={`amount-${id}`} hint="Weniger als offen = Teilzahlung">
+          <Input
+            id={`amount-${id}`}
+            name="amount"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="max-w-36"
+          />
+        </Field>
         <Field label="Eingegangen am" htmlFor={`paidOn-${id}`}>
           <Input id={`paidOn-${id}`} name="paidOn" type="date" max={today} defaultValue={today} />
         </Field>
@@ -159,6 +181,30 @@ export function InvoicePaidForm({
           {pending ? "Wird gebucht …" : "Zahlung eingegangen"}
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** Zahlungseingang zurücknehmen (O3) */
+export function RemoveInvoicePaymentForm({ id, question }: { id: string; question: string }) {
+  const [state, action, pending] = useActionState<OrderActionState, FormData>(
+    removeInvoicePaymentAction,
+    {},
+  );
+  return (
+    <form
+      action={action}
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        if (!window.confirm(question)) event.preventDefault();
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Wird zurückgenommen …" : "Zurücknehmen"}
+      </Button>
     </form>
   );
 }

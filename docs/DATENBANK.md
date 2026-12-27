@@ -39,6 +39,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
   löschen mit, wenn Artikel oder Gruppe gelöscht werden.
+- `invoice_payments` (Teilzahlungen auf Rechnungen, Migration 0122): Betrag und Tag je
+  Zahlungseingang, RLS; die App legt an und löscht (Fehlbuchung), ändert aber nicht. Die Summe
+  steht zusätzlich in `orders.paid_amount`. `invoice_settings` hat dazu `interest_enabled` und
+  `base_rate` (Hundertstel Prozent), `dunning_notices` speichert `paid` und `interest` je Mahnung.
 - `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
   in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen. Seit
   Migration 0121 dazu `seasonal` (Saisonfaktor aus dem Vorjahr, Standard an).

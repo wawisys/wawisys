@@ -31,6 +31,8 @@ export async function getInvoiceSettings(tx: Tx): Promise<InvoiceSettings> {
     firstDays: row.firstDays,
     intervalDays: row.intervalDays,
     fee: row.fee,
+    interestEnabled: row.interestEnabled,
+    baseRate: row.baseRate,
   };
 }
 
@@ -61,7 +63,7 @@ export interface InvoiceCustomer {
   id: string;
   paymentTermDays: number;
   creditLimit: number | null;
-  /** Summe der offenen Rechnungen (Cent, mit Mahngebühren) */
+  /** Summe der offenen Rechnungen (Cent, mit Mahngebühren, ohne Teilzahlungen und Zinsen) */
   open: number;
 }
 
@@ -85,7 +87,7 @@ export async function invoiceCustomer(tx: Tx, email: string): Promise<InvoiceCus
   if (!customer) return null;
   const [sum] = await tx
     .select({
-      open: sql<number>`coalesce(sum(${orders.total} - ${orders.credited} + ${orders.dunningFees}), 0)::int`,
+      open: sql<number>`coalesce(sum(greatest(${orders.total} - ${orders.credited} + ${orders.dunningFees} - ${orders.paidAmount}, 0)), 0)::int`,
     })
     .from(orders)
     .where(and(eq(orders.customerId, customer.id), openInvoice));
@@ -109,6 +111,8 @@ export interface OpenItem {
   /** Gutschriften aus Rücksendungen (C8) – offen ist `total - credited + dunningFees` */
   credited: number;
   dunningFees: number;
+  /** Teilzahlungen (O3) */
+  paidAmount: number;
   dunningLevel: number;
   dunningAt: Date | null;
   shippedAt: Date | null;
@@ -132,6 +136,7 @@ export async function listOpenItems(
       total: orders.total,
       credited: orders.credited,
       dunningFees: orders.dunningFees,
+      paidAmount: orders.paidAmount,
       dunningLevel: orders.dunningLevel,
       dunningAt: orders.dunningAt,
       shippedAt: orders.shippedAt,

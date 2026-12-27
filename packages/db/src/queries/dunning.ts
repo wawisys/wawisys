@@ -18,6 +18,7 @@ import { companyProfiles } from "../schema/tenant.js";
 import type { Address } from "../schema/customers.js";
 import { invoices } from "../schema/invoices.js";
 import { getInvoiceSettings, openInvoice } from "./invoicing.js";
+import { invoiceStates } from "./invoice-payments.js";
 import { cancelOrder, MAIL_JOB } from "./orders.js";
 
 /*
@@ -195,7 +196,14 @@ const dunnable = and(openInvoice, eq(orders.status, "shipped"));
 async function issueNotice(
   tx: Tx,
   tenantId: string,
-  order: { id: string; total: number; credited: number; dunningLevel: number; dunningFees: number },
+  order: {
+    id: string;
+    total: number;
+    credited: number;
+    dunningLevel: number;
+    dunningFees: number;
+    billingAddress: Address;
+  },
   now: Date,
   manual: boolean,
 ): Promise<DunningNotice> {
@@ -203,6 +211,8 @@ async function issueNotice(
   const level = order.dunningLevel + 1;
   const fee = dunningFee(settings, level);
   const fees = order.dunningFees + fee;
+  // Teilzahlungen und Zinsen bis heute (O3); die Gebühr dieser Stufe kommt dazu
+  const state = (await invoiceStates(tx, [order], now, settings)).get(order.id)!;
   const [notice] = await tx
     .insert(dunningNotices)
     .values({
@@ -212,7 +222,10 @@ async function issueNotice(
       label: dunningLabel(level, settings.levels),
       fee,
       fees,
-      amount: order.total - order.credited + fees,
+      paid: state.paid,
+      // Alle Zinsen bis heute; so ergibt die Mahnung Posten für Posten den offenen Betrag
+      interest: state.interestTotal,
+      amount: Math.max(0, order.total - order.credited + fees + state.interestTotal - state.paid),
       deadline: berlinDay(dunningDeadline(settings, now)),
       manual,
       createdAt: now,
@@ -248,6 +261,7 @@ export async function sendDunningNotice(
       credited: orders.credited,
       dunningLevel: orders.dunningLevel,
       dunningFees: orders.dunningFees,
+      billingAddress: orders.billingAddress,
     })
     .from(orders)
     .where(and(eq(orders.id, orderId), dunnable))
@@ -280,6 +294,7 @@ export async function planDunning(tx: Tx, tenantId: string, now = new Date()): P
       dunningFees: orders.dunningFees,
       dunningAt: orders.dunningAt,
       paymentDueAt: orders.paymentDueAt,
+      billingAddress: orders.billingAddress,
     })
     .from(orders)
     .where(
@@ -347,6 +362,8 @@ export interface DunningLetter {
     paymentDueAt: Date | null;
   };
   invoice: { number: string; issuedAt: Date } | null;
+  /** Verzugszinsen (O3): Satz in Prozent pro Jahr und Beginn; null = keine */
+  interest: { rate: number; from: Date } | null;
 }
 
 export async function dunningLetter(
@@ -393,5 +410,12 @@ export async function dunningLetter(
       paymentDueAt: order.paymentDueAt,
     },
     invoice: invoice ?? null,
+    interest: await (async () => {
+      if (notice.interest <= 0) return null;
+      const state = (await invoiceStates(tx, [order], notice.createdAt)).get(order.id);
+      return state?.rate && state.interestFrom
+        ? { rate: state.rate, from: state.interestFrom }
+        : null;
+    })(),
   };
 }
