@@ -16,7 +16,7 @@ import type { Tx } from "../client.js";
 import { assertCanAddProduct } from "./limits.js";
 import type { OptionValues, ProductOption } from "../catalog-rules.js";
 import { categories, productImages, products, variants, wishlistItems } from "../schema/index.js";
-import { assertNotInSet, SetError } from "./sets.js";
+import { assertNotInSet } from "./sets.js";
 import { slugify } from "../slug.js";
 import { enqueueEvent } from "./webhooks.js";
 
@@ -228,15 +228,8 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
     options: input.options,
   };
   if (productId) {
-    const [current] = await tx
-      .select({ isSet: products.isSet })
-      .from(products)
-      .where(eq(products.id, productId));
-    // Set (J): genau eine Variante, an ihr hängt der Inhalt
-    if (current?.isSet && (input.options.length > 0 || input.variants.length !== 1))
-      throw new SetError(
-        "Ein Set hat keine Varianten – erst unter „Set“ zum normalen Artikel machen.",
-      );
+    // Sets dürfen seit J3 Varianten haben – jede mit eigenem Inhalt; neue sind leer (nicht
+    // bestellbar), bis der Inhalt eingetragen ist
     const updated = await tx
       .update(products)
       .set(fields)

@@ -27,20 +27,36 @@ export async function saveSetAction(_prev: SetState, form: FormData): Promise<Se
   const id = z.uuid().safeParse(form.get("productId"));
   if (!id.success) return { error: "Artikel nicht gefunden." };
   const isSet = form.get("isSet") === "on";
-  const items: z.infer<typeof rowSchema>[] = [];
+  // Inhalt je Set-Variante (J3); Varianten ohne Inhalt bleiben leer und sind nicht bestellbar
+  const contents: Record<string, z.infer<typeof rowSchema>[]> = {};
   if (isSet) {
-    for (let i = 0; i < MAX_SET_COMPONENTS; i++) {
-      const variantId = String(form.get(`variant${i}`) ?? "");
-      if (!variantId) continue;
-      const row = rowSchema.safeParse({ variantId, quantity: form.get(`quantity${i}`) || "1" });
-      if (!row.success) return { error: `Zeile ${i + 1}: ${row.error.issues[0]!.message}` };
-      items.push(row.data);
+    const setVariants = form.getAll("setVariant").map(String);
+    if (setVariants.length === 0 || setVariants.some((v) => !z.uuid().safeParse(v).success))
+      return { error: "Variante nicht gefunden." };
+    let total = 0;
+    for (const [k, setVariant] of setVariants.entries()) {
+      const items: z.infer<typeof rowSchema>[] = [];
+      for (let i = 0; i < MAX_SET_COMPONENTS; i++) {
+        const variantId = String(form.get(`variant${k}_${i}`) ?? "");
+        if (!variantId) continue;
+        const row = rowSchema.safeParse({
+          variantId,
+          quantity: form.get(`quantity${k}_${i}`) || "1",
+        });
+        if (!row.success)
+          return {
+            error: `${setVariants.length > 1 ? `Variante ${k + 1}, ` : ""}Zeile ${i + 1}: ${row.error.issues[0]!.message}`,
+          };
+        items.push(row.data);
+      }
+      contents[setVariant] = items;
+      total += items.length;
     }
-    if (items.length === 0) return { error: "Bitte mindestens einen Inhalt wählen." };
+    if (total === 0) return { error: "Bitte mindestens einen Inhalt wählen." };
   }
   try {
     await withTenant(db, tenant.tenantId, (tx) =>
-      saveSet(tx, tenant.tenantId, id.data, isSet ? items : null),
+      saveSet(tx, tenant.tenantId, id.data, isSet ? contents : null),
     );
   } catch (error) {
     if (error instanceof SetError) return { error: error.message };

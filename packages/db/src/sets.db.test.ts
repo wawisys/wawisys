@@ -202,7 +202,7 @@ describe("Set", () => {
     await expect(buy(s, 1)).rejects.toThrow();
   });
 
-  it("Regeln: kein eigener Bestand, keine Varianten, keine Sets im Set, Inhalt nicht löschbar", async () => {
+  it("Regeln: kein eigener Bestand, keine Sets im Set, Inhalt nicht löschbar", async () => {
     const s = await setup();
     await s.inTenant(async (tx) => {
       // Eigener Bestand muss vorher 0 sein
@@ -236,34 +236,6 @@ describe("Set", () => {
         BoxError,
       );
       await expect(setProductDelivery(tx, s.setId, "none")).rejects.toBeInstanceOf(BoxError);
-      const set = (await getProduct(tx, s.setId))!;
-      await expect(
-        saveProduct(tx, s.tenant, {
-          id: s.setId,
-          title: set.title,
-          description: "",
-          categoryId: null,
-          active: true,
-          options: [{ name: "Größe", values: ["S", "M"] }],
-          variants: [
-            {
-              id: s.setVariant,
-              optionValues: { Größe: "S" },
-              sku: set.variants[0]!.sku,
-              ean: null,
-              priceGross: 1000,
-              taxRate: 19,
-            },
-            {
-              optionValues: { Größe: "M" },
-              sku: `SET-M-${run}`,
-              ean: null,
-              priceGross: 1000,
-              taxRate: 19,
-            },
-          ],
-        }),
-      ).rejects.toBeInstanceOf(SetError);
       // Kandidaten: weder das Set noch der Artikel selbst
       const candidates = (await setCandidates(tx, s.zangeId)).map((c) => c.variantId);
       expect(candidates).toEqual([s.gewuerz]);
@@ -272,6 +244,97 @@ describe("Set", () => {
       expect(await tx.select().from(setComponents)).toEqual([]);
       expect((await getProduct(tx, s.setId))!.isSet).toBe(false);
       await deleteProduct(tx, s.zangeId);
+    });
+  });
+
+  it("J3: Set mit Varianten – eigener Inhalt je Variante, leere Variante nicht bestellbar", async () => {
+    const s = await setup();
+    await makeSet(s);
+    // Grillset bekommt Größen S und M; die neue Variante M startet ohne Inhalt
+    const setM = await s.inTenant(async (tx) => {
+      const set = (await getProduct(tx, s.setId))!;
+      await saveProduct(tx, s.tenant, {
+        id: s.setId,
+        title: set.title,
+        description: "",
+        categoryId: null,
+        active: true,
+        options: [{ name: "Größe", values: ["S", "M"] }],
+        variants: [
+          {
+            id: s.setVariant,
+            optionValues: { Größe: "S" },
+            sku: set.variants[0]!.sku,
+            ean: null,
+            priceGross: 1000,
+            taxRate: 19,
+          },
+          {
+            optionValues: { Größe: "M" },
+            sku: `SET-M-${run}`,
+            ean: null,
+            priceGross: 1500,
+            taxRate: 19,
+          },
+        ],
+      });
+      return (await getProduct(tx, s.setId))!.variants[1]!.id;
+    });
+    await s.inTenant(async (tx) => {
+      const page = await getStorefrontProduct(tx, (await getProduct(tx, s.setId))!.slug);
+      expect(page!.variants.map((v) => v.stock)).toEqual([3, 0]);
+      const cartId = await createCart(tx, s.tenant, s.shopId);
+      await expect(addToCart(tx, s.tenant, cartId, setM, 1)).rejects.toThrow();
+      // Eine Liste reicht bei mehreren Varianten nicht
+      await expect(
+        saveSet(tx, s.tenant, s.setId, [{ variantId: s.zange, quantity: 1 }]),
+      ).rejects.toThrow(/je Variante/);
+      // Fremde Variante wird abgelehnt
+      await expect(
+        saveSet(tx, s.tenant, s.setId, { [s.zange]: [{ variantId: s.gewuerz, quantity: 1 }] }),
+      ).rejects.toThrow(/Variante nicht gefunden/);
+      // M: 2 Zangen + 3 Gewürz → min(5/2, 7/3) = 2
+      await saveSet(tx, s.tenant, s.setId, {
+        [s.setVariant]: [
+          { variantId: s.zange, quantity: 1 },
+          { variantId: s.gewuerz, quantity: 2 },
+        ],
+        [setM]: [
+          { variantId: s.zange, quantity: 2 },
+          { variantId: s.gewuerz, quantity: 3 },
+        ],
+      });
+      const after = await getStorefrontProduct(tx, (await getProduct(tx, s.setId))!.slug);
+      expect(after!.variants.map((v) => v.stock)).toEqual([3, 2]);
+      expect((await setComponentsWithStock(tx, setM)).map((c) => c.quantity)).toEqual([2, 3]);
+    });
+    // Kauf von M bucht die Inhalte von M
+    await s.inTenant(async (tx) => {
+      const cartId = await createCart(tx, s.tenant, s.shopId);
+      await addToCart(tx, s.tenant, cartId, setM, 1);
+      await placeOrder(tx, {
+        tenantId: s.tenant,
+        shopId: s.shopId,
+        cartId,
+        email: `kunde-${run}@example.com`,
+        phone: null,
+        billingAddress: address,
+        shippingAddress: address,
+        paymentProvider: "prepayment",
+        note: "",
+        test: false,
+        smallBusiness: false,
+        allowSubscriptions: false,
+      });
+    });
+    expect(Object.fromEntries(await stock(s))).toEqual({ [s.zange]: 3, [s.gewuerz]: 4 });
+    // Umstellen eines Artikels mit Varianten: jede Variante braucht Bestand 0
+    await s.inTenant(async (tx) => {
+      await saveSet(tx, s.tenant, s.setId, null);
+      await bookStock(tx, s.tenant, { variantId: setM, quantity: 1, reason: "receipt" });
+      await expect(
+        saveSet(tx, s.tenant, s.setId, { [s.setVariant]: [{ variantId: s.zange, quantity: 1 }] }),
+      ).rejects.toThrow(/Die Variante SET-M-.* hat noch 1 Stück/);
     });
   });
 

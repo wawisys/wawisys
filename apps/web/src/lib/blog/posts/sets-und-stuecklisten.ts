@@ -21,7 +21,7 @@ export default {
 
     ## Wie lege ich ein Set an?
 
-    1. Einen Artikel ohne Varianten anlegen, z. B. „Geschenkset Tee“.
+    1. Einen Artikel anlegen, z. B. „Geschenkset Tee“ – auch mit Varianten, siehe [Set mit Varianten](/blog/set-mit-varianten).
     2. Unter „Set (Stückliste)“ „Dieser Artikel ist ein Set“ anhaken.
     3. Die Inhalte mit Menge wählen, z. B. 2× Grüntee, 1× Teesieb.
     4. „Set speichern“ tippen und den Preis des Sets festlegen.
@@ -57,7 +57,7 @@ export default {
     },
     {
       q: "Kann ein Set Varianten haben?",
-      a: "Nein. Ein Set legst du als Artikel ohne Varianten an; für verschiedene Zusammenstellungen legst du je ein eigenes Set an.",
+      a: "Ja, seit dem 27. Dezember 2026: Jede Variante des Sets, etwa jede Größe, bekommt ihren eigenen Inhalt mit Mengen.",
     },
   ],
   related: ["lager-und-mindestbestand", "lieferschein-und-packliste", "einkauf-und-wareneingang"],

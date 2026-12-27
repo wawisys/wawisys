@@ -23,6 +23,8 @@ export interface E2eProduct {
   membersOnly?: boolean;
   /** EAN der Variante, z. B. für die Suche bei Amazon */
   ean?: string;
+  /** Größen als Varianten (Option „Größe“, SKU je Größe mit Endung -S, -XL …) */
+  sizes?: readonly string[];
 }
 
 /** Testartikel im Demo-Shop (auch im Abo „Jeden Monat“), legt global-setup.ts an */
@@ -56,6 +58,15 @@ export const E2E_SET = {
   sku: "E2E-GRILLSET",
   price: 2290,
   stock: 0,
+} as const satisfies E2eProduct;
+/** Set mit Varianten (Sprint J3, sets.spec.ts): Größen S und XL, jede mit eigenem Inhalt */
+export const E2E_SET_SIZES = {
+  slug: "e2e-variantenset",
+  title: "E2E Variantenset",
+  sku: "E2E-VSET",
+  price: 2990,
+  stock: 0,
+  sizes: ["S", "XL"],
 } as const satisfies E2eProduct;
 
 /** Einkauf (Phase K, einkauf.spec.ts): 2 Stück da, im Test Mindestbestand 5 → Vorschlag 8 */
