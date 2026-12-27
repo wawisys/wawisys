@@ -14,6 +14,7 @@ import {
   Repeat,
   Settings,
   ShoppingBag,
+  Sparkles,
   Star,
   Truck,
   Users,
@@ -32,6 +33,7 @@ const ITEMS = [
   { href: "/artikel", label: "Artikel", icon: Package, mobile: true },
   { href: "/lager", label: "Lager", icon: Warehouse, mobile: false },
   { href: "/einkauf", label: "Einkauf", icon: Truck, mobile: false },
+  { href: "/automat", label: "KI Automat", icon: Sparkles, mobile: false },
   { href: "/bestellungen", label: "Bestellungen", icon: ShoppingBag, mobile: true },
   { href: "/abos", label: "Abos", icon: Repeat, mobile: false },
   { href: "/kunden", label: "Kunden", icon: Users, mobile: true },
@@ -61,6 +63,7 @@ const MOBILE_PARENT: Record<string, string> = {
   "/lager": "/artikel",
   "/einkauf": "/artikel",
   "/bewertungen": "/kunden",
+  "/automat": "/mehr",
 };
 
 /**

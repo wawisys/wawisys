@@ -105,6 +105,20 @@ export const E2E_OFFER_BATCHES = [
   { number: "E2E-ANG-FRISCH", quantity: 10, days: 200 },
 ] as const;
 
+/**
+ * KI Automat (Sprint 3, automat.spec.ts): teure Charge mit 50 Stück und MHD in 45 Tagen, mit Bild –
+ * der Testlauf wählt sie, weil sie den meisten Warenwert hat
+ */
+export const E2E_AUTOMAT_PRODUCT = {
+  slug: "e2e-automatenkekse",
+  title: "E2E Automatenkekse",
+  sku: "E2E-AUTOMAT-1",
+  price: 99900,
+  stock: 0,
+} as const satisfies E2eProduct;
+
+export const E2E_AUTOMAT_BATCHES = [{ number: "E2E-AUTO-1", quantity: 50, days: 45 }] as const;
+
 /** eBay (Phase N, ebay.spec.ts): eigener Artikel, damit andere Tests den Bestand nicht ändern */
 export const E2E_EBAY_PRODUCT = {
   slug: "e2e-ebayartikel",

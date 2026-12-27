@@ -46,6 +46,7 @@ import { sendOrderMail } from "./order-mail";
 import { PRODUCT_IMPORT, runProductImport } from "./product-import";
 import { REVIEW_IMPORT, runReviewImport } from "./review-import";
 import { deliverWebhook } from "./webhook";
+import { runAutomations } from "../automat/run";
 
 /*
  * Worker für Hintergrund-Jobs (ENTSCHEIDUNGEN.md, Punkt 9). Läuft im Admin-Prozess, eine Aufgabe
@@ -123,6 +124,15 @@ async function cleanup(): Promise<void> {
   } catch (error) {
     console.error(
       "[jobs] Zahlungserinnerungen fehlgeschlagen:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  // KI Automat (Sprint 3): MHD-Wochenangebot vorbereiten, freigegebene Läufe live schalten
+  try {
+    await runAutomations();
+  } catch (error) {
+    console.error(
+      "[jobs] KI Automat fehlgeschlagen:",
       error instanceof Error ? error.message : error,
     );
   }

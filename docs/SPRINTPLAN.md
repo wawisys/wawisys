@@ -1239,6 +1239,17 @@ gesondert.
 - ☑ Tests: `offer-rules.test.ts`, `offers.db.test.ts` (Reservierung, Preis, letzte Stück parallel, Ende während des Kaufs, Storno, 7 und 19 %, RLS), Browsertest `e2e/angebot-charge.spec.ts`
   **Done:** Charge mit MHD in 40 Tagen ins Angebot → Shop zeigt 2,79 € statt 3,49 € mit Grund, Warenkorb übernimmt; nach „Angebot beenden“ ist die Position gesperrt, bis sie zum normalen Preis genommen wird. ☑ im Browsertest
 
+### Sprint M7 – KI Automat: MHD-Wochenangebot ☑ (Len, 27.12.: „Eigener Punkt“, „Angebot geht live“, „Nur mit Läufen im Tarif“)
+
+- ☑ `automations`, `automation_runs`, `automation_log` (Migration 0127, RLS, App löscht nicht; Protokoll nur anlegen) und `automation_tenants()` für den stündlichen Worker
+- ☑ Feste Regeln (`automation-rules.ts`): erwarteter Rest aus den Verkäufen der letzten 28 Tage, Rang = Rest × Preis; ohne Bild, unter Mindestmenge, MHD zu nah oder zu weit, verkauft sich ohnehin → nicht gewählt, mit Grund; Rabatt aus den Stufen des Angebots je Charge
+- ☑ Zeitplan in Europe/Berlin: Vorbereiten Mittwoch 8 Uhr, live Donnerstag 8 Uhr (einstellbar), höchstens ein Lauf je ISO-Woche; Modi „Nur Vorschau“, „Mit Freigabe“ (Vorgabe), „Vollautomatisch“; Freigabe aus der Vorwoche verfällt
+- ☑ KI nur für Texte über das KI-Gateway (`AI_GATEWAY_URL/TOKEN/TASK`), nur mit KI-Läufen im Tarif; Beschreibung als Daten gerahmt, Antwort geprüft (Längen, nur Platzhalter, keine Zahlen, Links, Gesundheitsversprechen), ein Reparaturversuch, sonst Standardtext mit Grund
+- ☑ Admin „KI Automat“ (eigener Menüpunkt, Handy unter Einstellungen): Übersicht mit Vorschlag, Freigeben/Ablehnen, „Testlauf jetzt“, „Alles anhalten“ (stoppt Läufe, beendet das laufende Angebot); Protokoll mit Namen; Einstellungen nur für Inhaber (`automations:write`), Freigeben und Anhalten auch für Admins (`automations:approve`)
+- ☑ Tests: `automation-rules.test.ts`, `automations.db.test.ts` (Ablauf bis zum Ende, Zeitplan, Anhalten mitten im Lauf, verfallene Freigabe, RLS), `texts.test.ts` (Gateway, Prüfung, Ersatztext), Browsertest `e2e/automat.spec.ts`
+- Abweichung: Das Angebot läuft bis zum Ende seiner Stufen, nicht nur eine Woche; Feeds unverändert; ohne Gateway-Token im Deploy gilt der Standardtext
+  **Done:** Testlauf → Vorschlag „799,20 € statt 999,00 €“ mit Standardtext → Freigeben → live → „Alles anhalten“ stoppt; Modus ändern steht im Protokoll. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

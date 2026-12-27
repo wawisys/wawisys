@@ -27,6 +27,7 @@ import {
   LifeBuoy,
   ShieldCheck,
   LockKeyhole,
+  Sparkles,
 } from "lucide-react";
 import { APPS } from "@wawisys/apps";
 import { ROLES, type Permission } from "@wawisys/db";
@@ -50,6 +51,13 @@ const SETTINGS = [
     permission: "shop:publish",
   },
   { href: "/apps", label: "Apps", icon: Blocks },
+  // KI Automat (Sprint 3): auf dem Handy hier, am Rechner in der Seitenleiste
+  {
+    href: "/automat",
+    label: "KI Automat",
+    icon: Sparkles,
+    permission: "automations:approve",
+  },
   { href: "/einstellungen/team", label: "Team", icon: UsersRound, permission: "team:write" },
   {
     href: "/einstellungen/tarif",

@@ -16,6 +16,9 @@ export const ROUTES = [
   "/abos/neu",
   "/abos/prognose",
   "/abos/umzug",
+  "/automat",
+  "/automat/einstellungen",
+  "/automat/protokoll",
   "/apps",
   "/apps/[slug]",
   "/artikel",
@@ -110,6 +113,7 @@ const TOP = new Set([
   "/artikel",
   "/lager",
   "/einkauf",
+  "/automat",
   "/bestellungen",
   "/abos",
   "/kunden",
@@ -123,7 +127,7 @@ const TOP = new Set([
 ]);
 
 /** Im Menü links, auf dem Handy aber nur über „Einstellungen“ erreichbar */
-const MOBILE_VIA_SETTINGS = new Set(["/inhalte", "/menue", "/hilfe"]);
+const MOBILE_VIA_SETTINGS = new Set(["/automat", "/inhalte", "/menue", "/hilfe"]);
 
 /** Seiten, die fachlich unter einer anderen Seite hängen als ihr Pfad sagt */
 const OVERRIDES: Record<string, string> = {

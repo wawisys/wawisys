@@ -37,6 +37,7 @@ import setMitVarianten from "./posts/set-mit-varianten";
 import teillieferungEbayAmazon from "./posts/teillieferung-bei-ebay-und-amazon";
 import grundpreisImOnlineshop from "./posts/grundpreis-im-onlineshop";
 import mhdWareVerkaufen from "./posts/mhd-ware-verkaufen";
+import mhdWochenangebot from "./posts/mhd-wochenangebot";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -102,6 +103,7 @@ const ALL: BlogPost[] = [
   teillieferungEbayAmazon,
   grundpreisImOnlineshop,
   mhdWareVerkaufen,
+  mhdWochenangebot,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,

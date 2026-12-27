@@ -92,6 +92,14 @@ const schema = z.object({
    * DHL direkt (P1b): App „wawisys“ auf developer.dhl.com (Parcel DE Shipping). Ohne Schlüssel ist
    * DHL direkt im Admin nicht verfügbar. Sandbox und Betrieb nutzen denselben Schlüssel.
    */
+  /**
+   * KI-Gateway (KI Automat Sprint 3, wie emuchat): schreibt Texte, nie Entscheidungen. Ohne beides
+   * nutzt der Automat den festen Standardtext. Token nur in deploy/.env.
+   */
+  AI_GATEWAY_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  AI_GATEWAY_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(16).optional()),
+  /** Aufgabe (Modell) am Gateway für Werbetexte auf Deutsch */
+  AI_GATEWAY_TASK: z.string().default("german"),
   DHL_API_KEY: z.string().optional(),
   DHL_API_SECRET: z.string().optional(),
   DHL_API_URL: z.url().default("https://api-eu.dhl.com/parcel/de"),

@@ -1,0 +1,152 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type {
+  AutomationApp,
+  AutomationMode,
+  CandidateVerdict,
+  MhdWeeklyConfig,
+  OfferTexts,
+  RunStatus,
+} from "../automation-rules.js";
+import { user } from "./auth.js";
+import { batchOffers, stockBatches } from "./catalog.js";
+import { createdAt, updatedAt } from "./columns.js";
+import { tenantId } from "./tenant.js";
+
+/**
+ * KI Automat (Sprint 3): eine Zeile je Firma und Anwendung (erst „mhd_weekly“). Aus bis zum
+ * Einschalten; `paused_at` = „Alles anhalten“ – der Worker tut dann nichts mehr.
+ */
+export const automations = pgTable(
+  "automations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    app: text().$type<AutomationApp>().notNull(),
+    enabled: boolean().notNull().default(false),
+    mode: text().$type<AutomationMode>().notNull().default("approval"),
+    config: jsonb().$type<Partial<MhdWeeklyConfig>>().notNull().default({}),
+    pausedAt: timestamp({ withTimezone: true }),
+    updatedBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("automations_id_tenant").on(t.id, t.tenantId),
+    unique("automations_app").on(t.tenantId, t.app),
+    check("automations_app_value", sql`${t.app} in ('mhd_weekly')`),
+    check("automations_mode_value", sql`${t.mode} in ('preview', 'approval', 'auto')`),
+  ],
+);
+
+/** Ein Lauf je Automation und Kalenderwoche (eindeutig, damit nichts doppelt startet) */
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    automationId: uuid().notNull(),
+    /** ISO-Kalenderwoche, z. B. „2027-W02“ */
+    periodKey: text().notNull(),
+    status: text().$type<RunStatus>().notNull().default("planned"),
+    /** Modus beim Vorbereiten */
+    mode: text().$type<AutomationMode>().notNull(),
+    /** Geprüfte Chargen mit Grund (die ersten 20) */
+    candidates: jsonb().$type<CandidateVerdict[]>().notNull().default([]),
+    batchId: uuid(),
+    /** Auswahl: Rabatt heute, Angebotspreis, Normalpreis, MHD, letzter Verkaufstag */
+    decision: jsonb().$type<{
+      percent: number;
+      offerPrice: number;
+      listPrice: number;
+      bestBefore: string;
+      lastSaleDay: string;
+      quantity: number;
+      productTitle: string;
+    }>(),
+    /** Texte mit Platzhaltern, wie geprüft */
+    texts: jsonb().$type<OfferTexts>(),
+    /** „ai“ = von der KI, „standard“ = fester Text */
+    textSource: text().$type<"ai" | "standard">(),
+    /** Warum der Standardtext (KI aus, Ausfall, Prüfung); null = KI-Text */
+    textNote: text(),
+    aiMs: integer(),
+    /** Live gehen ab (aus dem Zeitplan) */
+    liveAt: timestamp({ withTimezone: true }),
+    approvedBy: text().references(() => user.id, { onDelete: "set null" }),
+    approvedAt: timestamp({ withTimezone: true }),
+    batchOfferId: uuid(),
+    error: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("automation_runs_id_tenant").on(t.id, t.tenantId),
+    unique("automation_runs_period").on(t.automationId, t.periodKey),
+    foreignKey({
+      columns: [t.automationId, t.tenantId],
+      foreignColumns: [automations.id, automations.tenantId],
+      name: "automation_runs_automation_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.batchId, t.tenantId],
+      foreignColumns: [stockBatches.id, stockBatches.tenantId],
+      name: "automation_runs_batch_same_tenant",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [t.batchOfferId, t.tenantId],
+      foreignColumns: [batchOffers.id, batchOffers.tenantId],
+      name: "automation_runs_offer_same_tenant",
+    }).onDelete("set null"),
+    index().on(t.tenantId, t.createdAt),
+    check(
+      "automation_runs_status_value",
+      sql`${t.status} in ('planned', 'prepared', 'awaiting_approval', 'approved', 'live', 'ended', 'skipped', 'failed', 'stopped')`,
+    ),
+  ],
+);
+
+/**
+ * Protokoll des Automaten: Läufe, Freigaben, Änderungen an Modus und Grenzen, Anhalten. Nachweis –
+ * die App darf anlegen und lesen, nicht ändern oder löschen.
+ */
+export const automationLog = pgTable(
+  "automation_log",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    automationId: uuid().notNull(),
+    runId: uuid(),
+    userId: text().references(() => user.id, { onDelete: "set null" }),
+    /** Kurzer deutscher Satz, z. B. „Modus auf Vollautomatisch geändert“ */
+    message: text().notNull(),
+    detail: jsonb().$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.automationId, t.tenantId],
+      foreignColumns: [automations.id, automations.tenantId],
+      name: "automation_log_automation_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.runId, t.tenantId],
+      foreignColumns: [automationRuns.id, automationRuns.tenantId],
+      name: "automation_log_run_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.tenantId, t.createdAt),
+    check("automation_log_message", sql`char_length(${t.message}) between 1 and 500`),
+  ],
+);
