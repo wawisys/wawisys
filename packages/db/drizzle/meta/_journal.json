@@ -848,6 +848,13 @@
       "when": 1798283802607,
       "tag": "0120_supplier_price_history",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798363643924,
+      "tag": "0121_reorder_seasonal",
+      "breakpoints": true
     }
   ]
 }

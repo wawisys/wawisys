@@ -21,6 +21,7 @@ import {
   saveSupplierItem,
   setPurchaseOrderDetails,
   setCoverageDays,
+  setSeasonal,
   setTargetStock,
   SetStockError,
   BatchError,
@@ -244,7 +245,10 @@ export async function setTargetStockAction(variantId: string, value: string): Pr
   return true;
 }
 
-/** Reichweite für den Bestellvorschlag (K3): wie lange die Ware nach dem Eintreffen reichen soll */
+/**
+ * Einstellungen des Bestellvorschlags: Reichweite nach dem Eintreffen (K3) und Saison aus dem
+ * Vorjahr (K7)
+ */
 export async function setCoverageAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { tenant } = await requirePermission("purchasing:write");
   const days = z.coerce
@@ -252,12 +256,14 @@ export async function setCoverageAction(_prev: FormState, form: FormData): Promi
     .int("Bitte eine Reichweite wählen.")
     .safeParse(form.get("coverageDays"));
   if (!days.success) return { error: days.error.issues[0]!.message };
-  const result = await run(tenant.tenantId, (tx) =>
-    setCoverageDays(tx, tenant.tenantId, days.data),
-  );
+  const seasonal = form.get("seasonal") === "on";
+  const result = await run(tenant.tenantId, async (tx) => {
+    await setCoverageDays(tx, tenant.tenantId, days.data);
+    await setSeasonal(tx, tenant.tenantId, seasonal);
+  });
   if (!result.ok) return { error: result.error };
   revalidatePath("/einkauf", "layout");
-  return { notice: "Reichweite gespeichert." };
+  return { notice: "Einstellungen gespeichert." };
 }
 
 // ------------------------------------------------------------------ Bestellungen

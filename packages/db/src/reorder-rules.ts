@@ -39,6 +39,8 @@ export interface ReorderInput {
   subscriptionLead: number;
   /** Abo-Bedarf bis zum Ende der Reichweite (inklusive `subscriptionLead`) */
   subscriptionTotal: number;
+  /** Saisonfaktor aus dem Vorjahr (K7); fehlt er, zählt der Abverkauf unverändert */
+  seasonFactor?: number | null;
 }
 
 export interface ReorderPlan {
@@ -51,7 +53,8 @@ export interface ReorderPlan {
 }
 
 export function reorderPlan(input: ReorderInput): ReorderPlan {
-  const rate = input.windowDays > 0 ? Math.max(0, input.sold) / input.windowDays : 0;
+  const base = input.windowDays > 0 ? Math.max(0, input.sold) / input.windowDays : 0;
+  const rate = base * (input.seasonFactor ?? 1);
   const lead = Math.max(0, input.leadTimeDays ?? 0);
   const leadDemand = Math.ceil(rate * lead + input.subscriptionLead);
   const demand = Math.ceil(rate * (lead + input.coverageDays) + input.subscriptionTotal);
@@ -68,6 +71,36 @@ export function reorderPlan(input: ReorderInput): ReorderPlan {
   // Wie in K1: unter dem Bestellpunkt mindestens ein Stück, auch wenn „Auffüllen bis“ niedriger ist
   const needed = Math.max(target - available, 1);
   return { quantity: Math.max(needed, input.minQuantity), leadDemand, demand };
+}
+
+/*
+ * Saison aus dem Vorjahr (Sprint K7, Len 27.12.): Wie verhielt sich der Abverkauf vor einem Jahr
+ * im kommenden Zeitraum (Lieferzeit + Reichweite) zu den 90 Tagen davor? Der aktuelle Abverkauf
+ * wird mit diesem Verhältnis multipliziert – so zählt Wachstum mit. Erst ab 10 Verkäufen im
+ * Vergleichszeitraum, begrenzt auf das 0,5- bis 3-Fache, auf eine Nachkommastelle gerundet.
+ */
+export const MIN_SEASON_SALES = 10;
+export const SEASON_MIN = 0.5;
+export const SEASON_MAX = 3;
+export const YEAR_DAYS = 365;
+
+export function seasonFactor(input: {
+  /** Verkauft vor einem Jahr in den `baseDays` Tagen vor dem heutigen Tag */
+  base: number;
+  baseDays: number;
+  /** Verkauft vor einem Jahr in den `upcomingDays` Tagen ab dem heutigen Tag */
+  upcoming: number;
+  upcomingDays: number;
+}): number | null {
+  if (input.base < MIN_SEASON_SALES || input.baseDays <= 0 || input.upcomingDays <= 0) return null;
+  const ratio = input.upcoming / input.upcomingDays / (input.base / input.baseDays);
+  const clamped = Math.min(SEASON_MAX, Math.max(SEASON_MIN, ratio));
+  return Math.round(clamped * 10) / 10;
+}
+
+/** „×1,8“ */
+export function seasonLabel(factor: number): string {
+  return `×${factor.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
 }
 
 /** „2,8 pro Woche“ */

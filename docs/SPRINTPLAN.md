@@ -990,7 +990,7 @@ eigenen Postfach (mailto mit fertigem Text).
 - ☑ Reichweite 2/4/8/12 Wochen je Firma (`purchase_settings`, Migration 0118, RLS), oben im Bestellvorschlag; Recht `purchasing:write`
 - ☑ Jede Zeile nennt Verkauft in n Tagen, pro Woche, Abos, Lieferzeit und Bedarf; Hilfe, Beitrag zu Einkauf aktualisiert
 - ☑ Tests: Regeln (`reorder-rules.test.ts`), DB (`reorder.db.test.ts`: Abverkauf ohne Abo-Verkauf, Abo-Lieferungen in Lieferzeit und Reichweite, Einstellung je Firma, Bestelltes abgezogen), K1-Tests unverändert grün, Browsertest `e2e/einkauf.spec.ts` (Reichweite)
-- Später: Saison und Trend (z. B. Vorjahr), Reichweite je Artikel, Inhalte kuratierter Abo-Boxen aus dem Monatsplan vorausrechnen
+- Später: ~~Saison und Trend (z. B. Vorjahr)~~ – Sprint K7, Reichweite je Artikel, Inhalte kuratierter Abo-Boxen aus dem Monatsplan vorausrechnen
   **Done:** Espresso mit 45 Einzelverkäufen in 90 Tagen, einem Abo (2 alle 4 Wochen), 3 auf Lager, Lieferzeit 14 Tage, Reichweite 4 Wochen → Vorschlag 20 (Bedarf 23); mit 8 Wochen 36. ☑ im DB-Test
 
 ### Sprint K4 – Lagerwert mit dem EK zum Stichtag ☑ (Len, 26.12.: „EK, der am Stichtag galt“, „Wareneingang, sonst heute“)
@@ -1018,6 +1018,14 @@ eigenen Postfach (mailto mit fertigem Text).
 - ☑ Rechte: `purchasing:write`
 - ☑ Tests: Regeln (`suppliers.test.ts`), DB (`import.db.test.ts`: anlegen, ergänzen, RLS), Browsertest `e2e/lieferanten-import.spec.ts`
   **Done:** Datei mit „Mühle“ und einer kaputten Mail → Probelauf nennt „Mühle“ neu und Zeile 3 mit Grund; zweiter Import mit nur „Ort“ ändert den Ort, Mail und Lieferzeit bleiben. ☑ im Browsertest
+
+### Sprint K7 – Saison aus dem Vorjahr im Bestellvorschlag ☑ (Len, 27.12.: „Saisonfaktor“, „mind. 10 Verkäufe im Vorjahr“, „Schalter oben, Standard an“)
+
+- ☑ Saisonfaktor je Variante = Abverkauf vor einem Jahr im kommenden Zeitraum (Lieferzeit + Reichweite) je Tag ÷ Abverkauf vor einem Jahr in den 90 Tagen davor je Tag; der aktuelle Abverkauf wird damit multipliziert (Wachstum zählt mit). Abo-Positionen und Stornos wie in K3
+- ☑ Nur mit vollem Vorjahr (erste Lagerbuchung vor mehr als 365 + 90 Tagen) und mindestens 10 Verkäufen im Vergleichszeitraum; begrenzt auf 0,5–3, auf eine Nachkommastelle gerundet (`seasonFactor` in `reorder-rules.ts`)
+- ☑ Schalter „Saison aus dem Vorjahr berücksichtigen“ neben der Reichweite, je Firma (`purchase_settings.seasonal`, Migration 0121, Standard an); jede Zeile zeigt „Saison ×1,5“
+- ☑ Tests: Regeln (`reorder-rules.test.ts`), DB (`reorder.db.test.ts`: Faktor aus dem Vorjahr, Schalter aus, ohne Vorjahr, zu wenig Verkäufe), Browsertest `e2e/einkauf.spec.ts` (Schalter)
+  **Done:** Espresso wie in K3, vor einem Jahr 30 in 90 Tagen und 21 in den 42 Tagen danach → Faktor 1,5, Bedarf 34 statt 23, Vorschlag 31; Schalter aus → wieder 20. ☑ im DB-Test
 
 ### Später
 

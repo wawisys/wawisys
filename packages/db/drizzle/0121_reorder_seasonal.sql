@@ -1,0 +1,1 @@
+ALTER TABLE "purchase_settings" ADD COLUMN "seasonal" boolean DEFAULT true NOT NULL;

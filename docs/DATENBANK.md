@@ -40,7 +40,8 @@ lokalen Passwörter) einmal als Superuser ausführen.
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
   löschen mit, wenn Artikel oder Gruppe gelöscht werden.
 - `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
-  in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen.
+  in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen. Seit
+  Migration 0121 dazu `seasonal` (Saisonfaktor aus dem Vorjahr, Standard an).
 - `batch_recalls` (Rückruf einer Charge, Migration 0119) ist ein Nachweis: die App-Rolle darf
   einfügen und lesen, aber nicht ändern oder löschen. `stock_batches.blocked_at` (Sperre) darf die
   App-Rolle setzen; eine gesperrte Charge zählt wie eine abgelaufene nicht (`counted`, gesetzt vom

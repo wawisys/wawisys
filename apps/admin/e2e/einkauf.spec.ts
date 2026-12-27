@@ -160,14 +160,23 @@ test("Auswertung mit Rohertrag", async ({ page }, info) => {
   await expect(page).toHaveURL(/\/bestellungen\/auswertung$/);
 });
 
-test("Bestellvorschlag: Reichweite einstellen (K3)", async ({ page }, info) => {
+test("Bestellvorschlag: Reichweite und Saison einstellen (K3, K7)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Ein Lauf genügt – die Einstellung ist geteilt");
   await page.goto("/einkauf/vorschlag");
   await expect(page.getByText(/Die Menge reicht danach noch 4 Wochen/)).toBeVisible();
   await page.getByLabel("Reichweite nach dem Eintreffen").selectOption({ label: "8 Wochen" });
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Reichweite gespeichert.")).toBeVisible();
+  await expect(page.getByText("Einstellungen gespeichert.")).toBeVisible();
   await expect(page.getByText(/Die Menge reicht danach noch 8 Wochen/)).toBeVisible();
+  // Saison (K7): Schalter ist an, aus und wieder an
+  const seasonal = page.getByLabel("Saison aus dem Vorjahr berücksichtigen");
+  await expect(seasonal).toBeChecked();
+  await expect(page.getByText(/Mit „Saison aus dem Vorjahr“/)).toBeVisible();
+  await seasonal.uncheck();
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(/Mit „Saison aus dem Vorjahr“/)).toBeHidden();
+  await expect(seasonal).not.toBeChecked();
+  await seasonal.check();
   // Zurück auf den Standard, damit der nächste Lauf gleich anfängt
   await page.getByLabel("Reichweite nach dem Eintreffen").selectOption({ label: "4 Wochen" });
   await page.getByRole("button", { name: "Speichern" }).click();
