@@ -27,6 +27,8 @@ import {
 import { tiersForProducts } from "./customer-groups.js";
 import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.js";
 import { membersOnlyProduct, type StoredImageRef } from "./storefront.js";
+import { getOffer } from "./offers.js";
+import { offerPrice } from "../offer-rules.js";
 
 /* Warenkorb und Versandzonen. Alle Funktionen erwarten withTenant (Tenant des Shops). */
 
@@ -35,7 +37,12 @@ export const MAX_CART_QUANTITY = 99;
 export class CartError extends Error {
   constructor(
     readonly code:
-      "not_found" | "sold_out" | "subscription_only" | "plan_unavailable" | "members_only",
+      | "not_found"
+      | "sold_out"
+      | "subscription_only"
+      | "plan_unavailable"
+      | "members_only"
+      | "offer_ended",
   ) {
     super(code);
   }
@@ -146,6 +153,25 @@ export interface CartLine {
    * `next` = nächste Stufe mit mehr Rabatt; null = der Artikel hat keine Staffel
    */
   tier: { percent: number | null; next: (PriceTier & { missing: number }) | null } | null;
+  /**
+   * Angebot je Charge (KI Automat Sprint 2); null = normale Ware. `problem`: „ended“ = Angebot
+   * vorbei (entfernen oder zum normalen Preis nehmen), „price_changed“ = der Preis ist nicht
+   * mehr der, den der Kunde gesehen hat (neu bestätigen). Beides sperrt die Kasse.
+   */
+  offer: CartOffer | null;
+}
+
+export interface CartOffer {
+  id: string;
+  /** Charge, aus der die Position gebucht wird */
+  batchId: string;
+  percent: number;
+  bestBefore: string;
+  endsOn: string;
+  batchNumber: string;
+  /** Preis, den der Kunde zuletzt gesehen und bestätigt hat */
+  seenPrice: number | null;
+  problem: "ended" | "price_changed" | null;
 }
 
 export interface Cart {
@@ -191,6 +217,8 @@ export async function getCart(
         else json_build_object('amount', ${variants.contentAmount}, 'unit', ${variants.contentUnit}) end`,
       quantity: cartItems.quantity,
       selection: cartItems.selection,
+      offerId: cartItems.batchOfferId,
+      seenPrice: cartItems.seenPrice,
       stock: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
       productTitle: products.title,
       productSlug: products.slug,
@@ -219,10 +247,24 @@ export async function getCart(
   // Staffelpreise (C14): Menge je Artikel über alle Varianten, nur Einmalkäufe
   const perProduct = new Map<string, number>();
   for (const r of rows)
-    if (!r.plan) perProduct.set(r.productId, (perProduct.get(r.productId) ?? 0) + r.quantity);
+    if (!r.plan && !r.offerId)
+      perProduct.set(r.productId, (perProduct.get(r.productId) ?? 0) + r.quantity);
   const tiers = await tiersForProducts(tx, [...perProduct.keys()], group?.id ?? null);
   const lines: CartLine[] = [];
-  for (const { optionValues, productOptions, plan, selection, productId, ...r } of rows) {
+  for (const {
+    optionValues,
+    productOptions,
+    plan,
+    selection,
+    productId,
+    offerId,
+    seenPrice,
+    ...r
+  } of rows) {
+    if (offerId) {
+      lines.push(await offerLine(tx, r, offerId, seenPrice, optionValues, productOptions, member));
+      continue;
+    }
     const terms = plan ? { id: plan.id, ...planTerms(plan) } : null;
     // Abo-Box (S7): Bestand und Text aus dem Inhalt
     const box = await packBox(tx, r.variantId, selection, new Date());
@@ -264,6 +306,7 @@ export async function getCart(
               : (await planCoversVariant(tx, plan.id, r.variantId))
                 ? null
                 : "Dieses Abo gibt es nicht mehr",
+      offer: null,
     });
   }
   // Mindestbestellwert je Plan: alle Positionen im selben Plan zusammen
@@ -290,6 +333,82 @@ export async function getCart(
   };
 }
 
+type CartRow = Omit<
+  CartLine,
+  | "sellingPlanId"
+  | "plan"
+  | "label"
+  | "priceGross"
+  | "selection"
+  | "ships"
+  | "subscriptionProblem"
+  | "tier"
+  | "offer"
+>;
+
+/**
+ * Position aus einem Angebot je Charge: Preis = Listenpreis minus die Stufe von heute, für alle
+ * gleich (kein Mitglieder-, Gruppen- oder Staffelrabatt obendrauf), Bestand = die Charge.
+ */
+async function offerLine(
+  tx: Tx,
+  r: CartRow,
+  offerId: string,
+  seenPrice: number | null,
+  optionValues: Record<string, string>,
+  productOptions: Parameters<typeof variantLabel>[1],
+  member: Membership | null,
+): Promise<CartLine> {
+  const offer = await getOffer(tx, offerId);
+  const active = offer?.active ?? false;
+  const price = offerPrice(r.listPrice, offer?.percent ?? 0);
+  const problem: CartOffer["problem"] = !active
+    ? "ended"
+    : seenPrice !== price
+      ? "price_changed"
+      : null;
+  return {
+    ...r,
+    stock: active ? offer!.stock : 0,
+    selection: null,
+    ships: true,
+    label: variantLabel(optionValues, productOptions),
+    sellingPlanId: null,
+    plan: null,
+    priceGross: price,
+    tier: null,
+    subscriptionProblem:
+      r.membersOnly && !member
+        ? "Nur für Mitglieder"
+        : problem === "ended"
+          ? "Das Angebot ist beendet – bitte entfernen oder zum normalen Preis nehmen"
+          : problem === "price_changed"
+            ? "Der Angebotspreis hat sich geändert – bitte neu bestätigen"
+            : null,
+    offer: offer
+      ? {
+          id: offer.id,
+          batchId: offer.batchId,
+          percent: offer.percent,
+          bestBefore: offer.bestBefore,
+          endsOn: offer.endsOn,
+          batchNumber: offer.batchNumber,
+          seenPrice,
+          problem,
+        }
+      : {
+          id: offerId,
+          batchId: "",
+          percent: 0,
+          bestBefore: "",
+          endsOn: "",
+          batchNumber: "",
+          seenPrice,
+          problem,
+        },
+  };
+}
+
 async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | null = null) {
   const [row] = await tx
     .select({
@@ -312,13 +431,19 @@ async function variantInfo(tx: Tx, variantId: string, selection: BoxItem[] | nul
   return row;
 }
 
-function lineWhere(cartId: string, variantId: string, sellingPlanId: string | null) {
+function lineWhere(
+  cartId: string,
+  variantId: string,
+  sellingPlanId: string | null,
+  offerId: string | null = null,
+) {
   return and(
     eq(cartItems.cartId, cartId),
     eq(cartItems.variantId, variantId),
     sellingPlanId === null
       ? isNull(cartItems.sellingPlanId)
       : eq(cartItems.sellingPlanId, sellingPlanId),
+    offerId === null ? isNull(cartItems.batchOfferId) : eq(cartItems.batchOfferId, offerId),
   );
 }
 
@@ -375,7 +500,12 @@ export async function addToCart(
     .insert(cartItems)
     .values({ cartId, tenantId, variantId, sellingPlanId, quantity: next, selection })
     .onConflictDoUpdate({
-      target: [cartItems.cartId, cartItems.variantId, cartItems.sellingPlanId],
+      target: [
+        cartItems.cartId,
+        cartItems.variantId,
+        cartItems.sellingPlanId,
+        cartItems.batchOfferId,
+      ],
       set: { quantity: next, selection, updatedAt: sql`now()` },
     });
   await touchCart(tx, cartId);
@@ -389,11 +519,15 @@ export async function setCartQuantity(
   variantId: string,
   quantity: number,
   sellingPlanId: string | null = null,
+  /** Position aus einem Angebot je Charge: begrenzt auf die Charge */
+  offerId: string | null = null,
 ): Promise<number> {
-  const where = lineWhere(cartId, variantId, sellingPlanId);
+  const where = lineWhere(cartId, variantId, sellingPlanId, offerId);
   const [line] = await tx.select({ selection: cartItems.selection }).from(cartItems).where(where);
-  const info = await variantInfo(tx, variantId, line?.selection ?? null);
-  const next = Math.min(Math.max(quantity, 0), info?.stock ?? 0, MAX_CART_QUANTITY);
+  const stock = offerId
+    ? await offerStock(tx, offerId)
+    : ((await variantInfo(tx, variantId, line?.selection ?? null))?.stock ?? 0);
+  const next = Math.min(Math.max(quantity, 0), stock, MAX_CART_QUANTITY);
   if (next <= 0) await tx.delete(cartItems).where(where);
   else
     await tx
@@ -432,4 +566,92 @@ export async function setCartCountry(tx: Tx, cartId: string, country: string): P
     .update(carts)
     .set({ country, updatedAt: sql`now()` })
     .where(eq(carts.id, cartId));
+}
+
+async function offerStock(tx: Tx, offerId: string): Promise<number> {
+  const offer = await getOffer(tx, offerId);
+  return offer?.active ? offer.stock : 0;
+}
+
+/**
+ * Angebot je Charge in den Korb (KI Automat Sprint 2): eigene Position neben der normalen Ware,
+ * begrenzt auf die Charge. Merkt sich den Preis, den der Kunde gerade sieht. Wirft CartError
+ * („offer_ended“, wenn das Angebot nicht mehr läuft).
+ */
+export async function addOfferToCart(
+  tx: Tx,
+  tenantId: string,
+  cartId: string,
+  offerId: string,
+  quantity: number,
+  member = false,
+): Promise<{ quantity: number; clamped: boolean; variantId: string }> {
+  const offer = await getOffer(tx, offerId);
+  if (!offer) throw new CartError("not_found");
+  if (!offer.active)
+    throw new CartError(offer.endReason === "sold_out" ? "sold_out" : "offer_ended");
+  const info = await variantInfo(tx, offer.variantId);
+  if (!info || !info.active) throw new CartError("not_found");
+  if (info.membersOnly && !member) throw new CartError("members_only");
+  const variantId = offer.variantId;
+  const [current] = await tx
+    .select({ quantity: cartItems.quantity })
+    .from(cartItems)
+    .where(lineWhere(cartId, variantId, null, offerId));
+  const wanted = (current?.quantity ?? 0) + quantity;
+  const next = Math.min(wanted, offer.stock, MAX_CART_QUANTITY);
+  const [row] = await tx
+    .select({ listPrice: variants.priceGross })
+    .from(variants)
+    .where(eq(variants.id, variantId));
+  const seenPrice = offerPrice(row!.listPrice, offer.percent);
+  await tx
+    .insert(cartItems)
+    .values({ cartId, tenantId, variantId, quantity: next, batchOfferId: offerId, seenPrice })
+    .onConflictDoUpdate({
+      target: [
+        cartItems.cartId,
+        cartItems.variantId,
+        cartItems.sellingPlanId,
+        cartItems.batchOfferId,
+      ],
+      set: { quantity: next, seenPrice, updatedAt: sql`now()` },
+    });
+  await touchCart(tx, cartId);
+  return { quantity: next, clamped: next < wanted, variantId };
+}
+
+/** Geänderten Angebotspreis bestätigen: der Kunde hat den neuen Preis gesehen */
+export async function confirmOfferPrice(
+  tx: Tx,
+  cartId: string,
+  offerId: string,
+  price: number,
+): Promise<void> {
+  await tx
+    .update(cartItems)
+    .set({ seenPrice: price, updatedAt: sql`now()` })
+    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.batchOfferId, offerId)));
+  await touchCart(tx, cartId);
+}
+
+/**
+ * Angebot vorbei: die Menge als normale Ware zum normalen Preis übernehmen (begrenzt auf den
+ * normalen Bestand) und die Angebotsposition entfernen.
+ */
+export async function offerToRegular(
+  tx: Tx,
+  tenantId: string,
+  cartId: string,
+  offerId: string,
+): Promise<{ quantity: number; clamped: boolean } | null> {
+  const [line] = await tx
+    .select({ variantId: cartItems.variantId, quantity: cartItems.quantity })
+    .from(cartItems)
+    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.batchOfferId, offerId)));
+  if (!line) return null;
+  await tx
+    .delete(cartItems)
+    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.batchOfferId, offerId)));
+  return addToCart(tx, tenantId, cartId, line.variantId, line.quantity, null, null, true);
 }

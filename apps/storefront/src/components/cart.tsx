@@ -17,7 +17,12 @@ import { netPrice, tierNotes } from "@wawisys/db/groups";
 import { pickWidth } from "@wawisys/media/srcset";
 import { cx } from "@/lib/cx";
 import { DiscountField } from "./discount-field";
-import { setCountryAction, setPlanAction, setQuantityAction } from "@/app/site/[key]/cart-actions";
+import {
+  offerLineAction,
+  setCountryAction,
+  setPlanAction,
+  setQuantityAction,
+} from "@/app/site/[key]/cart-actions";
 import type { CartView, CartViewLine } from "@/lib/cart";
 
 /*
@@ -267,8 +272,30 @@ function CartDrawer({
                         )}
                       </p>
                     </div>
+                    {line.offerNote ? (
+                      <p className="text-xs font-medium text-brand">{line.offerNote}</p>
+                    ) : null}
                     {line.problem ? (
                       <p className="text-xs font-medium text-danger">{line.problem}</p>
+                    ) : null}
+                    {line.offer?.problem ? (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          change(() =>
+                            offerLineAction(
+                              line.offer!.id,
+                              line.offer!.problem === "ended" ? "regular" : "confirm",
+                            ),
+                          )
+                        }
+                        className="min-h-11 rounded-button border border-border px-3 text-xs font-medium"
+                      >
+                        {line.offer.problem === "ended"
+                          ? "Zum normalen Preis nehmen"
+                          : `Neuen Preis ${formatPrice(line.priceGross)} übernehmen`}
+                      </button>
                     ) : null}
                     <TierNotes tier={line.tier} />
                     <div className="flex items-center gap-1">
@@ -282,6 +309,7 @@ function CartDrawer({
                               line.variantId,
                               line.quantity - 1,
                               line.sellingPlanId,
+                              line.offer?.id ?? null,
                             ),
                           )
                         }
@@ -302,6 +330,7 @@ function CartDrawer({
                               line.variantId,
                               line.quantity + 1,
                               line.sellingPlanId,
+                              line.offer?.id ?? null,
                             ),
                           )
                         }
@@ -314,7 +343,14 @@ function CartDrawer({
                         aria-label={`${line.productTitle} entfernen`}
                         disabled={pending}
                         onClick={() =>
-                          change(() => setQuantityAction(line.variantId, 0, line.sellingPlanId))
+                          change(() =>
+                            setQuantityAction(
+                              line.variantId,
+                              0,
+                              line.sellingPlanId,
+                              line.offer?.id ?? null,
+                            ),
+                          )
                         }
                         className="ml-auto inline-flex size-11 items-center justify-center text-muted hover:text-danger"
                       >

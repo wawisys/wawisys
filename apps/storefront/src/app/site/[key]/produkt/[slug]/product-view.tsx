@@ -24,11 +24,12 @@ import { pickWidth, srcSet } from "@wawisys/media/srcset";
 import type { ProductLayout } from "@wawisys/db/theme";
 import { formatRating } from "@wawisys/db/reviews";
 import { formatBestBefore } from "@wawisys/db/batches";
+import { offerReason } from "@wawisys/db/offers";
 import { cx } from "@/lib/cx";
 import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
-import { addToCartAction } from "../../cart-actions";
+import { addOfferToCartAction, addToCartAction } from "../../cart-actions";
 import { WishlistButton } from "@/components/wishlist";
 
 interface Variant {
@@ -103,6 +104,21 @@ interface Props {
   tiers?: PriceTier[];
   /** Art des Datums (KI Automat Sprint 1) für die Zeile zum MHD */
   expiryType?: ExpiryType;
+  /** Angebot je Charge je Variante (KI Automat Sprint 2) */
+  offers?: Record<string, ProductOffer>;
+  /** Angebot vorgewählt (Link mit ?angebot=1) */
+  preferOffer?: boolean;
+}
+
+/** Angebot je Charge (KI Automat Sprint 2) für eine Variante */
+export interface ProductOffer {
+  id: string;
+  percent: number;
+  /** Angebotspreis brutto */
+  price: number;
+  bestBefore: string;
+  /** Stück im Angebot */
+  stock: number;
 }
 
 const LOW_STOCK = 3;
@@ -130,6 +146,8 @@ export function ProductView({
   groupName = null,
   tiers = [],
   expiryType = "best_before",
+  offers = {},
+  preferOffer = false,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -142,7 +160,10 @@ export function ProductView({
     }));
   const wide = layout === "galerie";
   // Start: erste verfügbare Variante, sonst die erste
-  const initial = variants.find((v) => v.stock > 0) ?? variants[0]!;
+  const initial =
+    (preferOffer ? variants.find((v) => offers[v.id]) : undefined) ??
+    variants.find((v) => v.stock > 0 || offers[v.id]) ??
+    variants[0]!;
   const [selected, setSelected] = useState<OptionValues>(initial.optionValues);
   const gallery = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -190,16 +211,24 @@ export function ProductView({
   const plan = variantPlans.find((p) => p.id === planId) ?? variantPlans[0] ?? null;
   const inSubscription = Boolean(plan) && (subscribe || subscriptionOnly);
   const noPlanForVariant = subscriptionOnly && !plan;
-  const price = variant
+  const regularPrice = variant
     ? inSubscription
       ? prepaidPrice(variant.priceGross, plan!.terms, 1)
       : (variant.oneTimePrice ?? variant.priceGross)
     : null;
+  // Angebot je Charge: nur beim Einmalkauf; ohne normale Ware bleibt nur das Angebot
+  const offer = variant && !inSubscription ? offers[variant.id] : undefined;
+  const [offerChosen, setOfferChosen] = useState(preferOffer);
+  const useOffer = Boolean(offer) && (offerChosen || variant!.stock <= 0);
+  const price = useOffer ? offer!.price : regularPrice;
+  const stock = useOffer ? offer!.stock : (variant?.stock ?? 0);
   // B2B-Preise (C12): netto nur beim Einmalkauf; Abos zeigen ihre Preise wie bisher brutto
   const showNet = Boolean(netTaxNote) && !inSubscription;
   const shown = (p: number) => (showNet && variant ? netPrice(p, variant.taxRate ?? 19) : p);
   const groupPrice =
-    !inSubscription && variant && price !== null && price < variant.priceGross ? groupName : null;
+    !inSubscription && !useOffer && variant && price !== null && price < variant.priceGross
+      ? groupName
+      : null;
   // Staffelpreise (C14): nur beim Einmalkauf und nur Stufen, die billiger sind als der Preis jetzt
   const tierRows =
     variant && !inSubscription && price !== null
@@ -208,7 +237,7 @@ export function ProductView({
           .filter((t) => t.price < price)
       : [];
 
-  const soldOut = !variant || variant.stock <= 0;
+  const soldOut = !variant || stock <= 0;
   const cart = useCart();
   const router = useRouter();
   const [adding, startAdding] = useTransition();
@@ -220,17 +249,19 @@ export function ProductView({
     if (pickIncomplete) return setMessage(`Bitte genau ${box.count} Artikel für deine Box wählen.`);
     setMessage(null);
     startAdding(async () => {
-      const result = await addToCartAction(
-        variant.id,
-        1,
-        inSubscription ? plan!.id : null,
-        checkout,
-        box?.kind === "pick"
-          ? Object.entries(picks)
-              .filter(([, n]) => n > 0)
-              .map(([variantId, quantity]) => ({ variantId, quantity }))
-          : null,
-      );
+      const result = useOffer
+        ? await addOfferToCartAction(offer!.id, 1)
+        : await addToCartAction(
+            variant.id,
+            1,
+            inSubscription ? plan!.id : null,
+            checkout,
+            box?.kind === "pick"
+              ? Object.entries(picks)
+                  .filter(([, n]) => n > 0)
+                  .map(([variantId, quantity]) => ({ variantId, quantity }))
+              : null,
+          );
       if (!result.ok) return setMessage(result.error);
       // In den Warenkorb (K3) – geht nur mit Einwilligung an die Dienste
       dispatchCommerceEvent({
@@ -238,7 +269,7 @@ export function ProductView({
         currency: "EUR",
         items: [{ id: variant.sku, name: title, price: price ?? variant.priceGross, quantity: 1 }],
       });
-      if (result.clamped) setMessage(`Mehr als ${variant.stock} haben wir leider nicht auf Lager.`);
+      if (result.clamped) setMessage(`Mehr als ${stock} haben wir leider nicht auf Lager.`);
       if (checkout && !result.clamped) return router.push(`${base}/kasse`);
       router.refresh();
       cart.open();
@@ -357,7 +388,12 @@ export function ProductView({
             </p>
           ) : null}
           <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
-          {variant?.bestBefore && !soldOut ? (
+          {useOffer ? (
+            // Grund der Preissenkung: kurzes MHD (§ 11 Abs. 4 PAngV)
+            <p className="text-sm font-medium text-brand">
+              {offerReason(offer!.percent, offer!.bestBefore)}
+            </p>
+          ) : variant?.bestBefore && !soldOut ? (
             <p className="text-sm">
               {expiryLabel(expiryType)} {formatBestBefore(variant.bestBefore)}
             </p>
@@ -422,6 +458,52 @@ export function ProductView({
             </div>
           </fieldset>
         ))}
+
+        {offer && variant && variant.stock > 0 ? (
+          <fieldset className="space-y-2" data-angebot="">
+            <legend className="mb-2 text-sm font-medium">Ware</legend>
+            {[false, true].map((choice) => {
+              const p = choice ? offer.price : (regularPrice ?? variant.priceGross);
+              return (
+                <label
+                  key={String(choice)}
+                  className={cx(
+                    "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border px-4 py-3 text-sm",
+                    useOffer === choice ? "border-brand" : "border-border",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="ware"
+                    checked={useOffer === choice}
+                    onChange={() => setOfferChosen(choice)}
+                    className="size-5 accent-brand"
+                  />
+                  <span className="flex-1">
+                    <span className="font-medium">
+                      {choice ? `Angebot −${offer.percent} %` : "Normale Ware"}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {choice
+                        ? `${expiryLabel("best_before")} ${formatBestBefore(offer.bestBefore)} · noch ${offer.stock} Stück`
+                        : variant.bestBefore
+                          ? `${expiryLabel(expiryType)} ${formatBestBefore(variant.bestBefore)}`
+                          : "Frische Ware"}
+                    </span>
+                  </span>
+                  <span className="text-right tabular-nums">
+                    {formatPrice(shown(p))}
+                    {variant.content ? (
+                      <span className="block text-xs text-muted">
+                        {formatUnitPrice(shown(p), variant.content)}
+                      </span>
+                    ) : null}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        ) : null}
 
         {variant && variantPlans.length > 0 ? (
           <fieldset className="space-y-2">
@@ -620,9 +702,9 @@ export function ProductView({
         <p className="text-sm" aria-live="polite">
           {soldOut ? (
             <span className="text-danger">Diese Variante ist leider ausverkauft.</span>
-          ) : variant.stock <= LOW_STOCK ? (
+          ) : stock <= LOW_STOCK ? (
             <span className="font-medium text-[oklch(55%_0.15_60)]">
-              Nur noch {variant.stock} auf Lager
+              Nur noch {stock} auf Lager
             </span>
           ) : (
             <span className="text-success">Auf Lager, Lieferzeit 1–3 Werktage</span>

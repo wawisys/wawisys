@@ -7,19 +7,24 @@ import {
   berlinToday,
   getBatch,
   listBatchRecalls,
+  offersForBatch,
   recallAudience,
   schema,
   variantLabel,
   withTenant,
+  eq,
 } from "@wawisys/db";
-import { recallDraft } from "@wawisys/db/batches";
+import { formatBestBefore, recallDraft } from "@wawisys/db/batches";
+import { formatPrice } from "@wawisys/db/catalog";
+import { offerPrice, offerReason } from "@wawisys/db/offers";
 import { Alert, Badge, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
-import { setBatchBlockedAction, writeOffBatchAction } from "../../actions";
+import { endOfferAction, setBatchBlockedAction, writeOffBatchAction } from "../../actions";
+import { OfferForm } from "./offer-form";
 import { BestBefore } from "../../batch-badge";
 import { BestBeforeForm, RecallForm } from "../../batch-forms";
 
@@ -53,10 +58,25 @@ export default async function BatchPage({
       audience: mayRecall ? await recallAudience(tx, batch.id) : null,
       recalls: orders ? await listBatchRecalls(tx, batch.id) : [],
       shopName: (await tx.select({ name: schema.shops.name }).from(schema.shops))[0]?.name ?? "",
+      offers: await offersForBatch(tx, batch.id),
+      product: (
+        await tx
+          .select({
+            listPrice: schema.variants.priceGross,
+            expiryType: schema.products.expiryType,
+            sellable: schema.warehouses.sellable,
+          })
+          .from(schema.variants)
+          .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
+          .innerJoin(schema.warehouses, eq(schema.warehouses.id, batch.warehouseId))
+          .where(eq(schema.variants.id, batch.variantId))
+      )[0],
     };
   });
   if (!data) notFound();
-  const { batch, recall, audience, recalls, shopName } = data;
+  const { batch, recall, audience, recalls, shopName, offers, product } = data;
+  const mayOffer = allowed(context, "products:write");
+  const running = offers.find((o) => o.active) ?? null;
   const write = allowed(context, "stock:write");
   const today = berlinToday();
   const label = variantLabel(batch.optionValues, batch.productOptions);
@@ -134,6 +154,81 @@ export default async function BatchPage({
                   Restbestand ausbuchen
                 </ConfirmButton>
               </form>
+            ) : null}
+          </Card>
+        ) : null}
+
+        {mayOffer && product ? (
+          <Card className="space-y-3">
+            <div>
+              <h2 className="font-semibold">Angebot für diese Charge</h2>
+              <p className="text-sm text-muted">
+                Die ganze Charge geht ins Angebot: Der Shop zeigt sie neben der normalen Ware mit
+                Rabatt und dem Grund (kurzes MHD). Der Rabatt steigt, je näher das MHD rückt; am
+                letzten Verkaufstag endet das Angebot von selbst.
+              </p>
+            </div>
+            {running ? (
+              <>
+                <Alert tone="success">
+                  Läuft bis {formatBestBefore(running.endsOn)} · heute{" "}
+                  {formatPrice(offerPrice(product.listPrice, running.percent))} statt{" "}
+                  {formatPrice(product.listPrice)} –{" "}
+                  {offerReason(running.percent, running.bestBefore)}. Noch {running.stock} Stück.
+                </Alert>
+                <ul className="text-sm text-muted">
+                  {running.steps.map((step) => (
+                    <li key={`${step.percent}-${step.daysLeft}`}>
+                      {step.percent} %{" "}
+                      {step.daysLeft === null
+                        ? "ab Start"
+                        : `ab ${step.daysLeft} Tagen vor dem MHD`}
+                    </li>
+                  ))}
+                </ul>
+                <form action={endOfferAction}>
+                  <input type="hidden" name="offerId" value={running.id} />
+                  <ConfirmButton
+                    variant="secondary"
+                    question={`Angebot beenden? Die Charge ${batch.number} zählt dann wieder zum normalen Preis.`}
+                  >
+                    Angebot beenden
+                  </ConfirmButton>
+                </form>
+              </>
+            ) : product.expiryType === "use_by" ? (
+              <p className="text-sm">Ware mit Verbrauchsdatum kommt nicht ins MHD-Angebot.</p>
+            ) : !batch.bestBefore || batch.blockedAt || batch.onHand <= 0 || !product.sellable ? (
+              <p className="text-sm">
+                Ein Angebot geht nur für eine freie Charge mit MHD und Bestand in einem Lager für
+                den Shop.
+              </p>
+            ) : (
+              <OfferForm
+                batchId={batch.id}
+                bestBefore={batch.bestBefore}
+                listPrice={product.listPrice}
+              />
+            )}
+            {offers.some((o) => !o.active) ? (
+              <p className="text-sm text-muted">
+                Frühere Angebote:{" "}
+                {offers
+                  .filter((o) => !o.active)
+                  .map(
+                    (o) =>
+                      `${formatDate(o.createdAt)} (${
+                        o.endReason === "manual"
+                          ? "beendet"
+                          : o.endReason === "sold_out"
+                            ? "ausverkauft"
+                            : o.endReason === "expired"
+                              ? "abgelaufen"
+                              : "nicht mehr verfügbar"
+                      })`,
+                  )
+                  .join(", ")}
+              </p>
             ) : null}
           </Card>
         ) : null}

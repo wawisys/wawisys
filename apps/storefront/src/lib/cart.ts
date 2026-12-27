@@ -14,6 +14,7 @@ import {
   type PriceGroup,
 } from "@wawisys/db";
 import { describeDiscountCode } from "@wawisys/db/discounts";
+import { offerReason } from "@wawisys/db/offers";
 import { describeDiscount, describeSchedule } from "@wawisys/db/subscriptions";
 import { db } from "./db";
 import type { Front } from "./front";
@@ -42,6 +43,8 @@ export type CartViewLine = CartLine & {
   problem: string | null;
   /** „Im Abo: alle 4 Wochen“; null beim Einmalkauf */
   subscription: string | null;
+  /** Angebot je Charge: „20 % günstiger, weil das MHD am … abläuft“; null = normale Ware */
+  offerNote: string | null;
   /** Wählbare Abos dieser Variante (Intervall im Warenkorb ändern); leer beim Einmalkauf */
   planOptions: { id: string; label: string }[];
 };
@@ -105,14 +108,19 @@ export async function loadCartView(
     }
     const lines = (cart?.lines ?? []).map((l): CartViewLine => ({
       ...l,
-      key: `${l.variantId}:${l.sellingPlanId ?? ""}`,
+      key: `${l.variantId}:${l.sellingPlanId ?? ""}:${l.offer?.id ?? ""}`,
+      // Angebot je Charge: „beendet“ bzw. „Preis geändert“ vor „ausverkauft“ – der Kunde soll
+      // sehen, was er tun kann
       problem: !l.available
         ? "Nicht mehr erhältlich"
-        : l.stock <= 0
-          ? "Ausverkauft"
-          : l.quantity > l.stock
-            ? `Nur noch ${l.stock} verfügbar`
-            : l.subscriptionProblem,
+        : l.offer?.problem
+          ? l.subscriptionProblem
+          : l.stock <= 0
+            ? "Ausverkauft"
+            : l.quantity > l.stock
+              ? `Nur noch ${l.stock} verfügbar`
+              : l.subscriptionProblem,
+      offerNote: l.offer?.bestBefore ? offerReason(l.offer.percent, l.offer.bestBefore) : null,
       subscription: l.plan
         ? l.plan.prepaid
           ? `Im Abo: ${l.plan.prepaid.deliveries} Lieferungen ${describeSchedule(l.plan)}, vorab bezahlt`

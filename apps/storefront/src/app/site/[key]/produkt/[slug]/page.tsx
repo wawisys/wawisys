@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { variantContent } from "@wawisys/db/catalog";
+import { offerPrice } from "@wawisys/db/offers";
 import {
   boxMonth,
   boxOptions,
   describeMonth,
+  activeOffers,
   getStorefrontProduct,
   nextBestBefore,
   packBox,
@@ -28,11 +30,11 @@ import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
 import { SectionList } from "@/sections/section-list";
-import { ProductView, type ProductBox } from "./product-view";
+import { ProductView, type ProductBox, type ProductOffer } from "./product-view";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
-  searchParams?: Promise<ReviewQuery>;
+  searchParams?: Promise<ReviewQuery & { angebot?: string }>;
 };
 
 // Einmal pro Anfrage: generateMetadata und die Seite teilen sich das Ergebnis
@@ -56,6 +58,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         group: null,
         tiers: [],
         bestBefore: new Map<string, string>(),
+        offers: {} as Record<string, ProductOffer>,
         locked: true,
         signedIn: !!session,
       };
@@ -102,11 +105,36 @@ const loadBySlug = cache(async (key: string, slug: string) => {
             product.variants.map((v) => v.id),
           )
         : new Map<string, string>(),
+      // Angebot je Charge (KI Automat Sprint 2): nicht bei Abo-Boxen und Sets
+      offers: box || setItems ? {} : await offersFor(tx, product.variants),
       locked: false,
       signedIn: !!session,
     };
   });
 });
+
+async function offersFor(
+  tx: Parameters<Parameters<typeof withTenant>[2]>[0],
+  variants: { id: string; priceGross: number }[],
+): Promise<Record<string, ProductOffer>> {
+  const offers = await activeOffers(
+    tx,
+    variants.map((v) => v.id),
+  );
+  const result: Record<string, ProductOffer> = {};
+  for (const v of variants) {
+    const o = offers.get(v.id);
+    if (o)
+      result[v.id] = {
+        id: o.id,
+        percent: o.percent,
+        price: offerPrice(v.priceGross, o.percent),
+        bestBefore: o.bestBefore,
+        stock: o.stock,
+      };
+  }
+  return result;
+}
 
 async function load(params: Props["params"]) {
   const { key, slug } = await params;
@@ -151,7 +179,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, setItems, member, group, tiers, bestBefore } = data;
+  const { front, product, plans, box, setItems, member, group, tiers, bestBefore, offers } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -165,7 +193,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const origin = await shopOrigin();
   const delivery = deliveryTime(front);
   // Bewertungen (Phase R1); null = im Shop aus
-  const reviews = await loadProductReviews(front, product.id, (await searchParams) ?? {});
+  const query = (await searchParams) ?? {};
+  const reviews = await loadProductReviews(front, product.id, query);
   const variantLabels = [
     ...new Set(
       product.variants
@@ -195,7 +224,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       : `${tax}, zzgl. Versandkosten${delivery ? ` · Lieferzeit ${delivery}` : ""}`;
 
   // Schema.org Product mit Angeboten je Variante
-  const prices = product.variants.map((v) => v.priceGross);
+  const prices = product.variants.map((v) => offers[v.id]?.price ?? v.priceGross);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -213,7 +242,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       lowPrice: (Math.min(...prices) / 100).toFixed(2),
       highPrice: (Math.max(...prices) / 100).toFixed(2),
       offerCount: product.variants.length,
-      availability: product.variants.some((v) => v.stock > 0)
+      availability: product.variants.some((v) => v.stock > 0 || offers[v.id])
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
       url: `${origin}/produkt/${product.slug}`,
@@ -298,6 +327,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
             content: variantContent(v.contentAmount, v.contentUnit),
           }))}
           expiryType={product.expiryType}
+          offers={offers}
+          // Link aus dem Newsletter (Sprint 3): Angebot vorgewählt
+          preferOffer={query.angebot === "1"}
           netTaxNote={netTaxNote}
           groupName={group?.name ?? null}
           tiers={tiers}

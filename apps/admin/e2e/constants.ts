@@ -88,6 +88,23 @@ export const E2E_BATCH_PRODUCT = {
   stock: 0,
 } as const satisfies E2eProduct;
 
+/**
+ * Angebot je Charge (KI Automat Sprint 2, angebot-charge.spec.ts): ohne Startbestand, global-setup
+ * bucht zwei Chargen ein – eine mit MHD in 40 Tagen fürs Angebot, eine frische
+ */
+export const E2E_OFFER_PRODUCT = {
+  slug: "e2e-angebotskekse",
+  title: "E2E Angebotskekse",
+  sku: "E2E-ANGEBOT-1",
+  price: 349,
+  stock: 0,
+} as const satisfies E2eProduct;
+
+export const E2E_OFFER_BATCHES = [
+  { number: "E2E-ANG-KURZ", quantity: 5, days: 40 },
+  { number: "E2E-ANG-FRISCH", quantity: 10, days: 200 },
+] as const;
+
 /** eBay (Phase N, ebay.spec.ts): eigener Artikel, damit andere Tests den Bestand nicht ändern */
 export const E2E_EBAY_PRODUCT = {
   slug: "e2e-ebayartikel",

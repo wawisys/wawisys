@@ -3,6 +3,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
 import {
+  addDays,
+  berlinToday,
   bookStock,
   createDb,
   createTenant,
@@ -24,6 +26,8 @@ import {
   E2E_EBAY_PRODUCT,
   E2E_TIER_PRODUCT,
   E2E_UNIT_PRICE_PRODUCT,
+  E2E_OFFER_BATCHES,
+  E2E_OFFER_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
   E2E_SET_SIZES,
@@ -183,7 +187,11 @@ async function createAccount(email: string, name: string, company: string, slug:
 }
 
 /** Testartikel im Demo-Shop: 10 Stück im Hauptlager */
-async function createProduct(product: E2eProduct) {
+async function createProduct(
+  product: E2eProduct,
+  /** Chargen fürs Lager: Nummer, Stück, MHD in Tagen ab heute */
+  batches: readonly { number: string; quantity: number; days: number }[] = [],
+) {
   const owner = createDb(OWNER_URL, { max: 1 });
   const [demo] = await owner.$client<{ id: string }[]>`select id from tenants where slug = 'demo'`;
   await owner.$client.end();
@@ -215,6 +223,15 @@ async function createProduct(product: E2eProduct) {
           reason: "receipt",
           note: "E2E Startbestand",
           warehouseId: await defaultWarehouseId(tx, demo.id),
+        });
+      for (const batch of batches)
+        await bookStock(tx, demo.id, {
+          variantId: variant.id,
+          quantity: batch.quantity,
+          reason: "receipt",
+          note: "E2E Charge",
+          warehouseId: await defaultWarehouseId(tx, demo.id),
+          batch: { number: batch.number, bestBefore: addDays(berlinToday(), batch.days) },
         });
     });
     await withOwner(async (sql) => {
@@ -311,6 +328,7 @@ export default async function globalSetup() {
   await createProduct(E2E_AMAZON_PRODUCT);
   await createProduct(E2E_TIER_PRODUCT);
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
+  await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

@@ -194,6 +194,11 @@ export const orderItems = pgTable(
     costEstimated: boolean().notNull().default(false),
     /** Position beim Marktplatz (eBay lineItemId, Amazon orderItemId) – für Teilsendungen (L3) */
     channelLineId: text(),
+    /**
+     * Angebot je Charge (KI Automat Sprint 2): die Position kam aus diesem Angebot und wurde aus
+     * seiner Charge gebucht. Fremdschlüssel in Migration 0126 (ON DELETE SET NULL).
+     */
+    batchOfferId: uuid(),
   },
   (t) => [
     foreignKey({

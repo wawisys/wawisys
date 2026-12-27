@@ -53,6 +53,13 @@ lokalen Passwörter) einmal als Superuser ausführen.
   einfügen und lesen, aber nicht ändern oder löschen. `stock_batches.blocked_at` (Sperre) darf die
   App-Rolle setzen; eine gesperrte Charge zählt wie eine abgelaufene nicht (`counted`, gesetzt vom
   Trigger `stock_batch_defaults` und von `refresh_batch_expiry()`).
+- `batch_offers` (Angebot je Charge, Migration 0126): die App-Rolle darf anlegen und lesen, ändern
+  nur `ended_at` (von Hand beenden), nicht löschen. Solange ein Angebot läuft, steht
+  `stock_batches.offer_until` (letzter Verkaufstag; die App-Rolle darf die Spalte setzen) und die
+  Charge zählt nicht im normalen Bestand (`counted`, wie gesperrt); ab dem Tag danach gibt
+  `refresh_batch_expiry()` sie zurück. Verkauft wird sie nur über eine Warenkorb-Position mit
+  `cart_items.batch_offer_id`, gebucht mit fester Charge; `order_items.batch_offer_id` merkt sich
+  das Angebot (beim Löschen null).
 - `supplier_price_history` (Preishistorie für den Lagerwert zum Stichtag, Migration 0120) ist ein
   Nachweis: nur anlegen und lesen. Geschrieben wird sie von einem aufgeschobenen Trigger an
   `supplier_items` (am Ende der Transaktion, nur bei echter Änderung); ohne Fremdschlüssel auf

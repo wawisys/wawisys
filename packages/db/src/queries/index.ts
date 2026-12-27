@@ -5,6 +5,7 @@ export * from "./images.js";
 export * from "./stock.js";
 export * from "./batches.js";
 export * from "./prices.js";
+export * from "./offers.js";
 export * from "./marketplace.js";
 export * from "./jobs.js";
 export * from "./customers.js";

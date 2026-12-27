@@ -883,6 +883,13 @@
       "when": 1798398774855,
       "tag": "0125_tarif_ki_zusatz",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798402342363,
+      "tag": "0126_batch_offers",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ import { user } from "./auth.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 import type { BoxConfig } from "../box-rules.js";
+import type { OfferStep } from "../offer-rules.js";
 import type { ContentUnit, ExpiryType, ProductDelivery, ProductOption } from "../catalog-rules.js";
 
 /**
@@ -219,6 +220,11 @@ export const stockBatches = pgTable(
     counted: boolean().notNull().default(true),
     /** Gesperrt (Rückruf, M3): zählt nicht im Shop-Bestand und wird nicht verkauft */
     blockedAt: timestamp({ withTimezone: true }),
+    /**
+     * Im Angebot bis einschließlich (KI Automat Sprint 2): zählt bis dahin nicht im normalen
+     * Shop-Bestand, verkauft wird sie nur über das Angebot (batch_offers)
+     */
+    offerUntil: date({ mode: "string" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -551,5 +557,43 @@ export const priceHistory = pgTable(
       name: "price_history_variant_same_tenant",
     }).onDelete("cascade"),
     index().on(t.variantId, t.validFrom),
+  ],
+);
+
+/**
+ * Angebot für genau eine Charge (KI Automat Sprint 2). Die ganze Charge ist Angebot: solange es
+ * läuft, steht `stock_batches.offer_until` und die Charge zählt nicht im normalen Bestand. Der
+ * Rabatt fällt in Stufen nach der Restlaufzeit (`steps`), verkauft wird bis `ends_on`.
+ * Ende: `ends_on` vorbei, Charge leer oder `ended_at` (von Hand).
+ */
+export const batchOffers = pgTable(
+  "batch_offers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    steps: jsonb().$type<OfferStep[]>().notNull(),
+    /** Letzter Verkaufstag (JJJJ-MM-TT, Deutschland) */
+    endsOn: date({ mode: "string" }).notNull(),
+    /** Von Hand beendet */
+    endedAt: timestamp({ withTimezone: true }),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("batch_offers_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.batchId, t.tenantId],
+      foreignColumns: [stockBatches.id, stockBatches.tenantId],
+      name: "batch_offers_batch_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "batch_offers_variant_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.variantId),
+    index().on(t.batchId),
   ],
 );
