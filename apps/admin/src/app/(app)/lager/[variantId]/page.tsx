@@ -13,6 +13,8 @@ import {
   warehouseStockFor,
   binsFor,
   listBatches,
+  listProductions,
+  productionPreview,
   unbatchedStock,
   berlinToday,
   schema,
@@ -22,6 +24,7 @@ import {
   eq,
 } from "@wawisys/db";
 import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
+import { formatBestBefore } from "@wawisys/db/batches";
 import { Badge, Button, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { StockButton } from "@/components/stock-sheet";
@@ -35,6 +38,7 @@ import { BatchTrackedForm } from "../batch-forms";
 import { BestBefore } from "../batch-badge";
 import { BinInput } from "./bin-input";
 import { MinStockInput } from "./min-stock-input";
+import { ProductionForm, ProductionList, type WarehousePreview } from "./production-form";
 
 export const metadata: Metadata = { title: "Lagerjournal" };
 
@@ -64,9 +68,24 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
       unbatched: await unbatchedStock(tx, variant.id),
       warehouses: await listWarehouses(tx, tenant.tenantId),
       movements: await listMovements(tx, variant.id, 200),
-      // Einkauf (Phase K): nicht für Sets und nicht versendete Artikel
+      // Fertigung: Rezept und Bestand je Lager, letzte Fertigungen
+      production: product!.assembled
+        ? {
+            previews: await Promise.all(
+              (await listWarehouses(tx, tenant.tenantId)).map(async (w) => ({
+                name: w.name,
+                ...(await productionPreview(tx, tenant.tenantId, variant.id, w.id)),
+              })),
+            ),
+            rows: await listProductions(tx, variant.id),
+          }
+        : null,
+      // Einkauf (Phase K): nicht für Sets, Vorproduziertes und nicht versendete Artikel
       purchase:
-        purchasing && product!.delivery === "ship" && !(await isSetVariant(tx, variant.id))
+        purchasing &&
+        product!.delivery === "ship" &&
+        !product!.assembled &&
+        !(await isSetVariant(tx, variant.id))
           ? {
               items: await suppliersOfVariant(tx, variant.id),
               onOrder: (await onOrderByVariant(tx, [variant.id])).get(variant.id) ?? 0,
@@ -124,6 +143,15 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
           </div>
           <MinStockInput variantId={variant.id} value={variant.minStock} />
         </Card>
+
+        {data.production ? (
+          <ProductionCard
+            variantId={variant.id}
+            batchTracked={product.batchTracked}
+            disabled={!stockWrite}
+            {...data.production}
+          />
+        ) : null}
 
         {multi ? (
           <Card className="p-0 sm:p-0">
@@ -254,6 +282,71 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
         </Card>
       </div>
     </>
+  );
+}
+
+function ProductionCard({
+  variantId,
+  batchTracked,
+  disabled,
+  previews,
+  rows,
+}: {
+  variantId: string;
+  batchTracked: boolean;
+  disabled: boolean;
+  previews: (Awaited<ReturnType<typeof productionPreview>> & { name: string })[];
+  rows: Awaited<ReturnType<typeof listProductions>>;
+}) {
+  // Standard-Lager zuerst (listWarehouses sortiert so), dann die übrigen
+  const forForm: WarehousePreview[] = previews.map((p) => ({
+    warehouseId: p.warehouseId,
+    name: p.name,
+    possible: p.possible,
+    recipe: p.recipe,
+    earliestBestBefore: p.earliestBestBefore ? formatBestBefore(p.earliestBestBefore) : "",
+    suggestedBatch: p.suggestedBatch,
+  }));
+  const multi = previews.length > 1;
+  return (
+    <Card className="space-y-3" data-fertigung="">
+      <div>
+        <h2 className="font-semibold">Fertigung</h2>
+        <p className="text-sm text-muted">
+          Vorproduziert: „Fertigen“ bucht die Inhalte ab (früheste MHD zuerst) und die Fertigware
+          ein. Im Shop zählt nur, was gefertigt ist.
+        </p>
+      </div>
+      <ProductionForm
+        variantId={variantId}
+        previews={forForm}
+        batchTracked={batchTracked}
+        disabled={disabled}
+      />
+      <div className="space-y-2 border-t border-border pt-3">
+        <h3 className="text-sm font-medium">Letzte Fertigungen</h3>
+        <ProductionList
+          disabled={disabled}
+          rows={rows.map((r) => ({
+            id: r.id,
+            kind: r.kind,
+            quantity: r.quantity,
+            remaining: r.remaining,
+            meta: [
+              dateFormat.format(r.createdAt),
+              r.createdByName,
+              multi ? r.warehouseName : null,
+              r.batchNumber
+                ? `Charge ${r.batchNumber}${r.bestBefore ? `, MHD ${formatBestBefore(r.bestBefore)}` : ""}`
+                : null,
+              r.note || null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          }))}
+        />
+      </div>
+    </Card>
   );
 }
 

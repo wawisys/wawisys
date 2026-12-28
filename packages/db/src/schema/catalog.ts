@@ -74,6 +74,11 @@ export const products = pgTable(
      * reichen; verkauft werden die Inhalte. Nur ohne Varianten, nie Box oder ohne Versand.
      */
     isSet: boolean().notNull().default(false),
+    /**
+     * Vorproduziert (Fertigung): Der Set-Inhalt (set_components) ist das Rezept, der Artikel hat
+     * eigenen Bestand und wird wie normale Ware verkauft. Nie zugleich mit is_set.
+     */
+    assembled: boolean().notNull().default(false),
     /** Chargenpflicht (Phase M2): Wareneingang nur mit Charge und MHD */
     batchTracked: boolean().notNull().default(false),
     /** MHD im Shop zeigen (Sprint M3): Datum der Charge, die als Nächstes verkauft wird */
@@ -89,6 +94,7 @@ export const products = pgTable(
     index().on(t.tenantId, t.categoryId),
     check("products_delivery", sql`${t.delivery} in ('ship', 'none')`),
     check("products_expiry_type", sql`${t.expiryType} in ('best_before', 'use_by')`),
+    check("products_set_or_assembled", sql`not (${t.isSet} and ${t.assembled})`),
   ],
 );
 
@@ -247,6 +253,59 @@ export const stockBatches = pgTable(
 );
 
 /**
+ * Fertigung (vorproduzierte Sets): `assemble` baut `quantity` Stück der Variante aus ihrem Rezept
+ * (set_components) im Lager zusammen, `disassemble` zerlegt Stück einer Fertigung (`sourceId`)
+ * wieder. Die Buchungen stehen im Lagerjournal mit `production_id`. Nur anhängen (Migration 0134).
+ */
+export const productions = pgTable(
+  "productions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    variantId: uuid().notNull(),
+    warehouseId: uuid().notNull(),
+    kind: text().$type<"assemble" | "disassemble">().notNull(),
+    quantity: integer().notNull(),
+    /** Beim Zerlegen: die Fertigung, deren Stück zerlegt werden */
+    sourceId: uuid(),
+    /** Charge der Fertigware (bei Chargenpflicht) */
+    batchId: uuid(),
+    note: text().notNull().default(""),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("productions_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "productions_variant_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.warehouseId, t.tenantId],
+      foreignColumns: [warehouses.id, warehouses.tenantId],
+      name: "productions_warehouse_same_tenant",
+    }),
+    foreignKey({
+      columns: [t.sourceId, t.tenantId],
+      foreignColumns: [t.id, t.tenantId],
+      name: "productions_source_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.batchId, t.tenantId],
+      foreignColumns: [stockBatches.id, stockBatches.tenantId],
+      name: "productions_batch_same_tenant",
+    }),
+    index().on(t.variantId, t.createdAt),
+    index().on(t.sourceId),
+    index().on(t.tenantId),
+    check("productions_kind", sql`${t.kind} in ('assemble', 'disassemble')`),
+    check("productions_quantity", sql`${t.quantity} between 1 and 10000`),
+    check("productions_source", sql`(${t.kind} = 'disassemble') = (${t.sourceId} is not null)`),
+  ],
+);
+
+/**
  * Lagerjournal (Sprint B3). Jede Bestandsänderung ist eine Zeile, nichts wird überschrieben.
  * Die App darf nur einfügen (UPDATE/DELETE entzogen, Migration 0009); den aktuellen Bestand
  * führt ein Trigger in stock_levels.
@@ -259,6 +318,7 @@ export const stockReasonEnum = pgEnum("stock_reason", [
   "cancellation", // Storno einer Bestellung (+), ab Sprint C4
   "transfer", // Umbuchung zwischen zwei Lagern (± je Lager)
   "return", // Rücksendung nach dem Versand (+), ab Sprint C8
+  "production", // Fertigung (±): Inhalte −, Fertigware +; beim Zerlegen umgekehrt
 ]);
 
 export const stockMovements = pgTable(
@@ -276,6 +336,8 @@ export const stockMovements = pgTable(
     orderId: uuid(),
     /** Charge (M2); null = Bestand ohne Charge */
     batchId: uuid(),
+    /** Fertigung, zu der die Buchung gehört (Inhalte und Fertigware) */
+    productionId: uuid(),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -295,7 +357,15 @@ export const stockMovements = pgTable(
       foreignColumns: [stockBatches.id, stockBatches.tenantId],
       name: "stock_movements_batch_same_tenant",
     }),
+    // Beim Löschen der Fertigung (mit dem Artikel) nur den Verweis leeren – die Migration setzt
+    // dafür SET NULL ("production_id"), die Buchungen der Inhalte bleiben
+    foreignKey({
+      columns: [t.productionId, t.tenantId],
+      foreignColumns: [productions.id, productions.tenantId],
+      name: "stock_movements_production_same_tenant",
+    }).onDelete("set null"),
     index().on(t.batchId),
+    index().on(t.productionId),
     index().on(t.variantId, t.createdAt),
     index().on(t.orderId),
     // Als Text verglichen: Ein neuer Enum-Wert darf in derselben Migration nicht benutzt werden
@@ -303,7 +373,7 @@ export const stockMovements = pgTable(
       "stock_movements_sign",
       sql`(${t.reason}::text in ('receipt', 'cancellation', 'return') and ${t.quantity} > 0)
         or (${t.reason}::text in ('shrinkage', 'sale') and ${t.quantity} < 0)
-        or (${t.reason}::text in ('correction', 'transfer') and ${t.quantity} <> 0)`,
+        or (${t.reason}::text in ('correction', 'transfer', 'production') and ${t.quantity} <> 0)`,
     ),
   ],
 );

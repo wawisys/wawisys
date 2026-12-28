@@ -100,6 +100,8 @@ export interface ProductListItem {
   subscriptionOnly: boolean;
   /** Set (Phase J): Bestand aus den Inhalten */
   isSet: boolean;
+  /** Vorproduziert (Fertigung) */
+  assembled: boolean;
   categoryName: string | null;
   variantCount: number;
   minPrice: number | null;
@@ -148,6 +150,7 @@ export async function listProducts(
       saved,
       subscriptionOnly: products.subscriptionOnly,
       isSet: products.isSet,
+      assembled: products.assembled,
       categoryName: categories.name,
       updatedAt: products.updatedAt,
       variantCount: sql<number>`count(${variants.id})::int`,

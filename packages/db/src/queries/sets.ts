@@ -88,7 +88,7 @@ export async function setComponentsWithStock(
   });
 }
 
-/** Ist die Variante die eines Sets? (Sets haben keinen eigenen Bestand) */
+/** Ist die Variante die eines Sets? (Sets haben keinen eigenen Bestand; vorproduzierte schon) */
 export async function isSetVariant(tx: Tx, variantId: string): Promise<boolean> {
   const [row] = await tx
     .select({ isSet: products.isSet })
@@ -179,15 +179,26 @@ export type SetContents = Record<string, SetItem[]>;
  * nicht bestellbar. Beim Umstellen zum Set muss der eigene Bestand aller Varianten 0 sein – er
  * zählte sonst nirgends mehr. Inhalte: versendete Artikel, keine Sets oder Boxen, nicht der
  * Artikel selbst, je Variante jeder nur einmal.
+ *
+ * `assembled` (Fertigung): vorproduziert – der Inhalt ist das Rezept, der Artikel behält seinen
+ * eigenen Bestand und gilt nicht als Set (`is_set` false). Von vorproduziert zurück zum Set geht
+ * nur mit Bestand 0 („erst zerlegen“).
  */
 export async function saveSet(
   tx: Tx,
   tenantId: string,
   productId: string,
   contents: SetItem[] | SetContents | null,
+  options: { assembled?: boolean } = {},
 ): Promise<void> {
+  const assembled = options.assembled ?? false;
   const own = await tx
-    .select({ id: variants.id, isSet: products.isSet, sku: variants.sku })
+    .select({
+      id: variants.id,
+      isSet: products.isSet,
+      assembled: products.assembled,
+      sku: variants.sku,
+    })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .where(eq(variants.productId, productId))
@@ -198,7 +209,7 @@ export async function saveSet(
     await tx.delete(setComponents).where(inArray(setComponents.setVariantId, ownIds));
     await tx
       .update(products)
-      .set({ isSet: false, updatedAt: new Date() })
+      .set({ isSet: false, assembled: false, updatedAt: new Date() })
       .where(eq(products.id, productId));
     return;
   }
@@ -248,7 +259,9 @@ export async function saveSet(
         "In ein Set gehören nur versendete Artikel – keine Sets, Boxen oder es selbst.",
       );
   }
-  if (!own[0]!.isSet) {
+  // Vorproduziert hat eigenen Bestand und darf selbst in Sets stecken; zum Set (ohne eigenen
+  // Bestand) wird nur, wer es noch nicht ist
+  if (!assembled && !own[0]!.isSet) {
     // Steckt der Artikel selbst in einem Set, ginge es im Kreis
     await assertNotInSet(tx, ownIds, "Der Artikel");
     const levels = await tx
@@ -259,7 +272,7 @@ export async function saveSet(
     if (stocked) {
       const sku = own.find((v) => v.id === stocked.variantId)?.sku;
       throw new SetError(
-        `${own.length > 1 && sku ? `Die Variante ${sku}` : "Der Artikel"} hat noch ${stocked.onHand} Stück eigenen Bestand – erst unter Lager auf 0 buchen.`,
+        `${own.length > 1 && sku ? `Die Variante ${sku}` : "Der Artikel"} hat noch ${stocked.onHand} Stück eigenen Bestand – erst ${own[0]!.assembled ? "zerlegen oder " : ""}unter Lager auf 0 buchen.`,
       );
     }
   }
@@ -276,7 +289,7 @@ export async function saveSet(
   if (rows.length > 0) await tx.insert(setComponents).values(rows);
   await tx
     .update(products)
-    .set({ isSet: true, updatedAt: new Date() })
+    .set({ isSet: !assembled, assembled, updatedAt: new Date() })
     .where(eq(products.id, productId));
 }
 

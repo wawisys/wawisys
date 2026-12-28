@@ -6,6 +6,7 @@ export default {
   description:
     "Sets und Stücklisten in wawisys: Ein Set hat eigenen Preis, aber keinen eigenen Bestand – es ist so oft lieferbar, wie alle Inhalte reichen. Ideal für Bundles.",
   date: "2026-12-21",
+  updated: "2026-12-28",
   kind: "Neu",
   keywords: [
     "Stücklisten",
@@ -44,7 +45,7 @@ export default {
 
     ## Gut zu wissen
 
-    Ein Artikel, der in einem Set steckt, lässt sich erst löschen, wenn er dort herausgenommen ist.
+    Ein Artikel, der in einem Set steckt, lässt sich erst löschen, wenn er dort herausgenommen ist. Packst du Sets vorher, etwa Geschenkkörbe, kannst du [Sets vorproduzieren](/blog/sets-vorproduzieren): Dann hat das Set eigenen Bestand und wird im Lager gefertigt.
   `,
   faq: [
     {

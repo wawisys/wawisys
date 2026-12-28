@@ -943,10 +943,30 @@ Abo-Box mit festem Inhalt (packBox/bookBox), aber einzeln kaufbar.
 - ☑ Shop: „Im Set enthalten“ zeigt den Inhalt der gewählten Variante
 - ☑ Tests: DB (Inhalt je Variante, Bestand, Kauf, Regeln), Browsertest `e2e/sets.spec.ts`
 
+### Sprint J4 – Fertigung (vorproduzierte Sets) ☑ (Len, 28.12.: „Schalter am Set“, „Nur Fertigbestand“, „Charge, MHD vorbefüllt“, „Ja, Zerlegen“)
+
+- ☑ `products.assembled` (nie zugleich `is_set`): Der Set-Inhalt ist das Rezept, der Artikel hat
+  eigenen Bestand und wird wie normale Ware verkauft (Shop, Kasse, Feed, Lagerliste, Warnliste).
+  Am Artikel unter „Set (Stückliste)“ „Aus den Inhalten“ oder „Vorproduziert (eigener Bestand)“;
+  zurück zum Set nur mit Bestand 0
+- ☑ Tabelle `productions` (Migration 0134, RLS, nur anhängen), Journal-Grund `production`,
+  `stock_movements.production_id`
+- ☑ Fertigen im Lagerjournal: Rezept mit verkäuflichem Bestand je Lager, „reicht für …“; bucht
+  die Inhalte nach MHD ab (nur verkäufliche Chargen) und die Fertigware ein – alles oder nichts.
+  Bei Chargenpflicht Charge (Vorschlag F + Datum) und MHD (vorbefüllt mit dem frühesten der
+  Inhalte, Hinweis bei späterem MHD)
+- ☑ Zerlegen je Fertigung (höchstens der Rest): Fertigware aus ihrer Charge ab, Inhalte in die
+  Chargen zurück, aus denen sie kamen
+- ☑ Einkauf: Vorproduziertes nicht im Bestellvorschlag und ohne Lieferant; Verbrauch der Inhalte
+  in der Fertigung zählt als Bedarf (abzüglich Zerlegtem). EK und Lagerwert aus den Inhalten
+- ☑ Shop zeigt „Im Set enthalten“; MHD-Angebote gehen (eigene Chargen)
+- ☑ Tests: DB `production.db.test.ts`, Browsertest `e2e/fertigung.spec.ts`; Blog
+  „Sets vorproduzieren“
+
 ### Später
 
-- Fertigung (Stückliste mit eigenem Bestand): Inhalte zu fertigen Sets zusammenbauen und
-  einbuchen – erst, wenn ein Händler vorproduziert
+- ~~Fertigung (Stückliste mit eigenem Bestand): Inhalte zu fertigen Sets zusammenbauen und
+  einbuchen~~ – Sprint J4
 - ~~Sets mit Varianten (z. B. Set in Größe S/M/L)~~ – Sprint J3
 
 ## Phase K – Einkauf (21.12.)

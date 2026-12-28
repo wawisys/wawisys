@@ -72,6 +72,8 @@ export interface Booking {
   batchId?: string | null;
   /** Zugang in eine Charge mit Nummer und MHD – angelegt, falls es sie im Lager nicht gibt */
   batch?: { number: string; bestBefore: string | null } | null;
+  /** Fertigung, zu der die Buchung gehört (queries/production.ts) */
+  productionId?: string | null;
 }
 
 /** Standard-Lager der Firma; fehlt es (neue Firma), wird das „Hauptlager“ angelegt. */
@@ -251,7 +253,9 @@ async function partsFor(tx: Tx, tenantId: string, booking: Booking): Promise<Par
           booking.variantId,
           part.warehouseId,
           -part.quantity,
-          booking.reason === "sale",
+          // Verkauf und Fertigung nehmen nur verkäufliche Chargen (nicht abgelaufen, gesperrt
+          // oder im Angebot)
+          booking.reason === "sale" || booking.reason === "production",
         )),
       );
   }
@@ -371,6 +375,7 @@ async function insertBooking(tx: Tx, tenantId: string, booking: Booking): Promis
           note: booking.note ?? "",
           orderId: booking.orderId ?? null,
           batchId: part.batchId ?? null,
+          productionId: booking.productionId ?? null,
           createdBy: booking.userId ?? null,
         });
       }

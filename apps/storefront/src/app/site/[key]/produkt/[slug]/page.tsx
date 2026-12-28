@@ -11,6 +11,7 @@ import {
   getStorefrontProduct,
   nextBestBefore,
   packBox,
+  setContents,
   getSubscriptionSettings,
   planTerms,
   plansForProduct,
@@ -79,13 +80,15 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       box = { kind: "curated", month: describeMonth(boxMonth(now)), items: packed.items ?? [] };
       product.variants = product.variants.map((v) => ({ ...v, stock: packed.stock ?? 0 }));
     }
-    // Set (J): Inhalt je Variante zeigen (J3); der Bestand kommt schon aus den Inhalten
-    const setItems: Record<string, { title: string; quantity: number }[]> | null = product.isSet
-      ? {}
-      : null;
+    // Set (J): Inhalt je Variante zeigen (J3); der Bestand kommt schon aus den Inhalten.
+    // Vorproduziert (Fertigung): gleicher Inhalt, aber eigener Bestand und eigene Chargen
+    const setItems: Record<string, { title: string; quantity: number }[]> | null =
+      product.isSet || product.assembled ? {} : null;
     if (setItems)
       for (const v of product.variants)
-        setItems[v.id] = (await packBox(tx, v.id, null, new Date())).items ?? [];
+        setItems[v.id] = product.assembled
+          ? await setContents(tx, v.id)
+          : ((await packBox(tx, v.id, null, new Date())).items ?? []);
     return {
       front,
       product,
@@ -106,7 +109,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
           )
         : new Map<string, string>(),
       // Angebot je Charge (KI Automat Sprint 2): nicht bei Abo-Boxen und Sets
-      offers: box || setItems ? {} : await offersFor(tx, product.variants),
+      offers: box || product.isSet ? {} : await offersFor(tx, product.variants),
       locked: false,
       signedIn: !!session,
     };

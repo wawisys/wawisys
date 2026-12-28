@@ -69,6 +69,25 @@ export const E2E_SET_SIZES = {
   sizes: ["S", "XL"],
 } as const satisfies E2eProduct;
 
+/** Fertigung (fertigung.spec.ts): Geschenkkorb = 1 Tasse + 2 Kaffee, im Test vorproduziert */
+export const E2E_ASSEMBLY_PARTS = [
+  { slug: "e2e-fert-tasse", title: "E2E Korbtasse", sku: "E2E-FERT-TASSE", price: 900, stock: 5 },
+  {
+    slug: "e2e-fert-kaffee",
+    title: "E2E Korbkaffee",
+    sku: "E2E-FERT-KAFFEE",
+    price: 700,
+    stock: 7,
+  },
+] as const satisfies readonly E2eProduct[];
+export const E2E_ASSEMBLY = {
+  slug: "e2e-geschenkkorb",
+  title: "E2E Geschenkkorb",
+  sku: "E2E-FERT-KORB",
+  price: 2990,
+  stock: 0,
+} as const satisfies E2eProduct;
+
 /** Einkauf (Phase K, einkauf.spec.ts): 2 Stück da, im Test Mindestbestand 5 → Vorschlag 8 */
 export const E2E_PURCHASE = {
   slug: "e2e-einkauf-kaffee",
