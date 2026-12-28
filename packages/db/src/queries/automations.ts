@@ -160,6 +160,16 @@ export async function pauseAutomation(tx: Tx, tenantId: string, userId: string |
     )
     .returning({ id: automationRuns.id, offerId: automationRuns.batchOfferId });
   for (const run of open) if (run.offerId) await endBatchOffer(tx, run.offerId);
+  // Laufende Angebotsmails (Sprint 5) sofort stoppen; offene Empfänger werden übersprungen
+  await tx.execute(sql`
+    with stopped as (
+      update newsletter_campaigns
+      set status = 'cancelled', stop_reason = 'Alles angehalten', finished_at = now(), updated_at = now()
+      where status = 'sending' and automation_campaign_id is not null
+      returning id
+    )
+    update newsletter_deliveries set status = 'skipped', error = 'gestoppt: Alles angehalten'
+    where status = 'queued' and campaign_id in (select id from stopped)`);
   await automationLogEntry(
     tx,
     tenantId,

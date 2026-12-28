@@ -440,3 +440,52 @@ export function bannerKey(
     colors.surface,
   ].join("|");
 }
+
+/* ---------- Angebotsmail (Sprint 5) ---------- */
+
+/** Was die Angebotsmail braucht – aus der Kampagne des Laufs (CampaignView) */
+export interface OfferMailSource {
+  content: BannerContent;
+  texts: OfferTexts;
+  endsOn: string;
+  unitPrice: string | null;
+  productSlug: string;
+}
+
+/** Werte im Textformat der Inhaltsseiten: keine Auszeichnung aus Artikeldaten */
+const plain = (v: string) =>
+  v
+    .replace(/[*[\]()!#`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Inhalt der Angebotsmail im Newsletter-Format (Bild, Titel, Text, Preis, Grundpreis, MHD, Ende,
+ * „solange der Vorrat reicht“, Knopf). Impressum und Abmeldelink setzt der Newsletter-Rahmen.
+ */
+export function offerMailContent(
+  source: OfferMailSource,
+  imagePath: string | null,
+): { subject: string; preheader: string; body: string; ctaLabel: string; ctaHref: string } {
+  const values = bannerValues(source.content);
+  const texts = fillTexts(source.texts, values);
+  const lines = bannerLines({ ...source.content, bannerTitle: source.texts.bannerTitle });
+  const body = [
+    imagePath ? `![${plain(lines.alt)}](/media/${imagePath})` : null,
+    `## ${plain(lines.title)}`,
+    plain(texts.mailText),
+    `**${values.preis}** statt ${values.normalpreis} (−${source.content.percent} %)${
+      source.unitPrice ? ` · Grundpreis ${source.unitPrice}` : ""
+    }`,
+    `Mindestens haltbar bis ${values.mhd}. Das Angebot gilt bis ${formatBestBefore(source.endsOn)}, solange der Vorrat reicht.`,
+  ]
+    .filter((l): l is string => l !== null)
+    .join("\n\n");
+  return {
+    subject: texts.subject,
+    preheader: texts.preheader,
+    body,
+    ctaLabel: "Zum Angebot",
+    ctaHref: `/produkt/${source.productSlug}?angebot=1`,
+  };
+}

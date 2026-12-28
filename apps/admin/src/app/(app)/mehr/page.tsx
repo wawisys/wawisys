@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CreditCard,
   Globe,
+  Mail,
   PackageOpen,
   Percent,
   Repeat,
@@ -123,6 +124,12 @@ const SETTINGS = [
     permission: "settings:write",
   },
   { href: "/einstellungen/versand", label: "Versand", icon: Truck, permission: "settings:write" },
+  {
+    href: "/einstellungen/e-mail",
+    label: "E-Mail-Versand (eigener Mailserver)",
+    icon: Mail,
+    permission: "settings:write",
+  },
   {
     href: "/einstellungen/marktplaetze",
     label: "Marktplätze (eBay, Amazon)",

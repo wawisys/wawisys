@@ -71,6 +71,11 @@ lokalen Passwörter) einmal als Superuser ausführen.
   eigenem Bild und den gerenderten Bildern (`images`, `render_key`). Im Shop sichtbar nur, solange der
   Lauf live ist und sein Angebot läuft (kein eigener Zeitplan, nichts am Theme); Artikel aktiv und
   nicht nur für Mitglieder. Die App-Rolle darf Kampagnen nicht löschen (nur mit Lauf bzw. Firma).
+- `mail_servers` (eigener Mailserver, Migration 0129): ein SMTP-Zugang je Firma (`tenant_id` als
+  Schlüssel), Passwort versiegelt (`mail_servers.password_encrypted`), Prüfergebnis in `checks`,
+  `verified_at` nur mit allen fünf Punkten. Newsletter und Angebotsmail gehen nur bei `verified_at`
+  darüber. `newsletter_campaigns.automation_campaign_id` (eindeutig, `on delete set null`) macht eine
+  Aussendung zur Angebotsmail einer Kampagne; `stop_reason` hält den Grund eines Stopps fest.
 - `supplier_price_history` (Preishistorie für den Lagerwert zum Stichtag, Migration 0120) ist ein
   Nachweis: nur anlegen und lesen. Geschrieben wird sie von einem aufgeschobenen Trigger an
   `supplier_items` (am Ende der Transaktion, nur bei echter Änderung); ohne Fremdschlüssel auf

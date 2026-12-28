@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { campaigns } from "./automations.js";
 import { createdAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -69,9 +70,17 @@ export const newsletterCampaigns = pgTable(
     startedAt: timestamp({ withTimezone: true }),
     startedBy: text(),
     finishedAt: timestamp({ withTimezone: true }),
+    /**
+     * Angebotsmail des KI Automat (Sprint 5): Kampagne des Laufs; Text und Preis entstehen beim
+     * Versand aus dem Angebot von heute. null = normaler Newsletter.
+     */
+    automationCampaignId: uuid().references(() => campaigns.id, { onDelete: "set null" }),
+    /** Warum gestoppt (Ausverkauf, „Alles anhalten“, zu viele Fehler) */
+    stopReason: text(),
   },
   (t) => [
     index().on(t.tenantId, t.createdAt),
+    unique("newsletter_campaigns_automation").on(t.automationCampaignId),
     check(
       "newsletter_campaigns_status",
       sql`${t.status} in ('draft', 'sending', 'sent', 'cancelled')`,

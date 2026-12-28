@@ -184,3 +184,17 @@ export const STATE = {
   operator: path.join(AUTH_DIR, "betreiber.json"),
   testfirma: path.join(AUTH_DIR, "testfirma.json"),
 } as const;
+
+/** Eigener Mailserver im Test: Mailpit (lokal ohne Anmeldung), Absender auf einer Test-Domain */
+export const E2E_MAIL_SERVER = {
+  host: "localhost",
+  port: 1027,
+  username: "e2e",
+  password: "e2e-mailpit",
+  fromName: "E2E Kekshaus",
+  fromAddress: "e2e-angebote@example.com",
+  dkimSelector: "e2e",
+} as const;
+
+/** Test-Abonnenten der Angebotsmail: eigene Domain (.local – nicht als unzustellbar gesperrt) */
+export const E2E_MAIL_ALLOWLIST = "@angebot.e2e.local";

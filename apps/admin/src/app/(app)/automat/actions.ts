@@ -19,10 +19,16 @@ import {
   latestCampaign,
   setCampaignImage,
   setCampaignTemplate,
+  campaignById,
+  getMailServer,
+  startOfferMail,
+  stopOfferMail,
 } from "@wawisys/db";
 import { BANNER_TEMPLATES } from "@wawisys/db/automat";
 import { ImageError, removeImage, storeImage } from "@wawisys/media";
 import { syncCampaignImages } from "@/lib/automat/banners";
+import { offerContent, offerMailPreview } from "@/lib/automat/offer-mail";
+import { sendViaServer } from "@/lib/mail-server";
 import { textWriter } from "@/lib/automat/run";
 import { STORAGE_ROOT, tenantDir } from "@/lib/storage";
 import { db } from "@/lib/db";
@@ -242,4 +248,99 @@ export async function bannerImageAction(
       ? "Wieder mit dem Produktfoto."
       : "Eigenes Bild gespeichert – die Bilder sind neu erzeugt.",
   };
+}
+
+const offerSchema = z.object({ campaignId: z.uuid({ message: "Angebot nicht gefunden." }) });
+
+function mailDone() {
+  revalidatePath("/automat", "layout");
+  revalidatePath("/kunden/newsletter", "layout");
+}
+
+/** Testmail an mich: die Angebotsmail mit dem Preis von heute über den eigenen Server */
+export async function offerTestMailAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = offerSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const data = await withTenant(db, tenant.tenantId, async (tx) => {
+    const campaign = await campaignById(tx, parsed.data.campaignId);
+    return {
+      server: await getMailServer(tx),
+      mail: campaign ? await offerMailPreview(tx, campaign) : null,
+    };
+  });
+  if (!data.mail) return { error: "Angebot nicht gefunden." };
+  if (!data.server?.verifiedAt)
+    return {
+      error: "Erst den eigenen Mailserver einrichten und prüfen (Einstellungen → E-Mail-Versand).",
+    };
+  try {
+    await sendViaServer(data.server, {
+      to: session.user.email,
+      replyTo: data.mail.replyTo ?? undefined,
+      subject: `[Test] ${data.mail.subject}`,
+      html: data.mail.html,
+      text: data.mail.text,
+    });
+  } catch (error) {
+    return {
+      error: `Testmail ging nicht raus: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  return { saved: `Testmail an ${session.user.email} verschickt.` };
+}
+
+/** Angebotsmail an die Abonnenten senden (Freigabe durch einen Menschen, Sprint 5) */
+export async function startOfferMailAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = offerSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  let count: number;
+  try {
+    count = await withTenant(db, tenant.tenantId, async (tx) => {
+      const campaign = await campaignById(tx, parsed.data.campaignId);
+      if (!campaign) throw new AutomationError("Angebot nicht gefunden.");
+      return startOfferMail(
+        tx,
+        tenant.tenantId,
+        campaign.id,
+        offerContent(campaign),
+        session.user.id,
+      );
+    });
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
+  mailDone();
+  return { saved: `Angebotsmail gestartet – geht an ${count} Abonnenten.` };
+}
+
+const stopSchema = z.object({ newsletterId: z.uuid({ message: "Mail nicht gefunden." }) });
+
+/** Laufende Angebotsmail stoppen; offene Empfänger bekommen sie nicht mehr */
+export async function stopOfferMailAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = stopSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const stopped = await withTenant(db, tenant.tenantId, (tx) =>
+    stopOfferMail(
+      tx,
+      tenant.tenantId,
+      parsed.data.newsletterId,
+      "von Hand gestoppt",
+      session.user.id,
+    ),
+  );
+  mailDone();
+  return stopped ? { saved: "Angebotsmail gestoppt." } : { error: "Die Mail läuft nicht mehr." };
 }

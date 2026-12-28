@@ -87,6 +87,10 @@
     "./automat": {
       "types": "./dist/automation-rules.d.ts",
       "default": "./dist/automation-rules.js"
+    },
+    "./mail-server": {
+      "types": "./dist/mail-server-rules.d.ts",
+      "default": "./dist/mail-server-rules.js"
     }
   },
   "files": [

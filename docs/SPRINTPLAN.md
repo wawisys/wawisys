@@ -1261,6 +1261,20 @@ gesondert.
 - Abweichung: Im Shop HTML statt gerendertem WebP (Preis wechselt mit der Stufe); Startseite ohne Cache, darum kein eigenes Leeren nötig; die Bilder sind für Mail (Sprint 5) und Social
   **Done:** Testlauf → Banner-Reiter mit drei Bildern → Freigeben → Startseite zeigt „799,20 €“ mit Grund und Link `?angebot=1` → „Alles anhalten“ → normales Banner. ☑ im Browsertest
 
+### Sprint M9 – KI Automat: Angebotsmail über den eigenen Mailserver ☑ (Len, 28.12.: „eher … über das eigene System mit dem SMTP der eigenen Domain“, „SMTP + SPF + DKIM + DMARC“, „Newsletter auch über den eigenen“, „Mail-Apps als Bald“)
+
+- ☑ `mail_servers` (Migration 0129, RLS): ein SMTP-Zugang je Firma, Passwort versiegelt (secret-box), Prüfergebnis je Punkt, `verified_at` nur mit allen fünf bestanden; jede Änderung an Server, Absender oder Passwort setzt die Prüfung zurück
+- ☑ Einstellungen → „E-Mail-Versand“: Zugang, „Prüfen und Testmail an mich“ (Anmeldung, Testmail, SPF, DKIM mit Selektor, DMARC), Löschen. Im Betrieb nur übliche Ports und keine internen Adressen (Verbindung zur geprüften IP, TLS mit Hostname)
+- ☑ Newsletter gehen über den geprüften eigenen Server, gedrosselt auf „Mails je Stunde“; ohne eigenen Server wie bisher über den Standard
+- ☑ `newsletter_campaigns.automation_campaign_id` (eindeutig) und `stop_reason`: die Angebotsmail ist eine Newsletter-Aussendung je Kampagne. Empfänger: bestätigt, höchstens eine Angebotsmail je Kalenderwoche, 180 Tage gesperrt nach einem Fehler. Inhalt bei jeder Portion aus dem Angebot von heute (Bild 1200×628, Preis, Grundpreis, MHD, Ende, „solange der Vorrat reicht“, Knopf `?angebot=1`)
+- ☑ Stopp: Angebot vorbei, „Alles anhalten“ (sofort), Server nicht mehr geprüft, ab 10 Fehlern und mehr als 20 % Fehlerquote, von Hand; Grund im Protokoll und an der Aussendung
+- ☑ Außerhalb der Produktion nur an `MAIL_ALLOWLIST`, ohne Liste an niemanden
+- ☑ Admin „KI Automat“ → „E-Mail“: Serverstatus, Vorschau, Empfängerzahl, Testmail an mich, Senden (mit Rückfrage), Versandprotokoll mit Zahlen und letzten Fehlern (nur Domain), Stoppen
+- ☑ Marktplatz: „Eigener Mailserver“ eingebaut; Brevo, CleverReach, Mailchimp, Klaviyo als „Bald“
+- ☑ Tests: `mail-server-rules.test.ts` (Eingaben, interne Adressen, SPF/DKIM/DMARC, Testadressen), `automation-rules.test.ts` (Inhalt der Mail, keine Auszeichnung aus Artikeldaten), `offer-mail.db.test.ts` (Prüfung, Start, Wochenlimit, 180 Tage, Stopp, „Alles anhalten“, RLS), Browsertest `e2e/automat.spec.ts` mit Mailpit
+- Abweichung: statt eines Mail-Dienstes mit Domain-API der SMTP der Händler-Domain (Len); Mail-Dienste kommen als Apps. Das Postfach-Limit stellt der Händler als „Mails je Stunde“ ein. Späte Unzustellbar-Meldungen gehen an das Postfach des Händlers und sind in wawisys nicht sichtbar. Gestartet wird die Mail in diesem Sprint von Hand; den automatischen Ablauf bringt Sprint 6
+  **Done:** Mailserver eintragen → Prüfen (Anmeldung und Testmail über Mailpit) → „E-Mail“-Reiter mit Vorschau „799,20 €“ → Testmail an mich → an Test-Abonnenten senden → Mail mit Preis, Link `?angebot=1` und Abmeldelink → Versand fertig, im Protokoll. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).
