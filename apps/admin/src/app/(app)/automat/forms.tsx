@@ -7,6 +7,9 @@ import {
   bannerImageAction,
   bannerTemplateAction,
   decideRunAction,
+  offerTestMailAction,
+  startOfferMailAction,
+  stopOfferMailAction,
   testRunAction,
   type AutomatState,
 } from "./actions";
@@ -123,6 +126,61 @@ export function BannerImageForm({ campaignId, custom }: { campaignId: string; cu
           </Button>
         ) : null}
       </div>
+    </form>
+  );
+}
+
+/** Angebotsmail: Testmail an mich und Senden an die Abonnenten (mit Rückfrage) */
+export function OfferMailForms({
+  campaignId,
+  canSend,
+  recipients,
+}: {
+  campaignId: string;
+  canSend: boolean;
+  recipients: number;
+}) {
+  const [test, testAction, testing] = useActionState(offerTestMailAction, {});
+  const [send, sendAction, sending] = useActionState(startOfferMailAction, {});
+  return (
+    <div className="space-y-3">
+      <Message state={test} />
+      <Message state={send} />
+      <div className="flex flex-wrap gap-2">
+        <form action={testAction}>
+          <input type="hidden" name="campaignId" value={campaignId} />
+          <Button type="submit" variant="secondary" disabled={testing}>
+            {testing ? "Sendet …" : "Testmail an mich"}
+          </Button>
+        </form>
+        {canSend ? (
+          <form
+            action={sendAction}
+            onSubmit={(event) => {
+              if (!window.confirm(`Angebotsmail jetzt an ${recipients} Abonnenten senden?`))
+                event.preventDefault();
+            }}
+          >
+            <input type="hidden" name="campaignId" value={campaignId} />
+            <Button type="submit" disabled={sending || recipients === 0}>
+              {sending ? "Startet …" : `An ${recipients} Abonnenten senden`}
+            </Button>
+          </form>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function StopOfferMailForm({ newsletterId }: { newsletterId: string }) {
+  const [state, action, pending] = useActionState(stopOfferMailAction, {});
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="newsletterId" value={newsletterId} />
+      <Message state={state} />
+      <Button type="submit" variant="danger" disabled={pending}>
+        {pending ? "Stoppt …" : "Versand stoppen"}
+      </Button>
     </form>
   );
 }

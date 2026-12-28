@@ -7,8 +7,11 @@ import {
   type BannerContent,
   type BannerFormat,
   type BannerTemplate,
+  type OfferTexts,
   type RunStatus,
+  STANDARD_TEXTS,
 } from "../automation-rules.js";
+import { formatUnitPrice, variantContent } from "../catalog-rules.js";
 import { offerPrice } from "../offer-rules.js";
 import { resolveTheme } from "../theme.js";
 import {
@@ -51,6 +54,13 @@ export interface CampaignView {
   renderError: string | null;
   productSlug: string;
   content: BannerContent;
+  /** Letzter Verkaufstag des Angebots */
+  endsOn: string;
+  /** Grundpreis zum Angebotspreis, z. B. „12,20 € / 1 kg“; null ohne Inhalt */
+  unitPrice: string | null;
+  automationId: string;
+  /** Texte des Laufs mit Platzhaltern (Betreff, Vorschautext, Mailtext …) */
+  texts: OfferTexts;
   /** Läuft das Banner gerade im Shop? */
   live: boolean;
 }
@@ -76,6 +86,9 @@ const select = {
   productTitle: products.title,
   productSlug: products.slug,
   listPrice: variants.priceGross,
+  contentAmount: variants.contentAmount,
+  contentUnit: variants.contentUnit,
+  automationId: automationRuns.automationId,
 };
 
 function query(tx: Tx) {
@@ -120,6 +133,7 @@ async function toViews(
     const percent = live ? offer!.percent : d.percent;
     const listPrice = live ? r.listPrice : d.listPrice;
     const picture = pictures.find((p) => p.productId === r.productId);
+    const price = offerPrice(listPrice, percent);
     views.push({
       id: r.id,
       runId: r.runId,
@@ -145,9 +159,13 @@ async function toViews(
         bannerTitle: r.texts?.bannerTitle ?? "{artikel} jetzt günstiger",
         percent,
         listPrice,
-        offerPrice: offerPrice(listPrice, percent),
+        offerPrice: price,
         bestBefore: d.bestBefore,
       },
+      endsOn: live ? offer!.endsOn : d.lastSaleDay,
+      unitPrice: formatUnitPrice(price, variantContent(r.contentAmount, r.contentUnit)),
+      automationId: r.automationId,
+      texts: r.texts ?? STANDARD_TEXTS,
       live,
     });
   }
@@ -184,6 +202,16 @@ export async function campaignForRun(
   today = berlinToday(),
 ): Promise<CampaignView | null> {
   const rows = await query(tx).where(eq(campaigns.runId, runId));
+  return (await toViews(tx, rows, today))[0] ?? null;
+}
+
+/** Kampagne nach ihrer ID (Versand der Angebotsmail) */
+export async function campaignById(
+  tx: Tx,
+  id: string,
+  today = berlinToday(),
+): Promise<CampaignView | null> {
+  const rows = await query(tx).where(eq(campaigns.id, id));
   return (await toViews(tx, rows, today))[0] ?? null;
 }
 

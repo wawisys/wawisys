@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { E2E_AUTOMAT_PRODUCT as PRODUCT, SHOP } from "./constants";
-import { acceptNextDialog, blockForeignHosts } from "./helpers";
+import {
+  E2E_AUTOMAT_PRODUCT as PRODUCT,
+  E2E_MAIL_ALLOWLIST,
+  E2E_MAIL_SERVER as MAIL,
+  SHOP,
+} from "./constants";
+import { withOwner } from "./db";
+import { acceptNextDialog, blockForeignHosts, waitForMail } from "./helpers";
 
 /*
  * Abnahme KI Automat Sprint 3: Testlauf → Vorschlag (feste Regeln, Standardtext ohne Gateway) →
@@ -8,6 +14,9 @@ import { acceptNextDialog, blockForeignHosts } from "./helpers";
  * Protokoll. Lokal ist kein KI-Gateway eingerichtet – genau der Fall „bei abgeschalteter KI“.
  * Sprint 4: Banner-Reiter mit drei Bildern; nach der Freigabe zeigt die Startseite das
  * Angebotsbanner statt des ersten Banners, nach „Alles anhalten“ ist es wieder weg.
+ * Sprint 5: eigener Mailserver (Mailpit) eintragen und prüfen – Anmeldung und Testmail echt, DNS
+ * lokal nicht (Test-Domain), daher setzt der Test „geprüft“ direkt; Angebotsmail mit Vorschau,
+ * Testmail an mich, Senden an Test-Abonnenten mit Abmeldelink und Preis von heute.
  */
 
 test.beforeEach(async ({ context }) => {
@@ -96,6 +105,60 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await page.goto("/automat/banner");
   await expect(page.getByText("Im Shop sichtbar")).toBeVisible();
 
+  // Eigener Mailserver: speichern, prüfen (Anmeldung + Testmail klappen über Mailpit)
+  await page.goto("/einstellungen/e-mail");
+  await page.getByLabel("Server (SMTP)").fill(MAIL.host);
+  await page.getByLabel("Port").fill(String(MAIL.port));
+  await page.getByLabel("Benutzername").fill(MAIL.username);
+  await page.getByLabel("Passwort").fill(MAIL.password);
+  await page.getByLabel("Absendername").fill(MAIL.fromName);
+  await page.getByLabel("Absenderadresse").fill(MAIL.fromAddress);
+  await page.getByLabel("DKIM-Selektor").fill(MAIL.dkimSelector);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(/^Gespeichert\. Jetzt „Prüfen“/)).toBeVisible();
+  await expect(page.getByText("Noch nicht geprüft").first()).toBeVisible();
+  await page.getByRole("button", { name: "Prüfen und Testmail an mich" }).click();
+  await expect(page.locator('[data-check="smtp"]').getByText("ok", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page.locator('[data-check="testMail"]').getByText("ok", { exact: true }),
+  ).toBeVisible();
+  const check = await waitForMail("demo@wawisys.test", /dein Mailserver ist verbunden/);
+  expect(check.text).toContain(MAIL.fromAddress);
+  // DNS der Test-Domain ist lokal nicht einzurichten – „geprüft“ direkt setzen, plus Abonnenten
+  const subscriber = `e2e-angebot-${Date.now()}${E2E_MAIL_ALLOWLIST}`;
+  await withOwner(async (sql) => {
+    await sql`update mail_servers set verified_at = now() where from_address = ${MAIL.fromAddress}`;
+    await sql`insert into newsletter_subscribers (tenant_id, email, status, consent_text, unsubscribe_token)
+      select id, ${subscriber}, 'subscribed', 'E2E', ${`e2e-${Date.now()}`} from tenants where slug = 'demo'`;
+  });
+
+  // Angebotsmail: Vorschau mit Preis von heute, Testmail an mich, Senden
+  await page.goto("/automat");
+  await page.locator('nav[aria-label="KI Automat"] a[href="/automat/mail"]').click();
+  await expect(
+    page.locator("[data-mail-server]").getByText("geprüft", { exact: true }),
+  ).toBeVisible();
+  const preview = page.frameLocator('iframe[title="Vorschau der Angebotsmail"]');
+  await expect(preview.getByText(/799,20\s€/).first()).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Zum Angebot" })).toBeVisible();
+  await page.getByRole("button", { name: "Testmail an mich" }).click();
+  await expect(page.getByText("Testmail an demo@wawisys.test verschickt.")).toBeVisible();
+  const testMail = await waitForMail("demo@wawisys.test", /^\[Test\]/);
+  expect(testMail.text).toMatch(/799,20\s€/);
+  acceptNextDialog(page);
+  await page.getByRole("button", { name: /^An \d+ Abonnenten senden$/ }).click();
+  // Statt des Knopfs steht jetzt der Versand mit Zahlen und „Versand stoppen“
+  await expect(page.locator("[data-offer-mail]")).toBeVisible();
+  const offer = await waitForMail(subscriber);
+  expect(offer.text).toMatch(/799,20\s€ statt 999,00\s€/);
+  expect(offer.text).toContain("solange der Vorrat reicht");
+  expect(offer.html).toContain(`/produkt/${PRODUCT.slug}?angebot=1`);
+  expect(offer.html).toContain("/newsletter/abmelden/");
+  await page.reload();
+  await expect(page.locator('[data-offer-mail="sent"]')).toBeVisible({ timeout: 30_000 });
+
   // Alles anhalten: Lauf gestoppt, das laufende Angebot endet – das Banner ist sofort weg
   await page.goto("/automat");
   acceptNextDialog(page);
@@ -119,6 +182,7 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
     "Banner: Vorlage „Foto als Hintergrund“",
     "Freigegeben",
     /^Live: Angebot läuft bis/,
+    /^Angebotsmail gestartet: \d+ Empfänger/,
     /^Alles angehalten/,
     "MHD-Wochenangebot: Modus auf „Vollautomatisch“",
   ])

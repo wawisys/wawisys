@@ -30,6 +30,7 @@ import {
   E2E_OFFER_BATCHES,
   E2E_OFFER_PRODUCT,
   E2E_AUTOMAT_BATCHES,
+  E2E_MAIL_SERVER,
   E2E_AUTOMAT_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
@@ -100,6 +101,11 @@ export async function cleanup(): Promise<void> {
       await sql`delete from subscription_portal_sessions where tenant_id = ${t} and email like 'e2e-%@wawisys.test'`;
       // KI Automat (automat.spec.ts): Automation des Demo-Shops samt Läufen und Protokoll – lokal
       // gibt es sonst keine, und ein Lauf je Woche würde den nächsten Testlauf sperren
+      // Angebotsmail (Sprint 5): Aussendungen des Automaten, Test-Abonnenten, Test-Mailserver
+      await sql`delete from newsletter_campaigns where tenant_id = ${t}
+        and automation_campaign_id in (select id from campaigns where tenant_id = ${t})`;
+      await sql`delete from newsletter_subscribers where tenant_id = ${t} and email like 'e2e-angebot-%'`;
+      await sql`delete from mail_servers where tenant_id = ${t} and from_address = ${E2E_MAIL_SERVER.fromAddress}`;
       await sql`delete from automations where tenant_id = ${t}`;
       // Archiv aus dem weclapp-Nachbau (archiv.spec.ts): Belege, PDFs, Verbindung, Jobs
       const archived = await sql<{ file_path: string | null }[]>`

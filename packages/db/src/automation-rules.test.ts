@@ -10,6 +10,7 @@ import {
   dayInWeek,
   fillTexts,
   isoWeek,
+  offerMailContent,
   rankCandidates,
   reached,
   STANDARD_TEXTS,
@@ -175,5 +176,44 @@ describe("Angebotsbanner", () => {
     };
     const ratio = 1.05 / (lin(gray) + 0.05);
     expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("Angebotsmail", () => {
+  const source = {
+    content: {
+      productTitle: "Butter*kekse [neu](javascript:x)",
+      bannerTitle: "{artikel} günstiger",
+      percent: 30,
+      offerPrice: 244,
+      listPrice: 349,
+      bestBefore: "2027-02-05",
+    },
+    texts: STANDARD_TEXTS,
+    endsOn: "2027-01-19",
+    unitPrice: "1,22 € / 100 g",
+    productSlug: "butterkekse",
+  };
+
+  it("Preis der Stufe, Grundpreis, MHD, Ende, Vorrat, Knopf zum vorgewählten Angebot", () => {
+    const mail = offerMailContent(source, "tenants/t/kampagnen/social.jpg");
+    expect(mail.ctaHref).toBe("/produkt/butterkekse?angebot=1");
+    expect(mail.ctaLabel).toBe("Zum Angebot");
+    expect(mail.body).toMatch(/^!\[[^\]]*\]\(\/media\/tenants\/t\/kampagnen\/social\.jpg\)/);
+    expect(mail.body).toMatch(
+      /\*\*2,44\s€\*\* statt 3,49\s€ \(−30 %\) · Grundpreis 1,22 € \/ 100 g/,
+    );
+    expect(mail.body).toContain("Mindestens haltbar bis 05.02.2027.");
+    expect(mail.body).toContain("Das Angebot gilt bis 19.01.2027, solange der Vorrat reicht.");
+    expect(mail.subject.length).toBeGreaterThan(0);
+  });
+
+  it("Artikeldaten bringen keine eigene Auszeichnung oder Links in die Mail", () => {
+    const mail = offerMailContent(source, null);
+    expect(mail.body.startsWith("## ")).toBe(true);
+    // Nur reiner Text: kein Link, kein Bild, kein Fett aus dem Artikelnamen
+    expect(mail.body).not.toMatch(/\]\(/);
+    expect(mail.body).not.toContain("[neu]");
+    expect(mail.body).not.toMatch(/Butter\*kekse/);
   });
 });

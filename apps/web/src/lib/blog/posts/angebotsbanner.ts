@@ -35,7 +35,7 @@ export default {
 
     Zu jedem Vorschlag rendert wawisys drei Bilder aus derselben Vorlage: 1920 × 800 für die Startseite, 1080 × 1350 hochkant fürs Handy und 1200 × 628 für Mail und Social Media. Jedes gibt es als WebP und als JPG zum Herunterladen. Wechselt die Rabattstufe, entstehen die Bilder neu, spätestens nach einer Stunde.
 
-    Ein Angebotsbanner gibt es nur für das MHD-Wochenangebot, nicht für ein [Angebot je Charge](/blog/mhd-ware-verkaufen), das du von Hand startest. Mit „Alles anhalten“ im KI Automat endet das Angebot, und das Banner ist sofort weg.
+    Ein Angebotsbanner gibt es nur für das MHD-Wochenangebot, nicht für ein [Angebot je Charge](/blog/mhd-ware-verkaufen), das du von Hand startest. Mit „Alles anhalten“ im KI Automat endet das Angebot, und das Banner ist sofort weg. Wie das Angebot per Mail zu deinen Abonnenten kommt, steht unter [Angebotsmail](/blog/angebotsmail-ueber-eigenen-mailserver).
   `,
   faq: [
     {
@@ -51,5 +51,10 @@ export default {
       a: "Ja. Unter „KI Automat“ → „Banner“ lädt der Inhaber ein eigenes Bild hoch (JPG, PNG, WebP oder AVIF bis 10 MB) oder geht zurück zum Produktfoto.",
     },
   ],
-  related: ["mhd-wochenangebot", "mhd-ware-verkaufen", "chargen-und-mhd"],
+  related: [
+    "mhd-wochenangebot",
+    "angebotsmail-ueber-eigenen-mailserver",
+    "mhd-ware-verkaufen",
+    "chargen-und-mhd",
+  ],
 } satisfies BlogPost;

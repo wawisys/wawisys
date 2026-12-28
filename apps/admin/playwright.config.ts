@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
-import { AMAZON_FAKE, EBAY_FAKE, OPERATOR, STATE, WECLAPP_FAKE } from "./e2e/constants";
+import {
+  AMAZON_FAKE,
+  E2E_MAIL_ALLOWLIST,
+  EBAY_FAKE,
+  OPERATOR,
+  STATE,
+  WECLAPP_FAKE,
+} from "./e2e/constants";
 
 /*
  * Browsertests der Abnahmen (Verwaltung auf 3100, Demo-Shop im Pfad-Modus auf 3101/s/demo) gegen
@@ -47,6 +54,8 @@ export default defineConfig({
         AMAZON_APP_ID: "amzn1.sellerapps.app.e2e",
         AMAZON_CLIENT_ID: "e2e-amazon-client",
         AMAZON_CLIENT_SECRET: "e2e-amazon-secret",
+        // Angebotsmail (automat.spec.ts) nur an Test-Abonnenten; Mailpit fängt sie ab
+        MAIL_ALLOWLIST: E2E_MAIL_ALLOWLIST,
       },
       reuseExistingServer: true,
       timeout: 120_000,

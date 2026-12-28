@@ -153,6 +153,19 @@ const schema = z.object({
   ),
   NEWSLETTER_SMTP_USER: z.string().optional(),
   NEWSLETTER_SMTP_PASSWORD: z.string().optional(),
+  /**
+   * Werbemails (Angebotsmail) außerhalb der Produktion nur an diese Testadressen: Adressen oder
+   * „@domain“, durch Komma getrennt; leer = an niemanden
+   */
+  MAIL_ALLOWLIST: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((e) => e.trim())
+        .filter(Boolean),
+    ),
   /** Höchstens so viele Newsletter-Mails pro Minute, für alle Firmen zusammen */
   NEWSLETTER_PER_MINUTE: z.preprocess(
     (v) => (v === "" ? undefined : v),
