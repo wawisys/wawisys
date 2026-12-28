@@ -12,6 +12,7 @@ import {
   type ProductOption,
   type VariantContent,
 } from "@wawisys/db/catalog";
+import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 
 /*
  * Formular „Artikel“ → Eingabe für saveProduct. Der Client schickt Preise als Text („19,99“);
@@ -46,6 +47,13 @@ const variantSchema = z.object({
 export const productPayloadSchema = z.object({
   id: z.uuid().optional(),
   title: z.string().trim().min(2, "Bitte einen Titel angeben.").max(200),
+  /** Adresse im Shop; leer = aus dem Titel (neu) bzw. unverändert */
+  slug: z
+    .string()
+    .trim()
+    .default("")
+    .refine((v) => v === "" || isValidProductSlug(v), PRODUCT_SLUG_RULE)
+    .transform((v) => v || null),
   description: z.string().max(20_000),
   categoryId: z.union([z.literal(""), z.uuid()]).transform((v) => (v === "" ? null : v)),
   active: z.boolean(),
@@ -60,6 +68,7 @@ export type ProductPayload = z.input<typeof productPayloadSchema>;
 export interface ParsedProduct {
   id?: string | undefined;
   title: string;
+  slug: string | null;
   description: string;
   categoryId: string | null;
   active: boolean;
@@ -139,6 +148,7 @@ export function parseProductPayload(
     data: {
       id: data.id,
       title: data.title,
+      slug: data.slug,
       description: data.description,
       categoryId: data.categoryId,
       active: data.active,

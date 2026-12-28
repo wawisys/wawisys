@@ -1,3 +1,4 @@
+import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 import {
   isValidEan,
   parsePrice,
@@ -60,8 +61,10 @@ export interface ImportSupplier {
 
 export interface ImportGroup {
   key: string;
-  /** Nur beim Anlegen: gewünschter Slug (Shopify-Handle) */
+  /** Gewünschte Adresse. Ohne slugExact nur beim Anlegen (Shopify-Handle, bei Bedarf mit Nummer) */
   slug?: string | null;
+  /** Vom Händler vorgegeben: gilt auch für vorhandene Artikel, vergeben = Fehler */
+  slugExact?: boolean;
   /** Erste Zeile der Gruppe, für Fehlermeldungen */
   line: number;
   title: string | null;
@@ -264,6 +267,7 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
   // die erste Zeile eines Handles, Folgezeilen übernehmen ihn)
   const groups = new Map<string, ImportGroup & { invalid: boolean; slotNames: string[] }>();
   const skuLines = new Map<string, number>();
+  const slugLines = new Map<string, number>();
   const withBatches = new Map<
     string,
     { variant: ImportVariant; group: ImportGroup & { invalid: boolean } }
@@ -314,6 +318,22 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
     group.title ??= cell(row, "title") || null;
     group.description ??= cell(row, "description") || null;
     group.category ??= cell(row, "category") || null;
+    // Adresse im Shop: nur der Name oder der ganze Pfad („/produkt/messer“)
+    const slug = cell(row, "slug").replace(/^\/?produkt\//, "");
+    if (slug && !isValidProductSlug(slug))
+      fail(`Adresse „${slug}“ ist ungültig. ${PRODUCT_SLUG_RULE}`);
+    else if (slug && group.slug && group.slug !== slug)
+      fail(`„${key}“ hat zwei Adressen: „${group.slug}“ und „${slug}“.`);
+    else if (slug) {
+      const line = slugLines.get(slug);
+      if (line !== undefined && !group.slug)
+        fail(`Adresse „${slug}“ steht schon in Zeile ${line}.`);
+      else {
+        group.slug = slug;
+        group.slugExact = true;
+        if (line === undefined) slugLines.set(slug, index + 2);
+      }
+    }
     if (group.active === null) {
       const active = parseBool(cell(row, "active"));
       if (active === "invalid") fail(`„${cell(row, "active")}“ ist kein Ja/Nein-Wert für „Aktiv“.`);

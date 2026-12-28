@@ -25,6 +25,17 @@ describe("parseProductPayload", () => {
     expect(result.data.categoryId).toBeNull();
   });
 
+  it("Adresse im Shop: leer, gültig, ungültig", () => {
+    const slug = (value?: string) =>
+      parseProductPayload({ ...base, slug: value }, { smallBusiness: false });
+    expect(slug()).toMatchObject({ ok: true, data: { slug: null } });
+    expect(slug("messer-sileno")).toMatchObject({ ok: true, data: { slug: "messer-sileno" } });
+    expect(slug("Messer Sileno")).toMatchObject({
+      ok: false,
+      errors: { slug: expect.stringMatching(/a–z/) },
+    });
+  });
+
   it("Kleinunternehmer: Steuersatz immer 0", () => {
     const result = parseProductPayload(base, { smallBusiness: true });
     expect(result.ok && result.data.variants.every((v) => v.taxRate === 0)).toBe(true);

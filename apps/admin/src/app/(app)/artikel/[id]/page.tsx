@@ -210,6 +210,7 @@ export default async function EditProductPage({
           initial={{
             id: product.id,
             title: product.title,
+            slug: product.slug,
             description: product.description,
             categoryId: product.categoryId ?? "",
             active: product.active,

@@ -348,3 +348,29 @@ describe("Inhalt für den Grundpreis (KI Automat Sprint 1)", () => {
     expect(built.errors.map((e) => e.message).join(" ")).toMatch(/Inhalt „zwei Liter“/);
   });
 });
+
+describe("Adresse im Shop", () => {
+  const headers = ["Titel", "SKU", "Farbe", "Adresse im Shop"];
+  const build = (rows: string[][]) => buildGroups(headers, rows, suggestMapping(headers));
+
+  it("nimmt Name oder Pfad, einmal je Artikel", () => {
+    const { groups, errors } = build([
+      ["Messer", "A", "Rot", "/produkt/messer-sileno"],
+      ["Messer", "B", "Blau", ""],
+      ["Rad", "C", "Rot", ""],
+    ]);
+    expect(errors).toEqual([]);
+    expect(groups[0]).toMatchObject({ slug: "messer-sileno", slugExact: true });
+    expect(groups[1]!.slug).toBeUndefined();
+  });
+
+  it("meldet ungültige, doppelte und widersprüchliche Adressen", () => {
+    const { errors } = build([
+      ["Messer", "A", "Rot", "Messer Sileno"],
+      ["Rad", "B", "Rot", "teil"],
+      ["Akku", "C", "Rot", "teil"],
+      ["Rad", "D", "Blau", "teil-2"],
+    ]);
+    expect(errors.map((e) => e.line)).toEqual([2, 4, 5]);
+  });
+});

@@ -27,6 +27,7 @@ export default async function NewProductPage() {
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         initial={{
           title: "",
+          slug: "",
           description: "",
           categoryId: "",
           active: true,

@@ -36,7 +36,7 @@ export default {
 
     ## Was passiert mit den Adressen beim Umzug?
 
-    Seiten und Beiträge aus dem alten Shop kommen als Entwurf nach „Content“ – mit ihren vollen bisherigen Adressen. Alte Adressen, die sich ändern, leiten auf die neuen weiter. So finden Suchmaschinen und Lesezeichen alles wieder. Den ganzen Ablauf beschreibt [Shop-Umzug zu wawisys](/blog/shop-umzug).
+    Seiten und Beiträge aus dem alten Shop kommen als Entwurf nach „Content“ – mit ihren vollen bisherigen Adressen. Alte Adressen, die sich ändern, leiten auf die neuen weiter. Dasselbe gilt, wenn du später eine [Produkt-URL ändern](/blog/produkt-url-aendern) willst. So finden Suchmaschinen und Lesezeichen alles wieder. Den ganzen Ablauf beschreibt [Shop-Umzug zu wawisys](/blog/shop-umzug).
 
     ## Kann ich viele Seiten auf einmal veröffentlichen?
 

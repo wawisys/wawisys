@@ -130,6 +130,33 @@ describe("Import", () => {
     ]);
   });
 
+  it("Adresse im Shop: gilt beim Anlegen und Ändern, vergeben = Fehler", async () => {
+    const heads = ["Titel", "SKU", "Preis", "Adresse im Shop"];
+    const run1 = (rows: string[][]) => {
+      const built = buildGroups(heads, rows, suggestMapping(heads));
+      expect(built.errors).toEqual([]);
+      return withTenant(app, tenantA, (tx) =>
+        applyGroup(tx, built.groups[0]!, {
+          tenantId: tenantA,
+          smallBusiness: false,
+          userId: null,
+          filename: "test.csv",
+        }),
+      );
+    };
+    const slugOf = async (id: string) =>
+      (await withTenant(app, tenantA, (tx) => getProduct(tx, id)))!.slug;
+    const { productId } = await run1([["Klinge", sku("KL"), "9", "/produkt/klinge-sileno"]]);
+    expect(await slugOf(productId)).toBe("klinge-sileno");
+    await run1([["Klinge", sku("KL"), "9", ""]]);
+    expect(await slugOf(productId)).toBe("klinge-sileno");
+    await run1([["Klinge", sku("KL"), "9", "klinge-sileno-city"]]);
+    expect(await slugOf(productId)).toBe("klinge-sileno-city");
+    await expect(run1([["Andere", sku("KL2"), "9", "klinge-sileno-city"]])).rejects.toThrow(
+      ImportGroupError,
+    );
+  });
+
   it("SKUs aus zwei verschiedenen Artikeln in einer Gruppe werden abgelehnt", async () => {
     await importRows(tenantA, [["Mütze", sku("MZ"), "", "9", "", ""]]);
     const built = buildGroups(

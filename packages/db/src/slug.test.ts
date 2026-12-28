@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateApiKey, hashApiKey, isApiScope } from "./api-keys.js";
-import { isValidSlug, slugify } from "./slug.js";
+import { isValidProductSlug, isValidSlug, slugify } from "./slug.js";
 
 describe("slugify", () => {
   it("macht aus Firmennamen gültige Slugs", () => {
@@ -41,6 +41,18 @@ describe("isValidSlug", () => {
   ])("%s ist ungültig", (slug) => {
     expect(isValidSlug(slug)).toBe(false);
   });
+});
+
+describe("isValidProductSlug", () => {
+  it("erlaubt bis zu 80 Zeichen, auch für Shops reservierte Namen", () => {
+    expect(isValidProductSlug("messer-passend-fuer-gardena-sileno-city-250")).toBe(true);
+    expect(isValidProductSlug("test")).toBe(true);
+    expect(isValidProductSlug("a".repeat(80))).toBe(true);
+  });
+  it.each(["", "Messer", "messer-", "-messer", "a--b", "a/b", "möhre", "a".repeat(81)])(
+    "„%s“ ist ungültig",
+    (slug) => expect(isValidProductSlug(slug)).toBe(false),
+  );
 });
 
 describe("API-Schlüssel", () => {

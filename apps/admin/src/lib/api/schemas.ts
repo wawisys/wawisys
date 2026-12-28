@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidEan, parseVariantContent, type VariantContent } from "@wawisys/db/catalog";
+import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 import type { ImportGroup } from "@wawisys/import";
 
 /* Eingaben der REST-API (snake_case wie die Antworten). */
@@ -8,6 +9,13 @@ const sku = z.string().trim().min(1).max(64);
 
 export const productUpsertSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  /** Adresse im Shop hinter /produkt/; ändert sie sich, leitet die alte weiter */
+  slug: z
+    .string()
+    .trim()
+    .refine(isValidProductSlug, PRODUCT_SLUG_RULE)
+    .optional()
+    .describe("Adresse im Shop hinter /produkt/; ohne Angabe aus dem Titel bzw. unverändert"),
   description: z.string().max(20_000).optional(),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
@@ -58,6 +66,7 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     key: body.title ?? body.variants[0]!.sku,
     line: 0,
     title: body.title ?? null,
+    ...(body.slug ? { slug: body.slug, slugExact: true } : {}),
     description: body.description ?? null,
     category: body.category ?? null,
     active: body.active ?? null,

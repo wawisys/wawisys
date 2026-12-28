@@ -17,6 +17,7 @@ import {
   withTenant,
   LimitError,
   SetError,
+  SlugTakenError,
 } from "@wawisys/db";
 import { removeImage } from "@wawisys/media";
 import type { BulkState } from "@/components/bulk-bar";
@@ -65,7 +66,7 @@ export async function saveProductAction(
         input.id,
       );
       if (taken.length > 0) throw new SkuTakenError(taken);
-      return saveProduct(tx, tenant.tenantId, input);
+      return saveProduct(tx, tenant.tenantId, { ...input, slugExact: true });
     });
   } catch (error) {
     if (error instanceof SkuTakenError) {
@@ -76,6 +77,8 @@ export async function saveProductAction(
       });
       return { errors, error: "Bitte die markierten Felder prüfen." };
     }
+    if (error instanceof SlugTakenError)
+      return { errors: { slug: error.message }, error: "Bitte die markierten Felder prüfen." };
     if (isUniqueViolation(error)) return { error: "Eine SKU ist schon vergeben." };
     if (error instanceof LimitError) return { error: error.message };
     if (error instanceof SetError) return { error: error.message };
