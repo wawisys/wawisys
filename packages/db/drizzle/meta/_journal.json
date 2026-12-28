@@ -918,6 +918,13 @@
       "when": 1798450491090,
       "tag": "0130_automat_week",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798455838626,
+      "tag": "0131_supplier_shelf_life",
+      "breakpoints": true
     }
   ]
 }

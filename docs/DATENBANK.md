@@ -75,6 +75,8 @@ lokalen Passwörter) einmal als Superuser ausführen.
   (`check_status` passed/failed, `check_result`, `check_attempts`), Angebotsmail (`mail_at`,
   `mail_status` started/skipped/manual), `excluded_batch_ids` für „Andere Charge“ und `result`
   (verkauft, Umsatz, Rest, Abmeldungen) am Ende des Angebots.
+- `supplier_items.shelf_life_days` (Migration 0131): Haltbarkeit bei Lieferung in Tagen (1–3650,
+  leer = aus den letzten Chargen geschätzt) – Obergrenze im Bestellvorschlag für Ware mit Charge.
 - `mail_servers` (eigener Mailserver, Migration 0129): ein SMTP-Zugang je Firma (`tenant_id` als
   Schlüssel), Passwort versiegelt (`mail_servers.password_encrypted`), Prüfergebnis in `checks`,
   `verified_at` nur mit allen fünf Punkten. Newsletter und Angebotsmail gehen nur bei `verified_at`

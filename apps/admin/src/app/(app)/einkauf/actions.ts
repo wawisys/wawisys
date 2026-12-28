@@ -195,6 +195,15 @@ const itemSchema = z.object({
     }
     return n;
   }),
+  shelfLifeDays: z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null;
+    const n = Number(v.trim());
+    if (!Number.isInteger(n) || n < 1 || n > 3650) {
+      ctx.addIssue({ code: "custom", message: "Ganze Zahl von 1 bis 3650 Tagen." });
+      return null;
+    }
+    return n;
+  }),
   preferred: z.boolean(),
 });
 
@@ -207,6 +216,7 @@ export async function saveSupplierItemAction(_prev: FormState, form: FormData): 
     supplierSku: values.supplierSku ?? "",
     purchasePrice: values.purchasePrice ?? "",
     minQuantity: values.minQuantity ?? "",
+    shelfLifeDays: values.shelfLifeDays ?? "",
     preferred: values.preferred === "on",
   });
   if (!parsed.success) return fieldErrors(parsed.error, values);

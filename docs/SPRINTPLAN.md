@@ -1288,6 +1288,17 @@ gesondert.
 - Abweichung: Den Drei-Wochen-Test fährt ein Datenbanktest mit simulierter Uhr, nicht der Browser – der Takt bekommt die Uhr als Parameter, der Browser nicht. Der Zusatz zum Bestellvorschlag (Aktionsverkäufe herausrechnen) bleibt draußen (Len)
   **Done:** Drei-Wochen-Test grün. **Livegang:** zuerst „Nur Vorschau“, dann vier Läufe mit Freigabe, dann vollautomatisch.
 
+### Sprint M11 – KI Automat: Nachbestellung mit MHD ☑ (Len, 28.12.: „Feld, sonst Erfahrung“, „Mindestbestand + Hinweis“, „Keine KI, Rechnung zeigen“)
+
+- ☑ Lieferanten, EK, Lieferzeit, Mindestmenge, Bestellungen mit PDF und Mail nach Freigabe, Wareneingang mit Charge und Teillieferung gab es schon (Phase K) – Sprint 7 des Konzepts ergänzt nur den Vorschlag
+- ☑ Verkäufe im MHD-Angebot (aus der Charge des Angebots gebucht) zählen nicht zum Abverkauf; die Zeile nennt sie. Die Charge im Angebot zählt nicht zum Bestand
+- ☑ MHD-Obergrenze bei Chargenpflicht: Abverkauf × Haltbarkeit + Abos bis zum MHD, minus Rest beim Eintreffen. Haltbarkeit aus `supplier_items.shelf_life_days` (Migration 0131), sonst Mittel der letzten fünf Chargen (MHD − Eingangstag); ohne beides keine Grenze. Mindestmenge darüber bleibt, markiert
+- ☑ Unter 28 Tagen Verkaufsdaten: kein Abverkauf, nur Mindestbestand und Abos, „Wenig Verkaufsdaten“
+- ☑ „Rechnung“ je Zeile: Abverkauf, Meldebestand, Verfügbar, Bedarf, MHD-Grenze, Mindestmenge – mit Zahlen; keine KI
+- ☑ Tests: `reorder-mhd.db.test.ts` (Beispiel aus dem Konzept: 4 am Tag, 7 Tage, 12 Reserve → Meldebestand 40; Angebotsverkäufe; Haltbarkeit aus Erfahrung und Feld; Mindestmenge über der Grenze; wenig Daten), `reorder-rules.test.ts`, Browsertest `e2e/einkauf.spec.ts` (Feld, Rechnung)
+- Abweichung: keine neuen Tabellen `suppliers`/`purchase_orders` (gibt es schon), keine KI-Begründung (Len). Die Haltbarkeit fehlt noch im Lieferanten-Import
+  **Done:** Vorschlag nachrechenbar, Wareneingang legt Chargen an (seit K/M2).
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

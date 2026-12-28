@@ -8,7 +8,7 @@ import {
 } from "@wawisys/db";
 import { COVERAGE_CHOICES, coverageLabel, perWeek, seasonLabel } from "@wawisys/db/reorder";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Alert, Button, Card, Input } from "@wawisys/ui";
+import { Alert, Badge, Button, Card, Input } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
@@ -54,8 +54,12 @@ export default async function SuggestionPage() {
         {settings.seasonal
           ? "Mit „Saison aus dem Vorjahr“ zählt der Abverkauf so viel mehr oder weniger, wie er vor einem Jahr im kommenden Zeitraum gegenüber den 90 Tagen davor stieg oder fiel. "
           : ""}
-        Lieferzeit und Lieferanten stellst du unter Einkauf → Lieferanten ein, Mindestbestand und
-        „Auffüllen bis“ im Lager beim Artikel.
+        Verkäufe im MHD-Angebot zählen nicht zum Abverkauf, die Ware im Angebot nicht zum Bestand.
+        Bei Ware mit Charge schlägt wawisys höchstens vor, was bis zum MHD verkauft wird
+        (Haltbarkeit beim Lieferanten, sonst aus den letzten Wareneingängen). Artikel mit weniger
+        als 28 Tagen Verkaufsdaten rechnen nur mit Mindestbestand und Abos. Lieferzeit, Lieferanten
+        und Haltbarkeit stellst du unter Einkauf → Lieferanten ein, Mindestbestand und „Auffüllen
+        bis“ im Lager beim Artikel.
       </p>
       {write ? (
         <Card className="mb-4">
@@ -168,6 +172,33 @@ function SuggestionRows({
                 {` · Bedarf ${r.demand}`}
               </p>
             ) : null}
+            {r.lowData || r.cap !== null || r.offerSold > 0 ? (
+              <p className="mt-1 flex flex-wrap gap-2">
+                {r.lowData ? (
+                  <Badge tone="warning" data-wenig-daten="">
+                    Wenig Verkaufsdaten
+                  </Badge>
+                ) : null}
+                {r.offerSold > 0 ? <Badge>ohne {r.offerSold} im MHD-Angebot</Badge> : null}
+                {r.cap !== null ? (
+                  <Badge tone={r.overCap ? "warning" : "neutral"} data-mhd-grenze="">
+                    {r.overCap
+                      ? `Mindestmenge über MHD-Grenze (${r.cap})`
+                      : `MHD-Grenze ${r.cap} · haltbar ${r.shelfLife?.days} Tage`}
+                  </Badge>
+                ) : null}
+              </p>
+            ) : null}
+            <details className="mt-1" data-rechnung="">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm text-brand">
+                Rechnung
+              </summary>
+              <ol className="list-decimal space-y-1 pb-2 pl-5 text-sm text-muted">
+                {r.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </details>
           </div>
           {editable ? (
             <>

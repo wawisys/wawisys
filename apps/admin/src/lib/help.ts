@@ -302,6 +302,7 @@ const WAWI: HelpSection = {
       tips: [
         "Vorgeschlagen wird, was bis zum Eintreffen neuer Ware nicht mehr reicht: Abverkauf der letzten 90 Tage (ohne Abos) und kommende Abo-Lieferungen während der Lieferzeit des Lieferanten, plus Mindestbestand als Puffer. Die Menge reicht danach noch die eingestellte Reichweite (2, 4, 8 oder 12 Wochen, oben im Bestellvorschlag) – mindestens bis „Auffüllen bis“. Schon Bestelltes (auch Entwürfe) wird abgezogen, die Mindestmenge des Lieferanten aufgerundet.",
         "„Saison aus dem Vorjahr berücksichtigen“ (oben im Bestellvorschlag, von Anfang an an): Lief ein Artikel vor einem Jahr im kommenden Zeitraum (Lieferzeit + Reichweite) besser oder schlechter als in den 90 Tagen davor, zählt der heutige Abverkauf entsprechend mehr oder weniger – die Zeile zeigt z. B. „Saison ×1,8“. Erst ab einem vollen Vorjahr und 10 Verkäufen im Vergleichszeitraum, begrenzt auf das 0,5- bis 3-Fache. Artikel ganz ohne Verkäufe in den letzten 90 Tagen deckt weiter nur der Mindestbestand ab.",
+        "MHD-Ware: Bei Artikeln mit Chargenpflicht schlägt wawisys höchstens vor, was zwischen Eintreffen und MHD verkauft wird (Abverkauf × Haltbarkeit + Abos, minus Rest beim Eintreffen). Die Haltbarkeit steht beim Lieferanten am Artikel („Haltbarkeit bei Lieferung (Tage)“), leer = Mittel der letzten fünf Wareneingänge. Liegt die Mindestmenge darüber, bleibt sie und die Zeile ist markiert. Verkäufe im MHD-Angebot zählen nicht zum Abverkauf, die Charge im Angebot nicht zum Bestand. Unter 28 Tagen Verkaufsdaten zählen nur Mindestbestand und Abos („Wenig Verkaufsdaten“). „Rechnung“ in jeder Zeile zeigt alle Schritte mit Zahlen.",
         "Ohne Verkäufe und Abos schlägt wawisys einen Artikel nur mit Mindestbestand vor – bis „Auffüllen bis“, sonst bis zum doppelten Mindestbestand. Ohne Lieferzeit beim Lieferanten rechnet der Vorschlag, als käme die Ware sofort.",
         "Mit mehreren Lieferanten für einen Artikel bestimmt „Hauptlieferant“, bei wem er im Vorschlag landet.",
         "Teillieferungen gehen: Die Bestellung steht dann auf „Teilweise geliefert“. Kommt der Rest nicht mehr, „Rest nicht mehr erwarten“ tippen. Mehr als bestellt einzubuchen geht auch.",
@@ -315,7 +316,7 @@ const WAWI: HelpSection = {
       ],
       href: "/einkauf",
       keywords:
-        "einkauf lieferant lieferanten lieferantenliste lieferanten importieren stammdaten csv excel bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition abverkauf reichweite saison saisonal vorjahr weihnachten meldebestand prognose pdf lagerwert inventur stichtag bewertung",
+        "einkauf lieferant lieferanten lieferantenliste lieferanten importieren stammdaten csv excel bestellvorschlag nachbestellen bestellung ek einkaufspreis wareneingang zielbestand mindestmenge disposition abverkauf reichweite saison saisonal vorjahr weihnachten meldebestand prognose mhd haltbarkeit charge rechnung pdf lagerwert inventur stichtag bewertung",
     },
     {
       title: "Auswertung: Umsatz und Marge",

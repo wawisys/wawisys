@@ -41,6 +41,7 @@ import mhdWochenangebot from "./posts/mhd-wochenangebot";
 import angebotsbanner from "./posts/angebotsbanner";
 import angebotsmail from "./posts/angebotsmail";
 import automatischesWochenangebot from "./posts/automatisches-wochenangebot";
+import mhdWareNachbestellen from "./posts/mhd-ware-nachbestellen";
 import medienverwaltung from "./posts/medienverwaltung";
 import newsletterDoubleOptIn from "./posts/newsletter-double-opt-in";
 import openSourceWarenwirtschaft from "./posts/open-source-warenwirtschaft";
@@ -110,6 +111,7 @@ const ALL: BlogPost[] = [
   angebotsbanner,
   angebotsmail,
   automatischesWochenangebot,
+  mhdWareNachbestellen,
   medienverwaltung,
   newsletterDoubleOptIn,
   openSourceWarenwirtschaft,
