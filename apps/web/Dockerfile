@@ -32,6 +32,7 @@ ENV GIT_SHA=$GIT_SHA
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /repo/apps/web/public ./apps/web/public
 # Lizenzhinweise (THIRD-PARTY-NOTICES.md im Repo): App-Pakete aus der Build-Stufe, dazu npm und
 # corepack des Basis-Images, Node.js selbst und die Alpine-Pakete
 COPY LICENSE /app/LIZENZEN/LICENSE-wawisys.txt
