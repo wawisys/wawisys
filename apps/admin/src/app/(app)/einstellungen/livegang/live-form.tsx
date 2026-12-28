@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Alert, Button } from "@wawisys/ui";
-import { setLiveAction, type LiveState } from "./actions";
+import { setIndexingAction, setLiveAction, type LiveState } from "./actions";
 
 export function LiveForm({ live, ready }: { live: boolean; ready: boolean }) {
   const [state, action, pending] = useActionState<LiveState, FormData>(setLiveAction, {});
@@ -26,6 +26,19 @@ export function LiveForm({ live, ready }: { live: boolean; ready: boolean }) {
         className="w-full sm:w-auto"
       >
         {live ? "Shop schließen (Vorschau)" : "Shop eröffnen"}
+      </Button>
+    </form>
+  );
+}
+
+export function IndexingForm({ indexing }: { indexing: boolean }) {
+  const [state, action, pending] = useActionState<LiveState, FormData>(setIndexingAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="indexing" value={indexing ? "false" : "true"} />
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+        {indexing ? "Aufnahme ausschalten (noindex)" : "Aufnahme einschalten"}
       </Button>
     </form>
   );

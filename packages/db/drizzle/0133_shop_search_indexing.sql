@@ -1,0 +1,1 @@
+ALTER TABLE "shops" ADD COLUMN "search_indexing" boolean DEFAULT true NOT NULL;

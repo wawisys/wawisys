@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { shopUrl } from "@/lib/urls";
-import { LiveForm } from "./live-form";
+import { IndexingForm, LiveForm } from "./live-form";
 
 export const metadata: Metadata = { title: "Shop eröffnen" };
 
@@ -18,6 +18,7 @@ export default async function GoLivePage() {
     shop: (await tx.select().from(schema.shops))[0],
   }));
   const live = shop?.status === "live";
+  const indexing = shop?.searchIndexing ?? true;
   const ready = items.every((i) => !i.required || i.done);
   const url = shop ? shopUrl(shop.slug) : null;
 
@@ -31,7 +32,9 @@ export default async function GoLivePage() {
           </p>
           <p className="text-sm text-muted">
             {live
-              ? "Bestellungen sind echt, Suchmaschinen dürfen den Shop aufnehmen."
+              ? indexing
+                ? "Bestellungen sind echt, Suchmaschinen dürfen den Shop aufnehmen."
+                : "Bestellungen sind echt, Suchmaschinen bleiben draußen (noindex)."
               : "Besucher sehen einen Vorschau-Hinweis, Bestellungen sind Testbestellungen, Suchmaschinen bleiben draußen."}
           </p>
           {url ? (
@@ -45,6 +48,16 @@ export default async function GoLivePage() {
               <ExternalLink aria-hidden className="size-3.5" />
             </a>
           ) : null}
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="font-medium">Suchmaschinen</h2>
+          <p className="text-sm text-muted">
+            {indexing
+              ? "Aufnahme eingeschaltet: Sobald der Shop geöffnet ist, dürfen Suchmaschinen alle Seiten, Artikel und Kategorien aufnehmen."
+              : "Aufnahme ausgeschaltet: Alle Seiten, Artikel und Kategorien stehen auf noindex, auch wenn der Shop geöffnet ist."}
+          </p>
+          <IndexingForm indexing={indexing} />
         </Card>
 
         <Card className="space-y-4">

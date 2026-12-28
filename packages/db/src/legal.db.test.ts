@@ -14,6 +14,7 @@ import {
   deleteStaleCarts,
   getLegalPages,
   saveLegalPage,
+  setShopIndexing,
   setShopLive,
   shopReadiness,
 } from "./queries/legal.js";
@@ -121,6 +122,17 @@ describe("Rechtstexte und Livegang", () => {
     expect((await withTenant(app, tenant, (tx) => tx.select().from(shops)))[0]?.status).toBe(
       "draft",
     );
+  });
+
+  it("schaltet die Aufnahme in Suchmaschinen nur im eigenen Shop aus", async () => {
+    const indexing = async (id: string) =>
+      (await withTenant(app, id, (tx) => tx.select().from(shops)))[0]?.searchIndexing;
+    expect(await indexing(tenant)).toBe(true);
+    await withTenant(app, tenant, (tx) => setShopIndexing(tx, false));
+    expect(await indexing(tenant)).toBe(false);
+    expect(await indexing(other)).toBe(true);
+    await withTenant(app, tenant, (tx) => setShopIndexing(tx, true));
+    expect(await indexing(tenant)).toBe(true);
   });
 
   it("löscht nur alte Körbe, über alle Tenants", async () => {
