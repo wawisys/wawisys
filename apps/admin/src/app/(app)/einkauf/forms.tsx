@@ -214,6 +214,8 @@ export interface ItemFormValues {
   /** schon formatiert, z. B. „4,50“ */
   purchasePrice: string;
   minQuantity: number;
+  /** Haltbarkeit bei Lieferung in Tagen; leer = aus den letzten Wareneingängen */
+  shelfLifeDays: number | null;
   preferred: boolean;
 }
 
@@ -301,6 +303,20 @@ export function ItemForm({
             inputMode="numeric"
             className="font-mono"
             defaultValue={item?.minQuantity ?? 1}
+          />
+        </Field>
+        <Field
+          label="Haltbarkeit bei Lieferung (Tage)"
+          htmlFor={id("shelf")}
+          error={errors.shelfLifeDays}
+          hint="Nur Ware mit Charge. Leer = aus den letzten Wareneingängen."
+        >
+          <Input
+            id={id("shelf")}
+            name="shelfLifeDays"
+            inputMode="numeric"
+            className="font-mono"
+            defaultValue={item?.shelfLifeDays ?? ""}
           />
         </Field>
       </div>

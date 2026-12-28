@@ -110,6 +110,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
                         ? ` · EK ${formatPrice(item.purchasePrice)} netto`
                         : ""}
                       {item.minQuantity > 1 ? ` · ab ${item.minQuantity} Stück` : ""}
+                      {item.shelfLifeDays !== null ? ` · haltbar ${item.shelfLifeDays} Tage` : ""}
                       {` · Bestand ${item.onHand}`}
                     </span>
                   </div>
@@ -130,6 +131,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
                                 ? formatPriceInput(item.purchasePrice)
                                 : "",
                             minQuantity: item.minQuantity,
+                            shelfLifeDays: item.shelfLifeDays,
                             preferred: item.preferred,
                           }}
                         />

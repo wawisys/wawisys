@@ -18,7 +18,7 @@ export default {
 
     wawisys schaut für jeden versendeten Artikel auf drei Dinge:
 
-    - **Abverkauf:** wie viel in den letzten 90 Tagen verkauft wurde, abzüglich Stornos. Abo-Lieferungen zählen hier nicht mit, die kommen aus der Prognose. Bei neuen Artikeln rechnet wawisys ab der ersten Lagerbuchung, mindestens aber mit 14 Tagen.
+    - **Abverkauf:** wie viel in den letzten 90 Tagen verkauft wurde, abzüglich Stornos. Abo-Lieferungen zählen hier nicht mit, die kommen aus der Prognose. Hat ein Artikel weniger als 28 Tage Verkaufsdaten, zählt der Abverkauf noch nicht – dann rechnet wawisys nur mit Mindestbestand und Abos. Verkäufe im MHD-Angebot zählen nie mit.
     - **Abo-Lieferungen:** was laufende [Abos](/blog/abos-verkaufen) in der Zeit brauchen, im Takt vorausgerechnet, mit Pausen.
     - **Lieferzeit:** wie lange dein Lieferant braucht, aus den Angaben beim Lieferanten.
 
@@ -30,14 +30,14 @@ export default {
 
     ## Was stelle ich ein?
 
-    Unter „Einkauf“ → „Bestellvorschlag“ wählst du die Reichweite: 2, 4, 8 oder 12 Wochen. Daneben steht „Saison aus dem Vorjahr berücksichtigen“: Damit gewichtet wawisys den Abverkauf mit der [saisonalen Nachfrage](/blog/saisonale-nachfrage) des Vorjahres. Lieferzeit, Einkaufspreis und Mindestmenge stehen beim Lieferanten, Mindestbestand und „Auffüllen bis“ im Lager beim Artikel. Ohne Lieferzeit rechnet wawisys so, als käme die Ware sofort. Jede Zeile nennt, woher die Menge kommt: verkauft, pro Woche, Abos, Lieferzeit und Bedarf.
+    Unter „Einkauf“ → „Bestellvorschlag“ wählst du die Reichweite: 2, 4, 8 oder 12 Wochen. Daneben steht „Saison aus dem Vorjahr berücksichtigen“: Damit gewichtet wawisys den Abverkauf mit der [saisonalen Nachfrage](/blog/saisonale-nachfrage) des Vorjahres. Lieferzeit, Einkaufspreis und Mindestmenge stehen beim Lieferanten, Mindestbestand und „Auffüllen bis“ im Lager beim Artikel. Ohne Lieferzeit rechnet wawisys so, als käme die Ware sofort. Jede Zeile nennt, woher die Menge kommt: verkauft, pro Woche, Abos, Lieferzeit und Bedarf; unter „Rechnung“ stehen alle Schritte mit Zahlen.
 
-    Aus dem Vorschlag wird je Lieferant mit einem Tipp eine Bestellung, die du als PDF und per Mail an den Lieferanten schickst – wie im Beitrag zu [Einkauf und Wareneingang](/blog/einkauf-und-wareneingang). Sets und Abo-Boxen werden nicht eingekauft: Was sie verbrauchen, zählt als Abverkauf ihrer Inhalte.
+    Aus dem Vorschlag wird je Lieferant mit einem Tipp eine Bestellung, die du als PDF und per Mail an den Lieferanten schickst – wie im Beitrag zu [Einkauf und Wareneingang](/blog/einkauf-und-wareneingang). Sets und Abo-Boxen werden nicht eingekauft: Was sie verbrauchen, zählt als Abverkauf ihrer Inhalte. Bei Ware mit Charge begrenzt die Haltbarkeit die Menge – mehr dazu, wie du [MHD-Ware nachbestellen](/blog/mhd-ware-nachbestellen) kannst, ohne dass etwas abläuft.
   `,
   faq: [
     {
       q: "Brauche ich für den Bestellvorschlag noch einen Mindestbestand?",
-      a: "Nein. Jeder Artikel mit Verkäufen oder Abo-Lieferungen kommt in den Bestellvorschlag. Ein Mindestbestand wirkt zusätzlich als Puffer, und Artikel ohne Verkäufe schlägt wawisys nur mit Mindestbestand vor.",
+      a: "Nicht unbedingt. Jeder Artikel mit mindestens 28 Tagen Verkaufsdaten oder mit Abo-Lieferungen kommt in den Bestellvorschlag. Ein Mindestbestand wirkt zusätzlich als Puffer; neue Artikel und Artikel ohne Verkäufe schlägt wawisys nur mit Mindestbestand vor.",
     },
     {
       q: "Zählen Abo-Lieferungen doppelt?",
@@ -48,5 +48,5 @@ export default {
       a: "Ja. Im Bestellvorschlag steht die Menge in einem Feld, das du vor dem Anlegen der Bestellung änderst. Auch im Entwurf geht das noch.",
     },
   ],
-  related: ["saisonale-nachfrage", "einkauf-und-wareneingang", "abos-verkaufen"],
+  related: ["saisonale-nachfrage", "einkauf-und-wareneingang", "mhd-ware-nachbestellen"],
 } satisfies BlogPost;

@@ -74,6 +74,11 @@ export const supplierItems = pgTable(
     purchasePrice: integer(),
     /** Mindestbestellmenge bzw. Packungsgröße */
     minQuantity: integer().notNull().default(1),
+    /**
+     * Haltbarkeit bei Lieferung in Tagen (MHD minus Eingangstag, KI Automat Sprint 7): Obergrenze im
+     * Bestellvorschlag für Ware mit Charge; null = aus den letzten Wareneingängen geschätzt
+     */
+    shelfLifeDays: integer(),
     /** Hauptlieferant der Variante – der Bestellvorschlag nimmt ihn */
     preferred: boolean().notNull().default(false),
     createdAt: createdAt(),
@@ -98,7 +103,8 @@ export const supplierItems = pgTable(
     index().on(t.tenantId),
     check(
       "supplier_items_values",
-      sql`(${t.purchasePrice} is null or ${t.purchasePrice} >= 0) and ${t.minQuantity} between 1 and 100000`,
+      sql`(${t.purchasePrice} is null or ${t.purchasePrice} >= 0) and ${t.minQuantity} between 1 and 100000
+        and (${t.shelfLifeDays} is null or ${t.shelfLifeDays} between 1 and 3650)`,
     ),
   ],
 );

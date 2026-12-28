@@ -40,8 +40,10 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   await page.getByLabel("Artikelnr. beim Lieferanten").fill("RN-500");
   await page.getByLabel("EK netto (€)").fill("4,50");
   await page.getByLabel("Mindestmenge").fill("6");
+  await page.getByLabel("Haltbarkeit bei Lieferung (Tage)").fill("30");
   await page.getByRole("button", { name: "Zuordnen" }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await expect(page.getByText(/haltbar 30 Tage/)).toBeVisible();
   await expect(page.getByText("Hauptlieferant", { exact: true })).toBeVisible();
 
   // Im Lager: Mindestbestand 5, die Einkauf-Karte zeigt den Lieferanten
@@ -61,6 +63,10 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   });
   const quantity = group.last().getByLabel(`Menge ${E2E_PURCHASE.title}`);
   await expect(quantity).toHaveValue("8");
+  // Rechnung nachvollziehbar (KI Automat Sprint 7)
+  const steps = group.last().locator("[data-rechnung]");
+  await steps.getByText("Rechnung").click();
+  await expect(steps.getByText("Auffüllen bis 10 → 8 Stück")).toBeVisible();
   await group.last().getByRole("button", { name: "Bestellung anlegen" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^EK-\d+$/ })).toBeVisible();
   const status = page.locator("main header");

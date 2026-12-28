@@ -327,6 +327,7 @@ function PurchaseCard({
                         purchasePrice:
                           item.purchasePrice !== null ? formatPriceInput(item.purchasePrice) : "",
                         minQuantity: item.minQuantity,
+                        shelfLifeDays: item.shelfLifeDays,
                         preferred: item.preferred,
                       }}
                     />

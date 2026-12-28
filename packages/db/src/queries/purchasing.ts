@@ -4,8 +4,12 @@ import { variantLabel, type OptionValues, type ProductOption } from "../catalog-
 import {
   COVERAGE_CHOICES,
   DEFAULT_COVERAGE_DAYS,
+  averageShelfLife,
+  lowSalesData,
   reorderPlan,
+  reorderSteps,
   salesWindowDays,
+  SHELF_LIFE_SAMPLES,
   seasonFactor,
   YEAR_DAYS,
   SALES_WINDOW_DAYS,
@@ -18,6 +22,7 @@ import {
   stockLevels,
   stockMovements,
   orderItems,
+  stockBatches,
   supplierItems,
   suppliers,
   variants,
@@ -188,6 +193,8 @@ export interface SupplierItemInput {
   supplierSku: string;
   purchasePrice: number | null;
   minQuantity: number;
+  /** Haltbarkeit bei Lieferung in Tagen (Sprint 7); undefined = unverändert lassen */
+  shelfLifeDays?: number | null;
   preferred: boolean;
 }
 
@@ -203,6 +210,7 @@ export interface SupplierItemView {
   supplierSku: string;
   purchasePrice: number | null;
   minQuantity: number;
+  shelfLifeDays: number | null;
   preferred: boolean;
   onHand: number;
 }
@@ -223,6 +231,7 @@ function supplierItemQuery(tx: Tx) {
       supplierSku: supplierItems.supplierSku,
       purchasePrice: supplierItems.purchasePrice,
       minQuantity: supplierItems.minQuantity,
+      shelfLifeDays: supplierItems.shelfLifeDays,
       preferred: supplierItems.preferred,
       onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
@@ -300,6 +309,7 @@ export async function saveSupplierItem(
     supplierSku: input.supplierSku.trim(),
     purchasePrice: input.purchasePrice,
     minQuantity: input.minQuantity,
+    ...(input.shelfLifeDays !== undefined ? { shelfLifeDays: input.shelfLifeDays } : {}),
     preferred,
     updatedAt: new Date(),
   };
@@ -985,6 +995,18 @@ export interface ReorderSuggestion {
   demand: number;
   /** Saisonfaktor aus dem Vorjahr (K7); null = nicht angewendet */
   seasonFactor: number | null;
+  /** Verkäufe im MHD-Angebot, nicht im Abverkauf (Sprint 7) */
+  offerSold: number;
+  /** Weniger als 28 Tage Verkaufsdaten: nur Mindestbestand und Abos (Sprint 7) */
+  lowData: boolean;
+  /** Haltbarkeit bei Lieferung; null = keine Charge mit MHD oder unbekannt */
+  shelfLife: { days: number; source: "field" | "experience" } | null;
+  /** Vor dem MHD verkaufbar; null = keine Obergrenze */
+  cap: number | null;
+  /** Mindestmenge liegt über der MHD-Obergrenze */
+  overCap: boolean;
+  /** Rechnung Schritt für Schritt */
+  steps: string[];
 }
 
 /** Reichweite für den Bestellvorschlag (K3); ohne Einstellung 4 Wochen */
@@ -1036,12 +1058,21 @@ async function salesByVariant(tx: Tx, since: Date) {
   // die Box.
   const fromSubscription = sql`exists (select 1 from ${orderItems} oi where oi.order_id = ${stockMovements.orderId}
       and oi.variant_id = ${stockMovements.variantId} and oi.selling_plan_id is not null)`;
+  // MHD-Angebot (Sprint 7): gebucht aus genau der Charge des Angebots – zählt nicht als Abverkauf,
+  // sonst bestellte der Vorschlag die Ware nach, die gerade abverkauft werden soll
+  const fromOffer = sql`(${stockMovements.batchId} is not null and exists (select 1 from ${orderItems} oi
+      join batch_offers bo on bo.id = oi.batch_offer_id
+      where oi.order_id = ${stockMovements.orderId} and oi.variant_id = ${stockMovements.variantId}
+        and bo.batch_id = ${stockMovements.batchId}))`;
+  const inWindow = sql`${stockMovements.reason} in ('sale', 'cancellation') and ${stockMovements.createdAt} >= ${since.toISOString()}::timestamptz
+          and not ${fromSubscription}`;
   const rows = await tx
     .select({
       variantId: stockMovements.variantId,
       sold: sql<number>`coalesce(-sum(${stockMovements.quantity}) filter (
-        where ${stockMovements.reason} in ('sale', 'cancellation') and ${stockMovements.createdAt} >= ${since.toISOString()}::timestamptz
-          and not ${fromSubscription}), 0)::int`,
+        where ${inWindow} and not ${fromOffer}), 0)::int`,
+      offerSold: sql<number>`coalesce(-sum(${stockMovements.quantity}) filter (
+        where ${inWindow} and ${fromOffer}), 0)::int`,
       first: sql<Date | null>`min(${stockMovements.createdAt})`,
     })
     .from(stockMovements)
@@ -1049,9 +1080,41 @@ async function salesByVariant(tx: Tx, since: Date) {
   return new Map(
     rows.map((r) => [
       r.variantId,
-      { sold: Math.max(0, Number(r.sold)), first: r.first ? new Date(r.first) : null },
+      {
+        sold: Math.max(0, Number(r.sold)),
+        offerSold: Math.max(0, Number(r.offerSold)),
+        first: r.first ? new Date(r.first) : null,
+      },
     ]),
   );
+}
+
+/**
+ * Haltbarkeit aus Erfahrung (Sprint 7): je Variante die Tage vom Anlegen der Charge (Wareneingang)
+ * bis zum MHD, gemittelt über die letzten fünf Chargen mit MHD
+ */
+async function shelfLifeFromBatches(tx: Tx, variantIds: string[]) {
+  const result = new Map<string, number>();
+  if (variantIds.length === 0) return result;
+  const rows = await tx.execute<{ variant_id: string; days: number }>(sql`
+    select variant_id, days from (
+      select ${stockBatches.variantId} as variant_id,
+        (${stockBatches.bestBefore} - (${stockBatches.createdAt} at time zone 'Europe/Berlin')::date)::int as days,
+        row_number() over (partition by ${stockBatches.variantId} order by ${stockBatches.createdAt} desc) as n
+      from ${stockBatches}
+      where ${stockBatches.bestBefore} is not null and ${inArray(stockBatches.variantId, variantIds)}
+    ) b where n <= ${SHELF_LIFE_SAMPLES}`);
+  const days = new Map<string, number[]>();
+  for (const r of rows) {
+    const list = days.get(r.variant_id) ?? [];
+    list.push(Number(r.days));
+    days.set(r.variant_id, list);
+  }
+  for (const [id, list] of days) {
+    const avg = averageShelfLife(list);
+    if (avg !== null) result.set(id, avg);
+  }
+  return result;
 }
 
 /**
@@ -1117,6 +1180,7 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       minStock: variants.minStock,
       targetStock: variants.targetStock,
       active: products.active,
+      batchTracked: products.batchTracked,
       onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
     .from(variants)
@@ -1144,6 +1208,7 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       supplierSku: supplierItems.supplierSku,
       purchasePrice: supplierItems.purchasePrice,
       minQuantity: supplierItems.minQuantity,
+      shelfLifeDays: supplierItems.shelfLifeDays,
       preferred: supplierItems.preferred,
       leadTimeDays: suppliers.leadTimeDays,
     })
@@ -1170,21 +1235,40 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
     baseStart,
     new Date(yearAgo + horizon * 86_400_000),
   );
+  // MHD-Obergrenze (Sprint 7): nur Artikel mit Chargenpflicht; Feld am Lieferanten, sonst Erfahrung
+  const experience = await shelfLifeFromBatches(
+    tx,
+    candidates.filter((r) => r.batchTracked).map((r) => r.variantId),
+  );
   const result: ReorderSuggestion[] = [];
   for (const r of candidates) {
     const item = itemOf.get(r.variantId);
     const sale = sales.get(r.variantId);
     const sold = r.active ? (sale?.sold ?? 0) : 0;
+    const offerSold = r.active ? (sale?.offerSold ?? 0) : 0;
     const windowDays = salesWindowDays(sale?.first ?? null, now);
+    const lowData = r.active && lowSalesData(sale?.first ?? null, now);
+    const fieldLife = r.batchTracked ? (item?.shelfLifeDays ?? null) : null;
+    const pastLife = r.batchTracked ? (experience.get(r.variantId) ?? null) : null;
+    const shelfLife =
+      fieldLife !== null
+        ? { days: fieldLife, source: "field" as const }
+        : pastLife !== null
+          ? { days: pastLife, source: "experience" as const }
+          : null;
     const lead = item?.leadTimeDays ?? 0;
     const arrives = now.getTime() + lead * 86_400_000;
     const ends = arrives + coverageDays * 86_400_000;
+    const expires = shelfLife ? arrives + shelfLife.days * 86_400_000 : arrives;
     let subscriptionLead = 0;
     let subscriptionTotal = 0;
+    let subscriptionShelf = 0;
     for (const n of needs) {
       if (n.variantId !== r.variantId) continue;
-      if (n.date.getTime() <= arrives) subscriptionLead += n.quantity;
-      if (n.date.getTime() <= ends) subscriptionTotal += n.quantity;
+      const at = n.date.getTime();
+      if (at <= arrives) subscriptionLead += n.quantity;
+      if (at <= ends) subscriptionTotal += n.quantity;
+      if (at > arrives && at <= expires) subscriptionShelf += n.quantity;
     }
     let factor: number | null = null;
     const daily = lastYear.get(r.variantId);
@@ -1203,7 +1287,7 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       });
     }
     const open = onOrder.get(r.variantId) ?? 0;
-    const plan = reorderPlan({
+    const input = {
       onHand: Number(r.onHand),
       onOrder: open,
       minStock: r.minStock,
@@ -1215,8 +1299,12 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       coverageDays,
       subscriptionLead,
       subscriptionTotal,
-      seasonFactor: factor,
-    });
+      seasonFactor: lowData ? null : factor,
+      lowData,
+      shelfLifeDays: shelfLife?.days ?? null,
+      subscriptionShelf,
+    };
+    const plan = reorderPlan(input);
     if (plan.quantity === 0) continue;
     result.push({
       variantId: r.variantId,
@@ -1236,7 +1324,16 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
       subscriptionNeed: subscriptionTotal,
       leadTimeDays: item?.leadTimeDays ?? null,
       demand: plan.demand,
-      seasonFactor: factor,
+      seasonFactor: input.seasonFactor,
+      offerSold,
+      lowData,
+      shelfLife,
+      cap: plan.cap,
+      overCap: plan.overCap,
+      steps: reorderSteps(
+        { ...input, offerSold, shelfLifeSource: shelfLife?.source ?? null },
+        plan,
+      ),
     });
   }
   return result;
