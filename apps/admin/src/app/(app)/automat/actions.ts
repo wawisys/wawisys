@@ -1,5 +1,6 @@
 "use server";
 
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
@@ -15,8 +16,15 @@ import {
   saveAutomation,
   withTenant,
   advanceRuns,
+  latestCampaign,
+  setCampaignImage,
+  setCampaignTemplate,
 } from "@wawisys/db";
+import { BANNER_TEMPLATES } from "@wawisys/db/automat";
+import { ImageError, removeImage, storeImage } from "@wawisys/media";
+import { syncCampaignImages } from "@/lib/automat/banners";
 import { textWriter } from "@/lib/automat/run";
+import { STORAGE_ROOT, tenantDir } from "@/lib/storage";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 
@@ -29,6 +37,15 @@ function done() {
   revalidatePath("/lager", "layout");
 }
 
+/** Bilder zum Banner gleich erzeugen; ein Fehler steht an der Kampagne, die Aktion gelingt trotzdem */
+async function renderImages(tenantId: string) {
+  try {
+    await syncCampaignImages(tenantId);
+  } catch (error) {
+    console.error("[automat] Banner-Bilder:", error instanceof Error ? error.message : error);
+  }
+}
+
 /** „Testlauf jetzt“: den Lauf dieser Woche sofort vorbereiten */
 export async function testRunAction(_prev: AutomatState, _form: FormData): Promise<AutomatState> {
   const { session, tenant } = await requirePermission("automations:write");
@@ -37,6 +54,7 @@ export async function testRunAction(_prev: AutomatState, _form: FormData): Promi
       force: true,
       userId: session.user.id,
     });
+    await renderImages(tenant.tenantId);
     done();
     return {
       saved:
@@ -139,4 +157,89 @@ export async function saveSettingsAction(
   }
   done();
   return { saved: "Gespeichert." };
+}
+
+const templateSchema = z.object({
+  campaignId: z.uuid({ error: "Banner nicht gefunden." }),
+  template: z.enum(BANNER_TEMPLATES, { error: "Bitte eine Vorlage wählen." }),
+});
+
+/** Vorlage des Banners (Inhaber): gilt für diesen Lauf und als Vorgabe für die nächsten */
+export async function bannerTemplateAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:write");
+  const parsed = templateSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  try {
+    await withTenant(db, tenant.tenantId, async (tx) => {
+      await setCampaignTemplate(
+        tx,
+        tenant.tenantId,
+        parsed.data.campaignId,
+        parsed.data.template,
+        session.user.id,
+      );
+      const automation = await getAutomation(tx, tenant.tenantId);
+      const config = mhdWeeklyConfig(automation.config);
+      if (config.bannerTemplate !== parsed.data.template)
+        await saveAutomation(
+          tx,
+          tenant.tenantId,
+          {
+            enabled: automation.enabled,
+            mode: automation.mode,
+            config: { ...config, bannerTemplate: parsed.data.template },
+          },
+          session.user.id,
+        );
+    });
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
+  await renderImages(tenant.tenantId);
+  done();
+  return { saved: "Vorlage gespeichert – die Bilder sind neu erzeugt." };
+}
+
+/** Eigenes Bild statt des Produktfotos hochladen oder wieder entfernen (Inhaber) */
+export async function bannerImageAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:write");
+  const campaign = await withTenant(db, tenant.tenantId, (tx) => latestCampaign(tx));
+  if (!campaign || campaign.id !== form.get("campaignId"))
+    return { error: "Banner nicht gefunden." };
+  const remove = form.get("remove") === "1";
+  const file = form.get("image");
+  if (!remove && (!(file instanceof File) || file.size === 0))
+    return { error: "Bitte ein Bild wählen." };
+  let stored: Awaited<ReturnType<typeof storeImage>> | null = null;
+  try {
+    if (!remove && file instanceof File)
+      stored = await storeImage(
+        STORAGE_ROOT,
+        path.posix.join(tenantDir(tenant.tenantId), "campaigns", campaign.id),
+        Buffer.from(await file.arrayBuffer()),
+      );
+    const before = await withTenant(db, tenant.tenantId, (tx) =>
+      setCampaignImage(tx, tenant.tenantId, campaign.id, stored, session.user.id),
+    );
+    if (before) await removeImage(STORAGE_ROOT, before);
+  } catch (error) {
+    if (stored) await removeImage(STORAGE_ROOT, stored);
+    if (error instanceof ImageError || error instanceof AutomationError)
+      return { error: error.message };
+    throw error;
+  }
+  await renderImages(tenant.tenantId);
+  done();
+  return {
+    saved: remove
+      ? "Wieder mit dem Produktfoto."
+      : "Eigenes Bild gespeichert – die Bilder sind neu erzeugt.",
+  };
 }

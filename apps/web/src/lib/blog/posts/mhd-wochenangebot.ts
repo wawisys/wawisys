@@ -30,7 +30,7 @@ export default {
 
     Die KI schreibt nur Texte, sie entscheidet nichts. Bevor ein KI-Text in den Vorschlag kommt, prüft wawisys ihn: keine Zahlen außer den Platzhaltern für Preis, Prozent und MHD, keine Links und keine Gesundheitsversprechen. Fällt ein Text durch oder ist keine KI verfügbar, nimmt der Automat einen festen Standardtext. KI-Texte kommen mit dem Zusatzpaket „+ KI“, das noch nicht buchbar ist. Bis dahin schreibt der Automat mit dem Standardtext.
 
-    Mit „Alles anhalten“ stoppst du offene Läufe sofort, ein laufendes Wochenangebot endet. Im Protokoll steht jeder Schritt mit Uhrzeit und Namen, vom Testlauf über die Freigabe bis zum Ende des Angebots. Wie Chargen und MHD zusammenspielen, steht unter [Chargen und MHD](/blog/chargen-und-mhd).
+    Mit „Alles anhalten“ stoppst du offene Läufe sofort, ein laufendes Wochenangebot endet. Im Protokoll steht jeder Schritt mit Uhrzeit und Namen, vom Testlauf über die Freigabe bis zum Ende des Angebots. Auf der Startseite zeigt ein [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite) das laufende Wochenangebot. Wie Chargen und MHD zusammenspielen, steht unter [Chargen und MHD](/blog/chargen-und-mhd).
   `,
   faq: [
     {
@@ -46,5 +46,10 @@ export default {
       a: "Höchstens einen neuen Lauf je Woche. Das Angebot läuft bis zum Ende seiner Charge, wie beim Angebot je Charge.",
     },
   ],
-  related: ["mhd-ware-verkaufen", "chargen-und-mhd", "claude-verbinden"],
+  related: [
+    "mhd-ware-verkaufen",
+    "angebotsbanner-auf-der-startseite",
+    "chargen-und-mhd",
+    "claude-verbinden",
+  ],
 } satisfies BlogPost;

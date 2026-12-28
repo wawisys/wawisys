@@ -145,3 +145,56 @@ export async function storeLogo(root: string, dir: string, input: Buffer): Promi
   await writeFile(target, png);
   return relative;
 }
+
+/**
+ * Angebotsbanner (KI Automat Sprint 4): ein gespeichertes Bild als JPEG zum Einbetten in die
+ * Vorlage (der Renderer kennt kein WebP/AVIF). null, wenn die Datei fehlt.
+ */
+export async function imageAsJpeg(
+  root: string,
+  image: StoredImage,
+  wanted: number,
+): Promise<Buffer | null> {
+  const sorted = [...image.widths].sort((a, b) => a - b);
+  const width = sorted.find((w) => w >= wanted) ?? sorted.at(-1);
+  if (!width) return null;
+  const file = resolveInside(root, `${image.basePath}-${width}.webp`);
+  if (!file) return null;
+  try {
+    return await sharp(file, { limitInputPixels: MAX_PIXELS }).jpeg({ quality: 85 }).toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+/** Gerendertes Banner (PNG) als WebP und JPG unter `<basePath>.webp|.jpg` speichern */
+export async function storeRendered(
+  root: string,
+  basePath: string,
+  png: Buffer,
+): Promise<{ webp: string; jpg: string }> {
+  const target = resolveInside(root, basePath);
+  if (!target) throw new ImageError("Ungültiger Speicherort.");
+  await mkdir(path.dirname(target), { recursive: true });
+  const image = sharp(png);
+  await writeFile(`${target}.webp`, await image.clone().webp({ quality: 82 }).toBuffer());
+  await writeFile(
+    `${target}.jpg`,
+    await image
+      .clone()
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 85, mozjpeg: true })
+      .toBuffer(),
+  );
+  return { webp: `${basePath}.webp`, jpg: `${basePath}.jpg` };
+}
+
+/** Gerenderte Dateien entfernen (fehlende überspringen) */
+export async function removeRendered(root: string, files: string[]): Promise<void> {
+  await Promise.all(
+    files.map((f) => {
+      const target = resolveInside(root, f);
+      return target ? rm(target, { force: true }) : Promise.resolve();
+    }),
+  );
+}

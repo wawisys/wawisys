@@ -15,6 +15,8 @@ import {
 import type {
   AutomationApp,
   AutomationMode,
+  BannerFormat,
+  BannerTemplate,
   CandidateVerdict,
   MhdWeeklyConfig,
   OfferTexts,
@@ -148,5 +150,43 @@ export const automationLog = pgTable(
     }).onDelete("cascade"),
     index().on(t.tenantId, t.createdAt),
     check("automation_log_message", sql`char_length(${t.message}) between 1 and 500`),
+  ],
+);
+
+/** Gespeichertes Bild (wie in @wawisys/media): Basis-Pfad und Breiten */
+type CampaignImage = { basePath: string; widths: number[]; width: number; height: number };
+
+/**
+ * Kampagne eines Laufs (Sprint 4): das Angebotsbanner auf der Startseite. Sichtbar, solange der
+ * Lauf live ist und sein Angebot läuft – keine eigene Zeitsteuerung, nichts am Theme. Die drei
+ * Bildformate (WebP und JPG) für Mail und Social rendert der Worker, neu bei jeder Rabattstufe.
+ */
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    runId: uuid().notNull(),
+    template: text().$type<BannerTemplate>().notNull().default("side"),
+    /** Eigenes Bild statt des Produktfotos; null = erstes Produktbild */
+    customImage: jsonb().$type<CampaignImage>(),
+    /** Gerenderte Bilder je Format: Pfade im Speicher */
+    images: jsonb().$type<Partial<Record<BannerFormat, { webp: string; jpg: string }>>>(),
+    /** Stand der Bilder (bannerKey); weicht er ab, rendert der Worker neu */
+    renderKey: text(),
+    renderedAt: timestamp({ withTimezone: true }),
+    renderError: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("campaigns_run").on(t.runId),
+    foreignKey({
+      columns: [t.runId, t.tenantId],
+      foreignColumns: [automationRuns.id, automationRuns.tenantId],
+      name: "campaigns_run_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.tenantId, t.createdAt),
+    check("campaigns_template_value", sql`${t.template} in ('side', 'background')`),
   ],
 );

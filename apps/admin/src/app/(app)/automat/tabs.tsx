@@ -6,6 +6,7 @@ import { allowed, type TenantContext } from "@/lib/session";
 
 const TABS = [
   { key: "uebersicht", href: "/automat", label: "Übersicht" },
+  { key: "banner", href: "/automat/banner", label: "Banner" },
   { key: "protokoll", href: "/automat/protokoll", label: "Protokoll" },
   { key: "einstellungen", href: "/automat/einstellungen", label: "Einstellungen" },
 ] as const;

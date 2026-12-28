@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { E2E_AUTOMAT_PRODUCT as PRODUCT } from "./constants";
+import { E2E_AUTOMAT_PRODUCT as PRODUCT, SHOP } from "./constants";
 import { acceptNextDialog, blockForeignHosts } from "./helpers";
 
 /*
  * Abnahme KI Automat Sprint 3: Testlauf → Vorschlag (feste Regeln, Standardtext ohne Gateway) →
  * Freigabe → Protokoll; „Alles anhalten“ stoppt; nur Inhaber ändern Modus, die Änderung steht im
  * Protokoll. Lokal ist kein KI-Gateway eingerichtet – genau der Fall „bei abgeschalteter KI“.
+ * Sprint 4: Banner-Reiter mit drei Bildern; nach der Freigabe zeigt die Startseite das
+ * Angebotsbanner statt des ersten Banners, nach „Alles anhalten“ ist es wieder weg.
  */
 
 test.beforeEach(async ({ context }) => {
@@ -29,6 +31,23 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await page.goto("/automat");
   await expect(page.getByRole("heading", { name: "MHD-Wochenangebot" })).toBeVisible();
   await expect(page.getByText("Aus", { exact: true })).toBeVisible();
+  // Ohne laufendes Angebot kein Angebotsbanner im Shop
+  await page.goto(`${SHOP}/`);
+  await expect(page.locator("[data-angebotsbanner]")).toHaveCount(0);
+
+  // Zeitplan so, dass die Live-Zeit dieser Woche schon vorbei ist: Freigabe → sofort live.
+  // Ungültig zuerst – die Eingaben bleiben nach dem Fehler stehen
+  await page.goto("/automat/einstellungen");
+  await page.getByLabel("Vorbereiten: Tag").selectOption({ label: "Montag" });
+  await page.getByLabel("Vorbereiten: Uhrzeit").selectOption({ label: "0 Uhr" });
+  await page.getByLabel("Live gehen: Tag").selectOption({ label: "Montag" });
+  await page.getByLabel("Live gehen: Uhrzeit").selectOption({ label: "0 Uhr" });
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(/nach dem Vorbereiten liegen/)).toBeVisible();
+  await page.getByLabel("Live gehen: Uhrzeit").selectOption({ label: "1 Uhr" });
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
 
   // Testlauf: die teure Charge gewinnt; ohne Gateway der Standardtext
   await page.getByRole("button", { name: "Testlauf jetzt" }).click();
@@ -44,23 +63,52 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   // Kein zweiter Testlauf in derselben Woche
   await expect(page.getByRole("button", { name: "Testlauf jetzt" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Freigeben" }).click();
-  // Vor der Live-Zeit „Freigegeben“, danach gleich „Live“ (Testlauf nach Donnerstag 8 Uhr)
-  await expect(run.getByText(/^(Freigegeben|Live)$/).first()).toBeVisible();
+  // Banner-Reiter: drei Bilder, noch nicht live; Vorlage wechseln rendert neu
+  await page.locator('nav[aria-label="KI Automat"] a[href="/automat/banner"]').click();
+  await expect(page.getByText("Noch nicht live")).toBeVisible();
+  for (const label of ["Startseite", "Handy hochkant", "Mail und Social"])
+    await expect(
+      page.getByRole("img", { name: new RegExp(`^${label}: ${PRODUCT.title}`) }),
+    ).toBeVisible();
+  await page.getByRole("radio", { name: /Foto als Hintergrund/ }).check();
+  await page.getByRole("button", { name: "Vorlage speichern" }).click();
+  await expect(page.getByText(/Vorlage „Foto als Hintergrund“/)).toBeVisible();
 
-  // Alles anhalten: Lauf gestoppt, ein schon laufendes Angebot endet
+  await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
+  await page.getByRole("button", { name: "Freigeben" }).click();
+  // Live-Zeit dieser Woche ist vorbei: gleich live
+  await expect(run.getByText("Live", { exact: true }).first()).toBeVisible();
+
+  // Startseite: Angebotsbanner statt des ersten Banners, Preis von heute, Link mit ?angebot=1
+  await page.goto(`${SHOP}/`);
+  const banner = page.locator("[data-angebotsbanner]");
+  await expect(banner).toBeVisible();
+  await expect(
+    banner.getByRole("heading", { name: `${PRODUCT.title} jetzt günstiger` }),
+  ).toBeVisible();
+  await expect(banner.getByText(/^799,20\s€$/)).toBeVisible();
+  await expect(
+    banner.getByText(/^20 % günstiger, weil das MHD am .* solange der Vorrat reicht$/),
+  ).toBeVisible();
+  await expect(page.locator('[data-wws="banner"]')).toHaveCount(0);
+  await banner.getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/produkt/${PRODUCT.slug}\\?angebot=1$`));
+  await page.goto("/automat/banner");
+  await expect(page.getByText("Im Shop sichtbar")).toBeVisible();
+
+  // Alles anhalten: Lauf gestoppt, das laufende Angebot endet – das Banner ist sofort weg
+  await page.goto("/automat");
   acceptNextDialog(page);
   await page.getByRole("button", { name: "Alles anhalten" }).click();
   await expect(page.getByText(/^Angehalten seit/)).toBeVisible();
   await expect(run.getByText("Gestoppt").first()).toBeVisible();
+  await page.goto(`${SHOP}/`);
+  await expect(page.locator("[data-angebotsbanner]")).toHaveCount(0);
+  await page.goto("/automat");
 
   // Einstellungen: Modus ändern (nur Inhaber), im Protokoll mit Namen
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat/einstellungen"]').click();
   await page.getByRole("radio", { name: /Vollautomatisch/ }).check();
-  await page.getByLabel("Live gehen: Tag").selectOption({ label: "Montag" });
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText(/nach dem Vorbereiten liegen/)).toBeVisible();
-  await page.getByLabel("Live gehen: Tag").selectOption({ label: "Donnerstag" });
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible();
 
@@ -68,7 +116,9 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   for (const text of [
     "Testlauf gestartet",
     /^Vorschlag: E2E Automatenkekse, Charge E2E-AUTO-1/,
+    "Banner: Vorlage „Foto als Hintergrund“",
     "Freigegeben",
+    /^Live: Angebot läuft bis/,
     /^Alles angehalten/,
     "MHD-Wochenangebot: Modus auf „Vollautomatisch“",
   ])

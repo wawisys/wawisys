@@ -17,6 +17,7 @@ export const ROUTES = [
   "/abos/prognose",
   "/abos/umzug",
   "/automat",
+  "/automat/banner",
   "/automat/einstellungen",
   "/automat/protokoll",
   "/apps",

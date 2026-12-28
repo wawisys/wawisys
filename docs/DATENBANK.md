@@ -67,6 +67,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Löschen null. Über alle Firmen liefert `automation_tenants()` (SECURITY DEFINER) nur die Firmen,
   deren Automat an ist oder noch einen freigegebenen oder laufenden Lauf hat und nicht angehalten
   ist; der Worker arbeitet sie stündlich ab.
+- `campaigns` (Angebotsbanner, Migration 0128): eine Zeile je Lauf (`run_id` eindeutig) mit Vorlage,
+  eigenem Bild und den gerenderten Bildern (`images`, `render_key`). Im Shop sichtbar nur, solange der
+  Lauf live ist und sein Angebot läuft (kein eigener Zeitplan, nichts am Theme); Artikel aktiv und
+  nicht nur für Mitglieder. Die App-Rolle darf Kampagnen nicht löschen (nur mit Lauf bzw. Firma).
 - `supplier_price_history` (Preishistorie für den Lagerwert zum Stichtag, Migration 0120) ist ein
   Nachweis: nur anlegen und lesen. Geschrieben wird sie von einem aufgeschobenen Trigger an
   `supplier_items` (am Ende der Transaktion, nur bei echter Änderung); ohne Fremdschlüssel auf

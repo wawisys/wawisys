@@ -21,6 +21,13 @@ import {
   saveAutomation,
   type WriteTexts,
 } from "./queries/automations.js";
+import {
+  activeCampaign,
+  latestCampaign,
+  openCampaigns,
+  saveCampaignImages,
+  setCampaignTemplate,
+} from "./queries/campaigns.js";
 import { getProduct, saveProduct } from "./queries/catalog.js";
 import { getOffer } from "./queries/offers.js";
 import { bookStock, stockForVariants } from "./queries/stock.js";
@@ -29,6 +36,7 @@ import {
   automationLog,
   automationRuns,
   automations,
+  campaigns,
   productImages,
   tenants,
   user,
@@ -184,6 +192,63 @@ describe("KI Automat", () => {
       expect.stringMatching(/^Live: Angebot läuft bis/),
       "Angebot beendet (von Hand beendet)",
     ]);
+  });
+
+  it("Angebotsbanner: erst live mit dem Angebot, Preis der Stufe von heute, danach weg", async () => {
+    const s = await setup();
+    const other = await setup();
+    const prepared = await prepareRun(app, s.tenant, standard, { force: true, userId: s.userId });
+    // Vorschlag hat ein Banner, im Shop aber noch keins
+    const draft = await s.inTenant((tx) => latestCampaign(tx));
+    expect(draft).toMatchObject({
+      runId: prepared!.id,
+      template: "side",
+      live: false,
+      productSlug: expect.any(String),
+      productImage: { basePath: `test/${run}` },
+      content: { productTitle: "Butterkekse", percent: 20, offerPrice: 279, listPrice: 349 },
+    });
+    expect(await s.inTenant((tx) => activeCampaign(tx))).toBeNull();
+    expect(await s.inTenant((tx) => openCampaigns(tx))).toHaveLength(1);
+
+    await s.inTenant((tx) => approveRun(tx, s.tenant, prepared!.id, s.userId));
+    await s.inTenant((tx) => advanceRuns(tx, s.tenant, prepared!.liveAt!));
+    const live = await s.inTenant((tx) => activeCampaign(tx));
+    expect(live).toMatchObject({ id: draft!.id, live: true, content: { percent: 20 } });
+    // Nächste Rabattstufe: das Banner zeigt sie sofort (25 Tage vor dem MHD → 30 %)
+    const later = await s.inTenant((tx) => activeCampaign(tx, addDays(today, 15)));
+    expect(later?.content).toMatchObject({ percent: 30, offerPrice: 244 });
+    // Andere Firma sieht nichts
+    expect(await other.inTenant((tx) => activeCampaign(tx))).toBeNull();
+
+    // Bilder speichern, Vorlage wechseln (steht im Protokoll)
+    await s.inTenant((tx) =>
+      saveCampaignImages(tx, draft!.id, {
+        images: { banner: { webp: "a.webp", jpg: "a.jpg" } },
+        renderKey: "k1",
+      }),
+    );
+    await s.inTenant((tx) => setCampaignTemplate(tx, s.tenant, draft!.id, "background", s.userId));
+    expect(await s.inTenant((tx) => latestCampaign(tx))).toMatchObject({
+      template: "background",
+      renderKey: "k1",
+      images: { banner: { webp: "a.webp" } },
+    });
+    expect(await logOf(s)).toContain("Banner: Vorlage „Foto als Hintergrund“");
+
+    // Angebot vorbei → Banner weg, ohne dass jemand aufräumt
+    const offerId = (
+      await s.inTenant((tx) =>
+        tx.select().from(automationRuns).where(eq(automationRuns.id, prepared!.id)),
+      )
+    )[0]!.batchOfferId!;
+    const { endBatchOffer } = await import("./queries/offers.js");
+    await s.inTenant((tx) => endBatchOffer(tx, offerId));
+    expect(await s.inTenant((tx) => activeCampaign(tx))).toBeNull();
+    // Die App löscht keine Kampagnen
+    await expect(
+      s.inTenant((tx) => tx.delete(campaigns).where(eq(campaigns.id, draft!.id))),
+    ).rejects.toThrow();
   });
 
   it("keine passende Charge: übersprungen, nur ein Eintrag im Protokoll", async () => {

@@ -22,6 +22,7 @@ import {
   automationLog,
   automationRuns,
   automations,
+  campaigns,
   productImages,
   products,
   stockBatches,
@@ -76,7 +77,8 @@ export async function getAutomation(tx: Tx, tenantId: string): Promise<Automatio
   return row!;
 }
 
-async function log(
+/** Eintrag im Protokoll des Automaten (auch für Kampagnen) */
+export async function automationLogEntry(
   tx: Tx,
   tenantId: string,
   automationId: string,
@@ -122,7 +124,7 @@ export async function saveAutomation(
       updatedAt: sql`now()`,
     })
     .where(eq(automations.id, current.id));
-  await log(tx, tenantId, current.id, `MHD-Wochenangebot: ${changes.join(", ")}`, {
+  await automationLogEntry(tx, tenantId, current.id, `MHD-Wochenangebot: ${changes.join(", ")}`, {
     userId,
     detail: {
       before: { enabled: current.enabled, mode: current.mode, config: before },
@@ -158,7 +160,7 @@ export async function pauseAutomation(tx: Tx, tenantId: string, userId: string |
     )
     .returning({ id: automationRuns.id, offerId: automationRuns.batchOfferId });
   for (const run of open) if (run.offerId) await endBatchOffer(tx, run.offerId);
-  await log(
+  await automationLogEntry(
     tx,
     tenantId,
     automation.id,
@@ -176,7 +178,7 @@ export async function resumeAutomation(tx: Tx, tenantId: string, userId: string 
     .update(automations)
     .set({ pausedAt: null, updatedBy: userId, updatedAt: sql`now()` })
     .where(eq(automations.id, automation.id));
-  await log(tx, tenantId, automation.id, "Fortgesetzt", { userId });
+  await automationLogEntry(tx, tenantId, automation.id, "Fortgesetzt", { userId });
 }
 
 export async function listRuns(tx: Tx, limit = 20): Promise<AutomationRun[]> {
@@ -323,10 +325,16 @@ export async function prepareRun(
       if (force) throw new AutomationError("Für diese Woche gibt es schon einen Lauf.");
       return null;
     }
-    await log(tx, tenantId, automation.id, force ? "Testlauf gestartet" : "Lauf gestartet", {
-      runId: run.id,
-      userId,
-    });
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automation.id,
+      force ? "Testlauf gestartet" : "Lauf gestartet",
+      {
+        runId: run.id,
+        userId,
+      },
+    );
     const candidates = await automationCandidates(tx, today);
     const verdicts = rankCandidates(
       candidates.map(({ description: _d, ...c }) => c),
@@ -356,7 +364,7 @@ export async function prepareRun(
         .set({ status: "skipped", candidates: verdicts, updatedAt: sql`now()` })
         .where(eq(automationRuns.id, run.id))
         .returning();
-      await log(
+      await automationLogEntry(
         tx,
         tenantId,
         automation.id,
@@ -421,7 +429,12 @@ export async function prepareRun(
       })
       .where(eq(automationRuns.id, run.id))
       .returning();
-    await log(
+    // Angebotsbanner zum Vorschlag (Sprint 4); die Bilder rendert der Worker
+    await tx
+      .insert(campaigns)
+      .values({ tenantId, runId: run.id, template: config.bannerTemplate })
+      .onConflictDoNothing();
+    await automationLogEntry(
       tx,
       tenantId,
       automation.id,
@@ -444,7 +457,7 @@ export async function approveRun(tx: Tx, tenantId: string, runId: string, userId
     .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "awaiting_approval")))
     .returning();
   if (!run) throw new AutomationError("Dieser Lauf wartet nicht (mehr) auf Freigabe.");
-  await log(tx, tenantId, run.automationId, "Freigegeben", { runId, userId });
+  await automationLogEntry(tx, tenantId, run.automationId, "Freigegeben", { runId, userId });
 }
 
 /** Ablehnen: der Lauf ist gestoppt, diese Woche gibt es kein Angebot */
@@ -460,7 +473,7 @@ export async function rejectRun(tx: Tx, tenantId: string, runId: string, userId:
     )
     .returning();
   if (!run) throw new AutomationError("Dieser Lauf lässt sich nicht mehr ablehnen.");
-  await log(tx, tenantId, run.automationId, "Abgelehnt – kein Angebot diese Woche", {
+  await automationLogEntry(tx, tenantId, run.automationId, "Abgelehnt – kein Angebot diese Woche", {
     runId,
     userId,
   });
@@ -494,9 +507,15 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     )
     .returning({ id: automationRuns.id });
   for (const r of stale)
-    await log(tx, tenantId, automation.id, "Nicht rechtzeitig freigegeben – verfallen", {
-      runId: r.id,
-    });
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automation.id,
+      "Nicht rechtzeitig freigegeben – verfallen",
+      {
+        runId: r.id,
+      },
+    );
   changed += stale.length;
   // Live gehen
   const due = await tx
@@ -525,7 +544,7 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
         .update(automationRuns)
         .set({ status: "live", batchOfferId: offer.id, updatedAt: sql`now()` })
         .where(eq(automationRuns.id, run.id));
-      await log(
+      await automationLogEntry(
         tx,
         tenantId,
         automation.id,
@@ -539,7 +558,9 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
         .update(automationRuns)
         .set({ status: "failed", error: message, updatedAt: sql`now()` })
         .where(eq(automationRuns.id, run.id));
-      await log(tx, tenantId, automation.id, `Fehlgeschlagen: ${message}`, { runId: run.id });
+      await automationLogEntry(tx, tenantId, automation.id, `Fehlgeschlagen: ${message}`, {
+        runId: run.id,
+      });
     }
     changed++;
   }
@@ -561,7 +582,9 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
         : offer?.endReason === "manual"
           ? "von Hand beendet"
           : "abgelaufen";
-    await log(tx, tenantId, automation.id, `Angebot beendet (${why})`, { runId: run.id });
+    await automationLogEntry(tx, tenantId, automation.id, `Angebot beendet (${why})`, {
+      runId: run.id,
+    });
     changed++;
   }
   return changed;

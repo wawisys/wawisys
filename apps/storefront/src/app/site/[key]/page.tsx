@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { homeSections } from "@wawisys/db";
+import { activeCampaign, homeSections, withTenant } from "@wawisys/db";
+import { OfferBanner } from "@/components/home/offer-banner";
 import { JsonLd } from "@/components/json-ld";
+import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
@@ -46,10 +48,19 @@ export default async function ShopHome({ params }: { params: Promise<{ key: stri
   };
   // Mitglied (S8): auch Kategorien und Artikel „nur für Mitglieder“
   const member = Boolean(await shopMember(front));
+  // Wochenangebot des KI Automat (Sprint 4): bei jedem Aufruf frisch – endet das Angebot oder ist
+  // die Charge leer, steht beim nächsten Aufruf wieder das normale Banner da
+  const campaign = await withTenant(db, front.shop.tenantId, (tx) => activeCampaign(tx));
   return (
     <>
       {/* Abschnitte aus der Vorlage (Phase W); Abstand dazwischen aus „Abstände“ */}
-      <SectionList sections={homeSections(theme)} front={front} base={base} member={member} />
+      <SectionList
+        sections={homeSections(theme)}
+        front={front}
+        base={base}
+        member={member}
+        leadBanner={campaign ? <OfferBanner campaign={campaign} base={base} priority /> : undefined}
+      />
       <JsonLd data={organization} />
       <JsonLd data={website} />
     </>

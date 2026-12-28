@@ -1,5 +1,8 @@
 export {
   copyImage,
+  imageAsJpeg,
+  removeRendered,
+  storeRendered,
   ImageError,
   MAX_UPLOAD_BYTES,
   removeImage,
