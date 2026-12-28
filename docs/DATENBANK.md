@@ -49,6 +49,12 @@ lokalen Passwörter) einmal als Superuser ausführen.
 - `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
   in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen. Seit
   Migration 0121 dazu `seasonal` (Saisonfaktor aus dem Vorjahr, Standard an).
+- `productions` (Fertigung, Migration 0134): je Fertigung (`assemble`) oder Zerlegung
+  (`disassemble`, mit `source_id` der Fertigung) Variante, Lager, Menge und Charge der Fertigware;
+  RLS, nur anhängen (UPDATE/DELETE der App-Rolle entzogen). Die Buchungen stehen im Lagerjournal
+  mit Grund `production` und `stock_movements.production_id` (beim Löschen der Fertigung nur der
+  Verweis null). Gefertigt wird nur ein Artikel mit `products.assembled` (vorproduziert: eigener
+  Bestand, `set_components` ist das Rezept; nie zugleich `is_set`).
 - `batch_recalls` (Rückruf einer Charge, Migration 0119) ist ein Nachweis: die App-Rolle darf
   einfügen und lesen, aber nicht ändern oder löschen. `stock_batches.blocked_at` (Sperre) darf die
   App-Rolle setzen; eine gesperrte Charge zählt wie eine abgelaufene nicht (`counted`, gesetzt vom

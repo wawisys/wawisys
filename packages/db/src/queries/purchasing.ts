@@ -278,13 +278,21 @@ export async function saveSupplierItem(
   input: SupplierItemInput,
 ): Promise<void> {
   const [variant] = await tx
-    .select({ isSet: products.isSet, delivery: products.delivery })
+    .select({
+      isSet: products.isSet,
+      assembled: products.assembled,
+      delivery: products.delivery,
+    })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .where(eq(variants.id, input.variantId));
   if (!variant) throw new PurchaseError("Artikel nicht gefunden.");
   if (variant.isSet)
     throw new PurchaseError("Ein Set wird nicht eingekauft – bitte seine Inhalte zuordnen.");
+  if (variant.assembled)
+    throw new PurchaseError(
+      "Ein vorproduzierter Artikel wird gefertigt, nicht eingekauft – bitte seine Inhalte zuordnen.",
+    );
   if (variant.delivery === "none")
     throw new PurchaseError("Artikel ohne Versand haben kein Lager und werden nicht eingekauft.");
   if (!(await getSupplier(tx, input.supplierId)))
@@ -476,9 +484,13 @@ export async function setTargetStock(tx: Tx, variantId: string, targetStock: num
   await tx.update(variants).set({ targetStock }).where(eq(variants.id, variantId));
 }
 
-/** Varianten zum Zuordnen (keine Sets, nur versendete Artikel) */
+/** Varianten zum Zuordnen (keine Sets oder vorproduzierten, nur versendete Artikel) */
 export async function purchasableVariants(tx: Tx, q?: string) {
-  const conditions: SQL[] = [eq(products.isSet, false), eq(products.delivery, "ship")];
+  const conditions: SQL[] = [
+    eq(products.isSet, false),
+    eq(products.assembled, false),
+    eq(products.delivery, "ship"),
+  ];
   if (q?.trim()) {
     const pattern = escapeLike(q.trim());
     conditions.push(or(ilike(products.title, pattern), ilike(variants.sku, pattern))!);
@@ -609,6 +621,7 @@ async function lineValues(tx: Tx, supplierId: string, variantId: string) {
       options: products.options,
       optionValues: variants.optionValues,
       isSet: products.isSet,
+      assembled: products.assembled,
       delivery: products.delivery,
       supplierSku: supplierItems.supplierSku,
       price: supplierItems.purchasePrice,
@@ -624,6 +637,10 @@ async function lineValues(tx: Tx, supplierId: string, variantId: string) {
   if (!row) throw new PurchaseError("Artikel nicht gefunden.");
   if (row.isSet)
     throw new PurchaseError("Ein Set wird nicht eingekauft – bitte seine Inhalte bestellen.");
+  if (row.assembled)
+    throw new PurchaseError(
+      "Ein vorproduzierter Artikel wird gefertigt – bitte seine Inhalte bestellen.",
+    );
   if (row.delivery === "none")
     throw new PurchaseError("Artikel ohne Versand werden nicht eingekauft.");
   return {
@@ -1064,7 +1081,13 @@ export async function salesByVariant(tx: Tx, since: Date) {
       join batch_offers bo on bo.id = oi.batch_offer_id
       where oi.order_id = ${stockMovements.orderId} and oi.variant_id = ${stockMovements.variantId}
         and bo.batch_id = ${stockMovements.batchId}))`;
-  const inWindow = sql`${stockMovements.reason} in ('sale', 'cancellation') and ${stockMovements.createdAt} >= ${since.toISOString()}::timestamptz
+  // Fertigung: Verbrauch der Inhalte (abzüglich Zerlegtem) ist Bedarf wie ein Verkauf; die
+  // Buchungen der Fertigware selbst zählen nicht
+  const asComponent = sql`(${stockMovements.reason} = 'production' and not exists (select 1
+      from productions p where p.id = ${stockMovements.productionId}
+      and p.variant_id = ${stockMovements.variantId}))`;
+  const inWindow = sql`(${stockMovements.reason} in ('sale', 'cancellation') or ${asComponent})
+          and ${stockMovements.createdAt} >= ${since.toISOString()}::timestamptz
           and not ${fromSubscription}`;
   const rows = await tx
     .select({
@@ -1190,7 +1213,13 @@ export async function reorderSuggestions(tx: Tx, now = new Date()): Promise<Reor
     .innerJoin(products, eq(products.id, variants.productId))
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
     .where(
-      and(eq(products.isSet, false), sql`${products.box} is null`, eq(products.delivery, "ship")),
+      and(
+        eq(products.isSet, false),
+        // Vorproduziertes wird gefertigt; sein Verbrauch zählt bei den Inhalten (Fertigung)
+        eq(products.assembled, false),
+        sql`${products.box} is null`,
+        eq(products.delivery, "ship"),
+      ),
     )
     .orderBy(asc(products.title), asc(variants.position));
   const needed = new Set(needs.map((n) => n.variantId));

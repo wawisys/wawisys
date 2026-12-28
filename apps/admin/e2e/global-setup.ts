@@ -33,6 +33,8 @@ import {
   E2E_MAIL_SERVER,
   E2E_AUTOMAT_PRODUCT,
   E2E_PRICE_PRODUCT,
+  E2E_ASSEMBLY,
+  E2E_ASSEMBLY_PARTS,
   E2E_SET,
   E2E_SET_PARTS,
   E2E_SET_SIZES,
@@ -348,6 +350,7 @@ export default async function globalSetup() {
   await createProduct(E2E_PRODUCT);
   await createProduct(E2E_MEMBER_PRODUCT);
   for (const part of [...E2E_SET_PARTS, E2E_SET, E2E_SET_SIZES]) await createProduct(part);
+  for (const part of [...E2E_ASSEMBLY_PARTS, E2E_ASSEMBLY]) await createProduct(part);
   await createProduct(E2E_PURCHASE);
   await createProduct(E2E_BATCH_PRODUCT);
   await createProduct(E2E_EBAY_PRODUCT);

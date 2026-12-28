@@ -116,9 +116,10 @@ export default async function EditProductPage({
       // Abo-Box (S7): Kandidaten und Monatsplan nur bei kuratierten Boxen
       boxPlan: product?.box?.kind === "curated" ? await listBoxPlan(tx, product.id) : [],
       // Set (J): Inhalt je Variante (J3) mit Bestand, lieferbare Menge und wählbare Artikel
-      setItems: product?.isSet
-        ? await setComponentsByVariant(tx, variantIds)
-        : new Map<string, SetComponentView[]>(),
+      setItems:
+        product?.isSet || product?.assembled
+          ? await setComponentsByVariant(tx, variantIds)
+          : new Map<string, SetComponentView[]>(),
       setStock: product?.isSet ? await availableStock(tx, variantIds) : null,
       setCandidates:
         product && mayWrite && (product.isSet || canBecomeSet(product))
@@ -329,6 +330,33 @@ export default async function EditProductPage({
               releasedAt: f.releasedAt ? formatDeliveryDate(f.releasedAt) : null,
             }))}
           />
+        </Card>
+      ) : null}
+
+      {product.assembled ? (
+        <Card className="mt-6 space-y-3" data-vorproduziert="">
+          <h2 className="font-medium">Fertigung</h2>
+          <p className="text-sm text-muted">
+            Vorproduziert: eigener Bestand, im Shop zählt nur Gefertigtes. Gefertigt und zerlegt
+            wird im Lagerjournal der Variante.
+          </p>
+          <ul className="divide-y divide-border">
+            {product.variants.map((v) => {
+              const label =
+                product.variants.length > 1 ? variantLabel(v.optionValues, product.options) : null;
+              return (
+                <li key={v.id}>
+                  <Link
+                    href={`/lager/${v.id}`}
+                    className="flex min-h-11 items-center gap-3 py-2 text-brand hover:underline"
+                  >
+                    {label ? `${label} fertigen` : "Fertigen"}
+                    <span className="font-mono text-xs text-muted">{v.sku}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       ) : null}
 
@@ -547,12 +575,13 @@ export default async function EditProductPage({
         </Card>
       ) : null}
 
-      {mayWrite && (product.isSet || canBecomeSet(product)) ? (
+      {mayWrite && (product.isSet || product.assembled || canBecomeSet(product)) ? (
         <Card className="mt-6 space-y-3">
           <h2 className="font-medium">Set (Stückliste)</h2>
           <SetForm
             productId={product.id}
-            isSet={product.isSet}
+            isSet={product.isSet || product.assembled}
+            assembled={product.assembled}
             variants={product.variants.map((v) => ({
               id: v.id,
               label:

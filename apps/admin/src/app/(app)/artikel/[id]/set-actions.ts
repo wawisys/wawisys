@@ -27,6 +27,8 @@ export async function saveSetAction(_prev: SetState, form: FormData): Promise<Se
   const id = z.uuid().safeParse(form.get("productId"));
   if (!id.success) return { error: "Artikel nicht gefunden." };
   const isSet = form.get("isSet") === "on";
+  // Fertigung: vorproduziert = Inhalt ist das Rezept, eigener Bestand
+  const assembled = isSet && form.get("mode") === "assembled";
   // Inhalt je Set-Variante (J3); Varianten ohne Inhalt bleiben leer und sind nicht bestellbar
   const contents: Record<string, z.infer<typeof rowSchema>[]> = {};
   if (isSet) {
@@ -56,7 +58,7 @@ export async function saveSetAction(_prev: SetState, form: FormData): Promise<Se
   }
   try {
     await withTenant(db, tenant.tenantId, (tx) =>
-      saveSet(tx, tenant.tenantId, id.data, isSet ? contents : null),
+      saveSet(tx, tenant.tenantId, id.data, isSet ? contents : null, { assembled }),
     );
   } catch (error) {
     if (error instanceof SetError) return { error: error.message };
@@ -64,5 +66,12 @@ export async function saveSetAction(_prev: SetState, form: FormData): Promise<Se
   }
   revalidatePath(`/artikel/${id.data}`);
   revalidatePath("/artikel");
-  return { notice: isSet ? "Set gespeichert." : "Der Artikel ist kein Set mehr." };
+  revalidatePath("/lager", "layout");
+  return {
+    notice: !isSet
+      ? "Der Artikel ist kein Set mehr."
+      : assembled
+        ? "Gespeichert – vorproduziert. Gefertigt wird im Lagerjournal."
+        : "Set gespeichert.",
+  };
 }

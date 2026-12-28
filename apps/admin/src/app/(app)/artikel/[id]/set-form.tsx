@@ -8,6 +8,7 @@ import { saveSetAction, type SetState } from "./set-actions";
  * Set (Phase J) im Artikel: Schalter „ist ein Set“ und der Inhalt mit Mengen.
  * Seit J3 hat jede Variante eines Sets ihre eigene Liste; „Inhalt von … übernehmen“ kopiert
  * die Liste einer anderen Variante. Varianten ohne Inhalt sind nicht bestellbar.
+ * Fertigung: „Vorproduziert“ macht den Inhalt zum Rezept – eigener Bestand, gefertigt wird im Lager.
  */
 
 const SELECT =
@@ -28,7 +29,10 @@ interface SetVariant {
 
 interface Props {
   productId: string;
+  /** Set oder vorproduziert */
   isSet: boolean;
+  /** Vorproduziert (Fertigung): eigener Bestand, Inhalt = Rezept */
+  assembled: boolean;
   variants: SetVariant[];
   /** Wählbare Artikel (keine Sets, Boxen, Artikel ohne Versand) */
   candidates: { variantId: string; title: string; sku: string }[];
@@ -46,6 +50,7 @@ const EMPTY: Row[] = [];
 export function SetForm(props: Props) {
   const [state, action, pending] = useActionState<SetState, FormData>(saveSetAction, {});
   const [isSet, setIsSet] = useState(props.isSet);
+  const [assembled, setAssembled] = useState(props.assembled);
   const [lists, setLists] = useState<Record<string, Row[]>>(() =>
     Object.fromEntries(
       props.variants.map((v) => [
@@ -98,12 +103,50 @@ export function SetForm(props: Props) {
         <span>
           <span className="block font-medium">Dieser Artikel ist ein Set</span>
           <span className="block text-muted">
-            Eigener Preis, aber kein eigener Bestand: Lieferbar, solange alle Inhalte da sind;
-            verkauft und storniert werden die Inhalte.
+            Ein Artikel mit eigenem Preis aus anderen Artikeln.
             {props.variants.length > 1 ? " Jede Variante bekommt ihren eigenen Inhalt." : ""}
           </span>
         </span>
       </label>
+      {isSet ? (
+        <fieldset className="space-y-1">
+          <legend className="sr-only">Bestand des Sets</legend>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input
+              type="radio"
+              name="mode"
+              value="set"
+              checked={!assembled}
+              onChange={() => setAssembled(false)}
+              className="mt-0.5 size-5 accent-brand"
+            />
+            <span>
+              <span className="block font-medium">Aus den Inhalten</span>
+              <span className="block text-muted">
+                Kein eigener Bestand: lieferbar, solange alle Inhalte da sind; verkauft und
+                storniert werden die Inhalte.
+              </span>
+            </span>
+          </label>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input
+              type="radio"
+              name="mode"
+              value="assembled"
+              checked={assembled}
+              onChange={() => setAssembled(true)}
+              className="mt-0.5 size-5 accent-brand"
+            />
+            <span>
+              <span className="block font-medium">Vorproduziert (eigener Bestand)</span>
+              <span className="block text-muted">
+                Der Inhalt ist das Rezept: Im Lager wird gefertigt und zerlegt, verkauft wird nur
+                Gefertigtes – z. B. gepackte Geschenkkörbe.
+              </span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
       {isSet ? (
         <div className="space-y-5">
           {props.variants.map((v, k) => {

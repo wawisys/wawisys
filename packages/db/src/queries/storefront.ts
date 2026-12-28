@@ -283,6 +283,7 @@ export async function getStorefrontProduct(
       box: products.box,
       /** Set (J): Bestand aus den Inhalten, die Seite zeigt sie */
       isSet: products.isSet,
+      assembled: products.assembled,
       delivery: products.delivery,
       /** Nur für Mitglieder (S8) – die Seite sperrt dann für andere */
       membersOnly: membersOnlyProduct,
