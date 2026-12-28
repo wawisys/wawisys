@@ -8,7 +8,7 @@ import {
   marketingSentLastHour,
   nextNewsletterDeliveries,
   OFFER_MAIL_MAX_FAILURES,
-  offerMailContent,
+  offerContentFor,
   offerMailFor,
   scheduleNewsletterSend,
   schema,
@@ -115,7 +115,7 @@ export async function sendNewsletterBatch(job: ClaimedJob): Promise<void> {
   const base = shopUrl(shop.slug);
   // Angebotsmail: Inhalt aus dem Angebot von heute (Preis der aktuellen Stufe)
   const content = offer
-    ? offerMailContent(offer, offer.images?.social?.jpg ?? null)
+    ? offerContentFor(offer)
     : {
         subject: campaign.subject,
         preheader: campaign.preheader,

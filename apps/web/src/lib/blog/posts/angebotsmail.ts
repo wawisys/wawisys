@@ -32,7 +32,7 @@ export default {
 
     Die Angebotsmail geht nur an Abonnenten, die ihre Anmeldung per [Double-Opt-in](/blog/newsletter-double-opt-in) bestätigt haben. Jede Person bekommt höchstens eine Angebotsmail pro Kalenderwoche. Wer in den letzten 180 Tagen nicht erreichbar war, wird übersprungen.
 
-    Der Versand stoppt von selbst, wenn das Angebot endet oder die Charge leer ist, wenn du „Alles anhalten“ drückst oder wenn mindestens zehn Mails und mehr als ein Fünftel scheitern. Den Grund findest du im Protokoll. Gestartet wird die Angebotsmail bisher von Hand. Unzustellbar-Meldungen, die erst später kommen, landen im Postfach deines Mailservers.
+    Der Versand stoppt von selbst, wenn das Angebot endet oder die Charge leer ist, wenn du „Alles anhalten“ drückst oder wenn mindestens zehn Mails und mehr als ein Fünftel scheitern. Den Grund findest du im Protokoll. Im [automatischen Wochenangebot](/blog/automatisches-wochenangebot) geht sie nach einer Prüfung der Shopseite von selbst raus, von Hand senden geht weiterhin. Unzustellbar-Meldungen, die erst später kommen, landen im Postfach deines Mailservers.
   `,
   faq: [
     {
@@ -48,5 +48,10 @@ export default {
       a: "Ja. Jede Mail hat einen Abmeldelink und unterstützt das Abmelden mit einem Klick im Postfach. Wer abgemeldet ist, bekommt auch eine bereits gestartete Angebotsmail nicht mehr.",
     },
   ],
-  related: ["mhd-wochenangebot", "angebotsbanner-auf-der-startseite", "newsletter-double-opt-in"],
+  related: [
+    "mhd-wochenangebot",
+    "automatisches-wochenangebot",
+    "angebotsbanner-auf-der-startseite",
+    "newsletter-double-opt-in",
+  ],
 } satisfies BlogPost;

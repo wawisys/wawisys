@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, berlinToday } from "./batch-rules.js";
-import { STANDARD_TEXTS, DEFAULT_MHD_WEEKLY } from "./automation-rules.js";
+import {
+  berlinParts,
+  DEFAULT_MHD_WEEKLY,
+  STANDARD_TEXTS,
+  weekOfferEnd,
+} from "./automation-rules.js";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import {
@@ -190,7 +195,9 @@ describe("KI Automat", () => {
       ),
       "Freigegeben",
       expect.stringMatching(/^Live: Angebot läuft bis/),
-      "Angebot beendet (von Hand beendet)",
+      expect.stringMatching(
+        /^Angebot beendet \(von Hand beendet\)\. Ergebnis: 0 Stück verkauft, 0,00\s€ Umsatz, Rest 150 Stück, keine Angebotsmail$/,
+      ),
     ]);
   });
 
@@ -215,9 +222,16 @@ describe("KI Automat", () => {
     await s.inTenant((tx) => advanceRuns(tx, s.tenant, prepared!.liveAt!));
     const live = await s.inTenant((tx) => activeCampaign(tx));
     expect(live).toMatchObject({ id: draft!.id, live: true, content: { percent: 20 } });
-    // Nächste Rabattstufe: das Banner zeigt sie sofort (25 Tage vor dem MHD → 30 %)
-    const later = await s.inTenant((tx) => activeCampaign(tx, addDays(today, 15)));
-    expect(later?.content).toMatchObject({ percent: 30, offerPrice: 244 });
+    // Wochenangebot (Sprint 6): bis zum Tag vor dem nächsten Live-Tag, danach kein Banner
+    const [liveRun] = await s.inTenant((tx) =>
+      tx.select().from(automationRuns).where(eq(automationRuns.id, prepared!.id)),
+    );
+    const ends = (await s.inTenant((tx) => getOffer(tx, liveRun!.batchOfferId!)))!.endsOn;
+    expect(ends).toBe(weekOfferEnd(berlinParts(prepared!.liveAt!).date, DEFAULT_MHD_WEEKLY));
+    expect((await s.inTenant((tx) => activeCampaign(tx, ends)))?.content).toMatchObject({
+      percent: 20,
+    });
+    expect(await s.inTenant((tx) => activeCampaign(tx, addDays(ends, 1)))).toBeNull();
     // Andere Firma sieht nichts
     expect(await other.inTenant((tx) => activeCampaign(tx))).toBeNull();
 

@@ -1,11 +1,14 @@
-import { and, desc, eq, gt, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { withTenant, type Database, type Executor, type Tx } from "../client.js";
 import { addDays, berlinToday, formatBestBefore } from "../batch-rules.js";
 import { formatPrice, variantLabel } from "../catalog-rules.js";
 import {
+  berlinAt,
   berlinParts,
   configProblem,
-  dayInWeek,
+  formatRunResult,
+  weekOfferEnd,
+  type RunResult,
   isoWeek,
   mhdWeeklyConfig,
   MODE_LABELS,
@@ -31,6 +34,7 @@ import {
   variants,
   warehouses,
 } from "../schema/index.js";
+import type { CampaignImage } from "../schema/automations.js";
 import { activeOffers, endBatchOffer, getOffer, OfferError, startBatchOffer } from "./offers.js";
 import { tenantLimits } from "./limits.js";
 
@@ -228,6 +232,8 @@ const logColumns = {
 export async function automationCandidates(
   tx: Tx,
   today = berlinToday(),
+  /** Ab diesem Tag soll das neue Angebot laufen: ein Angebot, das vorher endet, sperrt nicht */
+  from = today,
 ): Promise<(BatchCandidate & { description: string })[]> {
   const since = new Date(Date.parse(`${addDays(today, -28)}T00:00:00Z`));
   const rows = await tx
@@ -254,7 +260,9 @@ export async function automationCandidates(
     .where(
       and(
         eq(warehouses.sellable, true),
-        eq(stockBatches.counted, true),
+        // Frei: nicht gesperrt, nicht (mehr) im Angebot, wenn das neue starten soll
+        isNull(stockBatches.blockedAt),
+        sql`(${stockBatches.offerUntil} is null or ${stockBatches.offerUntil} < ${from}::date)`,
         isNotNull(stockBatches.bestBefore),
         gt(stockBatches.onHand, 0),
         gte(stockBatches.bestBefore, today),
@@ -263,7 +271,7 @@ export async function automationCandidates(
       ),
     );
   // Varianten mit laufendem Angebot kommen nicht infrage (eins je Artikel)
-  const running = await activeOffers(tx, [...new Set(rows.map((r) => r.variantId))], today);
+  const running = await activeOffers(tx, [...new Set(rows.map((r) => r.variantId))], from);
   return rows
     .filter((r) => !running.has(r.variantId))
     .map(({ productOptions, optionValues, sold, ...r }) => ({
@@ -292,11 +300,12 @@ export async function aiRunsLeft(tx: Tx, now = new Date()): Promise<number> {
 
 /** Live-Zeitpunkt einer Woche als UTC-Zeitpunkt (Stunde in Europe/Berlin) */
 export function liveTime(date: string, config: MhdWeeklyConfig): Date {
-  const day = dayInWeek(date, config.liveDay);
-  // Stunde in Berlin → UTC: Versatz des Tages aus Intl
-  const guess = new Date(`${day}T${String(config.liveHour).padStart(2, "0")}:00:00Z`);
-  const shift = berlinParts(guess).hour - config.liveHour;
-  return new Date(guess.getTime() - ((shift + 24) % 24) * 3_600_000);
+  return berlinAt(date, config.liveDay, config.liveHour);
+}
+
+/** Zeitpunkt der Angebotsmail in der Woche von `date` (Sprint 6) */
+export function mailTime(date: string, config: MhdWeeklyConfig): Date {
+  return berlinAt(date, config.mailDay, config.mailHour);
 }
 
 /**
@@ -345,7 +354,8 @@ export async function prepareRun(
         userId,
       },
     );
-    const candidates = await automationCandidates(tx, today);
+    const liveDay = berlinParts(liveTime(today, config)).date;
+    const candidates = await automationCandidates(tx, today, liveDay > today ? liveDay : today);
     const verdicts = rankCandidates(
       candidates.map(({ description: _d, ...c }) => c),
       config,
@@ -459,6 +469,112 @@ export async function prepareRun(
   });
 }
 
+/**
+ * „Andere Charge“ (Sprint 6): ein Vorschlag, der noch nicht live ist, nimmt die nächstbeste
+ * Charge, die in diesem Lauf noch nicht vorgeschlagen war – mit neuen Texten und neuem Banner
+ * (ein eigenes Bild fällt weg). Gibt den Lauf und ein entferntes eigenes Bild zurück.
+ */
+export async function otherBatch(
+  db: Database,
+  tenantId: string,
+  runId: string,
+  writeTexts: WriteTexts,
+  { now = new Date(), userId = null }: { now?: Date; userId?: string | null } = {},
+): Promise<{ run: AutomationRun; removedImage: CampaignImage | null }> {
+  const today = berlinParts(now).date;
+  const picked = await withTenant(db, tenantId, async (tx) => {
+    const [run] = await tx.select().from(automationRuns).where(eq(automationRuns.id, runId));
+    if (!run || !["prepared", "awaiting_approval"].includes(run.status) || !run.batchId)
+      throw new AutomationError("Für diesen Lauf lässt sich keine andere Charge mehr wählen.");
+    const automation = await getAutomation(tx, tenantId);
+    if (automation.pausedAt) throw new AutomationError("Der Automat ist angehalten.");
+    const config = mhdWeeklyConfig(automation.config);
+    const excluded = [...run.excludedBatchIds, run.batchId];
+    const liveDay = berlinParts(liveTime(today, config)).date;
+    const candidates = await automationCandidates(tx, today, liveDay > today ? liveDay : today);
+    const verdicts = rankCandidates(
+      candidates.map(({ description: _d, ...c }) => c),
+      config,
+      today,
+    );
+    const best = verdicts.find((v) => !v.excluded && !excluded.includes(v.batchId)) ?? null;
+    if (!best)
+      throw new AutomationError("Keine weitere passende Charge – du kannst diese Woche aussetzen.");
+    return {
+      run,
+      excluded,
+      best,
+      verdicts: verdicts.slice(0, 20),
+      description: candidates.find((c) => c.batchId === best.batchId)?.description ?? "",
+      allowAi: (await aiRunsLeft(tx, now)) > 0,
+    };
+  });
+  const { best } = picked;
+  const text = await writeTexts(
+    {
+      productTitle: best.productTitle,
+      description: picked.description,
+      percent: best.percent,
+      offerPrice: best.offerPrice,
+      listPrice: best.listPrice,
+      bestBefore: best.bestBefore,
+    },
+    picked.allowAi,
+  );
+  return withTenant(db, tenantId, async (tx) => {
+    const [updated] = await tx
+      .update(automationRuns)
+      .set({
+        batchId: best.batchId,
+        excludedBatchIds: picked.excluded,
+        candidates: picked.verdicts,
+        decision: {
+          percent: best.percent,
+          offerPrice: best.offerPrice,
+          listPrice: best.listPrice,
+          bestBefore: best.bestBefore,
+          lastSaleDay: best.lastSaleDay,
+          quantity: best.onHand,
+          productTitle: best.productTitle,
+        },
+        texts: text.texts,
+        textSource: text.source,
+        textNote: text.note,
+        aiMs: text.ms,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(automationRuns.id, runId),
+          eq(automationRuns.status, picked.run.status),
+          eq(automationRuns.batchId, picked.run.batchId!),
+        ),
+      )
+      .returning();
+    if (!updated) throw new AutomationError("Der Lauf hat sich inzwischen geändert – neu laden.");
+    const [old] = await tx
+      .select({ customImage: campaigns.customImage })
+      .from(campaigns)
+      .where(eq(campaigns.runId, runId));
+    await tx
+      .update(campaigns)
+      .set({ customImage: null, renderKey: null, renderError: null, updatedAt: sql`now()` })
+      .where(eq(campaigns.runId, runId));
+    await automationLogEntry(
+      tx,
+      tenantId,
+      updated.automationId,
+      `Andere Charge: ${best.productTitle}, Charge ${best.batchNumber} (MHD ${formatBestBefore(best.bestBefore)}), ${best.onHand} Stück, ${formatPrice(best.offerPrice)} statt ${formatPrice(best.listPrice)}. ${
+        text.source === "ai"
+          ? "Texte von der KI."
+          : `Standardtext${text.note ? ` (${text.note})` : ""}.`
+      }`,
+      { runId, userId, detail: { rank: best.rank, expectedRest: best.expectedRest } },
+    );
+    return { run: updated, removedImage: old?.customImage ?? null };
+  });
+}
+
 /** Freigeben (Inhaber, Verwaltung): nur ein Lauf, der wartet */
 export async function approveRun(tx: Tx, tenantId: string, runId: string, userId: string) {
   const [run] = await tx
@@ -502,7 +618,8 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     .for("update");
   if (locked!.pausedAt) return 0;
   const config = mhdWeeklyConfig(locked!.config);
-  const period = isoWeek(berlinParts(now).date);
+  const today = berlinParts(now).date;
+  const period = isoWeek(today);
   let changed = 0;
   // Nicht rechtzeitig freigegeben: Woche vorbei
   const stale = await tx
@@ -542,17 +659,31 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
   for (const run of due) {
     try {
       // Sicherungspunkt: scheitert der Start, bleibt der Rest der Transaktion
+      // Wochenangebot (Sprint 6): endet spätestens am Tag vor dem nächsten Live-Tag
+      const week = berlinParts(run.liveAt ?? now).date;
       const offer = await tx.transaction((inner) =>
-        startBatchOffer(inner, tenantId, {
-          batchId: run.batchId!,
-          steps: config.steps,
-          endDays: config.endDays,
-          userId: run.approvedBy,
-        }),
+        startBatchOffer(
+          inner,
+          tenantId,
+          {
+            batchId: run.batchId!,
+            steps: config.steps,
+            endDays: config.endDays,
+            until: weekOfferEnd(week, config),
+            userId: run.approvedBy,
+          },
+          today,
+        ),
       );
+      const mailAt = mailTime(week, config);
       await tx
         .update(automationRuns)
-        .set({ status: "live", batchOfferId: offer.id, updatedAt: sql`now()` })
+        .set({
+          status: "live",
+          batchOfferId: offer.id,
+          mailAt: mailAt < now ? now : mailAt,
+          updatedAt: sql`now()`,
+        })
         .where(eq(automationRuns.id, run.id));
       await automationLogEntry(
         tx,
@@ -580,11 +711,12 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     .from(automationRuns)
     .where(and(eq(automationRuns.automationId, automation.id), eq(automationRuns.status, "live")));
   for (const run of live) {
-    const offer = run.offerId ? await getOffer(tx, run.offerId) : null;
+    const offer = run.offerId ? await getOffer(tx, run.offerId, today) : null;
     if (offer?.active) continue;
+    const result = await runResult(tx, run.id);
     await tx
       .update(automationRuns)
-      .set({ status: "ended", updatedAt: sql`now()` })
+      .set({ status: "ended", result, updatedAt: sql`now()` })
       .where(eq(automationRuns.id, run.id));
     const why =
       offer?.endReason === "sold_out"
@@ -592,27 +724,57 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
         : offer?.endReason === "manual"
           ? "von Hand beendet"
           : "abgelaufen";
-    await automationLogEntry(tx, tenantId, automation.id, `Angebot beendet (${why})`, {
-      runId: run.id,
-    });
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automation.id,
+      `Angebot beendet (${why}). Ergebnis: ${formatRunResult(result)}`,
+      { runId: run.id, detail: { ...result } },
+    );
     changed++;
   }
   return changed;
+}
+
+/**
+ * Ergebnis eines Laufs (Sprint 6): verkaufte Angebotsstücke und Umsatz (ohne Stornos), Rest der
+ * Charge, Abmeldungen vom Newsletter seit dem Start der Angebotsmail.
+ */
+export async function runResult(tx: Tx, runId: string): Promise<RunResult> {
+  const [row] = await tx.execute<{
+    sold: number;
+    revenue: number;
+    rest: number;
+    unsubscribes: number | null;
+  }>(sql`
+    select
+      coalesce((select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
+        where oi.batch_offer_id = r.batch_offer_id and o.status <> 'cancelled'), 0)::int as sold,
+      coalesce((select sum(oi.quantity * oi.unit_price) from order_items oi
+        join orders o on o.id = oi.order_id
+        where oi.batch_offer_id = r.batch_offer_id and o.status <> 'cancelled'), 0)::int as revenue,
+      coalesce((select greatest(b.on_hand, 0) from stock_batches b where b.id = r.batch_id), 0)::int
+        as rest,
+      case when nc.started_at is null then null else
+        (select count(*)::int from newsletter_subscribers s where s.unsubscribed_at >= nc.started_at)
+      end as unsubscribes
+    from automation_runs r
+    left join campaigns c on c.run_id = r.id
+    left join newsletter_campaigns nc on nc.automation_campaign_id = c.id
+    where r.id = ${runId}`);
+  return {
+    sold: Number(row?.sold ?? 0),
+    revenue: Number(row?.revenue ?? 0),
+    rest: Number(row?.rest ?? 0),
+    unsubscribes:
+      row?.unsubscribes === null || row?.unsubscribes === undefined
+        ? null
+        : Number(row.unsubscribes),
+  };
 }
 
 /** Worker: Firmen, bei denen der Automat etwas tun könnte (über alle Firmen, SECURITY DEFINER) */
 export async function automationTenants(db: Executor): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(sql`select automation_tenants() as id`);
   return rows.map((r) => r.id);
-}
-
-/** Ein Takt für eine Firma: vorbereiten, wenn fällig, dann Läufe weiterschalten */
-export async function automationTick(
-  db: Database,
-  tenantId: string,
-  writeTexts: WriteTexts,
-  now = new Date(),
-): Promise<void> {
-  await prepareRun(db, tenantId, writeTexts, { now });
-  await withTenant(db, tenantId, (tx) => advanceRuns(tx, tenantId, now));
 }

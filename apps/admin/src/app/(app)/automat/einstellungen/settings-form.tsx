@@ -28,7 +28,7 @@ function DayHour({
   day,
   hour,
 }: {
-  prefix: "prepare" | "live";
+  prefix: "prepare" | "live" | "mail";
   label: string;
   day: number;
   hour: number;
@@ -116,6 +116,23 @@ export function SettingsForm({
         hour={config.prepareHour}
       />
       <DayHour prefix="live" label="Live gehen" day={config.liveDay} hour={config.liveHour} />
+      <fieldset className="space-y-3 rounded-control border border-border p-4">
+        <legend className="px-1 text-sm font-medium">Angebotsmail</legend>
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="autoMail"
+            defaultChecked={config.autoMail}
+            className="size-5 accent-brand"
+          />
+          Automatisch senden, wenn die Prüfung der Shopseite bestanden ist
+        </label>
+        <DayHour prefix="mail" label="Angebotsmail" day={config.mailDay} hour={config.mailHour} />
+        <p className="text-sm text-muted">
+          Braucht einen geprüften eigenen Mailserver (Einstellungen → E-Mail-Versand). Ohne ihn oder
+          ohne Haken geht keine Mail automatisch raus.
+        </p>
+      </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Mindestmenge der Charge (Stück)" htmlFor="minQuantity">
           <Input
