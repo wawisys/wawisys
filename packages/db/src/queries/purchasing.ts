@@ -1052,7 +1052,7 @@ export async function setCoverageDays(tx: Tx, tenantId: string, days: number): P
  * Verkauft je Variante seit `since` ohne Abo-Positionen (sonst zählten sie doppelt, die kommen
  * aus der Abo-Prognose), abzüglich Stornos; dazu die erste Lagerbuchung (Alter des Artikels).
  */
-async function salesByVariant(tx: Tx, since: Date) {
+export async function salesByVariant(tx: Tx, since: Date) {
   // Abo-Position (erste Bestellung und Folgelieferungen): kommt aus der Prognose. Inhalte von
   // Abo-Boxen und Sets sind eigene Varianten und zählen als Abverkauf – die Prognose kennt nur
   // die Box.
@@ -1073,6 +1073,8 @@ async function salesByVariant(tx: Tx, since: Date) {
         where ${inWindow} and not ${fromOffer}), 0)::int`,
       offerSold: sql<number>`coalesce(-sum(${stockMovements.quantity}) filter (
         where ${inWindow} and ${fromOffer}), 0)::int`,
+      lastSale: sql<Date | null>`max(${stockMovements.createdAt}) filter (
+        where ${stockMovements.reason} = 'sale' and not ${fromSubscription} and not ${fromOffer})`,
       first: sql<Date | null>`min(${stockMovements.createdAt})`,
     })
     .from(stockMovements)
@@ -1084,6 +1086,7 @@ async function salesByVariant(tx: Tx, since: Date) {
         sold: Math.max(0, Number(r.sold)),
         offerSold: Math.max(0, Number(r.offerSold)),
         first: r.first ? new Date(r.first) : null,
+        lastSale: r.lastSale ? new Date(r.lastSale) : null,
       },
     ]),
   );

@@ -925,6 +925,13 @@
       "when": 1798455838626,
       "tag": "0131_supplier_shelf_life",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798460608464,
+      "tag": "0132_price_suggestions",
+      "breakpoints": true
     }
   ]
 }

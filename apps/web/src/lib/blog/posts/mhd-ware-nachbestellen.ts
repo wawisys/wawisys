@@ -34,7 +34,7 @@ export default {
 
     ## Wie prüfe ich einen Vorschlag nach?
 
-    Unter „Einkauf“ → „Bestellvorschlag“ hat jede Zeile den Punkt „Rechnung“: Abverkauf am Tag, Meldebestand, verfügbarer Bestand, Bedarf, MHD-Obergrenze und Mindestmenge, jeweils mit den Zahlen. Die Mengen kommen aus der Formel, nicht aus einer KI. Bestellt wird erst, wenn du die Bestellung anlegst und an den Lieferanten schickst, wie im Beitrag zu [Einkauf und Wareneingang](/blog/einkauf-und-wareneingang). Der Wareneingang legt die Charge mit MHD an, auch bei Teillieferungen.
+    Unter „Einkauf“ → „Bestellvorschlag“ hat jede Zeile den Punkt „Rechnung“: Abverkauf am Tag, Meldebestand, verfügbarer Bestand, Bedarf, MHD-Obergrenze und Mindestmenge, jeweils mit den Zahlen. Die Mengen kommen aus der Formel, nicht aus einer KI. Bestellt wird erst, wenn du die Bestellung anlegst und an den Lieferanten schickst, wie im Beitrag zu [Einkauf und Wareneingang](/blog/einkauf-und-wareneingang). Der Wareneingang legt die Charge mit MHD an, auch bei Teillieferungen. Liegt Ware trotzdem zu lange, helfen die [Preisvorschläge mit Mindestmarge](/blog/preisvorschlaege-mit-mindestmarge).
   `,
   faq: [
     {

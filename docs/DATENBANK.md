@@ -77,6 +77,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   (verkauft, Umsatz, Rest, Abmeldungen) am Ende des Angebots.
 - `supplier_items.shelf_life_days` (Migration 0131): Haltbarkeit bei Lieferung in Tagen (1–3650,
   leer = aus den letzten Chargen geschätzt) – Obergrenze im Bestellvorschlag für Ware mit Charge.
+- `price_rules` und `price_changes` (Preisvorschläge, Migration 0132, RLS): Regeln je Firma
+  (eine Zeile ohne Kategorie = Standard, eindeutig je Kategorie) und übernommene Preisänderungen
+  mit altem und neuem Preis, Rechnung und Rückgängig (`undone_at`). Den Preisverlauf schreibt
+  weiter der Trigger an `variants`.
 - `mail_servers` (eigener Mailserver, Migration 0129): ein SMTP-Zugang je Firma (`tenant_id` als
   Schlüssel), Passwort versiegelt (`mail_servers.password_encrypted`), Prüfergebnis in `checks`,
   `verified_at` nur mit allen fünf Punkten. Newsletter und Angebotsmail gehen nur bei `verified_at`

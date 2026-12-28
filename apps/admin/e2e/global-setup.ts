@@ -32,6 +32,7 @@ import {
   E2E_AUTOMAT_BATCHES,
   E2E_MAIL_SERVER,
   E2E_AUTOMAT_PRODUCT,
+  E2E_PRICE_PRODUCT,
   E2E_SET,
   E2E_SET_PARTS,
   E2E_SET_SIZES,
@@ -135,6 +136,8 @@ export async function cleanup(): Promise<void> {
       const suppliers = sql`select id from suppliers where tenant_id = ${t} and name like 'E2E %'`;
       await sql`delete from purchase_orders where supplier_id in (${suppliers})`;
       await sql`delete from suppliers where id in (${suppliers})`;
+      // Preisregeln aus automat-preise.spec.ts (der Demo-Shop hat sonst keine)
+      await sql`delete from price_rules where tenant_id = ${t}`;
       // eBay-Nachbau (ebay.spec.ts): nur die Verbindung des Testkontos, Angebote hängen am Artikel
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'e2e-ebay-user'`;
       // Amazon-Nachbau (amazon.spec.ts): ebenso nur das Testkonto
@@ -353,6 +356,7 @@ export default async function globalSetup() {
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
   await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);
   await createProduct(E2E_AUTOMAT_PRODUCT, E2E_AUTOMAT_BATCHES, true);
+  await createProduct(E2E_PRICE_PRODUCT);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });
