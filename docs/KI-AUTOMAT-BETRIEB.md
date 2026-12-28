@@ -86,3 +86,23 @@ Je Lauf, live als „Bisher“, am Ende im Protokoll und in der Übersicht:
 - verkaufte Angebotsstücke und Umsatz brutto (ohne stornierte Bestellungen)
 - Rest der Charge
 - Abmeldungen vom Newsletter seit der Angebotsmail
+
+## Preisvorschläge (KI Automat → Preise)
+
+Vorschläge entstehen beim Öffnen der Seite aus Abverkauf (90 Tage, ohne Abo und MHD-Angebot),
+Bestand, Einkaufspreis und Lieferzeit des Hauptlieferanten. Nichts ändert sich ohne Freigabe.
+
+- **Senken** um den Schritt (Standard 5 %), wenn der Bestand länger als 90 Tage reicht oder
+  60 Tage nichts verkauft wurde; **erhöhen**, wenn er kürzer als Lieferzeit + 14 Tage reicht und
+  mindestens 10 Verkäufe in 90 Tagen da sind; unter der Mindestmarge immer erhöhen.
+- Feste Grenzen: nie unter die Mindestmarge (Standard 30 % vom Nettopreis), höchstens 10 % je
+  Schritt, frühestens 14 Tage nach der letzten Preisänderung (auch einer von Hand), gerundet auf
+  ,x9. Kein Vorschlag ohne Einkaufspreis, bei laufendem MHD-Angebot und unter 28 Tagen Daten.
+- Regeln: Standard für alle, Abweichungen je Kategorie (nur Inhaber).
+- Freigabe einzeln („Übernehmen“) oder gesammelt („Ausgewählte übernehmen“); Inhaber und Verwaltung
+  mit dem Recht, Artikel zu ändern. Gilt ein Vorschlag beim Übernehmen nicht mehr genauso, lehnt
+  wawisys ab („bitte neu laden“).
+- **Rückgängig** 30 Tage lang mit einem Klick, solange der Preis seitdem nicht anders geändert wurde.
+- Im Shop ändert sich nur der Preis, ohne Streichpreis. Bei Senkungen steht der niedrigste Preis
+  der letzten 30 Tage dabei – wer trotzdem mit dem Rabatt wirbt, muss ihn nennen (PAngV § 11);
+  fehlt der Verlauf, nicht als Rabatt bewerben.

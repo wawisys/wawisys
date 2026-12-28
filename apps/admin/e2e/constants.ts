@@ -119,6 +119,18 @@ export const E2E_AUTOMAT_PRODUCT = {
 
 export const E2E_AUTOMAT_BATCHES = [{ number: "E2E-AUTO-1", quantity: 50, days: 45 }] as const;
 
+/**
+ * Preisvorschläge (KI Automat Sprint 8, automat-preise.spec.ts): 50 Stück, 4,99 €, nie verkauft –
+ * der Test gibt EK 2,00 € und datiert den Bestand 200 Tage zurück → Vorschlag 4,69 €
+ */
+export const E2E_PRICE_PRODUCT = {
+  slug: "e2e-preisartikel",
+  title: "E2E Preisartikel",
+  sku: "E2E-PREIS-1",
+  price: 499,
+  stock: 50,
+} as const satisfies E2eProduct;
+
 /** eBay (Phase N, ebay.spec.ts): eigener Artikel, damit andere Tests den Bestand nicht ändern */
 export const E2E_EBAY_PRODUCT = {
   slug: "e2e-ebayartikel",

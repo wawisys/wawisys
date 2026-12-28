@@ -1299,6 +1299,16 @@ gesondert.
 - Abweichung: keine neuen Tabellen `suppliers`/`purchase_orders` (gibt es schon), keine KI-Begründung (Len). Die Haltbarkeit fehlt noch im Lieferanten-Import
   **Done:** Vorschlag nachrechenbar, Wareneingang legt Chargen an (seit K/M2).
 
+### Sprint M12 – KI Automat: Preisvorschläge ☑ (Len, 28.12.: „Nach Reichweite“, „Standard + je Kategorie“, „Auf ,x9“, „Nein, nur neuer Preis“)
+
+- ☑ Regeln `price_rules` (Migration 0132): Standard (ohne Kategorie) und Abweichung je Kategorie – Mindestmarge, Schritt (höchstens 10 %), Mindestabstand, Schwellen für Senken (Reichweite, Tage ohne Verkauf) und Erhöhen (Lieferzeit plus, Mindestverkäufe)
+- ☑ Vorschläge (`price-rules.ts`, nicht gespeichert): unter Mindestmarge → erhöhen; knapp und gefragt → erhöhen; Ladenhüter → senken; ,x9, nie unter die Mindestmarge, höchstens 10 %; ohne EK, mit MHD-Angebot, kürzlich geändert (Preisverlauf, erste Zeile zählt nicht) oder unter 28 Tagen Daten kein Vorschlag
+- ☑ KI Automat → Preise: Vorschläge mit Rechnung, Marge alt/neu, niedrigstem Preis der letzten 30 Tage bei Senkungen (ohne Verlauf: „nicht als Rabatt bewerben“), einzeln oder gesammelt übernehmen; „Zuletzt übernommen“ mit Rückgängig (30 Tage, solange unverändert); Regeln für Inhaber
+- ☑ `price_changes` (Migration 0132): alter/neuer Preis, Rechnung, wer und wann, rückgängig von wem und wann
+- ☑ Tests: `price-rules.test.ts`, `price-suggestions.db.test.ts` (senken, erhöhen, ohne EK, Kategorie-Regel, veralteter Vorschlag, Mindestabstand, Rückgängig, Trennung je Firma), Browsertest `e2e/automat-preise.spec.ts`
+- Abweichung: kein Streichpreis im Shop (Len) – der 30-Tage-Preis steht nur in der Freigabe. Keine Sammel-Rückgängig-Funktion
+  **Done:** Jeder Vorschlag zeigt seine Rechnung, kein Preis fällt unter die Mindestmarge.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).
