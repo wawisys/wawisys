@@ -55,6 +55,7 @@ import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
+import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
 import produktUrlAendern from "./posts/produkt-url-aendern";
 import shopEroeffnen from "./posts/shop-eroeffnen";
 import rollenUndRechte from "./posts/rollen-und-rechte";
@@ -125,6 +126,7 @@ const ALL: BlogPost[] = [
   rabattcodes,
   seitenBaukasten,
   setsUndStuecklisten,
+  gewaehrleistungslabel,
   produktUrlAendern,
   shopAufNoindex,
   shopEroeffnen,

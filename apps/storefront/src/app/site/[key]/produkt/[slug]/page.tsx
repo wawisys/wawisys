@@ -338,6 +338,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
           tiers={tiers}
           images={product.images}
           taxNote={taxNote}
+          // Nur für Waren – nicht für Mitgliedschaften und Downloads
+          warranty={product.delivery !== "none"}
           layout={front.theme.productLayout}
           plans={plans.map(({ plan, variantIds }) => ({
             id: plan.id,

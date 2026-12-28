@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import {
   cancelDeadline,
   CARRIERS,
@@ -15,6 +17,7 @@ import {
   getOrderMailContext,
   subscriptionFacts,
   trackingUrl,
+  WARRANTY_URL,
   withTenant,
   type ClaimedJob,
   NEWSLETTER_MAIL_JOB_TEMPLATE,
@@ -153,6 +156,25 @@ function bankDetails({ order, company }: Context): string | null {
     .join("\n");
 }
 
+/**
+ * EU-Mitteilung zur gesetzlichen Gewährleistung, unverändert von der EU-Kommission. Fehlt die
+ * Datei, geht die Bestätigung trotzdem raus – ohne sie wüsste der Kunde nicht, wohin er zahlt.
+ */
+async function warrantyNotice(): Promise<MailAttachment | null> {
+  try {
+    return {
+      filename: "Gesetzliche-Gewaehrleistung.pdf",
+      content: await readFile(
+        path.join(process.cwd(), "assets", "recht", "gesetzliche-gewaehrleistung.pdf"),
+      ),
+      contentType: "application/pdf",
+    };
+  } catch (error) {
+    console.error("[mail] EU-Mitteilung zur Gewährleistung fehlt:", error);
+    return null;
+  }
+}
+
 async function confirmation(ctx: Context, tenantId: string) {
   const { order, shop, company } = ctx;
   const legal = await withTenant(db, tenantId, (tx) => getLegalPages(tx));
@@ -186,10 +208,17 @@ async function confirmation(ctx: Context, tenantId: string) {
     paragraphs.push(
       "Du hast zugestimmt, die Downloads sofort nach der Zahlung zu erhalten, und bestätigt, dass dein Widerrufsrecht für diese digitalen Inhalte damit vorzeitig erlischt. Die Downloads findest du nach der Zahlung über „Bestellung ansehen“.",
     );
+  // Nur bei Waren, nicht bei reinen Mitgliedschaften und Downloads
+  const notice = order.ships ? await warrantyNotice() : null;
+  if (order.ships)
+    paragraphs.push(
+      `Deine gesetzlichen Gewährleistungsrechte${notice ? " stehen im Anhang, mehr dazu" : " findest du"} unter ${WARRANTY_URL}.`,
+    );
   await sendMail({
     to: order.email,
     fromName: shop.name,
     replyTo: company?.email ?? undefined,
+    attachments: notice ? [notice] : undefined,
     subject: `${order.test ? "[Test] " : ""}Deine Bestellung ${order.number} bei ${shop.name}`,
     ...render(
       `Bestellung ${order.number}`,

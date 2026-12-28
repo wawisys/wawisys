@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   // Native Bildbibliothek nicht bündeln (Plattform-Binärdatei im Image, siehe packages/media)
   serverExternalPackages: ["sharp"],
   // Schriften und Farbprofil für die E-Rechnung (PDF/A-3, src/lib/pdfa.ts) ins Image
-  outputFileTracingIncludes: { "/**": ["./assets/pdf/**"] },
+  // und die EU-Mitteilung zur Gewährleistung (Anhang der Bestellbestätigung)
+  outputFileTracingIncludes: { "/**": ["./assets/pdf/**", "./assets/recht/**"] },
   experimental: {
     // Logo-Upload im Firmenprofil (Grenze in src/lib/storage.ts, hier etwas Luft für das Formular)
     serverActions: { bodySizeLimit: "3mb" },

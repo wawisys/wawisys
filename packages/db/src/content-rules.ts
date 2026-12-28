@@ -42,6 +42,7 @@ export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
   "chatgpt-feed",
   "download",
   "einwilligung",
+  "gewaehrleistung",
   "kasse",
   "konto",
   "kategorie",

@@ -712,6 +712,7 @@ const SHOP: HelpSection = {
         "Bei „AGB“ und „Datenschutzerklärung“ deinen Text einfügen und „Speichern“ tippen.",
         "Bei „Widerrufsbelehrung“ „Gesetzliches Muster einsetzen“ tippen, prüfen und speichern.",
         "„Versand & Zahlung“ entsteht automatisch aus Versand und Zahlung.",
+        "Die EU-Mitteilung zur gesetzlichen Gewährleistung zeigt der Shop von selbst: an jedem Artikel mit Versand, in der Kasse, in der Fußzeile und als Anhang der Bestellbestätigung.",
       ],
       tips: [
         "Ohne AGB, Widerrufsbelehrung und Datenschutzerklärung (je mindestens 200 Zeichen) lässt sich der Shop nicht eröffnen.",
@@ -719,7 +720,8 @@ const SHOP: HelpSection = {
         "Unter „Was der Shop technisch tut“ steht, was in die Datenschutzerklärung gehört; den Absatz zu wawisys gibt es unter „Rechtliches mit wawisys“.",
       ],
       href: "/einstellungen/rechtstexte",
-      keywords: "impressum agb widerruf datenschutz recht",
+      keywords:
+        "impressum agb widerruf datenschutz recht gewährleistung gewährleistungslabel eu label",
     },
     {
       title: "Versand",

@@ -44,6 +44,10 @@
       "types": "./dist/legal-rules.d.ts",
       "default": "./dist/legal-rules.js"
     },
+    "./warranty-notice": {
+      "types": "./dist/warranty-notice.d.ts",
+      "default": "./dist/warranty-notice.js"
+    },
     "./content": {
       "types": "./dist/content-rules.d.ts",
       "default": "./dist/content-rules.js"
