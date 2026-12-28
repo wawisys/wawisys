@@ -1,4 +1,5 @@
-import { addDays } from "./batch-rules.js";
+import { addDays, formatBestBefore } from "./batch-rules.js";
+import { formatPrice } from "./catalog-rules.js";
 import {
   DEFAULT_OFFER_END_DAYS,
   DEFAULT_OFFER_STEPS,
@@ -80,6 +81,8 @@ export interface MhdWeeklyConfig {
   /** Rabattstufen und Ende wie beim Angebot je Charge */
   steps: OfferStep[];
   endDays: number;
+  /** Vorlage des Angebotsbanners (Sprint 4); gilt für neue Läufe */
+  bannerTemplate: BannerTemplate;
 }
 
 /** Konzept, Abschnitt 3 und 4: Mi 08:00 vorbereiten, Do 08:00 live, 10 Stück, 24–60 Tage */
@@ -93,6 +96,7 @@ export const DEFAULT_MHD_WEEKLY: MhdWeeklyConfig = {
   maxDays: 60,
   steps: DEFAULT_OFFER_STEPS,
   endDays: DEFAULT_OFFER_END_DAYS,
+  bannerTemplate: "side",
 };
 
 /** Gespeicherte Einstellungen mit Vorgaben auffüllen (ältere Zeilen, fehlende Felder) */
@@ -118,6 +122,7 @@ export function configProblem(c: MhdWeeklyConfig): string | null {
   if (c.maxDays > 3650) return "Höchste Restlaufzeit: 3650 Tage.";
   if (!Number.isInteger(c.endDays) || c.endDays < 0 || c.endDays > 180)
     return "Ende: 0 bis 180 Tage vor dem MHD.";
+  if (!BANNER_TEMPLATES.includes(c.bannerTemplate)) return "Vorlage des Banners unbekannt.";
   if (c.minDays <= c.endDays)
     return "Die kleinste Restlaufzeit muss über dem Ende vor dem MHD liegen.";
   const steps = normalizeSteps(c.steps, c.endDays);
@@ -340,4 +345,98 @@ export function fillTexts(texts: OfferTexts, values: Record<string, string>): Of
   const fill = (t: string) =>
     t.replace(/\{(artikel|prozent|preis|normalpreis|mhd)\}/g, (_, k: string) => values[k] ?? "");
   return Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, fill(v)])) as OfferTexts;
+}
+
+/* ---------- Angebotsbanner (Sprint 4) ---------- */
+
+/** Foto rechts neben dem Text, oder Foto über die ganze Fläche mit abgedunkeltem Text-Feld */
+export const BANNER_TEMPLATES = ["side", "background"] as const;
+export type BannerTemplate = (typeof BANNER_TEMPLATES)[number];
+export const BANNER_TEMPLATE_LABELS: Record<BannerTemplate, string> = {
+  side: "Foto rechts",
+  background: "Foto als Hintergrund",
+};
+
+/** Die drei Bildformate: Startseite (Rechner), Handy hochkant, Mail und Social */
+export const BANNER_FORMATS = {
+  banner: { width: 1920, height: 800, label: "Startseite" },
+  portrait: { width: 1080, height: 1350, label: "Handy hochkant" },
+  social: { width: 1200, height: 628, label: "Mail und Social" },
+} as const;
+export type BannerFormat = keyof typeof BANNER_FORMATS;
+
+/** Abdunklung über dem Foto bei „Foto als Hintergrund“: weißer Text bleibt über 4,5:1 */
+export const BANNER_SHADE = 0.6;
+
+/** Was im Banner steht – aus dem Lauf und dem Angebot von heute */
+export interface BannerContent {
+  productTitle: string;
+  /** Bannertitel mit Platzhaltern (aus den Texten des Laufs) */
+  bannerTitle: string;
+  percent: number;
+  offerPrice: number;
+  listPrice: number;
+  bestBefore: string;
+}
+
+/** Platzhalter füllen, wie in Mail und Vorschau */
+export function bannerValues(c: BannerContent): Record<string, string> {
+  return {
+    artikel: c.productTitle,
+    prozent: String(c.percent),
+    preis: formatPrice(c.offerPrice),
+    normalpreis: formatPrice(c.listPrice),
+    mhd: formatBestBefore(c.bestBefore),
+  };
+}
+
+/** Banner-Texte: Titel, Preiszeile, Hinweis mit Grund, Alternativtext fürs Bild */
+export function bannerLines(c: BannerContent): {
+  title: string;
+  badge: string;
+  price: string;
+  listPrice: string;
+  note: string;
+  alt: string;
+} {
+  const values = bannerValues(c);
+  const title = fillTexts({ ...STANDARD_TEXTS, bannerTitle: c.bannerTitle }, values).bannerTitle;
+  const note = `${c.percent} % günstiger, weil das MHD am ${values.mhd} abläuft – solange der Vorrat reicht`;
+  return {
+    title,
+    badge: `−${c.percent} %`,
+    price: values.preis!,
+    listPrice: values.normalpreis!,
+    note,
+    alt: `${c.productTitle}: ${values.preis} statt ${values.normalpreis} (−${c.percent} %), ${note}`,
+  };
+}
+
+/** Schriftgröße des Titels nach Länge (Bilder): lange Titel werden kleiner statt abgeschnitten */
+export function bannerTitleSize(title: string, base: number): number {
+  const n = [...title].length;
+  if (n <= 28) return base;
+  if (n <= 45) return Math.round(base * 0.82);
+  return Math.round(base * 0.66);
+}
+
+/** Schlüssel der gerenderten Bilder – ändert sich etwas davon, wird neu gerendert */
+export function bannerKey(
+  c: BannerContent,
+  template: BannerTemplate,
+  imagePath: string | null,
+  colors: { brand: string; surface: string },
+): string {
+  return [
+    template,
+    imagePath ?? "-",
+    c.percent,
+    c.offerPrice,
+    c.listPrice,
+    c.bestBefore,
+    c.productTitle,
+    c.bannerTitle,
+    colors.brand,
+    colors.surface,
+  ].join("|");
 }

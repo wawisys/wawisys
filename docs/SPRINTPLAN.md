@@ -1250,6 +1250,17 @@ gesondert.
 - Abweichung: Das Angebot läuft bis zum Ende seiner Stufen, nicht nur eine Woche; Feeds unverändert; ohne Gateway-Token im Deploy gilt der Standardtext
   **Done:** Testlauf → Vorschlag „799,20 € statt 999,00 €“ mit Standardtext → Freigeben → live → „Alles anhalten“ stoppt; Modus ändern steht im Protokoll. ☑ im Browsertest
 
+### Sprint M8 – KI Automat: Angebotsbanner ☑ (Len, 28.12.: „HTML-Banner + Bilder“, „Statt des ersten Banners“, „Nur Automat-Läufe“, „Reiter Banner“)
+
+- ☑ `campaigns` (Migration 0128, RLS, App löscht nicht): eine Kampagne je Lauf, angelegt mit dem Vorschlag; Vorlage als Vorgabe in den Einstellungen des Automaten (`bannerTemplate`)
+- ☑ Shop: `OfferBanner` statt des ersten Banner-Abschnitts (ohne Banner-Abschnitt ganz oben), HTML mit dem Preis der Rabattstufe von heute, ganzes Banner verlinkt auf `?angebot=1`; sichtbar nur, solange Lauf live und Angebot aktiv – bei Ende oder Ausverkauf beim nächsten Aufruf weg; ohne `data-wws`-Anker (Preise)
+- ☑ Zwei Vorlagen „Foto rechts“ und „Foto als Hintergrund“ (Abdunklung 60 %, weißer Text ≥ 4,5:1), lange Titel brechen um, Fotos werden nie verzerrt
+- ☑ Bilder 1920×800, 1080×1350, 1200×628 als WebP und JPG mit next/og und Liberation Sans; neu bei jeder Rabattstufe, neuer Vorlage oder eigenem Bild (`render_key`), stündlich im Worker und sofort nach Änderungen; alte Dateien werden entfernt
+- ☑ Admin „KI Automat“ → „Banner“: Stand (live/noch nicht live), Alternativtext, Vorschau der drei Bilder mit JPG-Download, Vorlage und eigenes Bild (nur Inhaber, im Protokoll)
+- ☑ Tests: `automation-rules.test.ts` (Texte, Alternativtext, Schlüssel, Kontrast), `automations.db.test.ts` (Banner erst live, Stufe von heute, danach weg, RLS), `banner-image.test.ts` (drei Formate, zwei Vorlagen), Browsertest `e2e/automat.spec.ts`
+- Abweichung: Im Shop HTML statt gerendertem WebP (Preis wechselt mit der Stufe); Startseite ohne Cache, darum kein eigenes Leeren nötig; die Bilder sind für Mail (Sprint 5) und Social
+  **Done:** Testlauf → Banner-Reiter mit drei Bildern → Freigeben → Startseite zeigt „799,20 €“ mit Grund und Link `?angebot=1` → „Alles anhalten“ → normales Banner. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

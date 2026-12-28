@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  bannerKey,
+  bannerLines,
+  bannerTitleSize,
+  BANNER_SHADE,
   berlinParts,
   configProblem,
   DEFAULT_MHD_WEEKLY,
@@ -126,5 +130,50 @@ describe("Textprüfung", () => {
     expect(filled.subject).toBe("Diese Woche günstiger: Butterkekse");
     expect(filled.mailText).toContain("für 2,79 € statt 3,49 €");
     expect(filled.mailText).toContain("05.02.2027");
+  });
+});
+
+describe("Angebotsbanner", () => {
+  const content = {
+    productTitle: "Butterkekse",
+    bannerTitle: "{artikel} jetzt günstiger",
+    percent: 30,
+    offerPrice: 244,
+    listPrice: 349,
+    bestBefore: "2027-02-05",
+  };
+
+  it("Texte mit Preis der Stufe, Grund und Alternativtext", () => {
+    const lines = bannerLines(content);
+    expect(lines.title).toBe("Butterkekse jetzt günstiger");
+    expect(lines.badge).toBe("−30 %");
+    expect(lines.price).toMatch(/^2,44\s€$/);
+    expect(lines.note).toBe(
+      "30 % günstiger, weil das MHD am 05.02.2027 abläuft – solange der Vorrat reicht",
+    );
+    // Alternativtext: Artikel, Preis, Prozent, MHD-Hinweis
+    expect(lines.alt).toMatch(/^Butterkekse: 2,44\s€ statt 3,49\s€ \(−30 %\), 30 % günstiger/);
+  });
+
+  it("lange Titel kleiner, Schlüssel ändert sich mit Stufe und Vorlage", () => {
+    expect(bannerTitleSize("Kurz", 80)).toBe(80);
+    expect(bannerTitleSize("x".repeat(60), 80)).toBeLessThan(60);
+    const colors = { brand: "#123456", surface: "#ffffff" };
+    const a = bannerKey(content, "side", null, colors);
+    expect(bannerKey({ ...content, percent: 50 }, "side", null, colors)).not.toBe(a);
+    expect(bannerKey(content, "background", null, colors)).not.toBe(a);
+    expect(bannerKey(content, "side", "tenants/x/bild", colors)).not.toBe(a);
+    expect(bannerKey(content, "side", null, colors)).toBe(a);
+  });
+
+  it("Abdunklung reicht für weißen Text (≥ 4,5:1 auch über weißem Foto)", () => {
+    // Weiß über Weiß mit Schwarz zu BANNER_SHADE abgedunkelt
+    const gray = Math.round(255 * (1 - BANNER_SHADE));
+    const lin = (c: number) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const ratio = 1.05 / (lin(gray) + 0.05);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -897,6 +897,13 @@
       "when": 1798406611323,
       "tag": "0127_automat",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798437588253,
+      "tag": "0128_campaigns",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { SECTION_TYPES, type SectionInstance, type SectionType } from "@wawisys/db/sections";
 import type { Front } from "@/lib/front";
 import { renderCategories, renderHero, renderLatest, renderText, renderUsps } from "./core";
@@ -54,17 +55,31 @@ export async function SectionList({
   front,
   base,
   member,
+  leadBanner,
 }: {
   sections: SectionInstance[];
   front: Front;
   base: string;
   member: boolean;
+  /**
+   * Angebotsbanner des KI Automat (Sprint 4): ersetzt den ersten Banner-Abschnitt; gibt es keinen,
+   * steht es ganz oben. Die Vorlage selbst bleibt unverändert.
+   */
+  leadBanner?: ReactNode;
 }) {
-  const visible = sections.filter((s) => s.visible);
+  let visible = sections.filter((s) => s.visible);
+  if (leadBanner && !visible.some((s) => s.type === "hero"))
+    visible = [
+      { id: "angebot", type: "hero", visible: true, settings: {}, blocks: [] },
+      ...visible,
+    ];
+  const replaced = leadBanner ? visible.find((s) => s.type === "hero")?.id : undefined;
   const lead = visible.find((s) => SECTION_TYPES[s.type].media)?.id;
   const nodes = await Promise.all(
     visible.map((section) =>
-      render(section, { front, base, member, priority: section.id === lead }),
+      section.id === replaced
+        ? leadBanner
+        : render(section, { front, base, member, priority: section.id === lead }),
     ),
   );
   const blocks = visible
