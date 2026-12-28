@@ -1,4 +1,4 @@
-import { offerMailContent, schema, type CampaignView, type Tx } from "@wawisys/db";
+import { offerContentFor, schema, type CampaignView, type Tx } from "@wawisys/db";
 import { renderNewsletterMail, type NewsletterMail } from "../newsletter-render";
 import { shopUrl } from "../urls";
 
@@ -7,9 +7,7 @@ import { shopUrl } from "../urls";
  * der Rabattstufe von heute, Bild aus dem Social-Format des Banners, Fußzeile mit Impressum.
  */
 
-export function offerContent(campaign: CampaignView) {
-  return offerMailContent(campaign, campaign.images?.social?.jpg ?? null);
-}
+export const offerContent = offerContentFor;
 
 /** Fertige Mail (HTML + Text) für die Vorschau oder eine Testmail; abmelden zeigt auf … */
 export async function offerMailPreview(

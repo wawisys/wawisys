@@ -171,6 +171,8 @@ export async function startBatchOffer(
     batchId: string;
     steps?: OfferStep[];
     endDays?: number;
+    /** Spätestes Ende (KI Automat: Ende der Woche), sonst nur „endDays vor dem MHD“ */
+    until?: string;
     userId?: string | null;
   },
   today = berlinToday(),
@@ -208,7 +210,8 @@ export async function startBatchOffer(
   if (batch.bestBefore < today) throw new OfferError("Das MHD der Charge ist abgelaufen.");
   if (!batch.sellable) throw new OfferError("Die Charge liegt nicht in einem Lager für den Shop.");
   if (batch.onHand <= 0) throw new OfferError("Die Charge ist leer.");
-  const endsOn = lastSaleDay(batch.bestBefore, endDays);
+  const lastDay = lastSaleDay(batch.bestBefore, endDays);
+  const endsOn = input.until && input.until < lastDay ? input.until : lastDay;
   if (endsOn < today)
     throw new OfferError(
       `Zu spät: Der letzte Verkaufstag wäre der ${formatBestBefore(endsOn)} (${endDays} Tage vor dem MHD).`,

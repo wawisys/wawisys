@@ -6,8 +6,12 @@ import {
   fillTexts,
   formatBestBefore,
   formatPrice,
+  formatRunResult,
   getAutomation,
   isoWeek,
+  offerMailRecipients,
+  runResult,
+  SHOP_CHECK_LABELS,
   listRuns,
   mhdWeeklyConfig,
   MODE_LABELS,
@@ -16,6 +20,7 @@ import {
   WEEKDAYS,
   withTenant,
   type AutomationRun,
+  type RunResult,
   type TextField,
 } from "@wawisys/db";
 import { Alert, Badge, Card } from "@wawisys/ui";
@@ -25,7 +30,7 @@ import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { pauseAction } from "./actions";
-import { DecisionForm, TestRunForm } from "./forms";
+import { DecisionForm, OtherBatchForm, TestRunForm } from "./forms";
 import { RunBadge } from "./run-badge";
 import { AutomatTabs } from "./tabs";
 
@@ -53,12 +58,19 @@ export default async function AutomatPage() {
     automation: await getAutomation(tx, context.tenant.tenantId),
     runs: await listRuns(tx, 1),
     aiLeft: await aiRunsLeft(tx),
+    recipients: await offerMailRecipients(tx),
   }));
   const { automation, aiLeft } = data;
   const config = mhdWeeklyConfig(automation.config);
   const week = isoWeek(berlinParts(new Date()).date);
   const run = data.runs[0] ?? null;
   const thisWeek = run?.periodKey === week ? run : null;
+  // Ergebnis: am Ende gespeichert, solange live aktuell gerechnet
+  const result =
+    run?.result ??
+    (run?.status === "live"
+      ? await withTenant(db, context.tenant.tenantId, (tx) => runResult(tx, run.id))
+      : null);
   return (
     <>
       <PageHeader title="KI Automat" />
@@ -79,7 +91,12 @@ export default async function AutomatPage() {
             Jede Woche sucht der Automat die Charge mit dem meisten Warenwert, der sonst vor dem MHD
             liegen bliebe, und schlägt ein Angebot nur für diese Charge vor. Vorbereiten am{" "}
             {WEEKDAYS[config.prepareDay - 1]} um {config.prepareHour} Uhr, live am{" "}
-            {WEEKDAYS[config.liveDay - 1]} um {config.liveHour} Uhr.
+            {WEEKDAYS[config.liveDay - 1]} um {config.liveHour} Uhr, danach prüft wawisys die
+            Shopseite.{" "}
+            {config.autoMail
+              ? `Die Angebotsmail geht am ${WEEKDAYS[config.mailDay - 1]} um ${config.mailHour} Uhr raus, wenn die Prüfung bestanden ist.`
+              : "Die Angebotsmail sendest du selbst im Reiter „E-Mail“."}{" "}
+            Das Angebot endet spätestens am Tag vor dem nächsten Live-Tag um 23:59 Uhr.
           </p>
           <p className="text-sm">
             Texte:{" "}
@@ -121,7 +138,14 @@ export default async function AutomatPage() {
           ) : null}
         </Card>
 
-        {run ? <RunCard run={run} current={run === thisWeek} /> : null}
+        {run ? (
+          <RunCard
+            run={run}
+            current={run === thisWeek}
+            result={result}
+            recipients={recipients(data.recipients, config.autoMail)}
+          />
+        ) : null}
 
         <Card className="space-y-2 text-sm">
           <h2 className="font-semibold">Dazu im Lager und Einkauf</h2>
@@ -141,8 +165,29 @@ export default async function AutomatPage() {
   );
 }
 
-async function RunCard({ run, current }: { run: AutomationRun; current: boolean }) {
+const recipients = (n: number, auto: boolean) =>
+  `${auto ? "Angebotsmail automatisch" : "Angebotsmail von Hand"} an ${n} ${n === 1 ? "Abonnent" : "Abonnenten"}`;
+
+const MAIL_STATES = {
+  started: "Angebotsmail gestartet",
+  skipped: "Keine Angebotsmail (Grund im Protokoll)",
+  manual: "Angebotsmail von Hand – im Reiter „E-Mail“",
+} as const;
+
+function RunCard({
+  run,
+  current,
+  result,
+  recipients,
+}: {
+  run: AutomationRun;
+  current: boolean;
+  result: RunResult | null;
+  recipients: string;
+}) {
   const d = run.decision;
+  const chosen = run.candidates.find((c) => c.batchId === run.batchId) ?? null;
+  const open = run.status === "awaiting_approval" || run.status === "prepared";
   const texts =
     run.texts && d
       ? fillTexts(run.texts, {
@@ -170,6 +215,14 @@ async function RunCard({ run, current }: { run: AutomationRun; current: boolean 
             </span>
           </p>
           <p className="text-sm text-brand">{offerReason(d.percent, d.bestBefore)}</p>
+          {chosen ? (
+            <p className="text-sm" data-auswahlgrund="">
+              Warum diese Charge: ohne Angebot blieben voraussichtlich {chosen.expectedRest} von{" "}
+              {chosen.onHand} Stück liegen (Absatz{" "}
+              {chosen.dailySales.toLocaleString("de-DE", { maximumFractionDigits: 1 })} pro Tag),
+              Warenwert {formatPrice(chosen.rank)} – der höchste unter den geprüften Chargen.
+            </p>
+          ) : null}
           <p className="text-sm text-muted">
             {d.quantity} Stück · letzter Verkaufstag {formatBestBefore(d.lastSaleDay)}
             {run.batchId ? (
@@ -201,6 +254,58 @@ async function RunCard({ run, current }: { run: AutomationRun; current: boolean 
           </p>
         </dl>
       ) : null}
+      {open && d ? (
+        <p className="text-sm">
+          Vorschau:{" "}
+          <Link href="/automat/banner" className="underline">
+            Banner und Bilder
+          </Link>{" "}
+          ·{" "}
+          <Link href="/automat/mail" className="underline">
+            Angebotsmail
+          </Link>{" "}
+          · {recipients}
+        </p>
+      ) : null}
+      {run.status === "live" || run.checkStatus ? (
+        <div
+          className="space-y-1 rounded-control border border-border p-3 text-sm"
+          data-pruefung=""
+        >
+          <p className="font-medium">
+            Prüfung der Shopseite:{" "}
+            {run.checkStatus === "passed"
+              ? "bestanden"
+              : run.checkStatus === "failed"
+                ? "nicht bestanden – Angebot zurückgenommen"
+                : run.checkAttempts > 0
+                  ? `läuft (Versuch ${run.checkAttempts} nicht bestanden)`
+                  : "läuft"}
+          </p>
+          {run.checkResult ? (
+            <ul>
+              {run.checkResult.map((item) => (
+                <li key={item.key} className={item.ok ? "text-muted" : "text-danger"}>
+                  {item.ok ? "✓" : "✗"} {SHOP_CHECK_LABELS[item.key]}: {item.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p>
+            {run.mailStatus
+              ? MAIL_STATES[run.mailStatus]
+              : run.mailAt && run.checkStatus !== "failed"
+                ? `Angebotsmail ab ${dateTime(run.mailAt)}, nach bestandener Prüfung`
+                : null}
+          </p>
+        </div>
+      ) : null}
+      {result ? (
+        <p className="text-sm" data-ergebnis="">
+          <span className="font-medium">{run.status === "live" ? "Bisher:" : "Ergebnis:"}</span>{" "}
+          {formatRunResult(result)}
+        </p>
+      ) : null}
       {run.status === "awaiting_approval" ? (
         <DecisionForm
           runId={run.id}
@@ -210,7 +315,9 @@ async function RunCard({ run, current }: { run: AutomationRun; current: boolean 
               : "Nach der Freigabe geht das Angebot sofort live."
           }
         />
-      ) : run.status === "approved" && run.liveAt ? (
+      ) : null}
+      {open ? <OtherBatchForm runId={run.id} /> : null}
+      {run.status === "approved" && run.liveAt ? (
         <p className="text-sm">Geht am {dateTime(run.liveAt)} live.</p>
       ) : null}
       {run.candidates.length > 0 ? (

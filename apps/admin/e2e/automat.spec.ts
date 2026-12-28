@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { addDays, berlinToday, evaluateShopCheck } from "@wawisys/db";
 import {
+  E2E_AUTOMAT_BATCHES,
   E2E_AUTOMAT_PRODUCT as PRODUCT,
   E2E_MAIL_ALLOWLIST,
   E2E_MAIL_SERVER as MAIL,
@@ -54,6 +56,10 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(/nach dem Vorbereiten liegen/)).toBeVisible();
   await page.getByLabel("Live gehen: Uhrzeit").selectOption({ label: "1 Uhr" });
+  // Angebotsmail: Zeit wählen, automatisch aus – im Test sendet der Händler selbst (Sprint 5)
+  await page.getByLabel("Angebotsmail: Tag").selectOption({ label: "Montag" });
+  await page.getByLabel("Angebotsmail: Uhrzeit").selectOption({ label: "2 Uhr" });
+  await page.getByLabel(/Automatisch senden/).uncheck();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible();
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
@@ -84,9 +90,20 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(page.getByText(/Vorlage „Foto als Hintergrund“/)).toBeVisible();
 
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
+  // Vorschau mit Auswahlgrund in Zahlen, Empfängerzahl, „Andere Charge“ und „Aussetzen“
+  await expect(run.locator("[data-auswahlgrund]").first()).toContainText(
+    /blieben voraussichtlich \d+ von \d+ Stück liegen/,
+  );
+  await expect(run.getByText(/Angebotsmail von Hand an \d+ Abonnent/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Andere Charge" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Diese Woche aussetzen" })).toBeVisible();
   await page.getByRole("button", { name: "Freigeben" }).click();
   // Live-Zeit dieser Woche ist vorbei: gleich live
   await expect(run.getByText("Live", { exact: true }).first()).toBeVisible();
+  // Nach dem Livegang prüft der Worker die Shopseite; bis dahin „läuft“
+  await expect(page.locator("[data-pruefung]")).toContainText("Prüfung der Shopseite");
+  await expect(page.locator("[data-ergebnis]")).toContainText(/^Bisher: 0 Stück verkauft/);
+  await expect(page.getByText(/Die Angebotsmail sendest du selbst/)).toBeVisible();
 
   // Startseite: Angebotsbanner statt des ersten Banners, Preis von heute, Link mit ?angebot=1
   await page.goto(`${SHOP}/`);
@@ -100,6 +117,24 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
     banner.getByText(/^20 % günstiger, weil das MHD am .* solange der Vorrat reicht$/),
   ).toBeVisible();
   await expect(page.locator('[data-wws="banner"]')).toHaveCount(0);
+  // Dieselben Regeln wie die Prüfung des Workers, auf die echten Seiten angewendet
+  const fetchPage = async (url: string) => {
+    const response = await page.request.get(url);
+    return { status: response.status(), html: await response.text() };
+  };
+  const checked = evaluateShopCheck(
+    {
+      product: await fetchPage(`${SHOP}/produkt/${PRODUCT.slug}?angebot=1`),
+      home: await fetchPage(`${SHOP}/`),
+    },
+    {
+      productSlug: PRODUCT.slug,
+      offerPrice: 79920,
+      percent: 20,
+      bestBefore: addDays(berlinToday(), E2E_AUTOMAT_BATCHES[0].days),
+    },
+  );
+  expect(checked.filter((i) => !i.ok)).toEqual([]);
   await banner.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/produkt/${PRODUCT.slug}\\?angebot=1$`));
   await page.goto("/automat/banner");

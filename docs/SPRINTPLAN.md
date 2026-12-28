@@ -1275,6 +1275,19 @@ gesondert.
 - Abweichung: statt eines Mail-Dienstes mit Domain-API der SMTP der Händler-Domain (Len); Mail-Dienste kommen als Apps. Das Postfach-Limit stellt der Händler als „Mails je Stunde“ ein. Späte Unzustellbar-Meldungen gehen an das Postfach des Händlers und sind in wawisys nicht sichtbar. Gestartet wird die Mail in diesem Sprint von Hand; den automatischen Ablauf bringt Sprint 6
   **Done:** Mailserver eintragen → Prüfen (Anmeldung und Testmail über Mailpit) → „E-Mail“-Reiter mit Vorschau „799,20 €“ → Testmail an mich → an Test-Abonnenten senden → Mail mit Preis, Link `?angebot=1` und Abmeldelink → Versand fertig, im Protokoll. ☑ im Browsertest
 
+### Sprint M10 – KI Automat: Wochenlauf komplett, Livegang ☑ (Len, 28.12.: „Nach einer Woche“, „Automatisch nach Prüfung“, „Echte Seite abrufen“, „Auswertung je Lauf“, „Andere Charge“)
+
+- ☑ Wochenangebot endet am Tag vor dem nächsten Live-Tag um 23:59 (Standard Mittwoch), spätestens am Ende vor dem MHD; die Charge kann nächste Woche wieder kommen (ein Angebot, das vor der neuen Live-Zeit endet, sperrt die Auswahl nicht)
+- ☑ Prüfung der Shopseite nach dem Livegang: Artikelseite mit `?angebot=1` (Preis von heute mit Rabatt, MHD-Hinweis, Kaufknopf aktiv – mit und ohne normale Ware) und Startseite (Banner mit Link), abgerufen wie ein Kunde; drei Versuche, dann Angebot und Banner zurück, Lauf fehlgeschlagen, Mail an die Firma
+- ☑ Angebotsmail automatisch zur Mail-Zeit (Standard Donnerstag 10 Uhr), nur nach bestandener Prüfung und mit geprüftem Mailserver; abschaltbar. Sonst einmal im Protokoll: Grund
+- ☑ Vorschau: Auswahlgrund in Zahlen (Rest, Absatz, Warenwert), Links zu Banner und Mail, Empfängerzahl; „Freigeben“, „Andere Charge“ (nächstbeste, neue Texte und Bilder), „Diese Woche aussetzen“
+- ☑ Ergebnis je Lauf (verkauft, Umsatz, Rest, Abmeldungen seit der Mail): live als „Bisher“, am Ende gespeichert und im Protokoll
+- ☑ `automation_runs` (Migration 0130): Prüfung (`check_status`, `check_result`, `check_attempts`, `checked_at`), `mail_at`, `mail_status`, `excluded_batch_ids`, `result`; Takt des Automaten alle 5 Minuten statt stündlich
+- ☑ Betrieb: [KI-AUTOMAT-BETRIEB.md](KI-AUTOMAT-BETRIEB.md) (Einstellungen, Störungen, Notstopp)
+- ☑ Tests: `automat-week.db.test.ts` – drei Wochen mit simulierter Uhr (normal mit Mail und Ergebnis, Ausverkauf am zweiten Tag mit Ausfall von KI und Mailserver, Woche ohne Charge), Prüfung scheitert → zurückgenommen, „Andere Charge“; `automation-rules.test.ts` (Zeitumstellung, Wochenende, Prüfregeln für beide Ansichten); Browsertest `e2e/automat.spec.ts` wendet die Prüfregeln auf die echten Seiten an
+- Abweichung: Den Drei-Wochen-Test fährt ein Datenbanktest mit simulierter Uhr, nicht der Browser – der Takt bekommt die Uhr als Parameter, der Browser nicht. Der Zusatz zum Bestellvorschlag (Aktionsverkäufe herausrechnen) bleibt draußen (Len)
+  **Done:** Drei-Wochen-Test grün. **Livegang:** zuerst „Nur Vorschau“, dann vier Läufe mit Freigabe, dann vollautomatisch.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

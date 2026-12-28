@@ -20,7 +20,9 @@ import type {
   CandidateVerdict,
   MhdWeeklyConfig,
   OfferTexts,
+  RunResult,
   RunStatus,
+  ShopCheckItem,
 } from "../automation-rules.js";
 import { user } from "./auth.js";
 import { batchOffers, stockBatches } from "./catalog.js";
@@ -91,6 +93,21 @@ export const automationRuns = pgTable(
     approvedAt: timestamp({ withTimezone: true }),
     batchOfferId: uuid(),
     error: text(),
+    /** Sprint 6: Prüfung der Shopseite nach dem Livegang – passed / failed, null = offen */
+    checkStatus: text().$type<"passed" | "failed">(),
+    checkResult: jsonb().$type<ShopCheckItem[]>(),
+    checkAttempts: integer().notNull().default(0),
+    checkedAt: timestamp({ withTimezone: true }),
+    /** Angebotsmail ab (aus dem Zeitplan); Stand: started / skipped / manual, null = offen */
+    mailAt: timestamp({ withTimezone: true }),
+    mailStatus: text().$type<"started" | "skipped" | "manual">(),
+    /** „Andere Charge“: diese Chargen kommen in diesem Lauf nicht mehr infrage */
+    excludedBatchIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Ergebnis am Ende des Angebots */
+    result: jsonb().$type<RunResult>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -113,6 +130,8 @@ export const automationRuns = pgTable(
       name: "automation_runs_offer_same_tenant",
     }).onDelete("set null"),
     index().on(t.tenantId, t.createdAt),
+    check("automation_runs_check_value", sql`${t.checkStatus} in ('passed', 'failed')`),
+    check("automation_runs_mail_value", sql`${t.mailStatus} in ('started', 'skipped', 'manual')`),
     check(
       "automation_runs_status_value",
       sql`${t.status} in ('planned', 'prepared', 'awaiting_approval', 'approved', 'live', 'ended', 'skipped', 'failed', 'stopped')`,
@@ -154,7 +173,7 @@ export const automationLog = pgTable(
 );
 
 /** Gespeichertes Bild (wie in @wawisys/media): Basis-Pfad und Breiten */
-type CampaignImage = { basePath: string; widths: number[]; width: number; height: number };
+export type CampaignImage = { basePath: string; widths: number[]; width: number; height: number };
 
 /**
  * Kampagne eines Laufs (Sprint 4): das Angebotsbanner auf der Startseite. Sichtbar, solange der

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { berlinParts, mondayOf } from "../automation-rules.js";
+import { berlinParts, mondayOf, offerMailContent } from "../automation-rules.js";
 import {
   automations,
   campaigns,
@@ -10,7 +10,7 @@ import {
   newsletterDeliveries,
 } from "../schema/index.js";
 import { AutomationError, automationLogEntry } from "./automations.js";
-import { campaignById } from "./campaigns.js";
+import { campaignById, type CampaignView } from "./campaigns.js";
 import { getMailServer } from "./mail-servers.js";
 import { NEWSLETTER_LIMITS, NEWSLETTER_SEND_JOB } from "./newsletter.js";
 
@@ -22,6 +22,11 @@ import { NEWSLETTER_LIMITS, NEWSLETTER_SEND_JOB } from "./newsletter.js";
  */
 
 export const OFFER_MAIL_FAILED_DAYS = 180;
+
+/** Inhalt der Angebotsmail einer Kampagne: Preis von heute, Bild aus dem Social-Format */
+export function offerContentFor(campaign: CampaignView) {
+  return offerMailContent(campaign, campaign.images?.social?.jpg ?? null);
+}
 /** Ab so vielen Fehlern und mehr als 20 % Fehlerquote stoppt der Versand */
 export const OFFER_MAIL_MAX_FAILURES = 10;
 
@@ -117,7 +122,7 @@ export async function startOfferMail(
   userId: string | null,
   now = new Date(),
 ): Promise<number> {
-  const view = await campaignById(tx, campaignId);
+  const view = await campaignById(tx, campaignId, berlinParts(now).date);
   if (!view) throw new AutomationError("Banner nicht gefunden.");
   if (!view.live)
     throw new AutomationError("Die Angebotsmail geht erst, wenn das Angebot im Shop läuft.");

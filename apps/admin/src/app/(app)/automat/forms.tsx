@@ -7,6 +7,7 @@ import {
   bannerImageAction,
   bannerTemplateAction,
   decideRunAction,
+  otherBatchAction,
   offerTestMailAction,
   startOfferMailAction,
   stopOfferMailAction,
@@ -46,9 +47,23 @@ export function DecisionForm({ runId, liveText }: { runId: string; liveText: str
           Freigeben
         </Button>
         <Button type="submit" name="decision" value="reject" variant="secondary" disabled={pending}>
-          Ablehnen
+          Diese Woche aussetzen
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** „Andere Charge“: nächstbeste Charge, neue Texte und neues Banner */
+export function OtherBatchForm({ runId }: { runId: string }) {
+  const [state, action, pending] = useActionState(otherBatchAction, {});
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="runId" value={runId} />
+      <Message state={state} />
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Sucht …" : "Andere Charge"}
+      </Button>
     </form>
   );
 }

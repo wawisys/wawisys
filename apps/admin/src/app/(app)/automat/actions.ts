@@ -9,6 +9,7 @@ import {
   AUTOMATION_MODES,
   getAutomation,
   mhdWeeklyConfig,
+  otherBatch,
   pauseAutomation,
   prepareRun,
   rejectRun,
@@ -97,7 +98,7 @@ export async function decideRunAction(_prev: AutomatState, form: FormData): Prom
     saved:
       parsed.data.decision === "approve"
         ? "Freigegeben – das Angebot startet zur geplanten Zeit."
-        : "Abgelehnt – diese Woche kein Angebot.",
+        : "Ausgesetzt – diese Woche kein Angebot.",
   };
 }
 
@@ -129,6 +130,9 @@ const settingsSchema = z.object({
   prepareHour: int("Uhrzeit", 0, 23),
   liveDay: int("Wochentag", 1, 7),
   liveHour: int("Uhrzeit", 0, 23),
+  autoMail: z.boolean(),
+  mailDay: int("Wochentag", 1, 7),
+  mailHour: int("Uhrzeit", 0, 23),
   minQuantity: int("Mindestmenge", 1, 100000),
   minDays: int("Kleinste Restlaufzeit", 1, 3650),
   maxDays: int("Höchste Restlaufzeit", 1, 3650),
@@ -143,6 +147,7 @@ export async function saveSettingsAction(
   const parsed = settingsSchema.safeParse({
     ...Object.fromEntries(form),
     enabled: form.get("enabled") === "on",
+    autoMail: form.get("autoMail") === "on",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const { enabled, mode, ...limits } = parsed.data;
@@ -248,6 +253,29 @@ export async function bannerImageAction(
       ? "Wieder mit dem Produktfoto."
       : "Eigenes Bild gespeichert – die Bilder sind neu erzeugt.",
   };
+}
+
+/** „Andere Charge“ (Sprint 6): nächstbeste Charge für einen Vorschlag, der noch nicht live ist */
+export async function otherBatchAction(_prev: AutomatState, form: FormData): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = z.object({ runId: z.uuid() }).safeParse({ runId: form.get("runId") });
+  if (!parsed.success) return { error: "Lauf nicht gefunden." };
+  try {
+    const { run, removedImage } = await otherBatch(
+      db,
+      tenant.tenantId,
+      parsed.data.runId,
+      textWriter(tenant.tenantId),
+      { userId: session.user.id },
+    );
+    if (removedImage) await removeImage(STORAGE_ROOT, removedImage).catch(() => undefined);
+    await renderImages(tenant.tenantId);
+    done();
+    return { saved: `Neuer Vorschlag: ${run.decision?.productTitle ?? "andere Charge"}.` };
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
 }
 
 const offerSchema = z.object({ campaignId: z.uuid({ message: "Angebot nicht gefunden." }) });

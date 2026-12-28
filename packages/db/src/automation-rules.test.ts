@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   bannerKey,
+  berlinAt,
+  evaluateShopCheck,
+  formatRunResult,
+  weekOfferEnd,
   bannerLines,
   bannerTitleSize,
   BANNER_SHADE,
@@ -215,5 +219,92 @@ describe("Angebotsmail", () => {
     expect(mail.body).not.toMatch(/\]\(/);
     expect(mail.body).not.toContain("[neu]");
     expect(mail.body).not.toMatch(/Butter\*kekse/);
+  });
+});
+
+describe("Wochenlauf (Sprint 6)", () => {
+  it("Zeitpunkt in Berlin auch über die Zeitumstellung", () => {
+    // 2027-03-28 Sommerzeit (UTC+2), Woche davor Winterzeit (UTC+1)
+    expect(berlinAt("2027-03-24", 4, 8).toISOString()).toBe("2027-03-25T07:00:00.000Z");
+    expect(berlinAt("2027-03-31", 4, 8).toISOString()).toBe("2027-04-01T06:00:00.000Z");
+    // Ende Oktober zurück auf Winterzeit
+    expect(berlinAt("2027-10-25", 1, 10).toISOString()).toBe("2027-10-25T08:00:00.000Z");
+    expect(berlinAt("2027-11-01", 1, 10).toISOString()).toBe("2027-11-01T09:00:00.000Z");
+  });
+
+  it("Wochenangebot endet am Tag vor dem nächsten Live-Tag", () => {
+    // Live Donnerstag 07.01.2027 → letzter Tag Mittwoch 13.01.2027
+    expect(weekOfferEnd("2027-01-06", { liveDay: 4 })).toBe("2027-01-13");
+    expect(weekOfferEnd("2027-01-10", { liveDay: 4 })).toBe("2027-01-13");
+  });
+
+  it("Angebotsmail: Standard Do 10 Uhr, nach dem Live gehen", () => {
+    expect(DEFAULT_MHD_WEEKLY).toMatchObject({ autoMail: true, mailDay: 4, mailHour: 10 });
+    expect(configProblem({ ...DEFAULT_MHD_WEEKLY, mailDay: 4, mailHour: 7 })).toMatch(
+      /nach dem Live gehen/,
+    );
+    expect(configProblem({ ...DEFAULT_MHD_WEEKLY, mailDay: 7, mailHour: 18 })).toBeNull();
+  });
+
+  const expected = {
+    productSlug: "butterkekse",
+    offerPrice: 279,
+    percent: 20,
+    bestBefore: "2027-02-12",
+  };
+  const productHtml = `<main><h1>Butterkekse</h1><fieldset class="space-y-2" data-angebot=""><legend>Ware</legend>
+    <label><span>Normale Ware</span><span>3,49&nbsp;€</span></label>
+    <label><span class="font-medium">Angebot −20 %</span><span class="block">Mindestens haltbar bis 12.02.2027 · noch 150 Stück</span><span>2,79\u00a0€</span></label>
+    </fieldset><button type="button" data-wws="kaufen-knopf" class="x">In den Warenkorb</button></main>`;
+  // Ohne normale Ware: Angebotspreis direkt mit Grund, keine Auswahl
+  const onlyOffer = `<main><p class="text-2xl">2,79\u00a0€<s>3,49\u00a0€</s></p>
+    <p>20 % günstiger, weil das MHD am 12.02.2027 abläuft</p>
+    <button type="button" data-wws="kaufen-knopf" class="min-h-12 disabled:opacity-60">In den Warenkorb</button>
+    <script>{"price":"2.99"}</script></main>`;
+  const homeHtml = `<section data-angebotsbanner=""><a href="/s/demo/produkt/butterkekse?angebot=1">Zum Angebot</a></section>`;
+
+  it("Shopseite: alles da → bestanden", () => {
+    const items = evaluateShopCheck(
+      { product: { status: 200, html: productHtml }, home: { status: 200, html: homeHtml } },
+      expected,
+    );
+    expect(items.map((i) => [i.key, i.ok])).toEqual([
+      ["page", true],
+      ["price", true],
+      ["note", true],
+      ["buy", true],
+      ["banner", true],
+    ]);
+  });
+
+  it("Shopseite ohne normale Ware: Preis mit Grund statt Auswahl", () => {
+    const items = evaluateShopCheck(
+      { product: { status: 200, html: onlyOffer }, home: { status: 200, html: homeHtml } },
+      expected,
+    );
+    expect(items.filter((i) => !i.ok)).toEqual([]);
+  });
+
+  it("Shopseite: falscher Preis, Knopf gesperrt, kein Banner, Seite weg", () => {
+    const wrong = productHtml
+      .replace("2,79\u00a0€", "2,99\u00a0€")
+      .replace('data-wws="kaufen-knopf" class="x"', 'data-wws="kaufen-knopf" disabled=""');
+    const items = evaluateShopCheck(
+      { product: { status: 200, html: wrong }, home: { status: 200, html: "<main></main>" } },
+      expected,
+    );
+    expect(items.filter((i) => !i.ok).map((i) => i.key)).toEqual(["price", "buy", "banner"]);
+    const gone = evaluateShopCheck({ product: { status: 404, html: "" }, home: null }, expected);
+    expect(gone.every((i) => !i.ok)).toBe(true);
+    expect(gone[0]!.message).toMatch(/404/);
+  });
+
+  it("Ergebnis lesbar", () => {
+    expect(formatRunResult({ sold: 12, revenue: 3348, rest: 38, unsubscribes: 1 })).toMatch(
+      /^12 Stück verkauft, 33,48\s€ Umsatz, Rest 38 Stück, 1 Abmeldung$/,
+    );
+    expect(formatRunResult({ sold: 0, revenue: 0, rest: 5, unsubscribes: null })).toContain(
+      "keine Angebotsmail",
+    );
   });
 });

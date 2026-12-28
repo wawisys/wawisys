@@ -71,6 +71,10 @@ lokalen Passwörter) einmal als Superuser ausführen.
   eigenem Bild und den gerenderten Bildern (`images`, `render_key`). Im Shop sichtbar nur, solange der
   Lauf live ist und sein Angebot läuft (kein eigener Zeitplan, nichts am Theme); Artikel aktiv und
   nicht nur für Mitglieder. Die App-Rolle darf Kampagnen nicht löschen (nur mit Lauf bzw. Firma).
+- `automation_runs` (Wochenlauf, Migration 0130): Prüfung der Shopseite nach dem Livegang
+  (`check_status` passed/failed, `check_result`, `check_attempts`), Angebotsmail (`mail_at`,
+  `mail_status` started/skipped/manual), `excluded_batch_ids` für „Andere Charge“ und `result`
+  (verkauft, Umsatz, Rest, Abmeldungen) am Ende des Angebots.
 - `mail_servers` (eigener Mailserver, Migration 0129): ein SMTP-Zugang je Firma (`tenant_id` als
   Schlüssel), Passwort versiegelt (`mail_servers.password_encrypted`), Prüfergebnis in `checks`,
   `verified_at` nur mit allen fünf Punkten. Newsletter und Angebotsmail gehen nur bei `verified_at`

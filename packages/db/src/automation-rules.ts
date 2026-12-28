@@ -83,6 +83,10 @@ export interface MhdWeeklyConfig {
   endDays: number;
   /** Vorlage des Angebotsbanners (Sprint 4); gilt für neue Läufe */
   bannerTemplate: BannerTemplate;
+  /** Angebotsmail (Sprint 6): automatisch nach bestandener Prüfung der Shopseite, ab Tag/Stunde */
+  autoMail: boolean;
+  mailDay: number;
+  mailHour: number;
 }
 
 /** Konzept, Abschnitt 3 und 4: Mi 08:00 vorbereiten, Do 08:00 live, 10 Stück, 24–60 Tage */
@@ -97,6 +101,9 @@ export const DEFAULT_MHD_WEEKLY: MhdWeeklyConfig = {
   steps: DEFAULT_OFFER_STEPS,
   endDays: DEFAULT_OFFER_END_DAYS,
   bannerTemplate: "side",
+  autoMail: true,
+  mailDay: 4,
+  mailHour: 10,
 };
 
 /** Gespeicherte Einstellungen mit Vorgaben auffüllen (ältere Zeilen, fehlende Felder) */
@@ -123,6 +130,10 @@ export function configProblem(c: MhdWeeklyConfig): string | null {
   if (!Number.isInteger(c.endDays) || c.endDays < 0 || c.endDays > 180)
     return "Ende: 0 bis 180 Tage vor dem MHD.";
   if (!BANNER_TEMPLATES.includes(c.bannerTemplate)) return "Vorlage des Banners unbekannt.";
+  if (typeof c.autoMail !== "boolean") return "Angebotsmail: an oder aus.";
+  if (!day(c.mailDay) || !hour(c.mailHour)) return "Angebotsmail: Wochentag oder Uhrzeit ungültig.";
+  if (weekMinutes(c.mailDay, c.mailHour) < weekMinutes(c.liveDay, c.liveHour))
+    return "Die Angebotsmail muss in derselben Woche nach dem Live gehen liegen.";
   if (c.minDays <= c.endDays)
     return "Die kleinste Restlaufzeit muss über dem Ende vor dem MHD liegen.";
   const steps = normalizeSteps(c.steps, c.endDays);
@@ -177,6 +188,22 @@ export function reached(now: Date, day: number, hour: number): boolean {
 /** Datum (JJJJ-MM-TT) eines Wochentags in der Woche von `date` */
 export function dayInWeek(date: string, weekday: number): string {
   return addDays(mondayOf(date), weekday - 1);
+}
+
+/** Zeitpunkt „Wochentag, volle Stunde in Berlin“ in der Woche von `date` (Sommer- und Winterzeit) */
+export function berlinAt(date: string, weekday: number, hour: number): Date {
+  const day = dayInWeek(date, weekday);
+  const guess = new Date(`${day}T${String(hour).padStart(2, "0")}:00:00Z`);
+  const shift = berlinParts(guess).hour - hour;
+  return new Date(guess.getTime() - ((shift + 24) % 24) * 3_600_000);
+}
+
+/**
+ * Letzter Angebotstag des Wochenangebots (Sprint 6, Konzept Abschnitt 3): der Tag vor dem
+ * Live-Tag der nächsten Woche, z. B. Mittwoch bei Live am Donnerstag – bis 23:59 Uhr.
+ */
+export function weekOfferEnd(date: string, config: Pick<MhdWeeklyConfig, "liveDay">): string {
+  return addDays(dayInWeek(date, config.liveDay), 6);
 }
 
 /* Auswahl der Charge (Konzept, Abschnitt 4) */
@@ -488,4 +515,140 @@ export function offerMailContent(
     ctaLabel: "Zum Angebot",
     ctaHref: `/produkt/${source.productSlug}?angebot=1`,
   };
+}
+
+/* ---------- Prüfung der Shopseite (Sprint 6) ---------- */
+
+export type ShopCheckKey = "page" | "price" | "note" | "buy" | "banner";
+
+export interface ShopCheckItem {
+  key: ShopCheckKey;
+  ok: boolean;
+  message: string;
+}
+
+export const SHOP_CHECK_LABELS: Record<ShopCheckKey, string> = {
+  page: "Artikelseite erreichbar",
+  price: "Angebotspreis",
+  note: "Hinweis zum MHD",
+  buy: "Kaufen möglich",
+  banner: "Banner mit Link auf der Startseite",
+};
+
+/** So oft wird nach dem Livegang geprüft, bevor Angebot und Banner zurückgenommen werden */
+export const SHOP_CHECK_ATTEMPTS = 3;
+
+export interface ShopPage {
+  status: number;
+  html: string;
+}
+
+/** Text ohne Tags und mit normalen Leerzeichen – zum Vergleichen */
+function pageText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;|\u00a0|\u202f/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Wertet die abgerufenen Seiten aus (die App ruft sie wie ein Kunde ab): Artikelseite mit
+ * `?angebot=1` zeigt die Angebotsoption mit dem Preis von heute, den MHD-Hinweis und Bestand;
+ * die Startseite zeigt das Angebotsbanner mit Link zum Angebot.
+ */
+export function evaluateShopCheck(
+  pages: { product: ShopPage | null; home: ShopPage | null },
+  expected: { productSlug: string; offerPrice: number; percent: number; bestBefore: string },
+): ShopCheckItem[] {
+  const items: ShopCheckItem[] = [];
+  const product = pages.product;
+  const reachable = !!product && product.status === 200;
+  items.push({
+    key: "page",
+    ok: reachable,
+    message: reachable
+      ? "Artikelseite lädt."
+      : product
+        ? `Artikelseite antwortet mit ${product.status}.`
+        : "Artikelseite nicht erreichbar.",
+  });
+  // Ganze Seite ohne Skripte: mit normaler Ware als Auswahl „Angebot −N %“, ohne normale Ware
+  // direkt als Preis mit Grund „N % günstiger, weil das MHD am … abläuft“
+  const text = reachable ? pageText(product.html) : "";
+  const price = formatPrice(expected.offerPrice).replace(/\s/g, " ");
+  const date = formatBestBefore(expected.bestBefore);
+  const percentShown =
+    text.includes(`−${expected.percent} %`) || text.includes(`${expected.percent} % günstiger`);
+  items.push({
+    key: "price",
+    ok: reachable && text.includes(price) && percentShown,
+    message: !reachable
+      ? "Ohne Artikelseite kein Preis."
+      : text.includes(price) && percentShown
+        ? `${price} (−${expected.percent} %) wird angezeigt.`
+        : `Erwartet ${price} (−${expected.percent} %), nicht gefunden.`,
+  });
+  const noteShown =
+    text.includes(`Mindestens haltbar bis ${date}`) || text.includes(`MHD am ${date}`);
+  items.push({
+    key: "note",
+    ok: noteShown,
+    message: noteShown ? `MHD ${date} wird genannt.` : `Hinweis auf das MHD ${date} fehlt.`,
+  });
+  const button = reachable
+    ? (/<button[^>]*data-wws="kaufen-knopf"[^>]*>[\s\S]*?<\/button>/.exec(product.html)?.[0] ?? "")
+    : "";
+  const buyable = !!button && !/\sdisabled(=""|\s|>)/.test(button.split(">")[0]! + ">");
+  const soldOut = /Ausverkauft|nicht lieferbar/i.test(pageText(button));
+  items.push({
+    key: "buy",
+    ok: buyable && !soldOut,
+    message: !button
+      ? "Kein Knopf „In den Warenkorb“."
+      : buyable && !soldOut
+        ? "„In den Warenkorb“ ist aktiv."
+        : "Der Kaufknopf ist gesperrt.",
+  });
+  const home = pages.home;
+  const banner =
+    !!home &&
+    home.status === 200 &&
+    /data-angebotsbanner=""/.test(home.html) &&
+    home.html.includes(`/produkt/${expected.productSlug}?angebot=1`);
+  items.push({
+    key: "banner",
+    ok: banner,
+    message: banner
+      ? "Startseite zeigt das Banner mit Link zum Angebot."
+      : !home || home.status !== 200
+        ? "Startseite nicht erreichbar."
+        : "Kein Angebotsbanner mit Link auf der Startseite.",
+  });
+  return items;
+}
+
+/* ---------- Ergebnis eines Laufs (Sprint 6) ---------- */
+
+export interface RunResult {
+  /** verkaufte Angebotsstücke (ohne stornierte Bestellungen) */
+  sold: number;
+  /** Umsatz brutto in Cent */
+  revenue: number;
+  /** Rest der Charge */
+  rest: number;
+  /** Abmeldungen vom Newsletter seit der Angebotsmail; null = keine Mail */
+  unsubscribes: number | null;
+}
+
+export function formatRunResult(r: RunResult): string {
+  return [
+    `${r.sold} Stück verkauft`,
+    `${formatPrice(r.revenue)} Umsatz`,
+    `Rest ${r.rest} Stück`,
+    r.unsubscribes === null
+      ? "keine Angebotsmail"
+      : `${r.unsubscribes} ${r.unsubscribes === 1 ? "Abmeldung" : "Abmeldungen"}`,
+  ].join(", ");
 }

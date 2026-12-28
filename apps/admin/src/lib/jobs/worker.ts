@@ -75,6 +75,8 @@ const HANDLERS: Record<string, (job: ClaimedJob) => Promise<void>> = {
 const IDLE_MS = 2_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 let lastCleanup = 0;
+const AUTOMAT_MS = 5 * 60 * 1000;
+let lastAutomat = 0;
 
 /**
  * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
@@ -88,6 +90,18 @@ let lastCleanup = 0;
  */
 async function cleanup(): Promise<void> {
   await reconcilePayments();
+  // KI Automat (Sprint 3/6): alle 5 Minuten – Live-Zeit, Prüfung der Shopseite, Angebotsmail
+  if (Date.now() - lastAutomat >= AUTOMAT_MS) {
+    lastAutomat = Date.now();
+    try {
+      await runAutomations();
+    } catch (error) {
+      console.error(
+        "[jobs] KI Automat fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
   syncEbay();
   syncAmazon();
   if (Date.now() - lastCleanup < CLEANUP_MS) return;
@@ -124,15 +138,6 @@ async function cleanup(): Promise<void> {
   } catch (error) {
     console.error(
       "[jobs] Zahlungserinnerungen fehlgeschlagen:",
-      error instanceof Error ? error.message : error,
-    );
-  }
-  // KI Automat (Sprint 3): MHD-Wochenangebot vorbereiten, freigegebene Läufe live schalten
-  try {
-    await runAutomations();
-  } catch (error) {
-    console.error(
-      "[jobs] KI Automat fehlgeschlagen:",
       error instanceof Error ? error.message : error,
     );
   }

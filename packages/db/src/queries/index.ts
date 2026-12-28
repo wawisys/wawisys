@@ -75,4 +75,5 @@ export * from "./wishlist.js";
 export * from "./automations.js";
 export * from "./campaigns.js";
 export * from "./mail-servers.js";
+export * from "./automat-week.js";
 export * from "./offer-mail.js";
