@@ -1,3 +1,4 @@
+import { VIDEO_SHOP_OPENING } from "@wawisys/ui/videos";
 import type { BlogPost } from "../types";
 
 export default {
@@ -6,6 +7,7 @@ export default {
   description:
     "Online-Shop eröffnen in fünf Pflichtpunkten: Firmenprofil, Rechtstexte, Versandzone und Zahlart. So führt die Prüfliste in wawisys dich sicher zum Livegang.",
   date: "2026-12-07",
+  updated: "2026-12-28",
   kind: "Anleitung",
   keywords: [
     "Shop eröffnen",
@@ -61,4 +63,5 @@ export default {
     },
   ],
   related: ["zahlarten-im-shop", "versandetiketten-sendcloud-dhl", "eigene-domain"],
+  video: VIDEO_SHOP_OPENING,
 } satisfies BlogPost;

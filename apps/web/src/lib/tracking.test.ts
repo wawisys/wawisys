@@ -35,7 +35,9 @@ describe("Tracking auf wawisys.com", () => {
   it("CSP zur Laufzeit: ohne Kennungen nur der eigene Origin, mit Matomo dessen Host", () => {
     const off = contentSecurityPolicy(trackingSettings({}));
     expect(off).toContain("script-src 'self' 'unsafe-inline';");
-    expect(off).not.toContain("https://");
+    // Fremd ist nur der Player von YouTube (ohne Cookies, erst nach Klick)
+    expect(off.replace("frame-src https://www.youtube-nocookie.com", "")).not.toContain("https://");
+    expect(off).toContain("frame-src https://www.youtube-nocookie.com;");
     const on = contentSecurityPolicy(
       trackingSettings({ MATOMO_URL: "https://analytics.klatxt.de/", MATOMO_SITE_ID: "10" }),
     );

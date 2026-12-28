@@ -71,6 +71,8 @@ export function contentSecurityPolicy(t: Tracking): string {
     `connect-src 'self'${extra(hosts.connect)}`,
     "object-src 'none'",
     "base-uri 'self'",
+    // YouTube-Videos (Blog): erst nach Klick, ohne Cookies (youtube-nocookie.com)
+    "frame-src https://www.youtube-nocookie.com",
     "frame-ancestors 'self'",
   ].join("; ");
 }

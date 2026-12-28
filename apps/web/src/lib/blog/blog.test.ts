@@ -154,9 +154,14 @@ describe("Blogbeiträge", () => {
       for (const slug of post.related) expect(getPost(slug), slug).toBeDefined();
     });
 
-    it("liefert BlogPosting, FAQPage und Brotkrumen", () => {
+    it("liefert BlogPosting, FAQPage, Video (falls vorhanden) und Brotkrumen", () => {
       const types = postJsonLd(post).map((item) => (item as { "@type": string })["@type"]);
-      expect(types).toEqual(["BlogPosting", "FAQPage", "BreadcrumbList"]);
+      expect(types).toEqual([
+        "BlogPosting",
+        "FAQPage",
+        ...(post.video ? ["VideoObject"] : []),
+        "BreadcrumbList",
+      ]);
     });
   });
 
