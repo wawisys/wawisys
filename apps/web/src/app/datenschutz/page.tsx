@@ -115,9 +115,27 @@ export default function Datenschutz() {
           Die Schriftarten liefert unser eigener Server aus – dafür geht keine Anfrage an Google
           oder einen anderen Drittanbieter. Wir setzen keine Cookies, nutzen keinen Analyse-, Werbe-
           oder Trackingdienst und speichern nichts in deinem Browser. Deshalb gibt es auch kein
-          Cookie-Banner.
+          Cookie-Banner. Videos von YouTube laden erst, wenn du sie startest (siehe unten).
         </p>
       )}
+
+      <h2 id="youtube">Videos von YouTube</h2>
+      <p>
+        In einigen Blogbeiträgen und in der Hilfe der Verwaltung zeigen wir Videos von unserem
+        YouTube-Kanal. Bis du auf „Video abspielen“ klickst, siehst du nur ein Vorschaubild von
+        unserem eigenen Server – es geht keine Anfrage an YouTube. Erst der Klick lädt den Player
+        von YouTube im erweiterten Datenschutzmodus (youtube-nocookie.com) der Google Ireland
+        Limited, Gordon House, Barrow Street, Dublin 4, Irland. Dabei erhält Google deine
+        IP-Adresse, die aufgerufene Seite und Angaben zu Browser und Gerät; beim Abspielen kann
+        YouTube Daten in deinem Browser speichern. Grundlage ist deine Einwilligung durch den Klick
+        (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Google kann Daten an die Google LLC in den
+        USA übermitteln; diese ist unter dem EU-US Data Privacy Framework zertifiziert. Mehr bei
+        Google:{" "}
+        <a href="https://policies.google.com/privacy" rel="noreferrer" className={LINK}>
+          Datenschutzerklärung
+        </a>
+        .
+      </p>
 
       <h2>Server-Protokolle</h2>
       <p>
@@ -221,7 +239,7 @@ export default function Datenschutz() {
         Situation ergeben (Art. 21 DSGVO). Eine automatisierte Entscheidung im Einzelfall (Art. 22
         DSGVO) findet nicht statt.
       </p>
-      <p className="text-sm">Stand: 27. Oktober 2026</p>
+      <p className="text-sm">Stand: 28. Dezember 2026</p>
     </LegalPage>
   );
 }

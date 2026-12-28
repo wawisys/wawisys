@@ -125,9 +125,10 @@ const START: HelpSection = {
         "Ab der Eröffnung sind Bestellungen echt und verbindlich, und Suchmaschinen dürfen den Shop aufnehmen.",
         "„Aktive Artikel mit Bestand“ ist nur empfohlen – ohne Bestand kann aber niemand bestellen.",
         "Eröffnen und schließen darf nur der Inhaber.",
+        "Video dazu: „Online-Shop eröffnen“ ganz oben in der Hilfe.",
       ],
       href: "/einstellungen/livegang",
-      keywords: "livegang vorschau test online eröffnung",
+      keywords: "livegang vorschau test online eröffnung video youtube anleitung",
     },
     {
       title: "Firmenprofil",

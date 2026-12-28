@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonClass } from "@wawisys/ui";
+import { YouTubeVideo } from "@wawisys/ui/video";
 import { Markdown } from "@/components/blog/markdown";
 import { PostCard } from "@/components/blog/post-card";
 import { Footer } from "@/components/landing/closing";
@@ -92,6 +93,10 @@ export default async function BlogPostPage({ params }: Props) {
             </h2>
             <p className="leading-relaxed">{post.answer}</p>
           </section>
+
+          {post.video ? (
+            <YouTubeVideo video={post.video} privacyHref="/datenschutz#youtube" className="mb-10" />
+          ) : null}
 
           <Markdown blocks={blocks} />
 

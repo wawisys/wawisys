@@ -6,6 +6,8 @@
  * Beiträge. Nur belegte Aussagen – keine erfundenen Zahlen, Kunden oder Bewertungen.
  */
 
+import type { WawisysVideo } from "@wawisys/ui/videos";
+
 export interface BlogFaq {
   /** Frage, wie man sie in eine Suche oder einen Chat tippt – endet mit „?“ */
   q: string;
@@ -38,4 +40,6 @@ export interface BlogPost {
   faq: BlogFaq[];
   /** Verwandte Beiträge (Slugs) für „Weiterlesen“ */
   related: string[];
+  /** Video zum Beitrag (YouTube), steht unter „Kurz gesagt“ und als VideoObject im JSON-LD */
+  video?: WawisysVideo;
 }

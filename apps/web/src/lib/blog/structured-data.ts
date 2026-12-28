@@ -1,3 +1,4 @@
+import { videoUrl, type WawisysVideo } from "@wawisys/ui/videos";
 import { SITE_URL } from "@/lib/urls";
 import { POSTS, postUrl, seoTitle, type BlogPost } from "./index";
 import { parseMarkdown, plainText } from "./markdown";
@@ -53,12 +54,31 @@ export function postJsonLd(post: BlogPost): object[] {
         acceptedAnswer: { "@type": "Answer", text: item.a },
       })),
     },
+    ...(post.video ? [videoJsonLd(post.video, url)] : []),
     breadcrumbs([
       { name: "Startseite", url: SITE_URL },
       { name: "Blog", url: BLOG_URL },
       { name: post.title, url },
     ]),
   ];
+}
+
+/** VideoObject: Video auf YouTube, eingebettet im Beitrag */
+function videoJsonLd(video: WawisysVideo, pageUrl: string): object {
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "@id": `${pageUrl}#video`,
+    name: video.title,
+    description: video.description,
+    uploadDate: video.uploadDate,
+    duration: video.duration,
+    thumbnailUrl: `${SITE_URL}/videos/${video.id}.jpg`,
+    contentUrl: videoUrl(video),
+    embedUrl: `https://www.youtube-nocookie.com/embed/${video.id}`,
+    inLanguage: "de-DE",
+    publisher: PUBLISHER,
+  };
 }
 
 export function blogJsonLd(): object[] {
