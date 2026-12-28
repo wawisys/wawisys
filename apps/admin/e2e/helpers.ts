@@ -124,7 +124,7 @@ interface MailSummary {
 export async function waitForMail(
   to: string,
   subject?: RegExp,
-): Promise<{ subject: string; html: string; text: string }> {
+): Promise<{ subject: string; html: string; text: string; attachments: string[] }> {
   let found: MailSummary | undefined;
   await expect
     .poll(
@@ -144,8 +144,14 @@ export async function waitForMail(
     Subject: string;
     HTML: string;
     Text: string;
+    Attachments: { FileName: string }[];
   };
-  return { subject: message.Subject, html: message.HTML, text: message.Text };
+  return {
+    subject: message.Subject,
+    html: message.HTML,
+    text: message.Text,
+    attachments: message.Attachments.map((a) => a.FileName),
+  };
 }
 
 /** Ersten Link aus einer Mail, der zum Muster passt */

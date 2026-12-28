@@ -36,7 +36,7 @@ export default {
 
     ## Woher kommt das Impressum?
 
-    Aus dem Firmenprofil. Ergänzungen wie Registergericht oder Handelsregisternummer trägst du unter Rechtstexte darunter ein. Die Seite „Versand & Zahlung“ entsteht automatisch aus deinen Einstellungen.
+    Aus dem Firmenprofil. Ergänzungen wie Registergericht oder Handelsregisternummer trägst du unter Rechtstexte darunter ein. Die Seite „Versand & Zahlung“ entsteht automatisch aus deinen Einstellungen. Das [Gewährleistungslabel](/blog/gewaehrleistungslabel-online-shop) der EU zeigt der Shop von selbst.
 
     ## Was ist vor der Eröffnung noch sinnvoll?
 

@@ -152,6 +152,15 @@ export default async function LegalPagesPage() {
         </Card>
 
         <Card className="space-y-2">
+          <h2 className="font-medium">Gesetzliche Gewährleistung</h2>
+          <p className="text-sm text-muted">
+            Die EU-Mitteilung (Pflicht seit 27.09.2026) zeigt der Shop automatisch: an jedem Artikel
+            mit Versand, in der Kasse, in der Fußzeile und als Anhang der Bestellbestätigung. Der
+            Inhalt ist vorgeschrieben und lässt sich nicht ändern.
+          </p>
+        </Card>
+
+        <Card className="space-y-2">
           <h2 className="font-medium">Versand & Zahlung</h2>
           <p className="text-sm text-muted">
             Entsteht automatisch aus{" "}

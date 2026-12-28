@@ -24,6 +24,7 @@ import {
   withTenant,
 } from "@wawisys/db";
 import type { MenuLink } from "@wawisys/db/menu";
+import { WARRANTY_LABEL, WARRANTY_PATH } from "@wawisys/db/warranty-notice";
 import { CartButton, CartProvider } from "@/components/cart";
 import { WishlistLink, WishlistProvider } from "@/components/wishlist";
 import { EditorBridge } from "@/components/editor-bridge";
@@ -342,6 +343,16 @@ export default async function SiteLayout({ children, params }: Params & { childr
                     </nav>
                   ) : null,
                 )}
+                {/* EU-Mitteilung zur Gewährleistung: fest, nicht über die Menüs abwählbar */}
+                <p>
+                  <Link
+                    href={`${base}/${WARRANTY_PATH}`}
+                    prefetch={false}
+                    className="inline-flex min-h-11 items-center hover:text-brand"
+                  >
+                    {WARRANTY_LABEL}
+                  </Link>
+                </p>
                 {consent ? (
                   <p>
                     <ConsentSettingsLink className="inline-flex min-h-11 items-center hover:text-brand">

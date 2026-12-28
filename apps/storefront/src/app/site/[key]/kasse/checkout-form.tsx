@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { cx } from "@/lib/cx";
+import { WarrantyNotice } from "@/components/warranty-notice";
 import { setCountryAction } from "../cart-actions";
 import type { PaymentMethod } from "@/lib/payment";
 import { placeOrderAction, type CheckoutState } from "./checkout-actions";
@@ -22,6 +23,7 @@ export function CheckoutForm({
   memberEmail = null,
   memberNote = "",
   digital = false,
+  warranty = false,
   reviewRequests = false,
   prefill,
 }: {
@@ -41,6 +43,8 @@ export function CheckoutForm({
   memberNote?: string;
   /** Artikel mit Downloads im Korb (S8): Zustimmung nach § 356 Abs. 5 BGB abfragen */
   digital?: boolean;
+  /** Waren im Korb: EU-Mitteilung zur gesetzlichen Gewährleistung vor dem Bestellen */
+  warranty?: boolean;
   /** Bewertungsanfragen an (R2): Häkchen für die Einwilligung zeigen */
   reviewRequests?: boolean;
   /** Angemeldet mit Kundenkonto (C11): gespeicherte Angaben als Startwerte */
@@ -296,6 +300,7 @@ export function CheckoutForm({
             </span>
           </label>
         ) : null}
+        {warranty ? <WarrantyNotice base={base} /> : null}
         <p className="text-xs text-muted">
           Es gelten unsere{" "}
           <a href={`${base}/agb`} target="_blank" className="underline">

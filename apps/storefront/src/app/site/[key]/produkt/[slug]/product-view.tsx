@@ -31,6 +31,7 @@ import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
 import { addOfferToCartAction, addToCartAction } from "../../cart-actions";
 import { WishlistButton } from "@/components/wishlist";
+import { WarrantyNotice } from "@/components/warranty-notice";
 
 interface Variant {
   id: string;
@@ -83,6 +84,8 @@ interface Props {
   variants: Variant[];
   images: Image[];
   taxNote: string;
+  /** EU-Mitteilung zur gesetzlichen Gewährleistung zeigen (nur bei Waren) */
+  warranty?: boolean;
   /** Aus dem Design (Phase G): Bild neben Text oder Galerie über die volle Breite */
   layout?: ProductLayout;
   plans?: Plan[];
@@ -135,6 +138,7 @@ export function ProductView({
   variants,
   images,
   taxNote,
+  warranty = false,
   layout = "seite",
   plans = [],
   subscriptionOnly = false,
@@ -388,6 +392,7 @@ export function ProductView({
             </p>
           ) : null}
           <p className="text-xs text-muted">{showNet ? netTaxNote : taxNote}</p>
+          {warranty ? <WarrantyNotice base={base} /> : null}
           {useOffer ? (
             // Grund der Preissenkung: kurzes MHD (§ 11 Abs. 4 PAngV)
             <p className="text-sm font-medium text-brand">

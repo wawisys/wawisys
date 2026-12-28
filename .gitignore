@@ -22,5 +22,7 @@ playwright-report/
 
 # Interne Unterlagen (Konzepte, Angebote, Tabellen) gehören ins private Betriebs-Repo, nicht hierher
 *.pdf
+# Ausnahme: EU-Mitteilung zur Gewährleistung, Anhang der Bestellbestätigung
+!apps/admin/assets/recht/*.pdf
 *.docx
 *.xlsx

@@ -292,6 +292,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
               : "Du bist angemeldet – Kauf auf Rechnung gilt mit dieser Adresse."
           }
           digital={cart.lines.some((l) => l.digital)}
+          warranty={cart.ships}
           reviewRequests={reviewRequests}
           prefill={prefill}
         />
