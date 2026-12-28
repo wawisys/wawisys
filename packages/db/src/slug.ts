@@ -60,6 +60,16 @@ export function isValidSlug(slug: string): boolean {
   return SLUG_PATTERN.test(slug) && !slug.includes("--") && !RESERVED_SLUGS.has(slug);
 }
 
+/** Adressen von Artikeln und Kategorien: länger als ein Shop-Name, damit Teil und Gerät hineinpassen */
+export const PRODUCT_SLUG_MAX = 80;
+
+/** Selbst gewählte Artikeladresse: a–z, 0–9 und einzelne Bindestriche, höchstens 80 Zeichen */
+export function isValidProductSlug(slug: string): boolean {
+  return slug.length <= PRODUCT_SLUG_MAX && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+}
+
+export const PRODUCT_SLUG_RULE = `Nur a–z, 0–9 und einzelne Bindestriche, höchstens ${PRODUCT_SLUG_MAX} Zeichen.`;
+
 /** Vorschlag aus dem Firmennamen: „Müller & Söhne GmbH“ → „mueller-soehne-gmbh“. */
 export function slugify(name: string, max = 40): string {
   return name

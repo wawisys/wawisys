@@ -508,6 +508,12 @@ export function GET() {
           required: ["variants"],
           properties: {
             title: { type: "string", description: "Pflicht für neue Artikel" },
+            slug: {
+              type: "string",
+              maxLength: 80,
+              description:
+                "Adresse im Shop hinter /produkt/ (a–z, 0–9, Bindestriche); ändert sie sich, leitet die alte weiter",
+            },
             description: { type: "string" },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },

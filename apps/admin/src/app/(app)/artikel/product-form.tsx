@@ -15,12 +15,15 @@ import {
   variantLabel,
   type OptionValues,
 } from "@wawisys/db/catalog";
+import { PRODUCT_SLUG_MAX, slugify } from "@wawisys/db/slug";
 import { Alert, Button, Card, Field, Input, Textarea, cn } from "@wawisys/ui";
 import { saveProductAction, type ProductFormState } from "./actions";
 
 export interface ProductFormValues {
   id?: string;
   title: string;
+  /** Adresse im Shop; leer = aus dem Titel */
+  slug: string;
   description: string;
   categoryId: string;
   active: boolean;
@@ -74,6 +77,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
     {},
   );
   const [title, setTitle] = useState(initial.title);
+  const [slug, setSlug] = useState(initial.slug);
   const [description, setDescription] = useState(initial.description);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [active, setActive] = useState(initial.active);
@@ -156,6 +160,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
   const payload = JSON.stringify({
     id: initial.id,
     title,
+    slug,
     description,
     categoryId,
     active,
@@ -186,6 +191,30 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
             aria-invalid={Boolean(errors.title)}
             required
           />
+        </Field>
+        <Field
+          label="Adresse im Shop (optional)"
+          htmlFor="slug"
+          error={errors.slug}
+          hint={
+            initial.id
+              ? "Ändert sich die Adresse, leitet die alte automatisch weiter."
+              : "Leer = aus dem Titel."
+          }
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted">/produkt/</span>
+            <Input
+              id="slug"
+              value={slug}
+              maxLength={PRODUCT_SLUG_MAX}
+              placeholder={initial.id ? initial.slug : slugify(title, PRODUCT_SLUG_MAX)}
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => setSlug(e.target.value)}
+              aria-invalid={Boolean(errors.slug)}
+            />
+          </div>
         </Field>
         <Field label="Beschreibung" htmlFor="description" error={errors.description}>
           <Textarea

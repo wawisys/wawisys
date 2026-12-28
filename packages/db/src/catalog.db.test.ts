@@ -11,6 +11,7 @@ import {
   getProduct,
   listProducts,
   saveProduct,
+  SlugTakenError,
   setProductsActive,
   type ProductInput,
 } from "./queries/catalog.js";
@@ -21,6 +22,7 @@ import {
   reorderProductImages,
   updateProductImage,
 } from "./queries/images.js";
+import { findRedirect, saveRedirect } from "./queries/imports.js";
 import { createTenant } from "./queries/tenants.js";
 import { products, tenants, user, variants } from "./schema/index.js";
 
@@ -86,6 +88,79 @@ describe("Artikel", () => {
     );
     const product = await withTenant(app, tenantA, (tx) => getProduct(tx, id));
     expect(product?.slug).toBe("merino-shirt-2");
+  });
+
+  describe("Adresse im Shop", () => {
+    let n = 0;
+    const single = (overrides: Partial<ProductInput>): ProductInput => ({
+      ...shirt(),
+      options: [],
+      variants: [{ optionValues: {}, sku: `ADR-${++n}`, ean: null, priceGross: 100, taxRate: 19 }],
+      ...overrides,
+    });
+    const slugOf = async (tx: Parameters<typeof getProduct>[0], id: string) =>
+      (await getProduct(tx, id))!.slug;
+
+    it("kürzt lange Titel erst bei 80 Zeichen und nummeriert ohne Doppelstrich", async () => {
+      await withTenant(app, tenantA, async (tx) => {
+        const title = "Messer passend für Gardena Sileno City 250, 9 Stück mit Schrauben";
+        const id = await saveProduct(tx, tenantA, single({ title }));
+        expect(await slugOf(tx, id)).toBe(
+          "messer-passend-fuer-gardena-sileno-city-250-9-stueck-mit-schrauben",
+        );
+        const long = `${"a".repeat(74)} ${"b".repeat(20)}`;
+        await saveProduct(tx, tenantA, single({ title: long }));
+        const second = await slugOf(tx, await saveProduct(tx, tenantA, single({ title: long })));
+        expect(second).toBe(`${"a".repeat(74)}-2`);
+      });
+    });
+
+    it("vergebene Wunschadresse: Fehler mit slugExact, sonst Nummer", async () => {
+      await withTenant(app, tenantA, async (tx) => {
+        await saveProduct(tx, tenantA, single({ slug: "wunsch", slugExact: true }));
+        const numbered = await saveProduct(tx, tenantA, single({ slug: "wunsch" }));
+        expect(await slugOf(tx, numbered)).toBe("wunsch-2");
+        await expect(
+          saveProduct(tx, tenantA, single({ slug: "wunsch", slugExact: true })),
+        ).rejects.toBeInstanceOf(SlugTakenError);
+        const variants = (await getProduct(tx, numbered))!.variants;
+        await expect(
+          saveProduct(tx, tenantA, single({ id: numbered, slug: "wunsch", variants })),
+        ).rejects.toBeInstanceOf(SlugTakenError);
+      });
+    });
+
+    it("leitet nach dem Umzug weiter, ohne Ketten und ohne Schleife", async () => {
+      await withTenant(app, tenantA, async (tx) => {
+        const id = await saveProduct(tx, tenantA, single({ slug: "eins" }));
+        const variants = (await getProduct(tx, id))!.variants;
+        const move = (slug: string | null) =>
+          saveProduct(tx, tenantA, single({ id, title: "Neuer Titel", slug, variants }));
+        await saveRedirect(tx, tenantA, {
+          fromPath: "/alt/eins",
+          toPath: "/produkt/eins",
+          source: "shopify",
+        });
+        await move(null);
+        expect(await slugOf(tx, id)).toBe("eins");
+        await move("zwei");
+        await move("drei");
+        expect(await slugOf(tx, id)).toBe("drei");
+        for (const path of ["/alt/eins", "/produkt/eins", "/produkt/zwei"])
+          expect(await findRedirect(tx, path)).toBe("/produkt/drei");
+        await move("eins");
+        expect(await findRedirect(tx, "/produkt/eins")).toBeNull();
+        for (const path of ["/alt/eins", "/produkt/zwei", "/produkt/drei"])
+          expect(await findRedirect(tx, path)).toBe("/produkt/eins");
+      });
+    });
+
+    it("dieselbe Adresse ist bei einer anderen Firma frei", async () => {
+      const id = await withTenant(app, tenantB, (tx) =>
+        saveProduct(tx, tenantB, single({ slug: "wunsch", slugExact: true })),
+      );
+      expect(await withTenant(app, tenantB, (tx) => slugOf(tx, id))).toBe("wunsch");
+    });
   });
 
   it("SKU ist pro Tenant eindeutig, aber zwischen Tenants frei", async () => {

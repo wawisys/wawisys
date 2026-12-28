@@ -200,6 +200,7 @@ const WAWI: HelpSection = {
       steps: [
         "Unter „Artikel“ auf „Neuer Artikel“ tippen.",
         "„Titel“, „Beschreibung“ und „Kategorie“ ausfüllen; „Aktiv“ bestimmt, ob der Artikel im Shop erscheint.",
+        "Bei Bedarf „Adresse im Shop“ selbst wählen, z. B. messer-gardena-sileno – leer entsteht sie aus dem Titel (höchstens 80 Zeichen).",
         "Für Varianten unter „Optionen“ „Option hinzufügen“ tippen, z. B. Name „Größe“ und Werte „S, M, L“.",
         "Je Variante „SKU“, „EAN (optional)“, „Preis brutto €“ und „USt.“ eintragen – „SKU-Basis“ mit „Leere füllen“ und „Preis für alle“ mit „Übernehmen“ füllen alle auf einmal.",
         "Für Ware nach Gewicht, Volumen oder Länge (Lebensmittel, Kosmetik, Meterware) je Variante „Inhalt“ eintragen, z. B. 250 g, 0,75 l oder 2 m – der Shop zeigt dann den Grundpreis je kg, l oder m an Artikel, Kachel und Warenkorb.",
@@ -212,6 +213,7 @@ const WAWI: HelpSection = {
       tips: [
         "Ein Set hat seinen eigenen Preis, aber keinen eigenen Bestand: Es ist so oft lieferbar, wie alle Inhalte reichen, und beim Verkauf gehen die Inhalte vom Lager (beim Storno zurück). Ein Artikel, der in einem Set steckt, lässt sich erst löschen, wenn er dort herausgenommen ist.",
         "Vorproduziert hat eigenen Bestand: Im Shop zählt nur Gefertigtes, verkauft wird die Fertigware. „Fertigen“ nimmt die Inhalte mit dem frühesten MHD zuerst (keine abgelaufenen, gesperrten oder im Angebot), bei Chargenpflicht bekommt die Fertigware eine Charge mit vorbefülltem MHD. Zurück zum normalen Set geht nur mit Bestand 0.",
+        "Änderst du die „Adresse im Shop“, leitet die alte automatisch auf die neue weiter. Ein neuer Titel allein ändert die Adresse nicht.",
         "Unter „Direktlink zur Kasse“ auf der Artikelseite entsteht ein Link, der den Artikel – auch im Abo – in den Korb legt und die Kasse öffnet. Gut für Mails, Social Media und QR-Codes.",
         "Höchstens 3 Optionen und 100 Varianten je Artikel, 20 Bilder (JPG, PNG, WebP oder AVIF bis 10 MB) und Dateien bis 200 MB. Das erste Bild ist das Titelbild.",
         "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
@@ -222,7 +224,7 @@ const WAWI: HelpSection = {
       ],
       href: "/artikel",
       keywords:
-        "produkt variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
+        "produkt adresse url slug seo variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
     },
     {
       title: "Kategorien",
@@ -254,6 +256,7 @@ const WAWI: HelpSection = {
       ],
       tips: [
         "Gleiche SKU aktualisiert die Variante statt sie doppelt anzulegen; Zeilen mit gleichem Titel oder gleicher „Gruppe“ werden ein Artikel mit Varianten.",
+        "„Adresse im Shop“: der Teil hinter /produkt/. Bei vorhandenen Artikeln ändert die Spalte die Adresse, die alte leitet weiter; leere Zellen lassen sie stehen.",
         "Fehlende Kategorien werden angelegt, Bestand wird als Korrektur ins Lagerjournal gebucht.",
         "Lieferanten-Spalten: „Lieferant“, „Lieferanten-Art.-Nr.“, „EK netto“, „Mindestbestellmenge“ und „Hauptlieferant“ ordnen den Artikel einem Lieferanten zu. Fehlende Lieferanten legt der Import an (der Probelauf nennt sie), vorhandene Einkaufsdaten werden überschrieben, leere Zellen lassen den alten Wert stehen. Dafür braucht es das Recht für den Einkauf.",
         "Chargen: Mit den Spalten „Charge“ und „MHD“ darf dieselbe SKU je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge im Standard-Lager. Chargen, die nicht in der Datei stehen, bleiben unverändert, und der Artikel bekommt die Chargenpflicht.",

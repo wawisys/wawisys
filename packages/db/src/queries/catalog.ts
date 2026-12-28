@@ -15,9 +15,17 @@ import {
 import type { Tx } from "../client.js";
 import { assertCanAddProduct } from "./limits.js";
 import type { OptionValues, ProductOption, VariantContent } from "../catalog-rules.js";
-import { categories, productImages, products, variants, wishlistItems } from "../schema/index.js";
+import {
+  categories,
+  productImages,
+  products,
+  redirects,
+  variants,
+  wishlistItems,
+} from "../schema/index.js";
+import { saveRedirect } from "./imports.js";
 import { assertNotInSet } from "./sets.js";
-import { slugify } from "../slug.js";
+import { PRODUCT_SLUG_MAX, slugify } from "../slug.js";
 import { enqueueEvent } from "./webhooks.js";
 
 /*
@@ -35,9 +43,9 @@ async function uniqueSlug(
   taken: (slug: string) => Promise<boolean>,
   fallback: string,
 ): Promise<string> {
-  const root = slugify(base) || fallback;
+  const root = slugify(base, PRODUCT_SLUG_MAX) || fallback;
   for (let n = 1; ; n++) {
-    const slug = n === 1 ? root : `${root.slice(0, 36)}-${n}`;
+    const slug = n === 1 ? root : `${root.slice(0, PRODUCT_SLUG_MAX - 5).replace(/-+$/, "")}-${n}`;
     if (!(await taken(slug))) return slug;
   }
 }
@@ -208,8 +216,13 @@ export interface VariantInput {
 
 export interface ProductInput {
   id?: string | undefined;
-  /** Nur beim Anlegen: gewünschter Slug (z. B. Shopify-Handle für die Weiterleitungen) */
+  /**
+   * Gewünschte Adresse. Beim Anlegen leer = aus dem Titel; beim Ändern leer = bleibt, sonst zieht
+   * der Artikel um und die alte Adresse leitet weiter.
+   */
   slug?: string | null | undefined;
+  /** Beim Anlegen: vergebene Adresse ist ein Fehler, statt eine Nummer anzuhängen */
+  slugExact?: boolean | undefined;
   title: string;
   description: string;
   categoryId: string | null;
@@ -218,10 +231,40 @@ export interface ProductInput {
   variants: VariantInput[];
 }
 
+/** Die gewünschte Adresse gehört schon einem anderen Artikel */
+export class SlugTakenError extends Error {
+  constructor(readonly slug: string) {
+    super(`Die Adresse „${slug}“ gehört schon zu einem anderen Artikel.`);
+  }
+}
+
+async function slugTaken(tx: Tx, slug: string): Promise<boolean> {
+  const rows = await tx.select({ id: products.id }).from(products).where(eq(products.slug, slug));
+  return rows.length > 0;
+}
+
+/** Artikel zieht um: alte Adresse leitet weiter, frühere Weiterleitungen zeigen direkt aufs Ziel */
+async function moveProduct(tx: Tx, tenantId: string, id: string, wanted: string): Promise<void> {
+  const slug = slugify(wanted, PRODUCT_SLUG_MAX);
+  const [current] = await tx
+    .select({ slug: products.slug })
+    .from(products)
+    .where(eq(products.id, id));
+  if (!current || !slug || slug === current.slug) return;
+  if (await slugTaken(tx, slug)) throw new SlugTakenError(slug);
+  await tx.update(products).set({ slug }).where(eq(products.id, id));
+  const from = `/produkt/${current.slug}`;
+  const to = `/produkt/${slug}`;
+  // Zurück zur früheren Adresse: Deren Weiterleitung würde sonst auf sich selbst zeigen
+  await tx.delete(redirects).where(eq(redirects.fromPath, to));
+  await tx.update(redirects).set({ toPath: to }).where(eq(redirects.toPath, from));
+  await saveRedirect(tx, tenantId, { fromPath: from, toPath: to, source: "artikel" });
+}
+
 /**
  * Artikel samt Varianten speichern. Varianten mit ID werden aktualisiert, ohne ID neu angelegt,
  * fehlende gelöscht. Der Slug entsteht beim Anlegen aus dem Titel und bleibt danach stabil
- * (Shop-URLs ändern sich nicht, wenn der Titel geändert wird).
+ * (Shop-URLs ändern sich nicht, wenn der Titel geändert wird) – außer, input.slug nennt einen neuen.
  */
 export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput): Promise<string> {
   let productId = input.id;
@@ -241,14 +284,13 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
       .where(eq(products.id, productId))
       .returning({ id: products.id });
     if (updated.length === 0) throw new Error("Artikel nicht gefunden");
+    if (input.slug) await moveProduct(tx, tenantId, productId, input.slug);
   } else {
     // Grenze des Tarifs (T2) – gilt für Admin, API, Claude und Importe
     await assertCanAddProduct(tx);
-    const slug = await uniqueSlug(
-      input.slug || input.title,
-      async (s) => (await tx.select().from(products).where(eq(products.slug, s))).length > 0,
-      "artikel",
-    );
+    const slug = await uniqueSlug(input.slug || input.title, (s) => slugTaken(tx, s), "artikel");
+    if (input.slug && input.slugExact && slug !== slugify(input.slug, PRODUCT_SLUG_MAX))
+      throw new SlugTakenError(input.slug);
     const [row] = await tx
       .insert(products)
       .values({ tenantId, slug, ...fields })

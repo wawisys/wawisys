@@ -10,6 +10,7 @@ import {
   setBatchTracked,
   saveProduct,
   SetError,
+  SlugTakenError,
   setMinStock,
   setStockBin,
   defaultWarehouseId,
@@ -78,6 +79,7 @@ export async function applyGroup(
       throw new ImportGroupError(`Preis fehlt (Zeile ${missingPrice.line}, neue Variante).`);
     input = {
       slug: group.slug ?? null,
+      slugExact: group.slugExact,
       title: group.title,
       description: group.description ?? "",
       categoryId,
@@ -137,6 +139,7 @@ export async function applyGroup(
     }
     input = {
       id: product.id,
+      slug: group.slugExact ? group.slug : null,
       title: group.title ?? product.title,
       description: group.description ?? product.description,
       categoryId: categoryId ?? product.categoryId,
@@ -154,7 +157,8 @@ export async function applyGroup(
     productId = await saveProduct(tx, ctx.tenantId, input);
   } catch (error) {
     // Set (J): keine Varianten, Inhalte nicht löschbar – als Fehler der Gruppe melden
-    if (error instanceof SetError) throw new ImportGroupError(error.message);
+    if (error instanceof SetError || error instanceof SlugTakenError)
+      throw new ImportGroupError(error.message);
     throw error;
   }
 

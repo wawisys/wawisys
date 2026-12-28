@@ -144,6 +144,8 @@ export async function cleanup(): Promise<void> {
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'e2e-ebay-user'`;
       // Amazon-Nachbau (amazon.spec.ts): ebenso nur das Testkonto
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'A1E2ESELLER'`;
+      // Weiterleitungen umgezogener Artikel (artikel-adresse.spec.ts)
+      await sql`delete from redirects where tenant_id = ${t} and from_path like '/produkt/e2e-%'`;
       // Artikel zuletzt: Varianten, Bestand und Bewegungen hängen per Cascade daran
       await sql`delete from products where tenant_id = ${t} and slug like 'e2e-%'`;
       const stores = sql`select id from warehouses where tenant_id = ${t} and name like 'E2E %'`;

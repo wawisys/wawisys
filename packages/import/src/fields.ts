@@ -12,6 +12,10 @@ export const IMPORT_FIELDS = {
   description: { label: "Beschreibung" },
   category: { label: "Kategorie", hint: "Fehlende Kategorien werden angelegt." },
   active: { label: "Aktiv", hint: "ja/nein, 1/0, active/draft" },
+  slug: {
+    label: "Adresse im Shop",
+    hint: "Teil hinter /produkt/, z. B. messer-gardena-sileno. Leer = aus dem Titel bzw. bleibt.",
+  },
   sku: { label: "SKU / Artikelnummer", hint: "Pflicht. Gleiche SKU = Variante wird aktualisiert." },
   ean: { label: "EAN / GTIN" },
   price: { label: "Preis brutto", hint: "Pflicht für neue Varianten." },
@@ -98,6 +102,7 @@ const ALIASES: Record<ImportField, string[]> = {
     "warengruppe",
   ],
   active: ["aktiv", "active", "status", "published", "veröffentlicht"],
+  slug: ["slug", "urlslug", "adresseimshop", "shopadresse", "produktadresse"],
   sku: ["sku", "variantsku", "artikelnummer", "artnr", "artikelnr", "itemnumber", "bestellnummer"],
   ean: ["ean", "gtin", "barcode", "variantbarcode", "ean13", "gtinupcean"],
   price: [
