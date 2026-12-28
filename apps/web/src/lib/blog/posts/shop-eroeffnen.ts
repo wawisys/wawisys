@@ -32,7 +32,7 @@ export default {
     4. **Mindestens eine Versandzone** mit Ländern, Versandkosten und Lieferzeit – optional mit [Versandetiketten](/blog/versandetiketten-sendcloud-dhl).
     5. **Eine Zahlart für echtes Geld** – Mollie, PayPal, Stripe oder Vorkasse, siehe [Zahlarten im Shop](/blog/zahlarten-im-shop).
 
-    Sind alle erledigt, tippst du „Shop eröffnen“ und bestätigst. Ab dann sind Bestellungen echt und verbindlich, und Suchmaschinen dürfen den Shop aufnehmen.
+    Sind alle erledigt, tippst du „Shop eröffnen“ und bestätigst. Ab dann sind Bestellungen echt und verbindlich, und Suchmaschinen dürfen den Shop aufnehmen. Soll er noch nicht bei Google stehen, kannst du vorher den [Shop auf noindex](/blog/shop-auf-noindex-setzen) setzen.
 
     ## Woher kommt das Impressum?
 

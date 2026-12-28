@@ -92,6 +92,8 @@ export const getFront = cache(async (key: string) => {
     editor: editorToken !== null && data.draft !== null,
     /** Vorschau aus dem Admin: auch Entwürfe und inaktive Artikel zeigen (noindex, Hinweisbalken) */
     drafts,
+    /** Suchmaschinen dürfen den geöffneten Shop aufnehmen (sonst noindex, lib/indexing.ts) */
+    searchIndexing: data.front.shop.searchIndexing,
     smallBusiness: data.smallBusiness,
     zones: data.zones,
     legal: data.legal,

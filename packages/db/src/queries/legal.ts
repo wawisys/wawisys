@@ -171,6 +171,11 @@ export async function setShopLive(tx: Tx, live: boolean): Promise<ReadinessItem[
   return null;
 }
 
+/** Geöffneten Shop in Suchmaschinen aufnehmen oder auf jeder Seite noindex setzen */
+export async function setShopIndexing(tx: Tx, searchIndexing: boolean): Promise<void> {
+  await tx.update(shops).set({ searchIndexing, updatedAt: new Date() });
+}
+
 /** Körbe aller Tenants, die seit `days` Tagen unverändert sind (SECURITY DEFINER, Worker) */
 export async function deleteStaleCarts(db: Executor, days = 30): Promise<number> {
   const result = await db.execute<{ delete_stale_carts: number }>(

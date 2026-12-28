@@ -46,6 +46,7 @@ import {
   themeAttributes,
   themeStyle,
 } from "@/lib/front";
+import { shopRobots } from "@/lib/indexing";
 
 type Params = { params: Promise<{ key: string }> };
 
@@ -56,11 +57,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     metadataBase: new URL(await shopOrigin()),
     title: { default: front.shop.name, template: `%s · ${front.shop.name}` },
     description: front.theme.heroText || undefined,
-    // Vor dem Livegang (Rechtstexte, Sprint C6) und in jeder Vorschau nicht in Suchmaschinen
-    robots:
-      front.shop.status === "live" && !front.preview && !front.drafts
-        ? undefined
-        : { index: false, follow: false },
+    // Vor dem Livegang (Rechtstexte, Sprint C6), in jeder Vorschau und bei ausgeschalteter
+    // Aufnahme nicht in Suchmaschinen – gilt für alle Seiten, Artikel und Kategorien
+    robots: shopRobots({
+      live: front.shop.status === "live",
+      searchIndexing: front.searchIndexing,
+      preview: front.preview || front.drafts,
+    }),
   };
 }
 

@@ -77,6 +77,8 @@ lokalen Passwörter) einmal als Superuser ausführen.
   (verkauft, Umsatz, Rest, Abmeldungen) am Ende des Angebots.
 - `supplier_items.shelf_life_days` (Migration 0131): Haltbarkeit bei Lieferung in Tagen (1–3650,
   leer = aus den letzten Chargen geschätzt) – Obergrenze im Bestellvorschlag für Ware mit Charge.
+- `shops.search_indexing` (Migration 0133, Standard `true`): `false` setzt den geöffneten Shop auf
+  jeder Seite auf noindex (`apps/storefront/src/lib/indexing.ts`); Entwürfe sind es immer
 - `price_rules` und `price_changes` (Preisvorschläge, Migration 0132, RLS): Regeln je Firma
   (eine Zeile ohne Kategorie = Standard, eindeutig je Kategorie) und übernommene Preisänderungen
   mit altem und neuem Preis, Rechnung und Rückgängig (`undone_at`). Den Preisverlauf schreibt

@@ -123,12 +123,14 @@ const START: HelpSection = {
       ],
       tips: [
         "Ab der Eröffnung sind Bestellungen echt und verbindlich, und Suchmaschinen dürfen den Shop aufnehmen.",
+        "Soll der geöffnete Shop noch nicht bei Google stehen, vorher unter „Suchmaschinen“ auf „Aufnahme ausschalten (noindex)“ tippen.",
         "„Aktive Artikel mit Bestand“ ist nur empfohlen – ohne Bestand kann aber niemand bestellen.",
         "Eröffnen und schließen darf nur der Inhaber.",
         "Video dazu: „Online-Shop eröffnen“ ganz oben in der Hilfe.",
       ],
       href: "/einstellungen/livegang",
-      keywords: "livegang vorschau test online eröffnung video youtube anleitung",
+      keywords:
+        "livegang vorschau test online eröffnung video youtube anleitung noindex google suchmaschinen",
     },
     {
       title: "Firmenprofil",
