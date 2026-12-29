@@ -701,7 +701,7 @@ const SHOP: HelpSection = {
       ],
       tips: [
         "Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2 – lassen sich verschieben, aber nicht entfernen oder umbenennen. „Verträge hier kündigen“ und „Mein Abo“ erscheinen, sobald der Shop Abos hat.",
-        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 20 Einträgen (ab 9 zeigt der Shop zwei Spalten). Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
+        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 40 Einträgen (ab 9 zeigt der Shop zwei Spalten). Hat der Shop mehr Kategorien, als oben Platz ist, stehen sie im Standardmenü unter „Kategorien“. Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
         "„Standardmenü wiederherstellen“ löscht dein eigenes Menü für diesen Bereich.",
       ],
       href: "/menue",

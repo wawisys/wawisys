@@ -34,12 +34,12 @@ export default {
 
     ## Beispiel: alle Marken unter einem Punkt
 
-    Lege eine [Inhaltsseite](/blog/inhaltsseiten-und-weiterleitungen) „Marken“ als Übersicht an und für jede Marke eine eigene Seite. Die Übersicht kommt als Hauptpunkt in die Kopfzeile, die Markenseiten kommen in ihr Untermenü. Ein Untermenü fasst bis zu 20 Einträge; ab neun zeigt der Shop sie in zwei Spalten. Wer seine Kategorien lieber gesammelt hat, findet das im Beitrag zur [Suche im Online-Shop](/blog/suche-im-online-shop).
+    Lege eine [Inhaltsseite](/blog/inhaltsseiten-und-weiterleitungen) „Marken“ als Übersicht an und für jede Marke eine eigene Seite. Die Übersicht kommt als Hauptpunkt in die Kopfzeile, die Markenseiten kommen in ihr Untermenü. Ein Untermenü fasst bis zu 40 Einträge; ab neun zeigt der Shop sie in zwei Spalten. Wer seine Kategorien lieber gesammelt hat, findet das im Beitrag zur [Suche im Online-Shop](/blog/suche-im-online-shop).
   `,
   faq: [
     {
       q: "Wie viele Einträge passen in ein Untermenü im Online-Shop?",
-      a: "Bis zu 20 Einträge je Untermenü, eine Ebene tief. Ab neun Einträgen zeigt der Shop das Untermenü am Rechner in zwei Spalten, auf dem Handy untereinander.",
+      a: "Bis zu 40 Einträge je Untermenü, eine Ebene tief. Ab neun Einträgen zeigt der Shop das Untermenü am Rechner in zwei Spalten, auf dem Handy untereinander.",
     },
     {
       q: "Gibt es Untermenüs auch in der Fußzeile?",
