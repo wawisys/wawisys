@@ -53,8 +53,8 @@ export interface MenuItem {
 }
 
 export const MENU_LIMITS = {
-  // Untermenüs bis 20 Einträge (z. B. alle Marken); der Shop zeigt ab 9 zwei Spalten
-  header: { items: 12, children: 20 },
+  // Untermenüs bis 40 Einträge (z. B. alle Kategorien); der Shop zeigt ab 9 zwei Spalten
+  header: { items: 12, children: 40 },
   footer: { items: 20, children: 0 },
   footer2: { items: 10, children: 0 },
   label: 40,
@@ -138,14 +138,23 @@ export function defaultMenu(location: MenuLocation, sources: MenuSources): MenuI
       ...(sources.posts.length > 0 ? [{ id: "blog", kind: "blog" as const }] : []),
     ]);
   }
+  const categories = sources.categories.map((c): MenuItem => ({
+    id: `category-${c.id}`,
+    kind: "category",
+    ref: c.id,
+  }));
+  const rest: MenuItem[] = [{ id: "all", kind: "all" }, ...pages("header")];
+  if (categories.length + rest.length <= MENU_LIMITS.header.items) return [...categories, ...rest];
+  // Zu viele für die oberste Ebene: wie im Shop unter „Kategorien“ (führt zu Alle Artikel) –
+  // so bleibt oben Platz für eigene Einträge, und das Menü lässt sich unverändert speichern
   return [
-    ...sources.categories.map((c): MenuItem => ({
-      id: `category-${c.id}`,
-      kind: "category",
-      ref: c.id,
-    })),
-    { id: "all", kind: "all" },
-    ...pages("header"),
+    {
+      id: "categories",
+      kind: "all",
+      label: "Kategorien",
+      children: categories.slice(0, MENU_LIMITS.header.children),
+    },
+    ...rest,
   ];
 }
 

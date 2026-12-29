@@ -34,7 +34,9 @@ const leaf = z.object({
   href: z.string().max(500).optional(),
 });
 
-const item = leaf.extend({ children: z.array(leaf).max(20).optional() });
+const item = leaf.extend({
+  children: z.array(leaf).max(MENU_LIMITS.header.children).optional(),
+});
 
 const schema = z.object({
   location: z.enum(MENU_LOCATIONS),

@@ -34,6 +34,26 @@ describe("defaultMenu", () => {
     ]);
   });
 
+  it("viele Kategorien: unter „Kategorien“ wie im Shop, oben bleibt Platz, speicherbar", () => {
+    const many: MenuSources = {
+      ...sources,
+      categories: Array.from({ length: 16 }, (_, i) => ({
+        id: `k${i}`,
+        name: `Kategorie ${i}`,
+        slug: `kategorie-${i}`,
+      })),
+    };
+    const items = defaultMenu("header", many);
+    const links = resolveMenu(items, many);
+    expect(links.map((l) => `${l.label} ${l.href}`)).toEqual([
+      "Kategorien /alle",
+      "Alle Artikel /alle",
+      "Über uns /ueber-uns",
+    ]);
+    expect(links[0]!.children).toHaveLength(16);
+    expect(checkMenu("header", items)).toBeNull();
+  });
+
   const LEGAL = ["/impressum", "/agb", "/widerruf", "/datenschutz", "/versand-zahlung"];
 
   it("Fußzeile 1: Seiten, Blog (sobald es Beiträge gibt) und alle Rechtsseiten", () => {
