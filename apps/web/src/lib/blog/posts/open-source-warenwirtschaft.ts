@@ -58,5 +58,10 @@ export default {
       a: "Auf GitHub unter github.com/wawisys/wawisys, zusammen mit der Anleitung zum Selbsthosten, den Releases und den Discussions.",
     },
   ],
-  related: ["warenwirtschaft-und-online-shop", "shop-umzug", "rollen-und-rechte"],
+  related: [
+    "warenwirtschaft-und-online-shop",
+    "shop-umzug",
+    "rollen-und-rechte",
+    "warenwirtschaft-selbst-hosten",
+  ],
 } satisfies BlogPost;

@@ -11,6 +11,8 @@ wawisys gibt es auf zwei Wegen:
   Verwaltung und Shops zeigen dafür einen Link „Quellcode“; wer verändert, setzt `SOURCE_URL` in
   `.env` auf sein eigenes Repo.
 
+Als Video in gut 80 Sekunden: [Warenwirtschaft selbst hosten: wawisys mit Docker installieren](https://www.youtube.com/watch?v=lz6SO40V7nE).
+
 ## Was sich beim Selbsthosten ändert
 
 Der Schalter `SELF_HOSTED=true` (in `deploy/selbst-hosten/compose.yml` gesetzt) macht aus der

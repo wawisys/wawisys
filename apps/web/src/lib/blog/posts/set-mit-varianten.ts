@@ -54,5 +54,10 @@ export default {
       a: "Ja. Wie bei jedem Artikel mit Varianten legst du den Preis je Variante fest, zum Beispiel teurer für die Größe mit mehr Inhalt.",
     },
   ],
-  related: ["sets-und-stuecklisten", "lager-und-mindestbestand", "einkauf-und-wareneingang"],
+  related: [
+    "sets-und-stuecklisten",
+    "lager-und-mindestbestand",
+    "einkauf-und-wareneingang",
+    "artikel-im-online-shop-anlegen",
+  ],
 } satisfies BlogPost;
