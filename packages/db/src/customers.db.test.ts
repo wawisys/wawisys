@@ -12,8 +12,8 @@ import {
   type CustomerInput,
 } from "./queries/customers.js";
 import { createTenant } from "./queries/tenants.js";
-import { tenants, user } from "./schema/index.js";
-import { sql } from "drizzle-orm";
+import { customers, tenants, user } from "./schema/index.js";
+import { eq, sql } from "drizzle-orm";
 
 /* Kunden gegen wawisys_test, als App-Rolle. */
 const owner = createDb(
@@ -78,6 +78,27 @@ describe("Kunden", () => {
     expect(created.map((c) => c.number).sort()).toEqual([10001, 10002, 10003, 10004, 10005]);
     const b = await withTenant(app, tenantB, (tx) => createCustomer(tx, tenantB, input()));
     expect(b.number).toBe(10001);
+  });
+
+  it("Blättern: gleicher Anlagezeitpunkt liefert jeden Kunden genau einmal", async () => {
+    const tenant = await makeTenant("kd-seiten");
+    try {
+      const paged = await withTenant(app, tenant, async (tx) => {
+        const ids: string[] = [];
+        for (let i = 0; i < 12; i++) ids.push((await createCustomer(tx, tenant, input())).id);
+        // Rückwärts schreiben, damit die Ablage in der Tabelle nicht zufällig schon zur ID passt
+        const sameTime = new Date("2026-12-29T20:00:00.000Z");
+        for (const id of [...ids].sort().reverse())
+          await tx.update(customers).set({ createdAt: sameTime }).where(eq(customers.id, id));
+        const pages: string[] = [];
+        for (let offset = 0; offset < 12; offset += 5)
+          pages.push(...(await listCustomers(tx, undefined, 5, offset)).map((c) => c.id));
+        return { pages, sorted: ids.sort() };
+      });
+      expect(paged.pages).toEqual(paged.sorted);
+    } finally {
+      await owner.delete(tenants).where(eq(tenants.id, tenant));
+    }
   });
 
   it("E-Mail je Tenant eindeutig, klein geschrieben", async () => {

@@ -107,6 +107,27 @@ describe("App Cookie-Banner", () => {
     expect([stats.total, stats.accept.pct, stats.reject.pct]).toEqual([2, 50, 50]);
   });
 
+  it("Blättern: gleicher Zeitpunkt liefert jeden Eintrag genau einmal", async () => {
+    const { tenant: paging } = await makeTenant("cp");
+    try {
+      const sorted = Array.from({ length: 12 }, () => randomUUID()).sort();
+      const createdAt = new Date("2026-12-29T20:00:00.000Z");
+      const pages = await withTenant(app, paging, async (tx) => {
+        // Gemischt schreiben: weder Tabelle noch Index (vor- oder rückwärts) passen zufällig zur ID
+        const mixed = [...sorted.filter((_, i) => i % 2), ...sorted.filter((_, i) => i % 2 === 0)];
+        for (const id of mixed)
+          await tx.insert(consentLog).values({ ...entry(paging), id, createdAt });
+        const ids: string[] = [];
+        for (let offset = 0; offset < 12; offset += 5)
+          ids.push(...(await listConsentLog(tx, { limit: 5, offset })).map((row) => row.id));
+        return ids;
+      });
+      expect(pages).toEqual(sorted);
+    } finally {
+      await owner.execute(sql`delete from tenants where id = ${paging}`);
+    }
+  });
+
   it("das Protokoll lässt sich nicht ändern oder löschen", async () => {
     await expect(
       withTenant(app, tenant, (tx) => tx.update(consentLog).set({ method: "accept" })),
