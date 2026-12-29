@@ -35,6 +35,11 @@ export interface CommerceService {
   id: string;
   /** null = lädt ohne Einwilligung (Google „advanced“) – Ereignisse dann trotzdem nur mit */
   category: string | null;
+  /**
+   * Nur Google: Ads-Conversion beim Kauf (send_to „AW-…/Label“) – zusätzlich nur mit
+   * Einwilligung in `category` (die Werbe-Kategorie)
+   */
+  adsConversion?: { sendTo: string; category: string };
 }
 
 type Fn = (...args: unknown[]) => void;
@@ -51,8 +56,11 @@ const euro = (cents: number) => Math.round(cents) / 100;
 const total = (e: CommerceEvent) => euro(e.items.reduce((sum, i) => sum + i.price * i.quantity, 0));
 
 /** Je Dienst: Ereignis in dessen Format senden; false = Dienst kennt dieses Ereignis nicht */
-const SENDERS: Record<string, (w: TrackingWindow, e: CommerceEvent) => boolean> = {
-  google: (w, e) => {
+const SENDERS: Record<
+  string,
+  (w: TrackingWindow, e: CommerceEvent, s: CommerceService, has: (c: string) => boolean) => boolean
+> = {
+  google: (w, e, s, has) => {
     if (typeof w.gtag !== "function") return false;
     w.gtag("event", e.name, {
       currency: e.currency,
@@ -65,6 +73,14 @@ const SENDERS: Record<string, (w: TrackingWindow, e: CommerceEvent) => boolean> 
         quantity: i.quantity,
       })),
     });
+    // Ads-Conversion: Wert, Währung und Bestellnummer (entdoppelt bei Google), keine Kundendaten
+    if (e.name === "purchase" && s.adsConversion && has(s.adsConversion.category))
+      w.gtag("event", "conversion", {
+        send_to: s.adsConversion.sendTo,
+        value: total(e),
+        currency: e.currency,
+        transaction_id: e.transactionId ?? "",
+      });
     return true;
   },
   meta: (w, e) => {
@@ -155,7 +171,7 @@ export function sendCommerceEvent(
     const category = s.category ?? "statistics";
     if (!has(category)) continue;
     const send = SENDERS[s.id];
-    if (send?.(w, event)) sent.push(s.id);
+    if (send?.(w, event, s, has)) sent.push(s.id);
   }
   return sent;
 }

@@ -1,8 +1,8 @@
 import { createDb } from "@wawisys/db";
 
 /*
- * Demo-Shop für die Tests: App „Cookie-Banner“ installiert, Matomo (Statistik), Google (Statistik)
- * und Meta (Werbung) eingetragen. Läuft gegen die Entwicklungs-DB als Besitzer-Rolle; räumt am
+ * Demo-Shop für die Tests: App „Cookie-Banner“ installiert, Matomo (Statistik), Google (Statistik,
+ * mit Ads-Conversion beim Kauf) und Meta (Werbung) eingetragen. Läuft gegen die Entwicklungs-DB als Besitzer-Rolle; räumt am
  * Ende wieder auf.
  */
 export const E2E_CONFIG = {
@@ -11,6 +11,7 @@ export const E2E_CONFIG = {
     matomoUrl: "https://stats.example.de",
     matomoSiteId: "7",
     gtagIds: ["G-E2ETEST"],
+    gtagAdsConversion: "AW-123456789/E2Ekauf",
     metaPixelId: "123456",
   },
 };

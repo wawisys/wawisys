@@ -38,6 +38,30 @@ function fakeWindow() {
 }
 
 describe("E-Commerce-Ereignisse (K3)", () => {
+  it("Kauf mit Ads-Conversion: nur mit Einwilligung in die Werbe-Kategorie", () => {
+    const google: CommerceService = {
+      id: "google",
+      category: "statistics",
+      adsConversion: { sendTo: "AW-1/abc", category: "marketing" },
+    };
+    const purchase: Event = { ...cart, name: "purchase", transactionId: "1042" };
+    const statsOnly = fakeWindow();
+    sendCommerceEvent(purchase, [google], (c) => c === "statistics", statsOnly.w);
+    expect(statsOnly.calls.gtag!.map((c) => c[1])).toEqual(["purchase"]);
+
+    const both = fakeWindow();
+    sendCommerceEvent(purchase, [google], () => true, both.w);
+    expect(both.calls.gtag![1]).toEqual([
+      "event",
+      "conversion",
+      { send_to: "AW-1/abc", value: 25.8, currency: "EUR", transaction_id: "1042" },
+    ]);
+
+    const browsing = fakeWindow();
+    sendCommerceEvent(cart, [google], () => true, browsing.w);
+    expect(browsing.calls.gtag!.map((c) => c[1])).toEqual(["add_to_cart"]);
+  });
+
   it("ohne Einwilligung bekommt kein Dienst etwas", () => {
     const { w, calls } = fakeWindow();
     expect(sendCommerceEvent(cart, SERVICES, () => false, w)).toEqual([]);

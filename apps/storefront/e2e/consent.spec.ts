@@ -95,6 +95,51 @@ test("Statistik gewählt: genau Matomo und Google laden, Meta nicht; Warenkorb g
     .toBe(true);
 });
 
+/** Kauf wie die Bestellseite melden und die gtag-Aufrufe danach lesen */
+async function purchaseCalls(page: Page): Promise<unknown[][]> {
+  return page.evaluate(async () => {
+    const w = window as unknown as { __wwsCommerce?: unknown[]; dataLayer?: unknown[] };
+    (w.__wwsCommerce ??= []).push({
+      name: "purchase",
+      currency: "EUR",
+      transactionId: "E2E-1",
+      items: [{ id: "E2E-SKU", name: "E2E", price: 1990, quantity: 1 }],
+    });
+    window.dispatchEvent(new Event("wws:commerce"));
+    await new Promise((r) => setTimeout(r, 300));
+    return (w.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+  });
+}
+
+test("Ads-Conversion nicht ohne Einwilligung in Werbe-Cookies", async ({ page, context }) => {
+  await intercept(context);
+  await page.goto(`${SHOP}/`);
+  await banner(page).getByRole("button", { name: "Cookie-Einstellungen" }).click();
+  await chooseStatistics(page);
+  await expect
+    .poll(() => page.evaluate(() => typeof (window as { gtag?: unknown }).gtag))
+    .toBe("function");
+  const statsOnly = await purchaseCalls(page);
+  expect(statsOnly.some((c) => c[0] === "event" && c[1] === "purchase")).toBe(true);
+  expect(statsOnly.some((c) => c[0] === "event" && c[1] === "conversion")).toBe(false);
+  expect(statsOnly).toContainEqual(["config", "AW-123456789"]);
+});
+
+test("Ads-Conversion beim Kauf mit „Alle zulassen“", async ({ page, context }) => {
+  await intercept(context);
+  await page.goto(`${SHOP}/`);
+  await banner(page).getByRole("button", { name: "Alle Cookies akzeptieren" }).click();
+  await expect
+    .poll(() => page.evaluate(() => typeof (window as { gtag?: unknown }).gtag))
+    .toBe("function");
+  const all = await purchaseCalls(page);
+  expect(all).toContainEqual([
+    "event",
+    "conversion",
+    { send_to: "AW-123456789/E2Ekauf", value: 19.9, currency: "EUR", transaction_id: "E2E-1" },
+  ]);
+});
+
 test("Widerruf über den Link im Fuß löscht die Cookies des Dienstes", async ({ page, context }) => {
   await intercept(context);
   await page.goto(`${SHOP}/`);

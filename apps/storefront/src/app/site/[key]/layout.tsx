@@ -3,7 +3,7 @@ import Link from "next/link";
 import { UserRound } from "lucide-react";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { activeServices, needsBanner, toPublicConfig } from "@wawisys/consent";
+import { activeServices, googleAdsConversion, needsBanner, toPublicConfig } from "@wawisys/consent";
 import { pixelBaseScript } from "@wawisys/apps/chatgpt-ads";
 import {
   CommerceTracker,
@@ -417,6 +417,8 @@ export default async function SiteLayout({ children, params }: Params & { childr
     </div>
   );
   if (!front.consent || !consent) return page;
+  // Google: Ads-Conversion beim Kauf, nur mit Einwilligung in die Werbe-Kategorie
+  const adsConversion = googleAdsConversion(front.consent) ?? undefined;
   return (
     <>
       {/* Consent Mode zuerst, dann die (blockierten) Tags – vor allem anderen */}
@@ -434,7 +436,11 @@ export default async function SiteLayout({ children, params }: Params & { childr
         <ConsentUI shopName={front.shop.name} />
         {/* E-Commerce-Ereignisse an die Dienste – nur mit Einwilligung (K3) */}
         <CommerceTracker
-          services={activeServices(front.consent).map((s) => ({ id: s.id, category: s.category }))}
+          services={activeServices(front.consent).map((s) => ({
+            id: s.id,
+            category: s.category,
+            ...(s.id === "google" ? { adsConversion } : {}),
+          }))}
         />
       </ConsentProvider>
     </>

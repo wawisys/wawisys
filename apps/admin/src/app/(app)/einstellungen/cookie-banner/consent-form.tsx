@@ -128,6 +128,19 @@ export function ConsentForm({
             }
           />
         </Field>
+        <Field
+          label="Google-Ads-Conversion beim Kauf (AW-…/Label)"
+          htmlFor="gtagAdsConversion"
+          hint="In Google Ads unter Conversion-Aktion → Tag einrichten der Wert von „send_to“, z. B. AW-123456789/AbCdEfGh. Gesendet beim Kauf mit Bestellwert, Währung und Bestellnummer – nur mit Einwilligung in die Werbe-Cookies."
+          error={errors["integrations.gtagAdsConversion"]}
+        >
+          <Input
+            id="gtagAdsConversion"
+            value={config.integrations.gtagAdsConversion}
+            placeholder="AW-123456789/AbCdEfGh"
+            onChange={(e) => integrations({ gtagAdsConversion: e.target.value.trim() })}
+          />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Google-Tag gehört zu" htmlFor="gtagCategory">
             <select

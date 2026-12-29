@@ -158,6 +158,15 @@ export const IntegrationsSchema = z.object({
   gcmUrlPassthrough: z.boolean().default(false),
   /** Google-Tag-IDs (G-…, AW-…), vom Modul geladen. Leer = nicht laden. */
   gtagIds: z.array(z.string().regex(/^(G|AW|GT|DC)-[A-Z0-9]+$/)).default([]),
+  /**
+   * Google-Ads-Conversion beim Kauf als „AW-…/Label“ (send_to aus Google Ads). Leer = keine.
+   * Die AW-ID wird mitgeladen, auch wenn sie nicht unter gtagIds steht.
+   */
+  gtagAdsConversion: z
+    .string()
+    .trim()
+    .regex(/^(AW-\d+\/[A-Za-z0-9_-]+)?$/, "Conversion als AW-…/Label, z. B. AW-123456789/AbC-dEf")
+    .default(""),
   /** advanced = Tag lädt immer (cookielose Pings), basic = erst nach Einwilligung */
   // Standard „basic“: Der Tag lädt erst nach Einwilligung (TDDDG § 25) – „advanced“ nur bewusst
   gtagMode: z.enum(["advanced", "basic"]).default("basic"),
