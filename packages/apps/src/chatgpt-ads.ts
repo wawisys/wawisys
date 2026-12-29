@@ -197,7 +197,7 @@ export function buildFeed(products: FeedProduct[], ctx: FeedContext): FeedResult
         title: title.slice(0, 150),
         description: plainText(p.description) || p.title,
         url: `${ctx.shopOrigin}/produkt/${p.slug}`,
-        brand: ctx.brand,
+        brand: p.brand || ctx.brand,
         seller_name: ctx.sellerName,
         seller_url: ctx.shopOrigin,
         image_url: imageUrl(ctx.mediaOrigin, main!),

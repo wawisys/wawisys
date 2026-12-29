@@ -61,6 +61,8 @@ export const products = pgTable(
     title: text().notNull(),
     slug: text().notNull(),
     description: text().notNull().default(""),
+    /** Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = keine Angabe */
+    brand: text().notNull().default(""),
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),

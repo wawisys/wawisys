@@ -70,6 +70,12 @@ export async function applyGroup(
     ? await findOrCreateCategory(tx, ctx.tenantId, group.category)
     : null;
 
+  const seo = {
+    brand: group.brand,
+    seoTitle: group.seoTitle,
+    seoDescription: group.seoDescription,
+    seoKeyword: group.seoKeyword,
+  };
   let input: ProductInput;
   let outcome: "created" | "updated";
   if (productIds.length === 0) {
@@ -82,6 +88,7 @@ export async function applyGroup(
       slugExact: group.slugExact,
       title: group.title,
       description: group.description ?? "",
+      ...seo,
       categoryId,
       active: group.active ?? true,
       options: normalizeOptions(group.options),
@@ -142,6 +149,7 @@ export async function applyGroup(
       slug: group.slugExact ? group.slug : null,
       title: group.title ?? product.title,
       description: group.description ?? product.description,
+      ...seo,
       categoryId: categoryId ?? product.categoryId,
       active: group.active ?? product.active,
       options,

@@ -216,6 +216,7 @@ export default async function EditProductPage({
             title: product.title,
             slug: product.slug,
             description: product.description,
+            brand: product.brand,
             categoryId: product.categoryId ?? "",
             active: product.active,
             options: product.options,

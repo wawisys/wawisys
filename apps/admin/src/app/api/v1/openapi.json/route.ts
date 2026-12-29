@@ -472,6 +472,10 @@ export function GET() {
             title: { type: "string" },
             slug: { type: "string" },
             description: { type: "string" },
+            brand: { type: "string" },
+            seo_title: { type: "string" },
+            seo_description: { type: "string" },
+            seo_keyword: { type: "string" },
             category: { type: ["string", "null"] },
             active: { type: "boolean" },
             options: {
@@ -515,6 +519,22 @@ export function GET() {
                 "Adresse im Shop hinter /produkt/ (a–z, 0–9, Bindestriche); ändert sie sich, leitet die alte weiter",
             },
             description: { type: "string" },
+            brand: { type: "string", maxLength: 80, description: "Marke des Herstellers" },
+            seo_title: {
+              type: "string",
+              maxLength: 120,
+              description: "SEO-Titel; leer = Artikeltitel mit Shopname",
+            },
+            seo_description: {
+              type: "string",
+              maxLength: 320,
+              description: "Meta-Beschreibung; leer = Anfang der Beschreibung",
+            },
+            seo_keyword: {
+              type: "string",
+              maxLength: 80,
+              description: "Hauptkeyword für die SEO-Prüfung",
+            },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },
             variants: {

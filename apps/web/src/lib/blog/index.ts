@@ -4,6 +4,7 @@ import aboKennzahlen from "./posts/abo-kennzahlen";
 import abosVerkaufen from "./posts/abos-verkaufen";
 import aboFuerBestimmteVarianten from "./posts/abo-fuer-bestimmte-varianten";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
+import markeInProduktdaten from "./posts/marke-in-den-produktdaten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
 import wawisysBlog from "./posts/wawisys-blog";
 import claudeVerbinden from "./posts/claude-verbinden";
@@ -112,6 +113,7 @@ const ALL: BlogPost[] = [
   staffelpreiseImOnlineShop,
   aboFuerBestimmteVarianten,
   googleAdsConversionTracking,
+  markeInProduktdaten,
   bestellvorschlagAusAbverkauf,
   rueckrufEinerCharge,
   lagerwertZumStichtag,

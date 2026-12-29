@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { isValidEan, parseVariantContent, type VariantContent } from "@wawisys/db/catalog";
+import {
+  isValidEan,
+  parseVariantContent,
+  BRAND_MAX,
+  type VariantContent,
+} from "@wawisys/db/catalog";
+import { SEO_LIMITS } from "@wawisys/db/seo";
 import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 import type { ImportGroup } from "@wawisys/import";
 
@@ -17,6 +23,30 @@ export const productUpsertSchema = z.object({
     .optional()
     .describe("Adresse im Shop hinter /produkt/; ohne Angabe aus dem Titel bzw. unverändert"),
   description: z.string().max(20_000).optional(),
+  brand: z
+    .string()
+    .trim()
+    .max(BRAND_MAX)
+    .optional()
+    .describe("Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = entfernen"),
+  seo_title: z
+    .string()
+    .trim()
+    .max(SEO_LIMITS.titleChars)
+    .optional()
+    .describe("SEO-Titel, empfohlen bis 60 Zeichen; leer = Artikeltitel mit Shopname"),
+  seo_description: z
+    .string()
+    .trim()
+    .max(SEO_LIMITS.descriptionChars)
+    .optional()
+    .describe("Meta-Beschreibung, empfohlen bis 160 Zeichen; leer = aus der Beschreibung"),
+  seo_keyword: z
+    .string()
+    .trim()
+    .max(SEO_LIMITS.keywordChars)
+    .optional()
+    .describe("Hauptkeyword für die SEO-Prüfung, je Seite ein eigenes; leer = entfernen"),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
   variants: z
@@ -68,6 +98,10 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     title: body.title ?? null,
     ...(body.slug ? { slug: body.slug, slugExact: true } : {}),
     description: body.description ?? null,
+    brand: body.brand,
+    seoTitle: body.seo_title,
+    seoDescription: body.seo_description,
+    seoKeyword: body.seo_keyword,
     category: body.category ?? null,
     active: body.active ?? null,
     options,

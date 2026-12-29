@@ -21,6 +21,8 @@ export const UNLIMITED_STOCK = 9999;
 
 export const MAX_OPTIONS = 3;
 export const MAX_VARIANTS = 100;
+/** Marke am Artikel: Obergrenze des Feldes */
+export const BRAND_MAX = 80;
 
 /**
  * „19,99“, „19.99“, „1.299,00“, „19“ → Cent. null bei ungültiger Eingabe.

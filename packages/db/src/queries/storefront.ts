@@ -326,6 +326,7 @@ export async function getStorefrontProduct(
       slug: products.slug,
       title: products.title,
       description: products.description,
+      brand: products.brand,
       /** SEO-Bereich: eigener Titel und eigene Meta-Beschreibung */
       seoTitle: products.seoTitle,
       seoDescription: products.seoDescription,

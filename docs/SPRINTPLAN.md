@@ -1418,6 +1418,13 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Prüfung: kein Hauptkeyword (Hinweis), nicht im Titel bzw. in der Beschreibung (Warnung), nicht in H1, Adresse oder Text (Hinweis), dasselbe Keyword auf mehreren Seiten (Warnung, Kannibalisierung)
 - ☑ Tests: Regeln, DB, Browsertest `e2e/seo.spec.ts`
 
+### Sprint Q3 – Marke, SEO-Felder über die API, Preisangaben ☑ (Len, 29.12.)
+
+- ☑ Marke je Artikel (Migration 0138: `products.brand`) in Admin, REST-API und Claude-Verbindung. Strukturierte Daten nennen sie nur, wenn sie eingetragen ist (vorher stand dort der Shopname); der ChatGPT-Feed nimmt die Marke des Artikels zuerst, sonst die aus den Einstellungen
+- ☑ `seo_title`, `seo_description` und `seo_keyword` (Hauptkeyword) der Artikel über REST-API und Claude-Verbindung lesen und setzen; ohne Angabe unverändert, leer = automatisch
+- ☑ Strukturierte Daten: eine Variante = `Offer` mit festem Preis, mehrere = `AggregateOffer` mit Preisspanne
+  **Done:** Marke eintragen und im Rich-Results-Test sehen. ☐ Rich-Results-Test nach dem Ausrollen
+
 ### Später
 
 - Hauptkeyword auch in den Abschnitten von Landingpages suchen

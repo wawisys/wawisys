@@ -21,6 +21,23 @@ describe("API-Schemas", () => {
     ]);
   });
 
+  it("übernimmt Marke und SEO-Felder; ohne Angabe bleiben sie unverändert", () => {
+    const variants = [{ sku: "S1" }];
+    const group = toImportGroup(
+      productUpsertSchema.parse({
+        brand: " Filzwerk ",
+        seo_title: "",
+        seo_keyword: "akku",
+        variants,
+      }),
+    );
+    expect(group).toMatchObject({ brand: "Filzwerk", seoTitle: "", seoKeyword: "akku" });
+    expect(group.seoDescription).toBeUndefined();
+    expect(productUpsertSchema.safeParse({ seo_title: "x".repeat(121), variants }).success).toBe(
+      false,
+    );
+  });
+
   it("prüft EAN, Steuersatz und Preis als ganze Cent", () => {
     expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", ean: "123" }] }).success).toBe(
       false,

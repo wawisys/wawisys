@@ -40,7 +40,7 @@ export default {
 
     ## Was macht der Shop ohnehin richtig?
 
-    Kanonische Adressen, Sitemap und robots.txt, strukturierte Daten für Artikel mit Preis und Verfügbarkeit sowie Brotkrumen setzt wawisys auf jeder Seite selbst. Seiten nur für Mitglieder und Entwürfe bleiben aus Google heraus. Wie du den ganzen Shop vor dem Start sperrst, steht unter [Shop auf noindex setzen](/blog/shop-auf-noindex-setzen); wie du eine Artikeladresse änderst, ohne Rankings zu verlieren, unter [Produkt-URL ändern](/blog/produkt-url-aendern).
+    Kanonische Adressen, Sitemap und robots.txt, strukturierte Daten für Artikel mit Preis und Verfügbarkeit sowie Brotkrumen setzt wawisys auf jeder Seite selbst. Die [Marke in den Produktdaten](/blog/marke-in-den-produktdaten) trägst du je Artikel ein. Seiten nur für Mitglieder und Entwürfe bleiben aus Google heraus. Wie du den ganzen Shop vor dem Start sperrst, steht unter [Shop auf noindex setzen](/blog/shop-auf-noindex-setzen); wie du eine Artikeladresse änderst, ohne Rankings zu verlieren, unter [Produkt-URL ändern](/blog/produkt-url-aendern).
   `,
   faq: [
     {

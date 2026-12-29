@@ -967,6 +967,13 @@
       "when": 1798564927947,
       "tag": "0137_seo_keyword",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798567815608,
+      "tag": "0138_product_brand",
+      "breakpoints": true
     }
   ]
 }

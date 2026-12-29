@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
+  BRAND_MAX,
   combinations,
   formatUnitPrice,
   MAX_OPTIONS,
@@ -25,6 +26,8 @@ export interface ProductFormValues {
   /** Adresse im Shop; leer = aus dem Titel */
   slug: string;
   description: string;
+  /** Marke des Herstellers; leer = keine Angabe */
+  brand: string;
   categoryId: string;
   active: boolean;
   options: { name: string; values: string[] }[];
@@ -79,6 +82,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [description, setDescription] = useState(initial.description);
+  const [brand, setBrand] = useState(initial.brand);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [active, setActive] = useState(initial.active);
   const [drafts, setDrafts] = useState<OptionDraft[]>(
@@ -162,6 +166,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
     title,
     slug,
     description,
+    brand,
     categoryId,
     active,
     options,
@@ -222,6 +227,20 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
             rows={5}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Marke"
+          htmlFor="brand"
+          error={errors.brand}
+          hint="Freiwillig: Marke des Herstellers. Steht in den Produktdaten für Google."
+        >
+          <Input
+            id="brand"
+            value={brand}
+            maxLength={BRAND_MAX}
+            onChange={(e) => setBrand(e.target.value)}
+            aria-invalid={Boolean(errors.brand)}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

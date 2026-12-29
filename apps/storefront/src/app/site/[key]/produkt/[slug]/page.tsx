@@ -27,6 +27,7 @@ import { db } from "@/lib/db";
 import { alternates, deliveryTime, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { memberSession } from "@/lib/portal";
 import { groupUnitPrice } from "@wawisys/db/groups";
+import { productBrand, productOffers, summary } from "@/lib/product-seo";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
@@ -145,12 +146,6 @@ async function load(params: Props["params"]) {
   return loadBySlug(key, slug);
 }
 
-/** Kurzbeschreibung für Suchmaschinen: erste 160 Zeichen ohne Zeilenumbrüche */
-function summary(text: string) {
-  const plain = text.replace(/\s+/g, " ").trim();
-  return plain.length > 160 ? `${plain.slice(0, 157)}…` : plain;
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await load(params);
   if (!data) return {};
@@ -239,20 +234,14 @@ export default async function ProductPage({ params, searchParams }: Props) {
     image: product.images
       .slice(0, 5)
       .map((i) => `${origin}/media/${i.basePath}-${pickWidth(i, 1280)}.webp`),
-    brand: { "@type": "Brand", name: front.shop.name },
+    ...productBrand(product.brand),
     sku: product.variants[0]?.sku,
     ...(product.variants[0]?.ean ? { gtin: product.variants[0].ean } : {}),
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "EUR",
-      lowPrice: (Math.min(...prices) / 100).toFixed(2),
-      highPrice: (Math.max(...prices) / 100).toFixed(2),
-      offerCount: product.variants.length,
-      availability: product.variants.some((v) => v.stock > 0 || offers[v.id])
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
+    offers: productOffers({
+      prices,
+      inStock: product.variants.some((v) => v.stock > 0 || offers[v.id]),
       url: `${origin}/produkt/${product.slug}`,
-    },
+    }),
     // Sterne in Google (nur Produktbewertungen, nur veröffentlichte)
     ...(reviews && reviews.summary.count > 0
       ? {

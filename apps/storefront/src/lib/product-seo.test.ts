@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { productBrand, productOffers, summary } from "./product-seo";
+
+const url = "https://demo.wawisys.com/produkt/tee";
+
+describe("Produktdaten für Suchmaschinen", () => {
+  it("nennt die Marke nur, wenn sie eingetragen ist", () => {
+    expect(productBrand("Filzwerk")).toEqual({ brand: { "@type": "Brand", name: "Filzwerk" } });
+    expect(productBrand("")).toEqual({});
+  });
+
+  it("gibt bei einer Variante ein Offer mit festem Preis aus", () => {
+    expect(productOffers({ prices: [1990], inStock: true, url })).toEqual({
+      "@type": "Offer",
+      price: "19.90",
+      priceCurrency: "EUR",
+      availability: "https://schema.org/InStock",
+      url,
+    });
+  });
+
+  it("gibt bei mehreren Varianten die Preisspanne aus", () => {
+    expect(productOffers({ prices: [2500, 1990, 3000], inStock: false, url })).toEqual({
+      "@type": "AggregateOffer",
+      lowPrice: "19.90",
+      highPrice: "30.00",
+      offerCount: 3,
+      priceCurrency: "EUR",
+      availability: "https://schema.org/OutOfStock",
+      url,
+    });
+  });
+
+  it("kürzt die Beschreibung auf 160 Zeichen", () => {
+    expect(summary("Eins\n zwei")).toBe("Eins zwei");
+    expect(summary("a".repeat(200))).toHaveLength(158);
+  });
+});

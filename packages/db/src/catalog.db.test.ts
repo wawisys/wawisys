@@ -8,6 +8,7 @@ import { createDb, withTenant } from "./client.js";
 import {
   createCategory,
   deleteCategory,
+  deleteProduct,
   getProduct,
   listProducts,
   saveProduct,
@@ -160,6 +161,35 @@ describe("Artikel", () => {
         saveProduct(tx, tenantB, single({ slug: "wunsch", slugExact: true })),
       );
       expect(await withTenant(app, tenantB, (tx) => slugOf(tx, id))).toBe("wunsch");
+    });
+  });
+
+  it("Marke und SEO-Felder: gespeichert, ohne Angabe unverändert, leer = entfernt", async () => {
+    const seo = {
+      brand: "Filzwerk",
+      seoTitle: "Eigener Titel",
+      seoDescription: "Kurz gesagt",
+      seoKeyword: "Filz",
+    };
+    const input = {
+      ...shirt({ title: "Mit Marke" }),
+      options: [],
+      variants: [{ optionValues: {}, sku: "SEO-1", ean: null, priceGross: 100, taxRate: 19 }],
+    };
+    await withTenant(app, tenantB, async (tx) => {
+      const id = await saveProduct(tx, tenantB, { ...input, ...seo });
+      const saved = (await getProduct(tx, id))!;
+      expect(saved).toMatchObject(seo);
+      const again = {
+        ...input,
+        id,
+        variants: [{ ...input.variants[0]!, id: saved.variants[0]!.id }],
+      };
+      await saveProduct(tx, tenantB, again);
+      expect(await getProduct(tx, id)).toMatchObject(seo);
+      await saveProduct(tx, tenantB, { ...again, brand: "" });
+      expect(await getProduct(tx, id)).toMatchObject({ ...seo, brand: "" });
+      await deleteProduct(tx, id);
     });
   });
 

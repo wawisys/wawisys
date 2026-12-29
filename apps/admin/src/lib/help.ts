@@ -220,12 +220,13 @@ const WAWI: HelpSection = {
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
         "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
         "Suche im Shop: Kunden finden aktive Artikel nach Titel, Kategorie, Artikelnummer (SKU) und EAN. Marke und Modell gehören deshalb in den Titel.",
+        "Marke: Auf der Artikelseite kannst du die Marke des Herstellers eintragen. Sie steht in den Produktdaten für Google und im Produktfeed für ChatGPT Ads. Ohne Eintrag lässt der Shop die Marke weg.",
         "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
         "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt die Stufen auf der Produktseite und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
       ],
       href: "/artikel",
       keywords:
-        "produkt adresse url slug seo variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
+        "produkt adresse url slug seo marke hersteller variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
     },
     {
       title: "Kategorien",
@@ -723,6 +724,7 @@ const SHOP: HelpSection = {
         "Jede Seite bekommt ihr eigenes Hauptkeyword – vergibst du dasselbe mehrfach, meldet die Prüfung „Hauptkeyword mehrfach vergeben“.",
         "Leere Felder bedeuten automatisch: Titel „Name · Shop“, Beschreibung aus dem Anfang der Artikelbeschreibung bzw. dem Auszug der Seite.",
         "Ein eigener Titel steht ohne „· Shop“ in Google – den Shopnamen schreibst du bei Bedarf selbst dazu.",
+        "Viele Artikel auf einmal: Über die REST-API (seo_title, seo_description, seo_keyword) oder die Verbindung mit Claude lassen sich Titel, Beschreibung und Hauptkeyword je Artikelnummer setzen.",
         "Die Grenzen (Titel ca. 580 px, Beschreibung ca. 1000 px, mindestens 20 bzw. 70 Zeichen) sind Richtwerte, wie Google abschneidet.",
       ],
       href: "/seo",
