@@ -1,4 +1,5 @@
 import {
+  countStorefrontProducts,
   listStorefrontProducts,
   storefrontFacets,
   withTenant,
@@ -7,7 +8,9 @@ import {
 import { db } from "@/lib/db";
 import type { Front } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
+import { clampPage, PAGE_SIZE, pageCount, pageNumber } from "@/lib/paging";
 import { FilterSheet, SortSelect } from "./filters";
+import { Pagination } from "./pagination";
 import { withGroupPrices } from "@/lib/group-prices";
 import { ProductGrid } from "./product-card";
 
@@ -16,6 +19,7 @@ export type ListingParams = {
   verfuegbar?: string;
   max?: string;
   opt?: string | string[];
+  seite?: string | string[];
 };
 
 const SORTS: StorefrontSort[] = ["neu", "preis-auf", "preis-ab", "name"];
@@ -41,23 +45,45 @@ export function parseListing(params: ListingParams) {
 export async function Listing({
   front,
   base,
+  path,
   title,
   categoryId,
+  q,
   params,
 }: {
   front: Front;
   base: string;
+  /** Adresse der Liste ohne base, z. B. /alle */
+  path: string;
   title: string;
   categoryId?: string;
+  /** Suchtext (Seite /suche) */
+  q?: string;
   params: ListingParams;
 }) {
   const filter = parseListing(params);
   // Mitglied (S8): auch Artikel „nur für Mitglieder“
   const member = Boolean(await shopMember(front));
-  const { products: listed, facets } = await withTenant(db, front.shop.tenantId, async (tx) => ({
-    products: await listStorefrontProducts(tx, { ...filter, categoryId, member }),
-    facets: await storefrontFacets(tx, categoryId, member),
-  }));
+  const {
+    products: listed,
+    total,
+    page,
+    facets,
+  } = await withTenant(db, front.shop.tenantId, async (tx) => {
+    const where = { ...filter, categoryId, member, q };
+    const total = await countStorefrontProducts(tx, where);
+    const page = clampPage(pageNumber(params.seite), total);
+    return {
+      total,
+      page,
+      products: await listStorefrontProducts(tx, {
+        ...where,
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
+      }),
+      facets: await storefrontFacets(tx, categoryId, member, q),
+    };
+  });
   // B2B-Preise (C12): Gruppenpreise nach der Abfrage
   const products = await withGroupPrices(front, listed);
   const activeCount =
@@ -71,16 +97,20 @@ export async function Listing({
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
           <p className="text-sm text-muted">
-            {products.length === 1 ? "1 Artikel" : `${products.length} Artikel`}
+            {total === 1 ? "1 Artikel" : `${total} Artikel`}
+            {pageCount(total) > 1 ? ` · Seite ${page} von ${pageCount(total)}` : ""}
           </p>
         </div>
         <div className="flex gap-2">
-          <FilterSheet facets={facets} current={filter} activeCount={activeCount} />
+          <FilterSheet facets={facets} q={q} current={filter} activeCount={activeCount} />
           <SortSelect current={filter.sort} />
         </div>
       </div>
       {products.length > 0 ? (
-        <ProductGrid products={products} base={base} priorityCount={2} />
+        <>
+          <ProductGrid products={products} base={base} priorityCount={2} />
+          <Pagination path={`${base}${path}`} params={params} page={page} total={total} />
+        </>
       ) : (
         <p className="py-16 text-center text-muted">Keine Artikel für diese Auswahl.</p>
       )}

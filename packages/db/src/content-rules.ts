@@ -53,6 +53,7 @@ export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
   "produkt",
   "rabattlink",
   "seite",
+  "suche",
   "vertrag-widerrufen",
   "vorschau",
   "zahlung",

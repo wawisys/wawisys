@@ -57,6 +57,7 @@ import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
 import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
 import produktUrlAendern from "./posts/produkt-url-aendern";
+import sucheImOnlineShop from "./posts/suche-im-online-shop";
 import shopEroeffnen from "./posts/shop-eroeffnen";
 import rollenUndRechte from "./posts/rollen-und-rechte";
 import shopUmzug from "./posts/shop-umzug";
@@ -127,6 +128,7 @@ const ALL: BlogPost[] = [
   seitenBaukasten,
   setsUndStuecklisten,
   gewaehrleistungslabel,
+  sucheImOnlineShop,
   produktUrlAendern,
   shopAufNoindex,
   shopEroeffnen,

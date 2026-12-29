@@ -24,6 +24,8 @@ export function SortSelect({ current }: { current: StorefrontSort }) {
       onChange={(e) => {
         const next = new URLSearchParams(params);
         next.set("sort", e.target.value);
+        // Neue Reihenfolge beginnt vorn
+        next.delete("seite");
         router.push(`${pathname}?${next}`, { scroll: false });
       }}
       className="min-h-11 rounded-button border border-border bg-surface px-4 text-sm"
@@ -39,6 +41,8 @@ export function SortSelect({ current }: { current: StorefrontSort }) {
 
 interface FilterProps {
   facets: Facets;
+  /** Suchtext – bleibt beim Filtern erhalten */
+  q?: string;
   current: {
     options: Record<string, string[]>;
     inStockOnly: boolean;
@@ -49,7 +53,7 @@ interface FilterProps {
 }
 
 /** Filter als Blatt von unten (Handy) bzw. Dialog (Desktop); Auswahl landet in der URL. */
-export function FilterSheet({ facets, current, activeCount }: FilterProps) {
+export function FilterSheet({ facets, q, current, activeCount }: FilterProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -80,6 +84,7 @@ export function FilterSheet({ facets, current, activeCount }: FilterProps) {
 
   function apply(reset = false) {
     const next = new URLSearchParams();
+    if (q) next.set("q", q);
     if (current.sort !== "neu") next.set("sort", current.sort);
     if (!reset) {
       for (const [name, values] of Object.entries(options))

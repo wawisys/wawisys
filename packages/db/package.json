@@ -48,6 +48,10 @@
       "types": "./dist/warranty-notice.d.ts",
       "default": "./dist/warranty-notice.js"
     },
+    "./storefront-search": {
+      "types": "./dist/storefront-search.d.ts",
+      "default": "./dist/storefront-search.js"
+    },
     "./content": {
       "types": "./dist/content-rules.d.ts",
       "default": "./dist/content-rules.js"

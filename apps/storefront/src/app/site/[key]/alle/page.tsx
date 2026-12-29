@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Listing, type ListingParams } from "@/components/listing";
+import { pageHref, pageNumber, pageTitle } from "@/lib/paging";
 import { alternates, getFront, shopBase } from "@/lib/front";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: "Alle Artikel", alternates: await alternates("/alle") };
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ListingParams>;
+}): Promise<Metadata> {
+  const page = pageNumber((await searchParams).seite);
+  return {
+    title: pageTitle("Alle Artikel", page),
+    alternates: await alternates(pageHref("/alle", {}, page)),
+  };
 }
 
 export default async function AllProducts({
@@ -20,6 +29,7 @@ export default async function AllProducts({
     <Listing
       front={front}
       base={await shopBase()}
+      path="/alle"
       title="Alle Artikel"
       params={await searchParams}
     />

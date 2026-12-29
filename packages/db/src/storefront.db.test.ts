@@ -6,6 +6,7 @@ import { runMigrations } from "./migrations.js";
 import { createCategory, getProduct, pickProducts, saveProduct } from "./queries/catalog.js";
 import { bookStock } from "./queries/stock.js";
 import {
+  countStorefrontProducts,
   getStorefrontProduct,
   listStorefrontCategories,
   listStorefrontProducts,
@@ -136,7 +137,42 @@ describe("Storefront", () => {
     expect(await withTenant(app, other, (tx) => pickProducts(tx, { ids }))).toEqual([]);
   });
 
+  it("Suche: Wörter in Titel, Kategorie, SKU und EAN; Schreibweise egal", async () => {
+    expect(await list({ q: "mütze" })).toEqual(["Mütze"]);
+    expect(await list({ q: "MUETZE" })).toEqual(["Mütze"]);
+    expect(await list({ q: "s-h-irt" })).toEqual(["Shirt"]);
+    // Kategorie „Shirts“ und Titel; jedes Wort muss passen
+    expect(await list({ q: "shirts" })).toEqual(["Shirt"]);
+    expect(await list({ q: "shirt mütze" })).toEqual([]);
+    expect(await list({ q: `mz-${run}` })).toEqual(["Mütze"]);
+    // Inaktive bleiben verborgen, Platzhalter gelten wörtlich
+    expect(await list({ q: "versteckt" })).toEqual([]);
+    expect(await list({ q: "%" })).toEqual([]);
+    // Leere Suche = alle
+    expect(await list({ q: " ", sort: "name" })).toEqual(["Mütze", "Shirt"]);
+    const facets = await withTenant(app, tenant, (tx) =>
+      storefrontFacets(tx, undefined, false, "mütze"),
+    );
+    expect(facets).toEqual({ options: [], maxPrice: 900 });
+  });
+
+  it("Blättern: Anzahl zählt alle Treffer, Seiten überschneiden sich nicht", async () => {
+    const count = (f: Parameters<typeof countStorefrontProducts>[1]) =>
+      withTenant(app, tenant, (tx) => countStorefrontProducts(tx, f));
+    expect(await count({})).toBe(2);
+    expect(await count({ q: "shirt", limit: 1, offset: 5 })).toBe(1);
+    expect(await count({ options: { Größe: ["M"] }, inStockOnly: true })).toBe(0);
+    expect(await count({ ids: [] })).toBe(0);
+    const first = await list({ limit: 1 });
+    const second = await list({ limit: 1, offset: 1 });
+    expect([...first, ...second].sort()).toEqual(["Mütze", "Shirt"]);
+    expect(await list({ limit: 1, offset: 2 })).toEqual([]);
+  });
+
   it("anderer Shop sieht nichts", async () => {
+    expect(await withTenant(app, other, (tx) => countStorefrontProducts(tx, { q: "shirt" }))).toBe(
+      0,
+    );
     expect(await withTenant(app, other, (tx) => listStorefrontProducts(tx))).toEqual([]);
     expect(await withTenant(app, other, (tx) => getStorefrontProduct(tx, "shirt"))).toBeNull();
   });
