@@ -24,6 +24,14 @@ export const SEO_KIND_SLUGS: Record<SeoKind, string> = {
 };
 
 export const SEO_LIMITS = {
+  /** GEO: höchstens so viele Fragen je Seite, Länge von Frage und Antwort */
+  faqItems: 10,
+  faqQuestionChars: 200,
+  faqAnswerChars: 1200,
+  /** GEO-Prüfung: mindestens 3 Fragen; Antworten 60–800 Zeichen (kurz, aber vollständig) */
+  faqMin: 3,
+  faqAnswerMinChars: 60,
+  faqAnswerMaxChars: 800,
   /** Eigener Titel bzw. Beschreibung: so viele Zeichen höchstens speichern */
   titleChars: 120,
   keywordChars: 80,
@@ -117,6 +125,31 @@ export function effectiveDescription(
   return { text: "", source: "none" };
 }
 
+/** GEO: eine häufige Frage mit Antwort (reiner Text, Absätze mit Leerzeile) */
+export interface SeoFaqItem {
+  q: string;
+  a: string;
+}
+
+/** Fragen aus der Datenbank oder einer Eingabe aufräumen: leere weg, Längen und Anzahl begrenzt */
+export function cleanFaq(raw: unknown): SeoFaqItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SeoFaqItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const { q, a } = item as Record<string, unknown>;
+    const question = typeof q === "string" ? q.replace(/\s+/g, " ").trim() : "";
+    const answer = typeof a === "string" ? a.trim() : "";
+    if (!question || !answer) continue;
+    out.push({
+      q: question.slice(0, SEO_LIMITS.faqQuestionChars),
+      a: answer.slice(0, SEO_LIMITS.faqAnswerChars),
+    });
+    if (out.length >= SEO_LIMITS.faqItems) break;
+  }
+  return out;
+}
+
 /** Kleinschreibung, Bindestriche und Satzzeichen als Leerzeichen – „Mähroboter-Akku“ = „mähroboter akku“ */
 function normalize(text: string): string {
   return text
@@ -160,6 +193,8 @@ export interface SeoEntry {
   seoDescription: string;
   /** Hauptkeyword der Seite; leer = keins gesetzt */
   seoKeyword: string;
+  /** GEO: häufige Fragen der Seite */
+  faq: SeoFaqItem[];
   /** Sichtbarer Text der Seite (ohne Markdown/HTML), für „Hauptkeyword im Text“; null = nicht prüfen */
   text: string | null;
   /** Was der Shop ohne eigene Beschreibung zeigt (z. B. Anfang der Artikelbeschreibung) */
@@ -323,6 +358,36 @@ export const SEO_CHECKS = {
     title: "Hauptkeyword mehrfach vergeben",
     hint: "Mehrere Seiten mit demselben Hauptkeyword machen sich in Google gegenseitig Konkurrenz.",
   },
+  faqMissing: {
+    code: "G01",
+    level: "notice",
+    title: "Keine häufigen Fragen (FAQ)",
+    hint: "KI-Suchmaschinen wie ChatGPT, Perplexity und Googles KI-Übersicht zitieren gern kurze Antworten auf echte Fragen – trage die Fragen ein, die Kunden zu dieser Seite stellen.",
+  },
+  faqFew: {
+    code: "G02",
+    level: "notice",
+    title: "Weniger als 3 Fragen",
+    hint: "Drei bis acht Fragen decken die wichtigsten Kaufzweifel ab.",
+  },
+  faqAnswerShort: {
+    code: "G03",
+    level: "warning",
+    title: "FAQ-Antwort zu kurz",
+    hint: "Unter 60 Zeichen – eine Antwort sollte die Frage in einem, zwei Sätzen vollständig beantworten.",
+  },
+  faqAnswerLong: {
+    code: "G04",
+    level: "notice",
+    title: "FAQ-Antwort sehr lang",
+    hint: "Über 800 Zeichen – KI-Systeme zitieren eher kurze, klare Antworten. Das Wichtigste in den ersten Satz.",
+  },
+  faqNoQuestion: {
+    code: "G05",
+    level: "notice",
+    title: "Frage ohne Fragezeichen",
+    hint: "Formuliere so, wie Kunden fragen – als Frage mit „?“.",
+  },
   noindex: {
     code: "T14",
     level: "notice",
@@ -400,6 +465,18 @@ export function checkSeo(entries: SeoEntry[], shopName: string): SeoFinding[] {
       add("altLong", `${entry.longAlts} ${entry.longAlts === 1 ? "Bild" : "Bilder"}`);
     if (entry.path.length > SEO_LIMITS.urlChars) add("urlLong", `${entry.path.length} Zeichen`);
     if (/[A-Z_]/.test(entry.path)) add("urlChars", entry.path);
+
+    // GEO: häufige Fragen
+    if (entry.faq.length === 0) add("faqMissing");
+    else {
+      if (entry.faq.length < SEO_LIMITS.faqMin) add("faqFew", `${entry.faq.length} Fragen`);
+      const short = entry.faq.filter((f) => f.a.length < SEO_LIMITS.faqAnswerMinChars).length;
+      if (short > 0) add("faqAnswerShort", `${short} ${short === 1 ? "Antwort" : "Antworten"}`);
+      const long = entry.faq.filter((f) => f.a.length > SEO_LIMITS.faqAnswerMaxChars).length;
+      if (long > 0) add("faqAnswerLong", `${long} ${long === 1 ? "Antwort" : "Antworten"}`);
+      const noMark = entry.faq.filter((f) => !f.q.trim().endsWith("?")).length;
+      if (noMark > 0) add("faqNoQuestion", `${noMark} ${noMark === 1 ? "Frage" : "Fragen"}`);
+    }
 
     const keyword = entry.seoKeyword.trim();
     if (!keyword) add("keywordMissing");

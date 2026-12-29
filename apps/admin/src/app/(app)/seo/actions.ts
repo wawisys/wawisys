@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { SEO_LIMITS, setSeoFields, withTenant } from "@wawisys/db";
+import { SEO_LIMITS, setAiCrawlers, setSeoFields, withTenant } from "@wawisys/db";
 import { db } from "@/lib/db";
+import { seoFaqSchema } from "@/lib/seo-faq";
 import { requirePermission } from "@/lib/session";
 
 /* SEO-Bereich: eigener Titel und eigene Meta-Beschreibung je Seite – Recht shop:design */
@@ -33,6 +34,7 @@ const schema = z.object({
       SEO_LIMITS.descriptionChars,
       `Beschreibung höchstens ${SEO_LIMITS.descriptionChars} Zeichen.`,
     ),
+  seoFaq: seoFaqSchema,
 });
 
 export async function saveSeoAction(_prev: SeoState, form: FormData): Promise<SeoState> {
@@ -43,6 +45,7 @@ export async function saveSeoAction(_prev: SeoState, form: FormData): Promise<Se
     seoTitle: String(form.get("seoTitle") ?? "").replace(/\s+/g, " "),
     seoDescription: String(form.get("seoDescription") ?? "").replace(/\s+/g, " "),
     seoKeyword: String(form.get("seoKeyword") ?? "").replace(/\s+/g, " "),
+    seoFaq: parseJson(form.get("seoFaq")),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { kind, id, ...fields } = parsed.data;
@@ -50,4 +53,25 @@ export async function saveSeoAction(_prev: SeoState, form: FormData): Promise<Se
   if (!saved) return { error: "Diese Seite gibt es nicht mehr." };
   revalidatePath("/seo");
   return { message: "Gespeichert – der Shop zeigt es ab sofort." };
+}
+
+function parseJson(value: FormDataEntryValue | null): unknown {
+  try {
+    return value ? JSON.parse(String(value)) : [];
+  } catch {
+    return null;
+  }
+}
+
+/** KI-Suchmaschinen: Crawler wie GPTBot und ClaudeBot im robots.txt zulassen oder sperren */
+export async function setAiCrawlersAction(_prev: SeoState, form: FormData): Promise<SeoState> {
+  const { tenant } = await requirePermission("shop:design");
+  const allowed = form.get("allowed") === "1";
+  await withTenant(db, tenant.tenantId, (tx) => setAiCrawlers(tx, allowed));
+  revalidatePath("/seo");
+  return {
+    message: allowed
+      ? "KI-Suchmaschinen dürfen den Shop jetzt lesen."
+      : "KI-Crawler sind jetzt im robots.txt gesperrt.",
+  };
 }

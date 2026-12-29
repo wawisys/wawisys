@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { seoMetadata } from "@/lib/seo";
+import { SeoFaq } from "@/components/seo-faq";
 
 /* Blogbeitrag (U3) unter /blog/<slug> */
 
@@ -51,6 +52,7 @@ export default async function BlogPostPage({ params }: Props) {
       </p>
       <h1 className="font-display text-3xl font-semibold tracking-tight">{post.title}</h1>
       <ContentBody source={post.body} base={base} />
+      <SeoFaq faq={post.seoFaq} className="pt-4" />
       <JsonLd
         data={{
           "@context": "https://schema.org",

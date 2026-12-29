@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Permission } from "@wawisys/db";
 import { DESIGN_GUIDE, DESIGN_GUIDE_URI } from "./design-guide";
 import { DESIGN_TOOLS } from "./design-tools";
+import { SEO_TOOLS } from "./seo-tools";
 import {
   failure,
   success,
@@ -11,7 +12,7 @@ import {
   type ToolResult,
 } from "./tools";
 
-const TOOLS = { ...BASE_TOOLS, ...DESIGN_TOOLS };
+const TOOLS = { ...BASE_TOOLS, ...DESIGN_TOOLS, ...SEO_TOOLS };
 type ToolName = keyof typeof TOOLS;
 
 /*
@@ -37,7 +38,9 @@ const INSTRUCTIONS =
   "Shop gestalten: wawisys_design_read, wawisys_design_images, wawisys_design_draft (nur Entwurf), " +
   "wawisys_page_draft (Seiten aus Abschnitten, Landingpages; nur Entwurf), " +
   `wawisys_design_preview; erst den Leitfaden ${DESIGN_GUIDE_URI} lesen. Veröffentlichen ` +
-  "kann nur die Person im Admin. Antworte in der Sprache der Person.";
+  "kann nur die Person im Admin. SEO und GEO: wawisys_seo_read (Titel, Beschreibung, " +
+  "Hauptkeyword, häufige Fragen und Befunde je Seite), wawisys_seo_update (wirkt sofort – " +
+  "vorher abstimmen). Antworte in der Sprache der Person.";
 
 async function run(name: ToolName, args: unknown, actor: McpActor): Promise<ToolResult> {
   const started = Date.now();

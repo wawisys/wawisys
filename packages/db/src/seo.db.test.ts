@@ -5,7 +5,7 @@ import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import { createCategory } from "./queries/catalog.js";
 import { saveContentPage, setContentStatus } from "./queries/content.js";
-import { seoOverview, setSeoFields } from "./queries/seo.js";
+import { seoOverview, setAiCrawlers, setSeoFields } from "./queries/seo.js";
 import { createTenant } from "./queries/tenants.js";
 import { productImages, products, tenants, user } from "./schema/index.js";
 import { checkSeo } from "./seo-rules.js";
@@ -129,8 +129,18 @@ describe("SEO-Übersicht", () => {
         }),
       ),
     ).toBe(true);
+    // Teil-Update (Claude): nur FAQ ändern, Titel bleibt
+    const faq = [
+      { q: "Wie würzt man mit Kräutersalz?", a: "Sparsam zum Schluss über das Gericht streuen." },
+    ];
+    expect(
+      await withTenant(app, a, (tx) => setSeoFields(tx, "category", categoryId, { seoFaq: faq })),
+    ).toBe(true);
     const overview = await withTenant(app, a, (tx) => seoOverview(tx));
-    expect(overview!.entries.find((e) => e.kind === "category")).toMatchObject(fields);
+    expect(overview!.entries.find((e) => e.kind === "category")).toMatchObject({ ...fields, faq });
+    expect(overview!.aiCrawlers).toBe(true);
+    await withTenant(app, a, (tx) => setAiCrawlers(tx, false));
+    expect((await withTenant(app, a, (tx) => seoOverview(tx)))!.aiCrawlers).toBe(false);
     expect(overview!.entries[0]).toMatchObject({ kind: "home", seoTitle: "Kräuter & Salz" });
     // Seite als falsche Art: kein Treffer
     expect(await withTenant(app, a, (tx) => setSeoFields(tx, "post", categoryId, fields))).toBe(

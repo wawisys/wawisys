@@ -94,10 +94,14 @@ export const getFront = cache(async (key: string) => {
     drafts,
     /** Suchmaschinen dürfen den geöffneten Shop aufnehmen (sonst noindex, lib/indexing.ts) */
     searchIndexing: data.front.shop.searchIndexing,
+    /** KI-Crawler im robots.txt zulassen (SEO-Bereich → KI-Suchmaschinen) */
+    aiCrawlers: data.front.shop.aiCrawlers,
     /** SEO-Bereich: Titel und Meta-Beschreibung der Startseite (leer = Shopname bzw. Hero-Text) */
     seo: {
       seoTitle: data.front.shop.seoTitle,
       seoDescription: data.front.shop.seoDescription,
+      /** GEO: häufige Fragen der Startseite */
+      faq: data.front.shop.seoFaq,
     },
     smallBusiness: data.smallBusiness,
     zones: data.zones,

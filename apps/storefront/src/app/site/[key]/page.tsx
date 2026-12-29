@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
+import { SeoFaq } from "@/components/seo-faq";
 
 export async function generateMetadata({
   params,
@@ -68,6 +69,7 @@ export default async function ShopHome({ params }: { params: Promise<{ key: stri
         member={member}
         leadBanner={campaign ? <OfferBanner campaign={campaign} base={base} priority /> : undefined}
       />
+      <SeoFaq faq={front.seo.faq} className="px-4 py-10" />
       <JsonLd data={organization} />
       <JsonLd data={website} />
     </>

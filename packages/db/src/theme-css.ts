@@ -36,6 +36,7 @@ export const CSS_ANCHORS = {
   aktionsbanner: "Aktionsbanner",
   "bild-text": "Bild mit Text",
   akkordeon: "Akkordeon / FAQ",
+  "seo-faq": "Häufige Fragen aus dem SEO-Bereich",
   schritte: "Schritte",
   logos: "Logo-Leiste",
   kundenstimmen: "Kundenstimmen",

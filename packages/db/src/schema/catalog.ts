@@ -22,6 +22,7 @@ import { tenantId } from "./tenant.js";
 import type { BoxConfig } from "../box-rules.js";
 import type { OfferStep } from "../offer-rules.js";
 import type { ContentUnit, ExpiryType, ProductDelivery, ProductOption } from "../catalog-rules.js";
+import type { SeoFaqItem } from "../seo-rules.js";
 
 /**
  * Artikel und Varianten (Sprint B1). Jede Tabelle trägt tenant_id mit RLS (Migration 0005).
@@ -44,6 +45,8 @@ export const categories = pgTable(
     seoDescription: text().notNull().default(""),
     /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
     seoKeyword: text().notNull().default(""),
+    /** GEO: häufige Fragen der Seite – sichtbar im Shop und als FAQPage (seo-rules.ts) */
+    seoFaq: jsonb().$type<SeoFaqItem[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -68,6 +71,8 @@ export const products = pgTable(
     seoDescription: text().notNull().default(""),
     /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
     seoKeyword: text().notNull().default(""),
+    /** GEO: häufige Fragen der Seite – sichtbar im Shop und als FAQPage (seo-rules.ts) */
+    seoFaq: jsonb().$type<SeoFaqItem[]>().notNull().default([]),
     /** Fremdschlüssel (category_id, tenant_id) in Migration 0005 – ON DELETE SET NULL (category_id) */
     categoryId: uuid(),
     /** Optionsgruppen; leer = Artikel ohne Varianten (genau eine Standard-Variante) */

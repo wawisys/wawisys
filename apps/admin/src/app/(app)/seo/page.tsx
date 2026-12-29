@@ -12,11 +12,14 @@ import {
   type SeoEntry,
   type SeoKind,
   type SeoLevel,
+  primaryDomain,
 } from "@wawisys/db";
 import { Alert, Badge, Card, type BadgeTone } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
+import { shopUrl } from "@/lib/urls";
+import { AiCrawlers } from "./ai-crawlers";
 import { fixHref, seoEditHref } from "./links";
 
 export const metadata: Metadata = { title: "SEO" };
@@ -42,6 +45,8 @@ const AUTOMATIC = [
   "Strukturierte Daten für Artikel mit Preis und Verfügbarkeit, dazu Brotkrumen",
   "Blätterseiten mit „Seite 2“ im Titel",
   "Entwürfe, inaktive Artikel und Seiten „nur für Mitglieder“ nicht in Google",
+  "Häufige Fragen sichtbar unter dem Inhalt und als FAQ-Daten (FAQPage) für Google und KI-Suche",
+  "llms.txt mit den wichtigsten Seiten für KI-Suchmaschinen",
 ];
 
 /** Reiter: Seiten (mit Startseite und Beiträgen), Kategorien, Artikel – Adresse ?bereich=… */
@@ -60,8 +65,12 @@ export default async function SeoPage({ searchParams }: Props) {
   const { tenant } = await requirePermission("shop:design");
   const params = await searchParams;
   const tab = TABS.find((t) => t.slug === params.bereich) ?? TABS[0];
-  const overview = await withTenant(db, tenant.tenantId, (tx) => seoOverview(tx));
-  if (!overview) {
+  const data = await withTenant(db, tenant.tenantId, async (tx) => {
+    const overview = await seoOverview(tx);
+    return overview ? { overview, domain: await primaryDomain(tx, overview.shopId) } : null;
+  });
+  const overview = data?.overview;
+  if (!data || !overview) {
     return (
       <>
         <PageHeader title="SEO" />
@@ -94,6 +103,7 @@ export default async function SeoPage({ searchParams }: Props) {
   );
   const clean = entries.filter((e) => !flagged.has(entryKey(e)) && !e.noindex).length;
   const home = overview.entries[0]!;
+  const origin = data.domain ? `https://${data.domain}` : shopUrl(overview.shopSlug);
 
   return (
     <>
@@ -264,6 +274,8 @@ export default async function SeoPage({ searchParams }: Props) {
             </nav>
           ) : null}
         </details>
+
+        <AiCrawlers allowed={overview.aiCrawlers} origin={origin} />
 
         <Card className="space-y-2">
           <h2 className="font-medium">Erledigt der Shop automatisch</h2>

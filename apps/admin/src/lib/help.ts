@@ -717,6 +717,7 @@ const SHOP: HelpSection = {
         "Unter „Befunde“ eine Prüfung aufklappen, z. B. „Meta-Beschreibung fehlt“, und bei einer Seite „Titel und Beschreibung“ tippen.",
         "Das „Hauptkeyword“ eintragen – den Suchbegriff, für den die Seite gefunden werden soll. Darunter zeigen Häkchen, ob es im Titel, in der Meta-Beschreibung, in der Überschrift, in der Adresse und im Text steht.",
         "„SEO-Titel“ und „Meta-Beschreibung“ eintragen; die Vorschau zeigt, wie Google das Ergebnis etwa anzeigt, der Balken die Länge.",
+        "Unter „Häufige Fragen (GEO)“ mit „Frage hinzufügen“ die Fragen eintragen, die Kunden zu dieser Seite stellen, jeweils mit kurzer Antwort. Der Shop zeigt sie unter dem Inhalt und meldet sie Google und KI-Suchmaschinen als FAQ.",
         "„Speichern“ tippen – der Shop zeigt es sofort.",
         "Befunde zu Text und Bildern (z. B. „Wenig Text“, „Bilder ohne Alt-Text“) führen zum Artikel oder zur Seite, wo du sie behebst.",
       ],
@@ -725,11 +726,14 @@ const SHOP: HelpSection = {
         "Leere Felder bedeuten automatisch: Titel „Name · Shop“, Beschreibung aus dem Anfang der Artikelbeschreibung bzw. dem Auszug der Seite.",
         "Ein eigener Titel steht ohne „· Shop“ in Google – den Shopnamen schreibst du bei Bedarf selbst dazu.",
         "Viele Artikel auf einmal: Über die REST-API (seo_title, seo_description, seo_keyword) oder die Verbindung mit Claude lassen sich Titel, Beschreibung und Hauptkeyword je Artikelnummer setzen.",
+        "Claude kann mit einem API-Schlüssel mit dem Recht „shop:design“ für jede Seite Titel, Beschreibung, Hauptkeyword und häufige Fragen lesen und eintragen (Werkzeuge wawisys_seo_read und wawisys_seo_update) – z. B. „Schreib für alle Artikel ohne FAQ drei häufige Fragen“.",
+        "KI-Suchmaschinen: Unten unter „KI-Suchmaschinen (GEO)“ sperrst oder erlaubst du Crawler wie GPTBot, ClaudeBot und PerplexityBot im robots.txt. Google und Bing bleiben davon unberührt. Die Datei /llms.txt mit den wichtigsten Seiten erstellt der Shop selbst.",
+        "Gute Fragen sind echte Kundenfragen: aus E-Mails, Bewertungen, Fragen zum Artikel oder aus „Ähnliche Fragen“ bei Google. Antworten nur mit Aussagen, die stimmen.",
         "Die Grenzen (Titel ca. 580 px, Beschreibung ca. 1000 px, mindestens 20 bzw. 70 Zeichen) sind Richtwerte, wie Google abschneidet.",
       ],
       href: "/seo",
       keywords:
-        "seo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking",
+        "seo geo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking faq häufige fragen ki chatgpt perplexity llms.txt crawler robots",
     },
     {
       title: "Rechtstexte",

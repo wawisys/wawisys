@@ -9,6 +9,7 @@ import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
 import { seoMetadata } from "@/lib/seo";
+import { SeoFaq } from "@/components/seo-faq";
 
 /*
  * Inhaltsseite (U3) und Landingpage (W3). Sie liegt direkt hinter der Domain (/ueber-uns, Route
@@ -56,6 +57,7 @@ export async function ContentPageView({ data }: { data: Loaded }) {
           base={base}
           member={Boolean(await shopMember(data.front))}
         />
+        <SeoFaq faq={data.page.seoFaq} className="px-4 py-10" />
         {trail}
       </>
     );
@@ -64,6 +66,7 @@ export async function ContentPageView({ data }: { data: Loaded }) {
     <article className="mx-auto max-w-3xl space-y-6 px-4 py-10">
       <h1 className="font-display text-3xl font-semibold tracking-tight">{data.page.title}</h1>
       <ContentBody source={data.page.body} base={base} />
+      <SeoFaq faq={data.page.seoFaq} className="pt-4" />
       {trail}
     </article>
   );
