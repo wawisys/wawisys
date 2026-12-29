@@ -1401,3 +1401,18 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 
 - eBay-Benachrichtigungen statt Abfrage
 - OTTO: mehrere Retourenadressen (`returnAddressCarrierId`), Retouren und Rückerstattungen über die Returns-API, Sendungen mit Spedition
+
+## Phase Q – SEO-Bereich (Len, 29.12.: „Felder + Prüfung“, Regeln nach wanalyse)
+
+### Sprint Q1 – SEO-Felder und Onpage-Prüfung ☑ (29.12.)
+
+- ☑ Eigener SEO-Titel und eigene Meta-Beschreibung für Startseite, Kategorien, Artikel, Seiten und Beiträge (Migration 0136: `seo_title`, `seo_description` an `shops`, `categories`, `products`, `content_pages`). Leer = wie bisher („Name · Shop“, Anfang der Beschreibung bzw. Auszug). Eigener Titel steht ohne „· Shop“; Kategorien ab Seite 2 behalten „Name – Seite n“. Die Beschreibung der Startseite gilt für alle Seiten ohne eigene
+- ☑ Menüpunkt „SEO“ (Recht `shop:design`): Prüfung aller veröffentlichten Seiten aus den Daten (`packages/db/src/seo-rules.ts`, Kennungen aus dem wanalyse-Katalog): Titel fehlt/zu lang (ca. 580 px)/zu kurz (< 20 Zeichen)/doppelt/gleich H1 (T04–T06, I05), Meta-Beschreibung fehlt/von der Startseite geerbt/zu lang (ca. 1000 px)/zu kurz (< 70)/doppelt (T07–T09), H1 > 70 Zeichen (T36), wenig Text (Artikel < 100, Seiten < 250 Wörter; I04), Bilder ohne Alt-Text bzw. Alt > 125 Zeichen (I06, I14), Adresse > 115 Zeichen bzw. mit Großbuchstaben/Unterstrich (T27, T28), Seiten ohne Suchmaschinen (T14). Jeder Befund verlinkt zum Beheben
+- ☑ Bearbeiten je Seite mit Google-Vorschau und Längenbalken (Zeichen und ungefähre Pixel, Arial 20/14 px)
+- ☑ Tests: Regeln ohne Datenbank, DB (Übersicht, Felder speichern, Mandantentrennung), Browsertest `e2e/seo.spec.ts`
+  **Done:** Im Demo-Shop einen Befund beheben, im Shop den neuen Titel im Browser-Tab sehen.
+
+### Später
+
+- Prüfung gegen die ausgelieferte Seite (H1/H2 aus dem HTML, Ladezeit) über wanalyse
+- Beschreibungstext für Kategorien

@@ -64,6 +64,10 @@
       "types": "./dist/menu-rules.d.ts",
       "default": "./dist/menu-rules.js"
     },
+    "./seo": {
+      "types": "./dist/seo-rules.d.ts",
+      "default": "./dist/seo-rules.js"
+    },
     "./roles": {
       "types": "./dist/roles.d.ts",
       "default": "./dist/roles.js"

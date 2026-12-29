@@ -25,6 +25,7 @@ import {
   Webhook,
   type LucideIcon,
   Menu,
+  SearchCheck,
   LifeBuoy,
   ShieldCheck,
   LockKeyhole,
@@ -173,6 +174,7 @@ const MOBILE_ONLY = [
     permission: "shop:design",
   },
   { href: "/menue", label: "Menü", icon: Menu, permission: "shop:design" },
+  { href: "/seo", label: "SEO", icon: SearchCheck, permission: "shop:design" },
   { href: "/hilfe", label: "Hilfe", icon: LifeBuoy },
 ] as const satisfies readonly {
   href: string;

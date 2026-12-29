@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
+import { seoMetadata } from "@/lib/seo";
 
 /*
  * Inhaltsseite (U3) und Landingpage (W3). Sie liegt direkt hinter der Domain (/ueber-uns, Route
@@ -27,8 +28,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof loadContentPage>>>;
 
 export async function contentPageMetadata({ page }: Loaded): Promise<Metadata> {
   return {
-    title: page.title,
-    description: page.excerpt || undefined,
+    ...seoMetadata(page, { title: page.title, description: page.excerpt }),
     alternates: await alternates(contentPath("page", page.slug)),
   };
 }
