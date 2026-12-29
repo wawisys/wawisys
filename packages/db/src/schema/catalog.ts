@@ -42,6 +42,8 @@ export const categories = pgTable(
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),
+    /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
+    seoKeyword: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -62,6 +64,8 @@ export const products = pgTable(
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),
+    /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
+    seoKeyword: text().notNull().default(""),
     /** Fremdschlüssel (category_id, tenant_id) in Migration 0005 – ON DELETE SET NULL (category_id) */
     categoryId: uuid(),
     /** Optionsgruppen; leer = Artikel ohne Varianten (genau eine Standard-Variante) */

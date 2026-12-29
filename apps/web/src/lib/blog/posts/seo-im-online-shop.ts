@@ -52,5 +52,10 @@ export default {
       a: "Nein. Ohne eigene Angabe nimmt der Shop „Artikelname · Shopname“. Eigene Titel lohnen sich vor allem für Seiten, die du in Google nach vorne bringen willst.",
     },
   ],
-  related: ["shop-auf-noindex-setzen", "produkt-url-aendern", "suche-im-online-shop"],
+  related: [
+    "shop-auf-noindex-setzen",
+    "produkt-url-aendern",
+    "suche-im-online-shop",
+    "hauptkeyword-festlegen",
+  ],
 } satisfies BlogPost;

@@ -122,6 +122,8 @@ export const shops = pgTable(
     /** SEO-Bereich: Titel und Meta-Beschreibung der Startseite; leer = Shopname bzw. Hero-Text */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),
+    /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
+    seoKeyword: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

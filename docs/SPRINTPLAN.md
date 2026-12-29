@@ -1412,7 +1412,14 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: Regeln ohne Datenbank, DB (Übersicht, Felder speichern, Mandantentrennung), Browsertest `e2e/seo.spec.ts`
   **Done:** Im Demo-Shop einen Befund beheben, im Shop den neuen Titel im Browser-Tab sehen.
 
+### Sprint Q2 – Hauptkeyword ☑ (Len, 29.12.: „Hauptkeyword setzen und prüfen, ob es in Titel und Beschreibung steht“)
+
+- ☑ Feld „Hauptkeyword“ je Seite (Migration 0137: `seo_keyword` an `shops`, `categories`, `products`, `content_pages`), live geprüft beim Tippen: im Titel, in der Meta-Beschreibung, in der Überschrift (H1), in der Adresse (Umlaute wie im Slug), im Text (Artikelbeschreibung, Seiten ohne Abschnitte). Treffer ohne Groß-/Kleinschreibung, Bindestrich = Leerzeichen, alle Wörter in beliebiger Reihenfolge zählen
+- ☑ Prüfung: kein Hauptkeyword (Hinweis), nicht im Titel bzw. in der Beschreibung (Warnung), nicht in H1, Adresse oder Text (Hinweis), dasselbe Keyword auf mehreren Seiten (Warnung, Kannibalisierung)
+- ☑ Tests: Regeln, DB, Browsertest `e2e/seo.spec.ts`
+
 ### Später
 
+- Hauptkeyword auch in den Abschnitten von Landingpages suchen
 - Prüfung gegen die ausgelieferte Seite (H1/H2 aus dem HTML, Ladezeit) über wanalyse
 - Beschreibungstext für Kategorien

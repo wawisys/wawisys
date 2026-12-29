@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   autoDescription,
   checkSeo,
+  keywordIn,
+  keywordInUrl,
   countWords,
   descriptionWidthPx,
   effectiveDescription,
@@ -18,6 +20,8 @@ const entry = (patch: Partial<SeoEntry>): SeoEntry => ({
   path: "/produkt/bergkernsalz",
   seoTitle: "",
   seoDescription: "",
+  seoKeyword: "",
+  text: null,
   autoDescription:
     "Grobes Bergkernsalz aus dem Salzbergwerk, naturbelassen und ohne Zusätze – ideal für die Salzmühle.",
   words: 150,
@@ -74,7 +78,9 @@ describe("Prüfung", () => {
     checkSeo(entries, "Salzladen").map((f) => `${f.entry} ${f.check}`);
 
   it("saubere Seite ohne Befund", () => {
-    expect(checks([home, entry({})])).toEqual(["home:shop titleShort"]);
+    expect(
+      checks([home, entry({ seoKeyword: "Bergkernsalz", text: "Bergkernsalz grob" })]),
+    ).toEqual(["home:shop titleShort", "home:shop keywordMissing"]);
   });
 
   it("Titel zu lang, zu kurz, gleich Überschrift", () => {
@@ -138,5 +144,49 @@ describe("Prüfung", () => {
       ),
     ).map(([check]) => check);
     expect(groups.indexOf("descriptionMissing")).toBeLessThan(groups.indexOf("titleIsH1"));
+  });
+});
+
+describe("Hauptkeyword", () => {
+  const checks = (entries: SeoEntry[]) =>
+    checkSeo(entries, "Salzladen").map((f) => `${f.entry} ${f.check}`);
+
+  it("findet das Keyword auch mit Bindestrich, anderer Reihenfolge und in der Adresse", () => {
+    expect(keywordIn("Mähroboter-Akku tauschen", "mähroboter akku")).toBe(true);
+    expect(keywordIn("Akku für den Mähroboter", "Mähroboter Akku")).toBe(true);
+    expect(keywordIn("Akku tauschen", "Mähroboter Akku")).toBe(false);
+    expect(keywordInUrl("/maehroboter-akku-tauschen", "Mähroboter Akku")).toBe(true);
+    expect(keywordInUrl("/akku", "Mähroboter Akku")).toBe(false);
+  });
+
+  it("meldet, wo das Keyword fehlt", () => {
+    const found = checks([
+      entry({
+        seoKeyword: "Steinsalz",
+        seoTitle: "Bergkernsalz kaufen im Salzladen",
+        text: "Grobes Salz aus dem Berg.",
+      }),
+    ]);
+    expect(found).toEqual(
+      expect.arrayContaining([
+        "product:p1 keywordNotInTitle",
+        "product:p1 keywordNotInDescription",
+        "product:p1 keywordNotInH1",
+        "product:p1 keywordNotInUrl",
+        "product:p1 keywordNotInText",
+      ]),
+    );
+  });
+
+  it("kein Befund, wenn es überall steht; doppelt vergeben an beiden Seiten", () => {
+    const ok = entry({ seoKeyword: "Bergkernsalz", text: "Unser Bergkernsalz." });
+    expect(checks([ok]).filter((c) => c.includes("keyword"))).toEqual([]);
+    const found = checks([
+      ok,
+      entry({ id: "p2", seoKeyword: "bergkernsalz", path: "/produkt/bergkernsalz-fein" }),
+    ]);
+    expect(found).toEqual(
+      expect.arrayContaining(["product:p1 keywordDuplicate", "product:p2 keywordDuplicate"]),
+    );
   });
 });

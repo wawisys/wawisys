@@ -58,6 +58,7 @@ import wawisysRechnung from "./posts/wawisys-rechnung";
 import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
+import hauptkeywordFestlegen from "./posts/hauptkeyword-festlegen";
 import seoImOnlineShop from "./posts/seo-im-online-shop";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
 import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
@@ -143,6 +144,7 @@ const ALL: BlogPost[] = [
   produktUrlAendern,
   shopAufNoindex,
   seoImOnlineShop,
+  hauptkeywordFestlegen,
   shopEroeffnen,
   rollenUndRechte,
   shopUmzug,

@@ -28,6 +28,10 @@ const HERE = new Set<SeoCheckKey>([
   "descriptionLong",
   "descriptionShort",
   "descriptionDuplicate",
+  "keywordMissing",
+  "keywordNotInTitle",
+  "keywordNotInDescription",
+  "keywordDuplicate",
 ]);
 
 export function fixHref(check: SeoCheckKey, e: Pick<SeoEntry, "kind" | "id">) {
