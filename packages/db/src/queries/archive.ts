@@ -133,12 +133,17 @@ export async function listArchivedDocuments(
   if (options.kind) filters.push(eq(archivedDocuments.kind, options.kind));
   const where = filters.length > 0 ? and(...filters) : undefined;
   const page = Math.max(1, options.page ?? 1);
+  // ID als letzter Schlüssel: dieselbe Nummer kann aus mehreren Quellen oder Belegarten kommen
   const [items, [count]] = await Promise.all([
     tx
       .select()
       .from(archivedDocuments)
       .where(where)
-      .orderBy(desc(archivedDocuments.date), desc(archivedDocuments.number))
+      .orderBy(
+        desc(archivedDocuments.date),
+        desc(archivedDocuments.number),
+        desc(archivedDocuments.id),
+      )
       .limit(ARCHIVE_PAGE_SIZE)
       .offset((page - 1) * ARCHIVE_PAGE_SIZE),
     tx

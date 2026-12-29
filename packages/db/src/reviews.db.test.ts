@@ -301,4 +301,48 @@ describe("Bewertungen", () => {
     expect(await inTenant((tx) => boughtProduct(tx, tester, product))).toBe(false);
     expect(await inTenant((tx) => boughtProduct(tx, buyer, product))).toBe(true);
   });
+
+  it("Nachladen: gleiche Werte liefern in jeder Sortierung jede Bewertung genau einmal", async () => {
+    const userId = randomUUID();
+    await app
+      .insert(user)
+      .values({ id: userId, name: "rev-s", email: `rev-s-${run}@wawisys.test` });
+    const paging = await createTenant(app, {
+      ownerUserId: userId,
+      companyName: "Seiten GmbH",
+      slug: `rev-s-${run}`,
+    });
+    try {
+      const sorted = Array.from({ length: 12 }, () => randomUUID())
+        .sort()
+        .reverse();
+      // Gemischt schreiben: weder Tabelle noch Index (vor- oder rückwärts) passen zufällig zur ID
+      const mixed = [...sorted.filter((_, i) => i % 2), ...sorted.filter((_, i) => i % 2 === 0)];
+      const publishedAt = new Date("2026-12-29T20:00:00.000Z");
+      await withTenant(app, paging, async (tx) => {
+        await tx.insert(reviews).values(
+          mixed.map((id) => ({
+            id,
+            tenantId: paging,
+            email: `${id}@example.com`,
+            name: "Erika Mustermann",
+            rating: 5,
+            body: "Schnell geliefert.",
+            status: "published" as const,
+            publishedAt,
+          })),
+        );
+        for (const sort of ["relevant", "neueste", "beste", "schlechteste", "hilfreich"] as const) {
+          const ids: string[] = [];
+          for (let offset = 0; offset < 12; offset += 5)
+            ids.push(
+              ...(await listProductReviews(tx, null, { sort, limit: 5, offset })).map((r) => r.id),
+            );
+          expect(ids, sort).toEqual(sorted);
+        }
+      });
+    } finally {
+      await owner.delete(tenants).where(eq(tenants.id, paging));
+    }
+  });
 });

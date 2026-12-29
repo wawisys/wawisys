@@ -56,11 +56,12 @@ export async function listCustomers(
     );
   }
   const now = new Date();
+  // ID als Zweitschlüssel: Importierte Kunden teilen sich oft den Zeitpunkt, Blättern bleibt so stabil
   return tx
     .select(withMember(now))
     .from(customers)
     .where(and(where, filter.members ? customerIsMember(now) : undefined))
-    .orderBy(desc(customers.createdAt))
+    .orderBy(desc(customers.createdAt), asc(customers.id))
     .limit(limit)
     .offset(offset);
 }

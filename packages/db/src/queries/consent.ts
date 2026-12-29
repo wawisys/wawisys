@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
 import { appInstallations, consentLog, consentSettings } from "../schema/index.js";
 
@@ -54,10 +54,11 @@ export async function listConsentLog(
   tx: Tx,
   options: { limit?: number; offset?: number } = {},
 ): Promise<ConsentLogEntry[]> {
+  // ID als Zweitschlüssel: gleicher Zeitpunkt darf beim Blättern keine Einträge verschieben
   return tx
     .select()
     .from(consentLog)
-    .orderBy(desc(consentLog.createdAt))
+    .orderBy(desc(consentLog.createdAt), asc(consentLog.id))
     .limit(Math.min(options.limit ?? 100, 5000))
     .offset(options.offset ?? 0);
 }

@@ -454,11 +454,12 @@ export async function listProductReviews(
       sql`exists (select 1 from ${reviewAnswers} a where a.review_id = ${reviews.id} and a.question_id = ${options.answer.questionId} and a.value = ${options.answer.value})`,
     );
   if (options.sort === "fotos") conditions.push(sql`${mediaCount} > 0`);
+  // ID als letzter Schlüssel: gleiche Werte (Import) dürfen beim Nachladen nichts verschieben
   const rows = await tx
     .select()
     .from(reviews)
     .where(and(...conditions))
-    .orderBy(...SORTS[options.sort ?? "relevant"])
+    .orderBy(...SORTS[options.sort ?? "relevant"], desc(reviews.id))
     .limit(options.limit ?? 10)
     .offset(options.offset ?? 0);
   return toPublicReviews(tx, rows);
