@@ -7,6 +7,7 @@ import {
   listCategories,
   listPlanAssignments,
   listProducts,
+  planVariantChoices,
   withTenant,
 } from "@wawisys/db";
 import { Alert, Card } from "@wawisys/ui";
@@ -38,10 +39,11 @@ export default async function EditPlanPage({
       products: await listProducts(tx, {}, { limit: 2000 }),
       categories: await listCategories(tx),
       gifts: await giftOptions(tx),
+      variantChoices: await planVariantChoices(tx),
     };
   });
   if (!data) notFound();
-  const { plan, assignments, products, categories, gifts } = data;
+  const { plan, assignments, products, categories, gifts, variantChoices } = data;
   const assigned = new Map(assignments.map((a) => [`${a.kind}:${a.id}`, a]));
   const flags = await searchParams;
 
@@ -64,6 +66,10 @@ export default async function EditPlanPage({
               label: p.title,
               assigned: assigned.has(`product:${p.id}`),
               subscriptionOnly: p.subscriptionOnly,
+              variants: variantChoices.get(p.id)?.map((v) => ({
+                ...v,
+                assigned: assigned.has(`variant:${v.id}`),
+              })),
             }))}
           />
         </Card>

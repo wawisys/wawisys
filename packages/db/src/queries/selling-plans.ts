@@ -198,6 +198,39 @@ export async function giftOptions(tx: Tx): Promise<{ variantId: string; label: s
   });
 }
 
+export interface VariantChoice {
+  id: string;
+  /** Optionen der Variante, sonst die SKU */
+  label: string;
+}
+
+/**
+ * Varianten je Artikel für „Nur bestimmte Varianten“ im Plan-Formular – nur Artikel mit mehr als
+ * einer Variante.
+ */
+export async function planVariantChoices(tx: Tx): Promise<Map<string, VariantChoice[]>> {
+  const rows = await tx
+    .select({
+      id: variants.id,
+      productId: variants.productId,
+      sku: variants.sku,
+      options: products.options,
+      values: variants.optionValues,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .orderBy(asc(variants.productId), asc(variants.position))
+    .limit(10000);
+  const byProduct = new Map<string, VariantChoice[]>();
+  for (const r of rows) {
+    const list = byProduct.get(r.productId) ?? [];
+    list.push({ id: r.id, label: variantLabel(r.values, r.options) || r.sku });
+    byProduct.set(r.productId, list);
+  }
+  for (const [productId, list] of byProduct) if (list.length < 2) byProduct.delete(productId);
+  return byProduct;
+}
+
 export async function createSellingPlan(
   tx: Tx,
   tenantId: string,
@@ -309,9 +342,20 @@ export async function setPlanAssignments(
   targets: { productIds: string[]; variantIds: string[]; categoryIds: string[] },
 ): Promise<void> {
   await tx.delete(sellingPlanAssignments).where(eq(sellingPlanAssignments.sellingPlanId, planId));
+  const productIds = [...new Set(targets.productIds)];
+  // Gilt der Plan für den ganzen Artikel, sind einzelne Varianten davon überflüssig
+  let variantIds = [...new Set(targets.variantIds)];
+  if (variantIds.length > 0 && productIds.length > 0) {
+    const covered = await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .where(and(inArray(variants.id, variantIds), inArray(variants.productId, productIds)));
+    const skip = new Set(covered.map((v) => v.id));
+    variantIds = variantIds.filter((id) => !skip.has(id));
+  }
   const rows = [
-    ...[...new Set(targets.productIds)].map((productId) => ({ productId })),
-    ...[...new Set(targets.variantIds)].map((variantId) => ({ variantId })),
+    ...productIds.map((productId) => ({ productId })),
+    ...variantIds.map((variantId) => ({ variantId })),
     ...[...new Set(targets.categoryIds)].map((categoryId) => ({ categoryId })),
   ].map((target) => ({ tenantId, sellingPlanId: planId, ...target }));
   if (rows.length > 0) await tx.insert(sellingPlanAssignments).values(rows);

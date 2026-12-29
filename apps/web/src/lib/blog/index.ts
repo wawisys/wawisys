@@ -2,6 +2,7 @@ import { SITE_URL } from "@/lib/urls";
 import type { BlogPost } from "./types";
 import aboKennzahlen from "./posts/abo-kennzahlen";
 import abosVerkaufen from "./posts/abos-verkaufen";
+import aboFuerBestimmteVarianten from "./posts/abo-fuer-bestimmte-varianten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
 import wawisysBlog from "./posts/wawisys-blog";
 import claudeVerbinden from "./posts/claude-verbinden";
@@ -102,6 +103,7 @@ const ALL: BlogPost[] = [
   teillieferungImOnlineShop,
   merklisteImOnlineShop,
   staffelpreiseImOnlineShop,
+  aboFuerBestimmteVarianten,
   bestellvorschlagAusAbverkauf,
   rueckrufEinerCharge,
   lagerwertZumStichtag,

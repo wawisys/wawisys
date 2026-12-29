@@ -26,7 +26,7 @@ export default {
     1. Unter Einstellungen → „Abos“ „Abos im Shop anbieten“ anhaken und die Bezahlung wählen.
     2. „Neuer Abo-Plan“ tippen, Name und „Liefern und abrechnen alle“ festlegen, z. B. 4 Wochen.
     3. Einen Abo-Rabatt eintragen – bei Bedarf gestaffelt, mit Probezeit, Prepaid oder „Mindestlaufzeit in Lieferungen“.
-    4. Unter „Gilt für“ ganze Kategorien oder einzelne Artikel wählen. „Nur im Abo“ macht einen Artikel einzeln unkaufbar.
+    4. Unter „Gilt für“ ganze Kategorien, einzelne Artikel oder [nur bestimmte Varianten](/blog/abo-fuer-bestimmte-varianten) wählen. „Nur im Abo“ macht einen Artikel einzeln unkaufbar.
     5. „Aktiv – im Shop anbieten“ anhaken und „Abo-Plan anlegen“ tippen.
 
     ## Welche Abo-Arten gibt es?

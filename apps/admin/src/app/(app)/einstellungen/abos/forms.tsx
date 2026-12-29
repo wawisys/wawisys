@@ -738,6 +738,8 @@ export interface AssignmentOption {
   label: string;
   assigned: boolean;
   subscriptionOnly?: boolean;
+  /** Nur bei Artikeln mit mehreren Varianten: einzeln wählbar */
+  variants?: { id: string; label: string; assigned: boolean }[];
 }
 
 /**
@@ -758,6 +760,7 @@ function AssignmentFields({
   const productIds = chosen("productIds");
   const categoryIds = chosen("categoryIds");
   const only = chosen("subscriptionOnly");
+  const variantIds = chosen("variantIds");
   return (
     <div className="space-y-4">
       {categories.length > 0 ? (
@@ -807,15 +810,54 @@ function AssignmentFields({
                   />
                   nur im Abo
                 </label>
+                {p.variants ? (
+                  <VariantChoices
+                    variants={p.variants}
+                    isChecked={(v) => (variantIds ? variantIds.has(v.id) : v.assigned)}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
         )}
         <p className="text-sm text-muted">
           „Nur im Abo“ gilt für den Artikel: Er ist dann nicht mehr einzeln kaufbar. Gespeichert
-          wird es nur bei angehakten Artikeln.
+          wird es nur bei angehakten Artikeln. Ist ein Artikel angehakt, gilt der Plan für alle
+          seine Varianten; sonst nur für die unter „Nur bestimmte Varianten“ angehakten.
         </p>
       </fieldset>
     </div>
+  );
+}
+
+/** „Nur bestimmte Varianten“ unter einem Artikel; offen, wenn schon welche gewählt sind */
+function VariantChoices({
+  variants,
+  isChecked,
+}: {
+  variants: { id: string; label: string; assigned: boolean }[];
+  isChecked: (variant: { id: string; assigned: boolean }) => boolean;
+}) {
+  const chosen = variants.filter(isChecked).length;
+  return (
+    <details className="w-full pb-2" open={chosen > 0}>
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted">
+        Nur bestimmte Varianten{chosen > 0 ? ` (${chosen} gewählt)` : ` (${variants.length})`}
+      </summary>
+      <div className="grid gap-x-4 pl-8 sm:grid-cols-2">
+        {variants.map((v) => (
+          <label key={v.id} className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="variantIds"
+              value={v.id}
+              defaultChecked={isChecked(v)}
+              className={CHECK}
+            />
+            {v.label}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }

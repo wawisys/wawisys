@@ -128,6 +128,7 @@ export async function saveReasonsAction(_prev: FormState, form: FormData): Promi
 
 const assignmentSchema = z.object({
   productIds: z.array(z.uuid()).max(5000),
+  variantIds: z.array(z.uuid()).max(10000),
   categoryIds: z.array(z.uuid()).max(500),
   subscriptionOnly: z.array(z.uuid()).max(5000),
 });
@@ -144,6 +145,7 @@ export async function savePlanAction(_prev: FormState, form: FormData): Promise<
   if (!id.success) return { error: "Abo-Plan nicht gefunden." };
   const assignments = assignmentSchema.safeParse({
     productIds: form.getAll("productIds"),
+    variantIds: form.getAll("variantIds"),
     categoryIds: form.getAll("categoryIds"),
     subscriptionOnly: form.getAll("subscriptionOnly"),
   });
@@ -155,6 +157,7 @@ export async function savePlanAction(_prev: FormState, form: FormData): Promise<
     for (const [key, value] of form.entries()) if (typeof value === "string") values[key] = value;
     values.active = form.get("active") === "on" ? "on" : "";
     values.productIds = assignments.data.productIds.join(",");
+    values.variantIds = assignments.data.variantIds.join(",");
     values.categoryIds = assignments.data.categoryIds.join(",");
     values.subscriptionOnly = assignments.data.subscriptionOnly.join(",");
     return {
@@ -163,7 +166,7 @@ export async function savePlanAction(_prev: FormState, form: FormData): Promise<
       values,
     };
   }
-  const { productIds, categoryIds, subscriptionOnly } = assignments.data;
+  const { productIds, variantIds, categoryIds, subscriptionOnly } = assignments.data;
   let planId: string | null;
   try {
     planId = await withTenant(db, tenant.tenantId, async (tx) => {
@@ -176,8 +179,7 @@ export async function savePlanAction(_prev: FormState, form: FormData): Promise<
       await setPlanAssignments(tx, tenant.tenantId, saved, {
         productIds,
         categoryIds,
-        // Einzelne Varianten wählt das Formular nicht; Zuordnung je Variante bleibt leer
-        variantIds: [],
+        variantIds,
       });
       // „Nur im Abo“ gilt für den Artikel; das Formular zeigt es bei jedem Artikel
       for (const productId of productIds)
@@ -186,7 +188,7 @@ export async function savePlanAction(_prev: FormState, form: FormData): Promise<
     });
   } catch (error) {
     if (error instanceof PlanError) return { error: error.message };
-    return { error: "Artikel oder Kategorie nicht gefunden. Bitte die Seite neu laden." };
+    return { error: "Artikel, Variante oder Kategorie nicht gefunden. Bitte die Seite neu laden." };
   }
   if (!planId) return { error: "Abo-Plan nicht gefunden." };
   revalidatePath("/einstellungen/abos");
