@@ -334,6 +334,8 @@ export interface FeedProduct {
   slug: string;
   title: string;
   description: string;
+  /** Marke des Artikels; leer = Marke aus den Einstellungen der App */
+  brand: string;
   category: string | null;
   delivery: string;
   membersOnly: boolean;
@@ -353,6 +355,7 @@ export async function listFeedProducts(tx: Tx): Promise<FeedProduct[]> {
       slug: products.slug,
       title: products.title,
       description: products.description,
+      brand: products.brand,
       category: categories.name,
       categoryMembersOnly: categories.membersOnly,
       delivery: products.delivery,

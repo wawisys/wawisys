@@ -70,7 +70,18 @@ export async function renameCategory(tx: Tx, id: string, name: string): Promise<
   await tx.update(categories).set({ name }).where(eq(categories.id, id));
 }
 
-/** Artikel der Kategorie bleiben erhalten und sind danach ohne Kategorie. */
+/** Titel und Beschreibung für Suchmaschinen; leer = Standard */
+export async function setCategoryMeta(
+  tx: Tx,
+  id: string,
+  meta: { metaTitle: string; metaDescription: string },
+): Promise<void> {
+  await tx
+    .update(categories)
+    .set({ ...meta, updatedAt: new Date() })
+    .where(eq(categories.id, id));
+}
+
 /** Kategorie „nur für Mitglieder“ (S8): gilt für alle Artikel darin */
 export async function setCategoryMembersOnly(
   tx: Tx,
@@ -83,6 +94,7 @@ export async function setCategoryMembersOnly(
     .where(eq(categories.id, id));
 }
 
+/** Artikel der Kategorie bleiben erhalten und sind danach ohne Kategorie. */
 export async function deleteCategory(tx: Tx, id: string): Promise<void> {
   await tx.delete(categories).where(eq(categories.id, id));
 }
@@ -225,6 +237,10 @@ export interface ProductInput {
   slugExact?: boolean | undefined;
   title: string;
   description: string;
+  /** Marke und Angaben für Suchmaschinen; undefined = unverändert lassen (z. B. Importe) */
+  brand?: string | undefined;
+  metaTitle?: string | undefined;
+  metaDescription?: string | undefined;
   categoryId: string | null;
   active: boolean;
   options: ProductOption[];
@@ -274,6 +290,9 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
     categoryId: input.categoryId,
     active: input.active,
     options: input.options,
+    ...(input.brand !== undefined ? { brand: input.brand } : {}),
+    ...(input.metaTitle !== undefined ? { metaTitle: input.metaTitle } : {}),
+    ...(input.metaDescription !== undefined ? { metaDescription: input.metaDescription } : {}),
   };
   if (productId) {
     // Sets dürfen seit J3 Varianten haben – jede mit eigenem Inhalt; neue sind leer (nicht

@@ -36,7 +36,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const page = pageNumber((await searchParams).seite);
   return data
     ? {
-        title: pageTitle(data.category.name, page),
+        // Eigener Google-Titel steht allein, sonst hängt das Layout den Shopnamen an
+        title: data.category.metaTitle
+          ? { absolute: pageTitle(data.category.metaTitle, page) }
+          : pageTitle(data.category.name, page),
+        ...(data.category.metaDescription ? { description: data.category.metaDescription } : {}),
         alternates: await alternates(pageHref(`/kategorie/${data.category.slug}`, {}, page)),
         // Nur für Mitglieder (S8): nicht in Suchmaschinen
         ...(data.category.membersOnly ? { robots: { index: false, follow: false } } : {}),

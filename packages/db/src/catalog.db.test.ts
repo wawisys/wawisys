@@ -8,9 +8,12 @@ import { createDb, withTenant } from "./client.js";
 import {
   createCategory,
   deleteCategory,
+  deleteProduct,
   getProduct,
+  listCategories,
   listProducts,
   saveProduct,
+  setCategoryMeta,
   SlugTakenError,
   setProductsActive,
   type ProductInput,
@@ -160,6 +163,41 @@ describe("Artikel", () => {
         saveProduct(tx, tenantB, single({ slug: "wunsch", slugExact: true })),
       );
       expect(await withTenant(app, tenantB, (tx) => slugOf(tx, id))).toBe("wunsch");
+    });
+  });
+
+  it("Marke und Google-Angaben: gespeichert, ohne Angabe unverändert, leer = entfernt", async () => {
+    const seo = { brand: "Filzwerk", metaTitle: "Eigener Titel", metaDescription: "Kurz gesagt" };
+    const input = {
+      ...shirt({ title: "Mit Marke" }),
+      options: [],
+      variants: [{ optionValues: {}, sku: "SEO-1", ean: null, priceGross: 100, taxRate: 19 }],
+    };
+    await withTenant(app, tenantB, async (tx) => {
+      const id = await saveProduct(tx, tenantB, { ...input, ...seo });
+      const saved = (await getProduct(tx, id))!;
+      expect(saved).toMatchObject(seo);
+      const again = {
+        ...input,
+        id,
+        variants: [{ ...input.variants[0]!, id: saved.variants[0]!.id }],
+      };
+      await saveProduct(tx, tenantB, again);
+      expect(await getProduct(tx, id)).toMatchObject(seo);
+      await saveProduct(tx, tenantB, { ...again, brand: "" });
+      expect(await getProduct(tx, id)).toMatchObject({ ...seo, brand: "" });
+      await deleteProduct(tx, id);
+    });
+  });
+
+  it("speichert Google-Titel und -Beschreibung einer Kategorie", async () => {
+    await withTenant(app, tenantA, async (tx) => {
+      const category = await createCategory(tx, tenantA, "Suchmaschinen");
+      expect(category).toMatchObject({ metaTitle: "", metaDescription: "" });
+      const meta = { metaTitle: "Titel für Google", metaDescription: "Beschreibung für Google" };
+      await setCategoryMeta(tx, category.id, meta);
+      expect((await listCategories(tx)).find((c) => c.id === category.id)).toMatchObject(meta);
+      await deleteCategory(tx, category.id);
     });
   });
 

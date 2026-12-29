@@ -472,6 +472,9 @@ export function GET() {
             title: { type: "string" },
             slug: { type: "string" },
             description: { type: "string" },
+            brand: { type: "string" },
+            meta_title: { type: "string" },
+            meta_description: { type: "string" },
             category: { type: ["string", "null"] },
             active: { type: "boolean" },
             options: {
@@ -515,6 +518,13 @@ export function GET() {
                 "Adresse im Shop hinter /produkt/ (a–z, 0–9, Bindestriche); ändert sie sich, leitet die alte weiter",
             },
             description: { type: "string" },
+            brand: { type: "string", maxLength: 80, description: "Marke des Herstellers" },
+            meta_title: { type: "string", maxLength: 120, description: "Google-Titel" },
+            meta_description: {
+              type: "string",
+              maxLength: 320,
+              description: "Google-Beschreibung",
+            },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },
             variants: {

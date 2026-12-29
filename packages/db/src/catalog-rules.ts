@@ -21,6 +21,10 @@ export const UNLIMITED_STOCK = 9999;
 
 export const MAX_OPTIONS = 3;
 export const MAX_VARIANTS = 100;
+/** Angaben für Suchmaschinen (Artikel und Kategorien): Obergrenzen der Felder */
+export const BRAND_MAX = 80;
+export const META_TITLE_MAX = 120;
+export const META_DESCRIPTION_MAX = 320;
 
 /**
  * „19,99“, „19.99“, „1.299,00“, „19“ → Cent. null bei ungültiger Eingabe.

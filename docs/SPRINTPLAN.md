@@ -202,6 +202,8 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Strukturierte Daten (Product, Offer, BreadcrumbList, Organization, WebSite), Canonical auf allen Listen- und Detailseiten, hreflang vorbereitet (`de-DE`, `x-default`)
   **Done:** Lighthouse Mobile ≥ 95, LCP < 2 s auf der Demo; Rich-Results-Test ohne Fehler. ☐ lokal mit echter Drosselung: Start 98 / LCP 2,0 s (mit Bannerbild), Produkt 99 / 0,7 s; live und Rich-Results-Test nach dem Ausrollen
 
+- ☑ Google-Titel und -Beschreibung je Artikel und Kategorie, Marke je Artikel (Admin, REST-API, Claude-Verbindung). Strukturierte Daten: Marke nur noch, wenn eingetragen (vorher stand dort der Shopname), eine Variante = `Offer`, mehrere = `AggregateOffer`; ChatGPT-Feed nimmt die Marke des Artikels zuerst (Len, 29.12.)
+
 ### Sprint C10 – Mollie Connect ☑ (Len, 28.10.)
 
 - ☑ „Mit Mollie verbinden“ unter Einstellungen → Zahlung (OAuth, state-Cookie gegen CSRF, nur `payments:write` in derselben Firma), Profil, Name und Freischaltung von Mollie abgefragt; Schlüssel bleibt als Weg für Entwickler

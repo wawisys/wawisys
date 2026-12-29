@@ -33,6 +33,7 @@ function product(overrides: Partial<FeedProduct> = {}): FeedProduct {
     slug: "noa-tischset",
     title: "NOA Tischset",
     description: "**Handgemacht** aus Filz, <b>waschbar</b>.",
+    brand: "",
     category: "Tischsets",
     delivery: "ship",
     membersOnly: false,
@@ -54,6 +55,11 @@ function product(overrides: Partial<FeedProduct> = {}): FeedProduct {
 }
 
 describe("Produktfeed", () => {
+  it("nimmt die Marke des Artikels, sonst die aus den Einstellungen", () => {
+    expect(buildFeed([product()], ctx).rows[0]!.brand).toBe("Studio Luy");
+    expect(buildFeed([product({ brand: "Filzwerk" })], ctx).rows[0]!.brand).toBe("Filzwerk");
+  });
+
   it("baut eine Zeile im OpenAI-Schema", () => {
     const { rows, skipped, excluded } = buildFeed([product()], ctx);
     expect(skipped).toEqual([]);

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { isValidEan, parseVariantContent, type VariantContent } from "@wawisys/db/catalog";
+import {
+  isValidEan,
+  parseVariantContent,
+  BRAND_MAX,
+  META_DESCRIPTION_MAX,
+  META_TITLE_MAX,
+  type VariantContent,
+} from "@wawisys/db/catalog";
 import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 import type { ImportGroup } from "@wawisys/import";
 
@@ -17,6 +24,24 @@ export const productUpsertSchema = z.object({
     .optional()
     .describe("Adresse im Shop hinter /produkt/; ohne Angabe aus dem Titel bzw. unverändert"),
   description: z.string().max(20_000).optional(),
+  brand: z
+    .string()
+    .trim()
+    .max(BRAND_MAX)
+    .optional()
+    .describe("Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = entfernen"),
+  meta_title: z
+    .string()
+    .trim()
+    .max(META_TITLE_MAX)
+    .optional()
+    .describe("Google-Titel, empfohlen bis 60 Zeichen; leer = Artikeltitel mit Shopname"),
+  meta_description: z
+    .string()
+    .trim()
+    .max(META_DESCRIPTION_MAX)
+    .optional()
+    .describe("Google-Beschreibung, empfohlen bis 160 Zeichen; leer = aus der Beschreibung"),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
   variants: z
@@ -68,6 +93,9 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     title: body.title ?? null,
     ...(body.slug ? { slug: body.slug, slugExact: true } : {}),
     description: body.description ?? null,
+    brand: body.brand,
+    metaTitle: body.meta_title,
+    metaDescription: body.meta_description,
     category: body.category ?? null,
     active: body.active ?? null,
     options,
