@@ -1372,6 +1372,25 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: Amazon-Formate ohne Netz, DB (Import ohne Kundenkonto, getrennt von eBay), Browsertest `e2e/amazon.spec.ts` gegen einen Nachbau von Seller Central, LWA und SP-API
   **Done:** Mit Lens App im Entwurf und eigenem Seller-Central-Konto: verbinden, Angebot per EAN, Kauf → Bestellung in wawisys, Bestand sinkt, versenden → Amazon zeigt die Sendungsnummer. ☐ offen – braucht Lens App im Solution Provider Portal
 
+### Sprint N8 – OTTO verbinden ☑ (Len, 29.12.: „OTTO-Vorgabe + Abweichung“, „Feld beim Versand“, „Felder aus der Kategorie“, „Ein PR, drei Sprints“)
+
+- ☑ Kanal `otto` in Verbindungen, Angeboten und Bestellungen (Migration 0135). App in OTTO Partner Connect (OTTO Market Apps): Installationslink mit state → Post-Installation-Redirect `/api/otto/anmelden` → Anmeldung bei OTTO (Authorization Code, Scopes `installation partnerId`) → `/api/otto/verbinden` holt die Installations-ID. Kein Erneuerungs-Token: Entwickler-Token (Client Credentials) → Installations-Token für 30 Minuten, nur im Speicher. „App schon installiert – anmelden“ für erneutes Verbinden
+- ☑ Einstellungen → Marktplätze → OTTO: Versandprofil (ShippingProfiles V1) und Produktsicherheit (GPSR): Händler vorbefüllt aus dem Firmenprofil, E-Mail oder Website Pflicht, Rolle Händler bzw. Händler und Hersteller
+
+### Sprint N9 – OTTO-Angebote und Bestand ☑ (29.12.)
+
+- ☑ Artikel → „Bei OTTO verkaufen“: OTTO-Kategorie und Marke suchen (Listen von OTTO, einen Tag zwischengespeichert), Merkmale der Kategorie als Felder (Auswahl bei festen Werten, wichtige zuerst), Optionen der Varianten gehen je Variante mit, abweichender Hersteller je Artikel, Preis je Variante. Lebensmittel-Kategorien mit Angaben zum Lebensmittelunternehmer statt Produktsicherheit
+- ☑ Products V5 asynchron: Übertragung → Vorgang; angenommen → Versandprofil und online, abgelehnt → Grund an der Variante. Bilder als JPG (die Storefront macht sie beim ersten Abruf aus dem WebP); EAN Pflicht, nicht mit 2
+- ☑ Abgleich alle fünf Minuten: Bestand bis 200 SKUs je Aufruf (Availability V1), Preis nur, wenn geändert; abschalten und wieder anbieten je Variante (OTTO löscht nicht)
+
+### Sprint N10 – OTTO-Bestellungen und Versand ☑ (29.12.)
+
+- ☑ Orders V4 (geändert seit dem letzten Lauf, 10 min Überlappung): ANNOUNCED wartet, PROCESSABLE kommt als „bezahlt“ mit Zeichen „OTTO“; Stücke je SKU zusammengefasst, stornierte Positionen fallen weg, Versandkosten aus `initialDeliveryFees`. Kein Kundenkonto (Rechnungsadresse nur mit Weiterleitungsadresse). Alles storniert vor dem Versand → Storno in wawisys
+- ☑ Versand mit Sendungsnummer und Retouren-Sendungsnummer (Feld beim Versenden, nur bei OTTO-Bestellungen; DHL, Hermes, GLS) per Shipments V1, je Teilsendung die passenden Positionen; ohne eins von beiden Hinweis in der Notiz, Meldung in OTTO Partner Connect
+- ☑ Tests: OTTO-Formate ohne Netz, DB (Import ohne Kundenkonto, Retouren-Sendungsnummer, laufende Übertragung), Browsertest `e2e/otto.spec.ts` gegen einen Nachbau von Partner Connect und der OTTO Market API
+  **Done:** Mit Lens App in der OTTO-Sandbox: installieren, Artikel übertragen (OTTO nimmt an), Testbestellung → Bestellung in wawisys, Bestand sinkt, versenden mit Retoure → OTTO zeigt den Versand. ☐ offen – braucht Lens App in OTTO Partner Connect (Sandbox Apps)
+
 ### Später
 
-- Varianten als eine eBay-Gruppe statt je Variante ein Angebot, eBay-Benachrichtigungen statt Abfrage, Otto
+- Varianten als eine eBay-Gruppe statt je Variante ein Angebot, eBay-Benachrichtigungen statt Abfrage
+- OTTO: mehrere Retourenadressen (`returnAddressCarrierId`), Retouren und Rückerstattungen über die Returns-API, Sendungen mit Spedition

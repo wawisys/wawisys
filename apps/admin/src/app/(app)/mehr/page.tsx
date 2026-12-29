@@ -132,7 +132,7 @@ const SETTINGS = [
   },
   {
     href: "/einstellungen/marktplaetze",
-    label: "Marktplätze (eBay, Amazon)",
+    label: "Marktplätze (eBay, Amazon, OTTO)",
     icon: Store,
     permission: "settings:write",
   },

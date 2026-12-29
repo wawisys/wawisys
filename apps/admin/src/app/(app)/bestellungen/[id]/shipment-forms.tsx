@@ -21,6 +21,50 @@ export interface PartialLine {
   quantity: number;
 }
 
+/** Retouren-Sendungsnummer (beiliegendes Rücksendeetikett) – OTTO verlangt sie beim Versand */
+export interface ReturnTracking {
+  carrier: string | null;
+  trackingNumber: string | null;
+}
+
+export function ReturnTrackingFields({
+  idPrefix,
+  value,
+}: {
+  idPrefix: string;
+  value: ReturnTracking;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Retoure mit" htmlFor={`${idPrefix}-return-carrier`}>
+        <select
+          id={`${idPrefix}-return-carrier`}
+          name="returnCarrier"
+          defaultValue={value.carrier ?? "dhl"}
+          className={SELECT}
+        >
+          <option value="dhl">DHL</option>
+          <option value="hermes">Hermes</option>
+          <option value="gls">GLS</option>
+        </select>
+      </Field>
+      <Field
+        label="Retouren-Sendungsnummer"
+        htmlFor={`${idPrefix}-return-tracking`}
+        hint="Vom beiliegenden Rücksendeetikett – OTTO verlangt sie"
+      >
+        <Input
+          id={`${idPrefix}-return-tracking`}
+          name="returnTrackingNumber"
+          defaultValue={value.trackingNumber ?? ""}
+          autoComplete="off"
+          className="font-mono"
+        />
+      </Field>
+    </div>
+  );
+}
+
 function CarrierFields({
   idPrefix,
   carriers,
@@ -84,6 +128,7 @@ export function PartialShipForm({
   labelId,
   label,
   deliveryNoteUrl,
+  returnTracking = null,
 }: {
   id: string;
   lines: PartialLine[];
@@ -96,6 +141,8 @@ export function PartialShipForm({
   label: PartialLabel | null;
   /** gesetzt, wenn der Lieferschein nach dem Versenden aufgehen soll */
   deliveryNoteUrl: string | null;
+  /** OTTO: Retouren-Sendungsnummer mit abfragen */
+  returnTracking?: ReturnTracking | null;
 }) {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(
     shipPartialAction,
@@ -200,6 +247,7 @@ export function PartialShipForm({
           trackingNumber={trackingNumber}
         />
       )}
+      {returnTracking ? <ReturnTrackingFields idPrefix="partial" value={returnTracking} /> : null}
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending
           ? "Wird gespeichert …"
@@ -217,12 +265,14 @@ export function ShipmentTrackingForm({
   carriers,
   carrier,
   trackingNumber,
+  returnTracking = null,
 }: {
   id: string;
   shipmentId: string;
   carriers: [string, string][];
   carrier: string | null;
   trackingNumber: string | null;
+  returnTracking?: ReturnTracking | null;
 }) {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(
     shipmentTrackingAction,
@@ -240,6 +290,9 @@ export function ShipmentTrackingForm({
         carrier={carrier}
         trackingNumber={trackingNumber}
       />
+      {returnTracking ? (
+        <ReturnTrackingFields idPrefix={`s-${shipmentId}`} value={returnTracking} />
+      ) : null}
       <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
         Sendungsnummer speichern
       </Button>

@@ -78,9 +78,11 @@ export async function storeImage(
 
 /** Alle Dateien eines gespeicherten Bildes löschen (fehlende stillschweigend überspringen). */
 export async function removeImage(root: string, image: StoredImage): Promise<void> {
+  // .jpg entsteht nur bei Bedarf (storedJpeg, Marktplätze)
   const files = image.widths.flatMap((w) => [
     `${image.basePath}-${w}.webp`,
     `${image.basePath}-${w}.avif`,
+    `${image.basePath}-${w}.jpg`,
   ]);
   await Promise.all(
     files.map((f) => {
@@ -165,6 +167,30 @@ export async function imageAsJpeg(
   } catch {
     return null;
   }
+}
+
+/**
+ * JPG zu einem gespeicherten Produktbild (`…-<Breite>.jpg`) aus dem WebP derselben Breite – für
+ * Marktplätze, die kein WebP nehmen (OTTO). Einmal erzeugt, liegt es neben dem WebP; removeImage
+ * räumt es mit ab. null, wenn es kein passendes WebP gibt.
+ */
+export async function storedJpeg(root: string, relative: string): Promise<Buffer | null> {
+  if (!/-\d{2,5}\.jpg$/.test(relative)) return null;
+  const source = resolveInside(root, relative.replace(/\.jpg$/, ".webp"));
+  const target = resolveInside(root, relative);
+  if (!source || !target) return null;
+  let jpeg: Buffer;
+  try {
+    jpeg = await sharp(source, { limitInputPixels: MAX_PIXELS })
+      .flatten({ background: { r: 255, g: 255, b: 255 } })
+      .toColorspace("srgb")
+      .jpeg({ quality: 88 })
+      .toBuffer();
+  } catch {
+    return null;
+  }
+  await writeFile(target, jpeg).catch(() => undefined);
+  return jpeg;
 }
 
 /** Gerendertes Banner (PNG) als WebP und JPG unter `<basePath>.webp|.jpg` speichern */

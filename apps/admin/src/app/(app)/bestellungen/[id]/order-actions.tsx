@@ -13,7 +13,7 @@ import {
   shipAction,
   type OrderActionState,
 } from "../actions";
-import { useOpenAfterShip } from "./shipment-forms";
+import { ReturnTrackingFields, useOpenAfterShip, type ReturnTracking } from "./shipment-forms";
 
 const SELECT =
   "min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:text-sm";
@@ -25,12 +25,15 @@ export function ShipForm({
   trackingNumber,
   shipped,
   deliveryNoteUrl = null,
+  returnTracking = null,
 }: {
   id: string;
   carriers: [string, string][];
   carrier: string | null;
   trackingNumber: string | null;
   shipped: boolean;
+  /** OTTO: Retouren-Sendungsnummer mit abfragen */
+  returnTracking?: ReturnTracking | null;
   /** gesetzt, wenn der Lieferschein nach dem Versenden aufgehen soll (Einstellungen → Versand) */
   deliveryNoteUrl?: string | null;
 }) {
@@ -61,6 +64,7 @@ export function ShipForm({
           />
         </Field>
       </div>
+      {returnTracking ? <ReturnTrackingFields idPrefix="ship" value={returnTracking} /> : null}
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
         {shipped ? "Sendungsnummer speichern" : "Als versendet markieren"}
       </Button>

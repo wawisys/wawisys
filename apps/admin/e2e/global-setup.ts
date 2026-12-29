@@ -24,6 +24,7 @@ import {
   E2E_PURCHASE,
   E2E_BATCH_PRODUCT,
   E2E_AMAZON_PRODUCT,
+  E2E_OTTO_PRODUCT,
   E2E_EBAY_PRODUCT,
   E2E_TIER_PRODUCT,
   E2E_UNIT_PRICE_PRODUCT,
@@ -146,6 +147,8 @@ export async function cleanup(): Promise<void> {
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'A1E2ESELLER'`;
       // Weiterleitungen umgezogener Artikel (artikel-adresse.spec.ts)
       await sql`delete from redirects where tenant_id = ${t} and from_path like '/produkt/e2e-%'`;
+      // OTTO-Nachbau (otto.spec.ts): ebenso nur das Testkonto
+      await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'E2E-PARTNER'`;
       // Artikel zuletzt: Varianten, Bestand und Bewegungen hängen per Cascade daran
       await sql`delete from products where tenant_id = ${t} and slug like 'e2e-%'`;
       const stores = sql`select id from warehouses where tenant_id = ${t} and name like 'E2E %'`;
@@ -357,6 +360,7 @@ export default async function globalSetup() {
   await createProduct(E2E_BATCH_PRODUCT);
   await createProduct(E2E_EBAY_PRODUCT);
   await createProduct(E2E_AMAZON_PRODUCT);
+  await createProduct(E2E_OTTO_PRODUCT, [], true);
   await createProduct(E2E_TIER_PRODUCT);
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
   await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);

@@ -45,6 +45,9 @@ export interface ShipmentView {
   number: number;
   carrier: string | null;
   trackingNumber: string | null;
+  /** Retouren-Sendungsnummer (OTTO) */
+  returnCarrier: string | null;
+  returnTrackingNumber: string | null;
   final: boolean;
   createdAt: Date;
   /** Etikett dieser Sendung (L3) */
@@ -128,6 +131,8 @@ export async function listShipments(tx: Tx, orderId: string): Promise<ShipmentVi
   return heads.map((h) => ({
     id: h.id,
     number: h.number,
+    returnCarrier: h.returnCarrier,
+    returnTrackingNumber: h.returnTrackingNumber,
     carrier: h.carrier,
     trackingNumber: h.trackingNumber,
     final: h.final,

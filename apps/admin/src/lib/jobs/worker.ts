@@ -26,6 +26,7 @@ import { db } from "../db";
 import { runDhlTracking } from "../dhl-tracking";
 import { runAmazonSync } from "../amazon";
 import { runEbaySync } from "../ebay";
+import { runOttoSync } from "../otto";
 import { reconcileOnlinePayments } from "../online-payment";
 import { runDunning, runPaymentReminders } from "../payment-reminders";
 import {
@@ -104,6 +105,7 @@ async function cleanup(): Promise<void> {
   }
   syncEbay();
   syncAmazon();
+  syncOtto();
   if (Date.now() - lastCleanup < CLEANUP_MS) return;
   lastCleanup = Date.now();
   trackDhl();
@@ -259,6 +261,32 @@ function syncAmazon(): void {
     )
     .finally(() => {
       syncingAmazon = false;
+    });
+}
+
+let lastOtto = 0;
+let syncingOtto = false;
+
+/** Alle fünf Minuten nebenher: OTTO-Abgleich (Phase N8–N10), wie bei eBay und Amazon */
+function syncOtto(): void {
+  if (syncingOtto || Date.now() - lastOtto < EBAY_MS) return;
+  syncingOtto = true;
+  lastOtto = Date.now();
+  runOttoSync()
+    .then((r) => {
+      if (r.accepted + r.pushed + r.imported + r.cancelled + r.reported > 0)
+        console.log(
+          `[jobs] OTTO: ${r.accepted} angenommen, ${r.pushed} Bestände, ${r.imported} Bestellungen neu, ${r.cancelled} storniert, ${r.reported} Versand gemeldet`,
+        );
+    })
+    .catch((error) =>
+      console.error(
+        "[jobs] OTTO-Abgleich fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      ),
+    )
+    .finally(() => {
+      syncingOtto = false;
     });
 }
 

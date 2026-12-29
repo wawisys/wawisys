@@ -89,6 +89,19 @@ const schema = z.object({
   AMAZON_CLIENT_SECRET: z.string().optional(),
   AMAZON_APP_DRAFT: z.preprocess((v) => (v === "" ? undefined : v), z.stringbool().default(false)),
   /**
+   * OTTO (Phase N8–N10, docs/MARKTPLAETZE.md): App „wawisys“ in OTTO Partner Connect (OTTO Market
+   * Apps). Installationslink aus den App-Details, Post-Installation-Redirect /api/otto/anmelden,
+   * Authorization Callback /api/otto/verbinden. Ohne Schlüssel kein OTTO.
+   */
+  OTTO_APP_ID: z.string().optional(),
+  OTTO_CLIENT_ID: z.string().optional(),
+  OTTO_CLIENT_SECRET: z.string().optional(),
+  OTTO_INSTALL_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  OTTO_ENVIRONMENT: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["production", "sandbox"]).default("production"),
+  ),
+  /**
    * DHL direkt (P1b): App „wawisys“ auf developer.dhl.com (Parcel DE Shipping). Ohne Schlüssel ist
    * DHL direkt im Admin nicht verfügbar. Sandbox und Betrieb nutzen denselben Schlüssel.
    */
@@ -122,6 +135,8 @@ const schema = z.object({
   EBAY_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebauter Amazon-Server für Freigabe, Tokens und SP-API (e2e/amazon.spec.ts) */
   AMAZON_TEST_URL: z.url().optional(),
+  /** Nur für Tests: nachgebauter OTTO-Server für Installation, Anmeldung und API (e2e/otto.spec.ts) */
+  OTTO_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebautes plentyONE-System (ohne SSRF-Prüfung, auch Bilder) */
   PLENTY_TEST_URL: z.url().optional(),
   /** Nur für Tests: nachgebaute Billbee-API statt https://api.billbee.io/api/v1 */
