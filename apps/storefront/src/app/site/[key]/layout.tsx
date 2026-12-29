@@ -27,6 +27,7 @@ import type { MenuLink } from "@wawisys/db/menu";
 import { WARRANTY_LABEL, WARRANTY_PATH } from "@wawisys/db/warranty-notice";
 import { CartButton, CartProvider } from "@/components/cart";
 import { WishlistLink, WishlistProvider } from "@/components/wishlist";
+import { SearchForm, SearchLink } from "@/components/search";
 import { EditorBridge } from "@/components/editor-bridge";
 import { ReviewBadge } from "@/components/reviews/review-badge";
 import { SectionList } from "@/sections/section-list";
@@ -47,6 +48,7 @@ import {
   themeAttributes,
   themeStyle,
 } from "@/lib/front";
+import { headerMenu } from "@/lib/header-menu";
 import { shopRobots } from "@/lib/indexing";
 
 type Params = { params: Promise<{ key: string }> };
@@ -98,6 +100,7 @@ export default async function SiteLayout({ children, params }: Params & { childr
   const href = (l: MenuLink) => (l.external ? l.href : `${base}${l.href}`);
   const ext = (l: MenuLink) => (l.external ? { target: "_blank", rel: "noopener noreferrer" } : {});
   // Handy: Chips in einer Zeile, Untermenüs flach dahinter
+  const menu = headerMenu(header);
   const mobileLinks = header.flatMap((l) => [l, ...l.children]);
   const cart = await loadCartView(front, member, await shopGroup(front));
   // Merkliste (C13): gemerkte Artikel für die Herzen; im Seiten-Editor keine
@@ -222,7 +225,7 @@ export default async function SiteLayout({ children, params }: Params & { childr
                 className="shop-nav hidden flex-1 md:block"
               >
                 <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                  {header.map((l) => (
+                  {menu.links.map((l) => (
                     <li key={`${l.href}-${l.label}`} className="group relative">
                       <Link
                         href={href(l)}
@@ -238,7 +241,9 @@ export default async function SiteLayout({ children, params }: Params & { childr
                         ) : null}
                       </Link>
                       {l.children.length > 0 ? (
-                        <ul className="absolute left-0 top-full z-30 hidden min-w-48 rounded-card border border-border bg-surface p-2 shadow-lg group-hover:block group-focus-within:block">
+                        <ul
+                          className={`absolute left-0 top-full z-30 hidden max-h-[80vh] overflow-y-auto rounded-card border border-border bg-surface p-2 shadow-lg ${l.children.length > 8 ? "w-max columns-2 gap-2" : "min-w-48"} group-hover:block group-focus-within:block`}
+                        >
                           {l.children.map((c) => (
                             <li key={`${c.href}-${c.label}`}>
                               <Link
@@ -257,7 +262,17 @@ export default async function SiteLayout({ children, params }: Params & { childr
                   ))}
                 </ul>
               </nav>
-              <div className="shop-cart ml-auto flex" data-wws="warenkorb-knopf">
+              {menu.searchField ? (
+                <SearchForm action={`${base}/suche`} className="ml-auto hidden w-44 lg:flex" />
+              ) : null}
+              <div
+                className={`shop-cart ml-auto flex ${menu.searchField ? "lg:ml-0" : ""}`}
+                data-wws="warenkorb-knopf"
+              >
+                <SearchLink
+                  href={`${base}/suche`}
+                  className={menu.searchField ? "lg:hidden" : ""}
+                />
                 {/* Kundenkonto (C11) */}
                 <Link
                   href={`${base}/konto`}

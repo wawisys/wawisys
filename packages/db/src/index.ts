@@ -52,6 +52,7 @@ export * from "./shipment-rules.js";
 export * from "./legal-rules.js";
 export * from "./warranty-notice.js";
 export * from "./content-rules.js";
+export * from "./storefront-search.js";
 export * from "./menu-rules.js";
 export * from "./subscription-metrics.js";
 export * from "./mail-template-rules.js";

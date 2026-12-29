@@ -15,6 +15,12 @@ import {
   stockLevels,
   variants,
 } from "../schema/index.js";
+import {
+  escapeLike,
+  normalizeSearch,
+  SEARCH_REPLACEMENTS,
+  searchTerms,
+} from "../storefront-search.js";
 import { setStockSql } from "./sets.js";
 
 /*
@@ -117,8 +123,12 @@ export interface StorefrontFilter {
   inStockOnly?: boolean;
   /** Höchstpreis in Cent */
   maxPrice?: number | undefined;
+  /** Suchtext: jedes Wort muss in Titel, Kategorie, SKU (Anfang) oder EAN vorkommen */
+  q?: string | undefined;
   sort?: StorefrontSort;
   limit?: number;
+  /** Übersprungene Artikel (Blättern) */
+  offset?: number;
   /** Besucher ist Mitglied (S8): auch Artikel „nur für Mitglieder“ */
   member?: boolean;
   /** Nur diese Artikel, in dieser Reihenfolge (Abschnitt „Artikel-Auswahl“, Phase W) */
@@ -143,14 +153,27 @@ export interface StorefrontProductCard {
   createdAt: Date;
 }
 
-/**
- * Artikelkacheln. Ein Artikel erscheint, wenn mindestens eine seiner Varianten alle Filter
- * erfüllt (Optionswerte, Verfügbarkeit, Preis).
- */
-export async function listStorefrontProducts(
-  tx: Tx,
-  filter: StorefrontFilter = {},
-): Promise<StorefrontProductCard[]> {
+/** Spalte wie normalizeSearch() vereinheitlicht */
+const normalized = (column: SQL) =>
+  SEARCH_REPLACEMENTS.reduce(
+    (value, [from, to]) => sql`replace(${value}, ${from}, ${to})`,
+    sql`lower(${column})`,
+  );
+
+/** Suche: eine Bedingung je Wort */
+function searchConditions(q: string | undefined): SQL[] {
+  return searchTerms(q ?? "").map((term) => {
+    const part = `%${escapeLike(normalizeSearch(term))}%`;
+    return sql`(${normalized(sql.raw('"products"."title"'))} like ${part}
+      or exists (select 1 from ${categories} sc
+        where sc.id = ${sql.raw('"products"."category_id"')} and ${normalized(sql`sc.name`)} like ${part})
+      or exists (select 1 from ${variants} sv where sv.product_id = ${PRODUCT_ID}
+        and (sv.sku ilike ${`${escapeLike(term)}%`} or sv.ean = ${term})))`;
+  });
+}
+
+/** Bedingungen für Liste und Anzahl – beide müssen dieselben Artikel meinen */
+function productConditions(filter: StorefrontFilter): SQL[] {
   const variantConditions: SQL[] = [sql`v.product_id = ${PRODUCT_ID}`];
   for (const [name, values] of Object.entries(filter.options ?? {})) {
     if (values.length === 0) continue;
@@ -166,13 +189,35 @@ export async function listStorefrontProducts(
     variantConditions.push(sql`v.price_gross <= ${filter.maxPrice}`);
   const matching = sql`exists (select 1 from ${variants} v where ${sql.join(variantConditions, sql` and `)})`;
 
-  const conditions: SQL[] = [eq(products.active, true), matching];
+  const conditions: SQL[] = [eq(products.active, true), matching, ...searchConditions(filter.q)];
   if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
-  if (filter.ids) {
-    if (filter.ids.length === 0) return [];
-    conditions.push(inArray(products.id, filter.ids));
-  }
+  if (filter.ids) conditions.push(inArray(products.id, filter.ids));
   if (!filter.member) conditions.push(sql`not ${membersOnlyProduct}`);
+  return conditions;
+}
+
+/** Anzahl der Artikel zu einem Filter, ohne limit und offset */
+export async function countStorefrontProducts(
+  tx: Tx,
+  filter: StorefrontFilter = {},
+): Promise<number> {
+  if (filter.ids?.length === 0) return 0;
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(products)
+    .where(and(...productConditions(filter)));
+  return row?.count ?? 0;
+}
+
+/**
+ * Artikelkacheln. Ein Artikel erscheint, wenn mindestens eine seiner Varianten alle Filter
+ * erfüllt (Optionswerte, Verfügbarkeit, Preis).
+ */
+export async function listStorefrontProducts(
+  tx: Tx,
+  filter: StorefrontFilter = {},
+): Promise<StorefrontProductCard[]> {
+  if (filter.ids?.length === 0) return [];
 
   const minPrice = sql<number>`(select min(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`;
   const order = {
@@ -205,9 +250,12 @@ export async function listStorefrontProducts(
       createdAt: products.createdAt,
     })
     .from(products)
-    .where(and(...conditions))
-    .orderBy(...order)
-    .limit(filter.limit ?? 120);
+    .where(and(...productConditions(filter)))
+    // Zuletzt nach ID: Bei gleichem Datum, Preis oder Titel bliebe die Reihenfolge sonst offen,
+    // und beim Blättern kämen Artikel doppelt oder gar nicht
+    .orderBy(...order, asc(products.id))
+    .limit(filter.limit ?? 120)
+    .offset(filter.offset ?? 0);
   if (!filter.ids) return rows;
   const position = new Map(filter.ids.map((id, i) => [id, i]));
   return rows.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
@@ -218,11 +266,12 @@ export interface Facets {
   maxPrice: number;
 }
 
-/** Filterwerte: alle Optionswerte aktiver Artikel (einer Kategorie) und der höchste Preis */
+/** Filterwerte: Optionswerte aktiver Artikel (einer Kategorie bzw. Suche) und der höchste Preis */
 export async function storefrontFacets(
   tx: Tx,
   categoryId?: string,
   member = false,
+  q?: string,
 ): Promise<Facets> {
   const rows = await tx
     .select({
@@ -235,6 +284,7 @@ export async function storefrontFacets(
         eq(products.active, true),
         categoryId ? eq(products.categoryId, categoryId) : undefined,
         member ? undefined : sql`not ${membersOnlyProduct}`,
+        ...searchConditions(q),
       ),
     );
   const options: ProductOption[] = [];

@@ -7,6 +7,7 @@ import { MembersOnly } from "@/components/members-only";
 import { db } from "@/lib/db";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
+import { pageHref, pageNumber, pageTitle } from "@/lib/paging";
 import { memberSession, shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
 
@@ -30,12 +31,13 @@ async function load(params: Props["params"]) {
   return loadBySlug(key, slug);
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const data = await load(params);
+  const page = pageNumber((await searchParams).seite);
   return data
     ? {
-        title: data.category.name,
-        alternates: await alternates(`/kategorie/${data.category.slug}`),
+        title: pageTitle(data.category.name, page),
+        alternates: await alternates(pageHref(`/kategorie/${data.category.slug}`, {}, page)),
         // Nur für Mitglieder (S8): nicht in Suchmaschinen
         ...(data.category.membersOnly ? { robots: { index: false, follow: false } } : {}),
       }
@@ -67,6 +69,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <Listing
         front={data.front}
         base={base}
+        path={`/kategorie/${data.category.slug}`}
         title={data.category.name}
         categoryId={data.category.id}
         params={await searchParams}
