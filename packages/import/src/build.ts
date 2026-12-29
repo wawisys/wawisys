@@ -69,10 +69,10 @@ export interface ImportGroup {
   line: number;
   title: string | null;
   description: string | null;
-  /** Marke und Angaben für Suchmaschinen; fehlt = unverändert, leer = entfernen */
+  /** Marke, SEO-Titel und Meta-Beschreibung; fehlt = unverändert, leer = entfernen */
   brand?: string | undefined;
-  metaTitle?: string | undefined;
-  metaDescription?: string | undefined;
+  seoTitle?: string | undefined;
+  seoDescription?: string | undefined;
   category: string | null;
   active: boolean | null;
   options: ProductOption[];

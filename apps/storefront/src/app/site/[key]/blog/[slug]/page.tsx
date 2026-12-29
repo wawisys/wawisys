@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/json-ld";
 import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { redirectOrNotFound } from "@/lib/redirects";
+import { seoMetadata } from "@/lib/seo";
 
 /* Blogbeitrag (U3) unter /blog/<slug> */
 
@@ -28,8 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await load(key, slug);
   if (!data) return {};
   return {
-    title: data.post.title,
-    description: data.post.excerpt || undefined,
+    ...seoMetadata(data.post, { title: data.post.title, description: data.post.excerpt }),
     alternates: await alternates(`/blog/${data.post.slug}`),
   };
 }

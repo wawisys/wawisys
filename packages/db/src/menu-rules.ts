@@ -53,7 +53,8 @@ export interface MenuItem {
 }
 
 export const MENU_LIMITS = {
-  header: { items: 12, children: 8 },
+  // Untermenüs bis 20 Einträge (z. B. alle Marken); der Shop zeigt ab 9 zwei Spalten
+  header: { items: 12, children: 20 },
   footer: { items: 20, children: 0 },
   footer2: { items: 10, children: 0 },
   label: 40,

@@ -473,8 +473,8 @@ export function GET() {
             slug: { type: "string" },
             description: { type: "string" },
             brand: { type: "string" },
-            meta_title: { type: "string" },
-            meta_description: { type: "string" },
+            seo_title: { type: "string" },
+            seo_description: { type: "string" },
             category: { type: ["string", "null"] },
             active: { type: "boolean" },
             options: {
@@ -519,11 +519,15 @@ export function GET() {
             },
             description: { type: "string" },
             brand: { type: "string", maxLength: 80, description: "Marke des Herstellers" },
-            meta_title: { type: "string", maxLength: 120, description: "Google-Titel" },
-            meta_description: {
+            seo_title: {
+              type: "string",
+              maxLength: 120,
+              description: "SEO-Titel; leer = Artikeltitel mit Shopname",
+            },
+            seo_description: {
               type: "string",
               maxLength: 320,
-              description: "Google-Beschreibung",
+              description: "Meta-Beschreibung; leer = Anfang der Beschreibung",
             },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },

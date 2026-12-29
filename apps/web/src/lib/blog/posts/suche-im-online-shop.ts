@@ -33,7 +33,7 @@ export default {
 
     ## Muss ich etwas einstellen?
 
-    Nein. Suche und Blättern sind in jedem Shop da und übernehmen Farben und Ecken aus deinem Design. Damit Kunden Artikel gut finden, gehören Marke und Modell in den Namen. Für das Suchergebnis bei Google gibt es ein eigenes Feld, den [Meta-Titel](/blog/meta-titel-im-online-shop). Wie du dazu die Adresse eines Artikels anpasst, steht unter [Produkt-URL ändern](/blog/produkt-url-aendern). Artikel für später merken sich Kunden auf der [Merkliste](/blog/merkliste-im-online-shop).
+    Nein. Suche und Blättern sind in jedem Shop da und übernehmen Farben und Ecken aus deinem Design. Damit Kunden Artikel gut finden, gehören Marke und Modell in den Namen. Wie du dazu die Adresse eines Artikels anpasst, steht unter [Produkt-URL ändern](/blog/produkt-url-aendern). Artikel für später merken sich Kunden auf der [Merkliste](/blog/merkliste-im-online-shop).
   `,
   faq: [
     {
@@ -45,5 +45,5 @@ export default {
       a: "Ja, sie sind wie in den Listen als ausverkauft gekennzeichnet. Mit dem Filter „Nur sofort lieferbare Artikel“ blendet der Kunde sie aus.",
     },
   ],
-  related: ["produkt-url-aendern", "merkliste-im-online-shop"],
+  related: ["produkt-url-aendern", "merkliste-im-online-shop", "untermenue-im-online-shop"],
 } satisfies BlogPost;

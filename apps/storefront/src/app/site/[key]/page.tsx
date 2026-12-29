@@ -8,8 +8,15 @@ import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { alternates: await alternates("/") };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ key: string }>;
+}): Promise<Metadata> {
+  const front = await getFront((await params).key);
+  const title = front?.seo.seoTitle.trim();
+  // Eigener Titel der Startseite (SEO-Bereich); die Beschreibung setzt das Layout
+  return { ...(title ? { title: { absolute: title } } : {}), alternates: await alternates("/") };
 }
 
 export default async function ShopHome({ params }: { params: Promise<{ key: string }> }) {

@@ -39,9 +39,9 @@ export const categories = pgTable(
     position: integer().notNull().default(0),
     /** Nur für Mitglieder (S8): im Shop gesperrt, nicht in der Sitemap – gilt für alle Artikel darin */
     membersOnly: boolean().notNull().default(false),
-    /** Titel und Beschreibung für Suchmaschinen; leer = Name der Kategorie, keine Beschreibung */
-    metaTitle: text().notNull().default(""),
-    metaDescription: text().notNull().default(""),
+    /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
+    seoTitle: text().notNull().default(""),
+    seoDescription: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -61,9 +61,9 @@ export const products = pgTable(
     description: text().notNull().default(""),
     /** Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = keine Angabe */
     brand: text().notNull().default(""),
-    /** Titel und Beschreibung für Suchmaschinen; leer = aus Titel und Beschreibung */
-    metaTitle: text().notNull().default(""),
-    metaDescription: text().notNull().default(""),
+    /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
+    seoTitle: text().notNull().default(""),
+    seoDescription: text().notNull().default(""),
     /** Fremdschlüssel (category_id, tenant_id) in Migration 0005 – ON DELETE SET NULL (category_id) */
     categoryId: uuid(),
     /** Optionsgruppen; leer = Artikel ohne Varianten (genau eine Standard-Variante) */

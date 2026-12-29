@@ -1,0 +1,159 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { descriptionWidthPx, SEO_LIMITS, titleWidthPx, type SeoKind } from "@wawisys/db/seo";
+import { Alert, Button, Card, Field, Input, Textarea } from "@wawisys/ui";
+import { saveSeoAction, type SeoState } from "./actions";
+
+/*
+ * Eigener Titel und Meta-Beschreibung mit Längenanzeige (Zeichen und ungefähre Pixel, wie Google
+ * sie abschneidet) und Vorschau des Suchergebnisses. Leer = der Shop nimmt den automatischen Text.
+ */
+
+function Meter({
+  text,
+  px,
+  maxPx,
+  minChars,
+  auto,
+}: {
+  /** Eigenes Feld leer – gezeigt wird der automatische Text */
+  auto: boolean;
+  text: string;
+  px: number;
+  maxPx: number;
+  minChars: number;
+}) {
+  const state = !text ? "empty" : px > maxPx ? "long" : text.length < minChars ? "short" : "ok";
+  const bar = state === "long" ? "bg-danger" : state === "short" ? "bg-warning" : "bg-brand";
+  return (
+    <div className="space-y-1" aria-live="polite">
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+        <div
+          className={`h-full ${bar}`}
+          style={{ width: `${Math.min(100, Math.round((px / maxPx) * 100))}%` }}
+        />
+      </div>
+      <p className="text-xs text-muted">
+        {text.length} Zeichen · ca. {px} von {maxPx} px
+        {state === "long" ? " – Google schneidet ab" : null}
+        {state === "short" ? ` – unter ${minChars} Zeichen` : null}
+        {auto ? " (automatisch)" : null}
+      </p>
+    </div>
+  );
+}
+
+/** Google kürzt etwa an der Pixelgrenze; hier wortweise mit „…“ */
+function cut(text: string, maxPx: number, width: (t: string) => number) {
+  if (width(text) <= maxPx) return text;
+  let out = "";
+  for (const word of text.split(" ")) {
+    const next = out ? `${out} ${word}` : word;
+    if (width(`${next} …`) > maxPx) break;
+    out = next;
+  }
+  return `${out} …`;
+}
+
+export function SeoForm({
+  kind,
+  id,
+  url,
+  autoTitle,
+  autoDescription,
+  initial,
+}: {
+  kind: SeoKind;
+  id: string;
+  /** Adresse wie in Google, z. B. salzladen.de › produkt › salz */
+  url: string;
+  /** Was der Shop ohne eigene Angaben zeigt */
+  autoTitle: string;
+  autoDescription: string;
+  initial: { seoTitle: string; seoDescription: string };
+}) {
+  const [title, setTitle] = useState(initial.seoTitle);
+  const [description, setDescription] = useState(initial.seoDescription);
+  const [state, save, saving] = useActionState<SeoState, FormData>(saveSeoAction, {});
+  const shownTitle = title.trim() || autoTitle;
+  const shownDescription = description.trim() || autoDescription;
+  const titlePx = titleWidthPx(shownTitle);
+  const descriptionPx = descriptionWidthPx(shownDescription);
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-1">
+        <h2 className="text-sm font-medium text-muted">Vorschau in Google</h2>
+        <p className="truncate text-sm text-muted">{url}</p>
+        <p className="text-lg leading-snug text-info-text">
+          {cut(shownTitle, SEO_LIMITS.titleMaxPx, titleWidthPx)}
+        </p>
+        <p className="text-sm text-text">
+          {shownDescription ? (
+            cut(shownDescription, SEO_LIMITS.descriptionMaxPx, descriptionWidthPx)
+          ) : (
+            <span className="text-muted">
+              (keine Beschreibung – Google wählt selbst einen Ausschnitt)
+            </span>
+          )}
+        </p>
+      </Card>
+
+      <form action={save} className="space-y-4">
+        <input type="hidden" name="kind" value={kind} />
+        <input type="hidden" name="id" value={id} />
+        <Card className="space-y-4">
+          <Field
+            label="SEO-Titel"
+            htmlFor="seo-title"
+            hint="Leer lassen für den automatischen Titel. Wichtigstes Suchwort nach vorne."
+          >
+            <Input
+              id="seo-title"
+              name="seoTitle"
+              value={title}
+              maxLength={SEO_LIMITS.titleChars}
+              placeholder={autoTitle}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <Meter
+            auto={!title.trim()}
+            text={shownTitle}
+            px={titlePx}
+            maxPx={SEO_LIMITS.titleMaxPx}
+            minChars={SEO_LIMITS.titleMinChars}
+          />
+          <Field
+            label="Meta-Beschreibung"
+            htmlFor="seo-description"
+            hint="Ein, zwei Sätze, die zum Klicken einladen. Leer = automatisch."
+          >
+            <Textarea
+              id="seo-description"
+              name="seoDescription"
+              rows={3}
+              value={description}
+              maxLength={SEO_LIMITS.descriptionChars}
+              placeholder={autoDescription || "Noch keine Beschreibung"}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </Field>
+          <Meter
+            auto={!description.trim()}
+            text={shownDescription}
+            px={descriptionPx}
+            maxPx={SEO_LIMITS.descriptionMaxPx}
+            minChars={SEO_LIMITS.descriptionMinChars}
+          />
+        </Card>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Speichert …" : "Speichern"}
+        </Button>
+      </form>
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
+    </div>
+  );
+}

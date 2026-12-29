@@ -4,7 +4,7 @@ import aboKennzahlen from "./posts/abo-kennzahlen";
 import abosVerkaufen from "./posts/abos-verkaufen";
 import aboFuerBestimmteVarianten from "./posts/abo-fuer-bestimmte-varianten";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
-import metaTitelImOnlineShop from "./posts/meta-titel-im-online-shop";
+import markeInProduktdaten from "./posts/marke-in-den-produktdaten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
 import wawisysBlog from "./posts/wawisys-blog";
 import claudeVerbinden from "./posts/claude-verbinden";
@@ -59,10 +59,12 @@ import wawisysRechnung from "./posts/wawisys-rechnung";
 import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
+import seoImOnlineShop from "./posts/seo-im-online-shop";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
 import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
 import produktUrlAendern from "./posts/produkt-url-aendern";
 import sucheImOnlineShop from "./posts/suche-im-online-shop";
+import untermenueImOnlineShop from "./posts/untermenue-im-online-shop";
 import shopEroeffnen from "./posts/shop-eroeffnen";
 import rollenUndRechte from "./posts/rollen-und-rechte";
 import shopUmzug from "./posts/shop-umzug";
@@ -110,7 +112,7 @@ const ALL: BlogPost[] = [
   staffelpreiseImOnlineShop,
   aboFuerBestimmteVarianten,
   googleAdsConversionTracking,
-  metaTitelImOnlineShop,
+  markeInProduktdaten,
   bestellvorschlagAusAbverkauf,
   rueckrufEinerCharge,
   lagerwertZumStichtag,
@@ -139,8 +141,10 @@ const ALL: BlogPost[] = [
   setsUndStuecklisten,
   gewaehrleistungslabel,
   sucheImOnlineShop,
+  untermenueImOnlineShop,
   produktUrlAendern,
   shopAufNoindex,
+  seoImOnlineShop,
   shopEroeffnen,
   rollenUndRechte,
   shopUmzug,

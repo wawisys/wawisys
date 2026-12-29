@@ -33,6 +33,7 @@ import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
 import { SectionList } from "@/sections/section-list";
 import { ProductView, type ProductBox, type ProductOffer } from "./product-view";
+import { seoMetadata } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -154,9 +155,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     // Nur für Mitglieder (S8): nicht in Suchmaschinen
     ...(product.membersOnly ? { robots: { index: false, follow: false } } : {}),
-    // Eigener Google-Titel steht allein, sonst hängt das Layout den Shopnamen an
-    title: product.metaTitle ? { absolute: product.metaTitle } : product.title,
-    description: product.metaDescription || summary(product.description) || undefined,
+    ...seoMetadata(product, {
+      title: product.title,
+      description: summary(product.description) || undefined,
+    }),
     alternates: await alternates(`/produkt/${product.slug}`),
     openGraph: image
       ? {

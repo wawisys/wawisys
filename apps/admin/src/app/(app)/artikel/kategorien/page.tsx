@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { listCategories, withTenant } from "@wawisys/db";
-import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@wawisys/db/catalog";
-import { Button, Card, Field, Input, Textarea } from "@wawisys/ui";
+import { Button, Card, Input } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
 import { PreviewButton } from "@/components/preview-button";
 import { previewLinkFor } from "@/lib/content-preview";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
-import {
-  categoryMetaAction,
-  deleteCategoryAction,
-  membersOnlyCategoryAction,
-  renameCategoryAction,
-} from "./actions";
+import { deleteCategoryAction, membersOnlyCategoryAction, renameCategoryAction } from "./actions";
 import { CreateCategoryForm } from "./create-category-form";
 
 export const metadata: Metadata = { title: "Kategorien" };
@@ -73,44 +67,6 @@ export default async function CategoriesPage() {
                       Löschen
                     </ConfirmButton>
                   </form>
-                  <details className="w-full">
-                    <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-brand">
-                      Google-Titel und -Beschreibung
-                      {c.metaTitle || c.metaDescription ? " ✓" : ""}
-                    </summary>
-                    <form action={categoryMetaAction} className="space-y-3 pb-2">
-                      <input type="hidden" name="id" value={c.id} />
-                      <Field
-                        label="Google-Titel"
-                        htmlFor={`meta-title-${c.id}`}
-                        hint="Empfohlen bis 60 Zeichen. Leer = Name der Kategorie und des Shops."
-                      >
-                        <Input
-                          id={`meta-title-${c.id}`}
-                          name="metaTitle"
-                          defaultValue={c.metaTitle}
-                          maxLength={META_TITLE_MAX}
-                          placeholder={c.name}
-                        />
-                      </Field>
-                      <Field
-                        label="Google-Beschreibung"
-                        htmlFor={`meta-description-${c.id}`}
-                        hint="Empfohlen bis 160 Zeichen."
-                      >
-                        <Textarea
-                          id={`meta-description-${c.id}`}
-                          name="metaDescription"
-                          rows={3}
-                          defaultValue={c.metaDescription}
-                          maxLength={META_DESCRIPTION_MAX}
-                        />
-                      </Field>
-                      <Button type="submit" variant="secondary">
-                        Speichern
-                      </Button>
-                    </form>
-                  </details>
                 </li>
               ))}
             </ul>

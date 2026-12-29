@@ -109,6 +109,8 @@ export const ROUTES = [
   "/lager/mhd",
   "/mehr",
   "/menue",
+  "/seo",
+  "/seo/[art]/[id]",
 ] as const;
 
 /** Erste Ebene: Menüpunkte und Reiter – ohne Knopf */
@@ -128,11 +130,12 @@ const TOP = new Set([
   "/kunden/newsletter",
   "/inhalte",
   "/menue",
+  "/seo",
   "/hilfe",
 ]);
 
 /** Im Menü links, auf dem Handy aber nur über „Einstellungen“ erreichbar */
-const MOBILE_VIA_SETTINGS = new Set(["/automat", "/inhalte", "/menue", "/hilfe"]);
+const MOBILE_VIA_SETTINGS = new Set(["/automat", "/inhalte", "/menue", "/seo", "/hilfe"]);
 
 /** Seiten, die fachlich unter einer anderen Seite hängen als ihr Pfad sagt */
 const OVERRIDES: Record<string, string> = {

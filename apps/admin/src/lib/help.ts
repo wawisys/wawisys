@@ -220,13 +220,13 @@ const WAWI: HelpSection = {
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
         "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
         "Suche im Shop: Kunden finden aktive Artikel nach Titel, Kategorie, Artikelnummer (SKU) und EAN. Marke und Modell gehören deshalb in den Titel.",
-        "Suchmaschinen: Auf der Artikelseite kannst du Marke, Google-Titel und Google-Beschreibung eintragen. Leere Felder füllt der Shop aus Titel und Beschreibung; eine Marke nennt er nur, wenn du eine einträgst.",
+        "Marke: Auf der Artikelseite kannst du die Marke des Herstellers eintragen. Sie steht in den Produktdaten für Google und im Produktfeed für ChatGPT Ads. Ohne Eintrag lässt der Shop die Marke weg.",
         "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
         "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt die Stufen auf der Produktseite und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
       ],
       href: "/artikel",
       keywords:
-        "produkt adresse url slug seo google meta titel marke hersteller variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
+        "produkt adresse url slug seo marke hersteller variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
     },
     {
       title: "Kategorien",
@@ -241,11 +241,10 @@ const WAWI: HelpSection = {
       tips: [
         "„Löschen“ entfernt nur die Kategorie – die Artikel bleiben und stehen danach ohne Kategorie da.",
         "„Nur für Mitglieder“ sperrt die Kategorie und alle Artikel darin für Kunden ohne laufende Mitgliedschaft (Abo mit einem Mitglieds-Plan).",
-        "Unter „Google-Titel und -Beschreibung“ legst du fest, wie die Kategorie in Suchergebnissen heißen soll. Google kann davon abweichen.",
         "Im Menü des Shops erscheinen nur Kategorien mit sichtbaren Artikeln.",
       ],
       href: "/artikel/kategorien",
-      keywords: "kategorie gruppe mitglieder google seo titel beschreibung meta",
+      keywords: "kategorie gruppe mitglieder",
     },
     {
       title: "Artikel importieren",
@@ -696,17 +695,39 @@ const SHOP: HelpSection = {
       steps: [
         "Unter „Menü“ „Kopfzeile“, „Fußzeile 1“ oder „Fußzeile 2“ wählen.",
         "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Alle Bewertungen, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
-        "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken.",
+        "In der Kopfzeile unter „Einfügen in“ einen Hauptpunkt wählen, damit der neue Eintrag gleich in dessen Untermenü kommt.",
+        "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken. Die Nummern (1, 1.1, 1.2 …) zeigen die Reihenfolge im Shop, Untermenüs sind eingerückt und farbig umrandet.",
         "Einen Eintrag bearbeiten, um die „Beschriftung“ oder bei eigenen Links die „Adresse“ zu ändern.",
         "„Menü speichern“ tippen – der Shop zeigt es sofort.",
       ],
       tips: [
         "Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2 – lassen sich verschieben, aber nicht entfernen oder umbenennen. „Verträge hier kündigen“ und „Mein Abo“ erscheinen, sobald der Shop Abos hat.",
-        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 8 Einträgen. Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
+        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 20 Einträgen (ab 9 zeigt der Shop zwei Spalten). Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
         "„Standardmenü wiederherstellen“ löscht dein eigenes Menü für diesen Bereich.",
       ],
       href: "/menue",
-      keywords: "navigation kopfzeile fußzeile link untermenü widerruf kündigen bewertungen",
+      keywords:
+        "navigation kopfzeile fußzeile link untermenü dropdown marken einrücken widerruf kündigen bewertungen",
+    },
+    {
+      title: "SEO",
+      text: "Alle Shop-Seiten nach den wichtigsten Onpage-Regeln prüfen und je Seite einen eigenen Titel und eine Meta-Beschreibung für Google festlegen.",
+      steps: [
+        "„SEO“ öffnen – oben stehen geprüfte Seiten, Fehler und Warnungen.",
+        "Unter „Befunde“ eine Prüfung aufklappen, z. B. „Meta-Beschreibung fehlt“, und bei einer Seite „Titel und Beschreibung“ tippen.",
+        "„SEO-Titel“ und „Meta-Beschreibung“ eintragen; die Vorschau zeigt, wie Google das Ergebnis etwa anzeigt, der Balken die Länge.",
+        "„Speichern“ tippen – der Shop zeigt es sofort.",
+        "Befunde zu Text und Bildern (z. B. „Wenig Text“, „Bilder ohne Alt-Text“) führen zum Artikel oder zur Seite, wo du sie behebst.",
+      ],
+      tips: [
+        "Leere Felder bedeuten automatisch: Titel „Name · Shop“, Beschreibung aus dem Anfang der Artikelbeschreibung bzw. dem Auszug der Seite.",
+        "Ein eigener Titel steht ohne „· Shop“ in Google – den Shopnamen schreibst du bei Bedarf selbst dazu.",
+        "Viele Artikel auf einmal: Über die REST-API (seo_title, seo_description) oder die Verbindung mit Claude lassen sich Titel und Beschreibung je Artikelnummer setzen.",
+        "Die Grenzen (Titel ca. 580 px, Beschreibung ca. 1000 px, mindestens 20 bzw. 70 Zeichen) sind Richtwerte, wie Google abschneidet.",
+      ],
+      href: "/seo",
+      keywords:
+        "seo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking",
     },
     {
       title: "Rechtstexte",

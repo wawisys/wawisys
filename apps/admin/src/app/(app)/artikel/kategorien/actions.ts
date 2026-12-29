@@ -7,10 +7,8 @@ import {
   deleteCategory,
   renameCategory,
   setCategoryMembersOnly,
-  setCategoryMeta,
   withTenant,
 } from "@wawisys/db";
-import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@wawisys/db/catalog";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 
@@ -42,22 +40,6 @@ export async function renameCategoryAction(form: FormData): Promise<void> {
   const name = nameSchema.safeParse(form.get("name"));
   if (!id.success || !name.success) return;
   await withTenant(db, tenant.tenantId, (tx) => renameCategory(tx, id.data, name.data));
-  revalidatePath("/artikel/kategorien");
-}
-
-const metaSchema = z.object({
-  id: z.uuid(),
-  metaTitle: z.string().trim().max(META_TITLE_MAX),
-  metaDescription: z.string().trim().max(META_DESCRIPTION_MAX),
-});
-
-/** Titel und Beschreibung für Suchmaschinen */
-export async function categoryMetaAction(form: FormData): Promise<void> {
-  const { tenant } = await requirePermission("products:write");
-  const parsed = metaSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return;
-  const { id, ...meta } = parsed.data;
-  await withTenant(db, tenant.tenantId, (tx) => setCategoryMeta(tx, id, meta));
   revalidatePath("/artikel/kategorien");
 }
 

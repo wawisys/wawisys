@@ -1,5 +1,5 @@
 {
-  "id": "80c0b9e2-6697-4d23-8de9-a2b0e3d88785",
+  "id": "767953fd-dd36-4787-b243-e9134ee199fb",
   "prevId": "158b2807-6c1f-421c-b655-b50235466dad",
   "version": "7",
   "dialect": "postgresql",
@@ -1006,6 +1006,20 @@
           "notNull": true,
           "default": true
         },
+        "seo_title": {
+          "name": "seo_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_description": {
+          "name": "seo_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1679,15 +1693,15 @@
           "notNull": true,
           "default": false
         },
-        "meta_title": {
-          "name": "meta_title",
+        "seo_title": {
+          "name": "seo_title",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "meta_description": {
-          "name": "meta_description",
+        "seo_description": {
+          "name": "seo_description",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -2431,22 +2445,15 @@
           "notNull": true,
           "default": "''"
         },
-        "brand": {
-          "name": "brand",
+        "seo_title": {
+          "name": "seo_title",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "meta_title": {
-          "name": "meta_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "meta_description": {
-          "name": "meta_description",
+        "seo_description": {
+          "name": "seo_description",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -14066,6 +14073,20 @@
         },
         "note": {
           "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_title": {
+          "name": "seo_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_description": {
+          "name": "seo_description",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

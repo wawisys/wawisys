@@ -72,8 +72,8 @@ export async function applyGroup(
 
   const seo = {
     brand: group.brand,
-    metaTitle: group.metaTitle,
-    metaDescription: group.metaDescription,
+    seoTitle: group.seoTitle,
+    seoDescription: group.seoDescription,
   };
   let input: ProductInput;
   let outcome: "created" | "updated";

@@ -7,8 +7,6 @@ import {
   combinations,
   formatUnitPrice,
   MAX_OPTIONS,
-  META_DESCRIPTION_MAX,
-  META_TITLE_MAX,
   normalizeOptions,
   parsePrice,
   parseVariantContent,
@@ -28,10 +26,8 @@ export interface ProductFormValues {
   /** Adresse im Shop; leer = aus dem Titel */
   slug: string;
   description: string;
-  /** Hersteller-Marke und Angaben für Suchmaschinen; leer = Standard */
+  /** Marke des Herstellers; leer = keine Angabe */
   brand: string;
-  metaTitle: string;
-  metaDescription: string;
   categoryId: string;
   active: boolean;
   options: { name: string; values: string[] }[];
@@ -87,8 +83,6 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
   const [slug, setSlug] = useState(initial.slug);
   const [description, setDescription] = useState(initial.description);
   const [brand, setBrand] = useState(initial.brand);
-  const [metaTitle, setMetaTitle] = useState(initial.metaTitle);
-  const [metaDescription, setMetaDescription] = useState(initial.metaDescription);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [active, setActive] = useState(initial.active);
   const [drafts, setDrafts] = useState<OptionDraft[]>(
@@ -173,8 +167,6 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
     slug,
     description,
     brand,
-    metaTitle,
-    metaDescription,
     categoryId,
     active,
     options,
@@ -235,6 +227,20 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
             rows={5}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Marke"
+          htmlFor="brand"
+          error={errors.brand}
+          hint="Freiwillig: Marke des Herstellers. Steht in den Produktdaten für Google."
+        >
+          <Input
+            id="brand"
+            value={brand}
+            maxLength={BRAND_MAX}
+            onChange={(e) => setBrand(e.target.value)}
+            aria-invalid={Boolean(errors.brand)}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -505,59 +511,6 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
             </div>
           </div>
         ) : null}
-      </Card>
-
-      <Card className="space-y-4">
-        <div>
-          <h2 className="font-medium">Suchmaschinen</h2>
-          <p className="text-sm text-muted">
-            Freiwillig. Leere Felder füllt der Shop aus Titel und Beschreibung.
-          </p>
-        </div>
-        <Field
-          label="Marke"
-          htmlFor="brand"
-          error={errors.brand}
-          hint="Marke des Herstellers. Steht in den Produktdaten für Google."
-        >
-          <Input
-            id="brand"
-            value={brand}
-            maxLength={BRAND_MAX}
-            onChange={(e) => setBrand(e.target.value)}
-            aria-invalid={Boolean(errors.brand)}
-          />
-        </Field>
-        <Field
-          label="Google-Titel"
-          htmlFor="metaTitle"
-          error={errors.metaTitle}
-          hint={`${metaTitle.trim().length} Zeichen, empfohlen bis 60. Ersetzt den Titel samt Shopnamen.`}
-        >
-          <Input
-            id="metaTitle"
-            value={metaTitle}
-            maxLength={META_TITLE_MAX}
-            placeholder={title}
-            onChange={(e) => setMetaTitle(e.target.value)}
-            aria-invalid={Boolean(errors.metaTitle)}
-          />
-        </Field>
-        <Field
-          label="Google-Beschreibung"
-          htmlFor="metaDescription"
-          error={errors.metaDescription}
-          hint={`${metaDescription.trim().length} Zeichen, empfohlen bis 160.`}
-        >
-          <Textarea
-            id="metaDescription"
-            rows={3}
-            value={metaDescription}
-            maxLength={META_DESCRIPTION_MAX}
-            onChange={(e) => setMetaDescription(e.target.value)}
-            aria-invalid={Boolean(errors.metaDescription)}
-          />
-        </Field>
       </Card>
 
       <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">

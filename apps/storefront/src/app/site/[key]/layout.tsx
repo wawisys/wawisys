@@ -59,7 +59,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     metadataBase: new URL(await shopOrigin()),
     title: { default: front.shop.name, template: `%s · ${front.shop.name}` },
-    description: front.theme.heroText || undefined,
+    // Gilt für jede Seite ohne eigene Beschreibung (SEO-Bereich zeigt das als „geerbt“)
+    description: front.seo.seoDescription.trim() || front.theme.heroText || undefined,
     // Vor dem Livegang (Rechtstexte, Sprint C6), in jeder Vorschau und bei ausgeschalteter
     // Aufnahme nicht in Suchmaschinen – gilt für alle Seiten, Artikel und Kategorien
     robots: shopRobots({

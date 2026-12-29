@@ -5,8 +5,6 @@ import {
   isValidEan,
   MAX_OPTIONS,
   MAX_VARIANTS,
-  META_DESCRIPTION_MAX,
-  META_TITLE_MAX,
   normalizeOptions,
   parsePrice,
   parseVariantContent,
@@ -59,16 +57,6 @@ export const productPayloadSchema = z.object({
     .transform((v) => v || null),
   description: z.string().max(20_000),
   brand: z.string().trim().max(BRAND_MAX, `Höchstens ${BRAND_MAX} Zeichen.`).default(""),
-  metaTitle: z
-    .string()
-    .trim()
-    .max(META_TITLE_MAX, `Höchstens ${META_TITLE_MAX} Zeichen.`)
-    .default(""),
-  metaDescription: z
-    .string()
-    .trim()
-    .max(META_DESCRIPTION_MAX, `Höchstens ${META_DESCRIPTION_MAX} Zeichen.`)
-    .default(""),
   categoryId: z.union([z.literal(""), z.uuid()]).transform((v) => (v === "" ? null : v)),
   active: z.boolean(),
   options: z
@@ -85,8 +73,6 @@ export interface ParsedProduct {
   slug: string | null;
   description: string;
   brand: string;
-  metaTitle: string;
-  metaDescription: string;
   categoryId: string | null;
   active: boolean;
   options: ProductOption[];
@@ -168,8 +154,6 @@ export function parseProductPayload(
       slug: data.slug,
       description: data.description,
       brand: data.brand,
-      metaTitle: data.metaTitle,
-      metaDescription: data.metaDescription,
       categoryId: data.categoryId,
       active: data.active,
       options,

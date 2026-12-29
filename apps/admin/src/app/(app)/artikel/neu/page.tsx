@@ -30,8 +30,6 @@ export default async function NewProductPage() {
           slug: "",
           description: "",
           brand: "",
-          metaTitle: "",
-          metaDescription: "",
           categoryId: "",
           active: true,
           options: [],

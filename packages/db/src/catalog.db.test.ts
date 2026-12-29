@@ -10,10 +10,8 @@ import {
   deleteCategory,
   deleteProduct,
   getProduct,
-  listCategories,
   listProducts,
   saveProduct,
-  setCategoryMeta,
   SlugTakenError,
   setProductsActive,
   type ProductInput,
@@ -166,8 +164,8 @@ describe("Artikel", () => {
     });
   });
 
-  it("Marke und Google-Angaben: gespeichert, ohne Angabe unverändert, leer = entfernt", async () => {
-    const seo = { brand: "Filzwerk", metaTitle: "Eigener Titel", metaDescription: "Kurz gesagt" };
+  it("Marke und SEO-Felder: gespeichert, ohne Angabe unverändert, leer = entfernt", async () => {
+    const seo = { brand: "Filzwerk", seoTitle: "Eigener Titel", seoDescription: "Kurz gesagt" };
     const input = {
       ...shirt({ title: "Mit Marke" }),
       options: [],
@@ -187,17 +185,6 @@ describe("Artikel", () => {
       await saveProduct(tx, tenantB, { ...again, brand: "" });
       expect(await getProduct(tx, id)).toMatchObject({ ...seo, brand: "" });
       await deleteProduct(tx, id);
-    });
-  });
-
-  it("speichert Google-Titel und -Beschreibung einer Kategorie", async () => {
-    await withTenant(app, tenantA, async (tx) => {
-      const category = await createCategory(tx, tenantA, "Suchmaschinen");
-      expect(category).toMatchObject({ metaTitle: "", metaDescription: "" });
-      const meta = { metaTitle: "Titel für Google", metaDescription: "Beschreibung für Google" };
-      await setCategoryMeta(tx, category.id, meta);
-      expect((await listCategories(tx)).find((c) => c.id === category.id)).toMatchObject(meta);
-      await deleteCategory(tx, category.id);
     });
   });
 

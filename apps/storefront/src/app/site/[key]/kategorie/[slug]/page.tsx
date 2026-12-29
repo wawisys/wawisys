@@ -10,6 +10,7 @@ import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { pageHref, pageNumber, pageTitle } from "@/lib/paging";
 import { memberSession, shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
+import { seoMetadata } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -36,11 +37,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const page = pageNumber((await searchParams).seite);
   return data
     ? {
-        // Eigener Google-Titel steht allein, sonst hängt das Layout den Shopnamen an
-        title: data.category.metaTitle
-          ? { absolute: pageTitle(data.category.metaTitle, page) }
-          : pageTitle(data.category.name, page),
-        ...(data.category.metaDescription ? { description: data.category.metaDescription } : {}),
+        // Eigener Titel nur auf der ersten Seite; Seite 2 … behält „Name – Seite n“
+        ...(page > 1
+          ? { title: pageTitle(data.category.name, page) }
+          : seoMetadata(data.category, { title: data.category.name })),
         alternates: await alternates(pageHref(`/kategorie/${data.category.slug}`, {}, page)),
         // Nur für Mitglieder (S8): nicht in Suchmaschinen
         ...(data.category.membersOnly ? { robots: { index: false, follow: false } } : {}),

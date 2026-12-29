@@ -1,0 +1,218 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { Tx } from "../client.js";
+import { contentPath } from "../content-rules.js";
+import { categories, productImages, products } from "../schema/catalog.js";
+import { contentPages } from "../schema/content.js";
+import { shops } from "../schema/tenant.js";
+import {
+  autoDescription,
+  countWords,
+  SEO_LIMITS,
+  type SeoEntry,
+  type SeoKind,
+} from "../seo-rules.js";
+import { resolveTheme } from "../theme.js";
+import { membersOnlyProduct } from "./storefront.js";
+
+/** In Unterabfragen ausgeschrieben – sonst liest Postgres "id" als Spalte der Bildtabelle */
+const PRODUCT_ID = sql.raw('"products"."id"');
+
+/*
+ * SEO-Bereich: alle Seiten des Shops mit Titel, Beschreibung und dem, was die Prüfung braucht
+ * (seo-rules.ts). Nur veröffentlichte Seiten und aktive Artikel – Entwürfe sieht Google nicht.
+ */
+
+export interface SeoOverview {
+  shopId: string;
+  shopName: string;
+  shopSlug: string;
+  live: boolean;
+  searchIndexing: boolean;
+  entries: SeoEntry[];
+}
+
+/** Bilder im Text (Markdown oder HTML): ohne Alt-Text bzw. mit zu langem */
+function bodyImages(body: string): { missing: number; long: number } {
+  let missing = 0;
+  let long = 0;
+  for (const m of body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g)) {
+    const alt = (m[1] ?? "").trim();
+    if (!alt) missing++;
+    else if (alt.length > SEO_LIMITS.altChars) long++;
+  }
+  for (const m of body.matchAll(/<img\b[^>]*>/gi)) {
+    const alt = /\balt\s*=\s*"([^"]*)"/i.exec(m[0])?.[1]?.trim() ?? "";
+    if (!alt) missing++;
+    else if (alt.length > SEO_LIMITS.altChars) long++;
+  }
+  return { missing, long };
+}
+
+export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
+  const [shop] = await tx
+    .select({
+      id: shops.id,
+      name: shops.name,
+      slug: shops.slug,
+      status: shops.status,
+      searchIndexing: shops.searchIndexing,
+      seoTitle: shops.seoTitle,
+      seoDescription: shops.seoDescription,
+      themeSettings: shops.themeSettings,
+    })
+    .from(shops)
+    .limit(1);
+  if (!shop) return null;
+  const theme = resolveTheme(shop.themeSettings);
+  const entries: SeoEntry[] = [
+    {
+      kind: "home",
+      id: shop.id,
+      name: theme.heroTitle || shop.name,
+      path: "/",
+      seoTitle: shop.seoTitle,
+      seoDescription: shop.seoDescription,
+      autoDescription: theme.heroText,
+      words: null,
+      imagesWithoutAlt: 0,
+      longAlts: 0,
+      noindex: null,
+    },
+  ];
+
+  const cats = await tx
+    .select({
+      id: categories.id,
+      name: categories.name,
+      slug: categories.slug,
+      seoTitle: categories.seoTitle,
+      seoDescription: categories.seoDescription,
+      membersOnly: categories.membersOnly,
+    })
+    .from(categories)
+    .orderBy(asc(categories.position), asc(categories.name));
+  for (const c of cats)
+    entries.push({
+      kind: "category",
+      id: c.id,
+      name: c.name,
+      path: `/kategorie/${c.slug}`,
+      seoTitle: c.seoTitle,
+      seoDescription: c.seoDescription,
+      autoDescription: "",
+      words: null,
+      imagesWithoutAlt: 0,
+      longAlts: 0,
+      noindex: c.membersOnly ? "nur für Mitglieder" : null,
+    });
+
+  const items = await tx
+    .select({
+      id: products.id,
+      title: products.title,
+      slug: products.slug,
+      description: products.description,
+      seoTitle: products.seoTitle,
+      seoDescription: products.seoDescription,
+      membersOnly: membersOnlyProduct,
+      withoutAlt: sql<number>`(select count(*)::int from ${productImages} i
+        where i.product_id = ${PRODUCT_ID} and btrim(i.alt) = '')`,
+      longAlts: sql<number>`(select count(*)::int from ${productImages} i
+        where i.product_id = ${PRODUCT_ID} and char_length(i.alt) > ${SEO_LIMITS.altChars})`,
+    })
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.title));
+  for (const p of items)
+    entries.push({
+      kind: "product",
+      id: p.id,
+      name: p.title,
+      path: `/produkt/${p.slug}`,
+      seoTitle: p.seoTitle,
+      seoDescription: p.seoDescription,
+      autoDescription: autoDescription(p.description),
+      words: countWords(p.description),
+      imagesWithoutAlt: p.withoutAlt,
+      longAlts: p.longAlts,
+      noindex: p.membersOnly ? "nur für Mitglieder" : null,
+    });
+
+  const pages = await tx
+    .select({
+      id: contentPages.id,
+      kind: contentPages.kind,
+      title: contentPages.title,
+      slug: contentPages.slug,
+      body: contentPages.body,
+      excerpt: contentPages.excerpt,
+      seoTitle: contentPages.seoTitle,
+      seoDescription: contentPages.seoDescription,
+    })
+    .from(contentPages)
+    .where(eq(contentPages.status, "published"))
+    .orderBy(asc(contentPages.kind), asc(contentPages.title));
+  for (const p of pages) {
+    // Landingpage aus Abschnitten (Phase W): Text steht in den Abschnitten, nicht im Feld
+    const landing = p.kind === "page" && theme.templates.pages[p.id] !== undefined;
+    const images = bodyImages(p.body);
+    entries.push({
+      kind: p.kind,
+      id: p.id,
+      name: p.title,
+      path: contentPath(p.kind, p.slug),
+      seoTitle: p.seoTitle,
+      seoDescription: p.seoDescription,
+      autoDescription: p.excerpt,
+      words: landing ? null : countWords(p.body),
+      imagesWithoutAlt: images.missing,
+      longAlts: images.long,
+      noindex: null,
+    });
+  }
+
+  return {
+    shopId: shop.id,
+    shopName: shop.name,
+    shopSlug: shop.slug,
+    live: shop.status === "live",
+    searchIndexing: shop.searchIndexing,
+    entries,
+  };
+}
+
+export interface SeoFields {
+  seoTitle: string;
+  seoDescription: string;
+}
+
+/** Eigenen Titel und eigene Beschreibung speichern; false = Seite gibt es nicht (mehr) */
+export async function setSeoFields(
+  tx: Tx,
+  kind: SeoKind,
+  id: string,
+  fields: SeoFields,
+): Promise<boolean> {
+  const values = { ...fields, updatedAt: new Date() };
+  const rows =
+    kind === "home"
+      ? await tx.update(shops).set(values).where(eq(shops.id, id)).returning({ id: shops.id })
+      : kind === "category"
+        ? await tx
+            .update(categories)
+            .set(values)
+            .where(eq(categories.id, id))
+            .returning({ id: categories.id })
+        : kind === "product"
+          ? await tx
+              .update(products)
+              .set(values)
+              .where(eq(products.id, id))
+              .returning({ id: products.id })
+          : await tx
+              .update(contentPages)
+              .set(values)
+              .where(and(eq(contentPages.id, id), eq(contentPages.kind, kind)))
+              .returning({ id: contentPages.id });
+  return rows.length > 0;
+}
