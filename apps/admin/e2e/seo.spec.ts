@@ -31,6 +31,19 @@ test("SEO: Übersicht, Titel und Beschreibung für einen Artikel", async ({ page
     await expect(page.getByRole("heading", { name: "SEO", exact: true })).toBeVisible();
     await expect(page.getByText("Seiten geprüft")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Befunde" })).toBeVisible();
+    // Reiter: Seiten (Standard) mit Startseite, Artikel ohne Startseite
+    const tabs = page.getByRole("navigation", { name: "Bereich wählen" });
+    await expect(tabs.getByRole("link", { name: /^Seiten/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
+    await tabs.getByRole("link", { name: /^Artikel/ }).click();
+    await expect(page).toHaveURL(/bereich=artikel/);
+    await expect(page.getByText("Artikel geprüft")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Startseite" })).toHaveCount(0);
+    await page.getByText(/^Alle Artikel \(\d+\)$/).click();
+    await expect(page.getByText(/^Seite 1 von \d+$/)).toBeVisible();
 
     await page.goto(`/seo/artikel/${product!.id}`);
     await expect(page.getByRole("heading", { name: product!.title })).toBeVisible();

@@ -713,7 +713,7 @@ const SHOP: HelpSection = {
       title: "SEO",
       text: "Alle Shop-Seiten nach den wichtigsten Onpage-Regeln prüfen und je Seite ein Hauptkeyword, einen eigenen Titel und eine Meta-Beschreibung für Google festlegen.",
       steps: [
-        "„SEO“ öffnen – oben stehen geprüfte Seiten, Fehler und Warnungen.",
+        "„SEO“ öffnen und oben den Bereich wählen: „Seiten“ (mit Startseite und Beiträgen), „Kategorien“ oder „Artikel“ – darunter stehen geprüfte Einträge, Fehler und Warnungen.",
         "Unter „Befunde“ eine Prüfung aufklappen, z. B. „Meta-Beschreibung fehlt“, und bei einer Seite „Titel und Beschreibung“ tippen.",
         "Das „Hauptkeyword“ eintragen – den Suchbegriff, für den die Seite gefunden werden soll. Darunter zeigen Häkchen, ob es im Titel, in der Meta-Beschreibung, in der Überschrift, in der Adresse und im Text steht.",
         "„SEO-Titel“ und „Meta-Beschreibung“ eintragen; die Vorschau zeigt, wie Google das Ergebnis etwa anzeigt, der Balken die Länge.",
