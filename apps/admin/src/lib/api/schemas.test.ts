@@ -24,9 +24,14 @@ describe("API-Schemas", () => {
   it("übernimmt Marke und SEO-Felder; ohne Angabe bleiben sie unverändert", () => {
     const variants = [{ sku: "S1" }];
     const group = toImportGroup(
-      productUpsertSchema.parse({ brand: " Filzwerk ", seo_title: "", variants }),
+      productUpsertSchema.parse({
+        brand: " Filzwerk ",
+        seo_title: "",
+        seo_keyword: "akku",
+        variants,
+      }),
     );
-    expect(group).toMatchObject({ brand: "Filzwerk", seoTitle: "" });
+    expect(group).toMatchObject({ brand: "Filzwerk", seoTitle: "", seoKeyword: "akku" });
     expect(group.seoDescription).toBeUndefined();
     expect(productUpsertSchema.safeParse({ seo_title: "x".repeat(121), variants }).success).toBe(
       false,

@@ -3,7 +3,7 @@ import { SHOP } from "./constants";
 import { blockForeignHosts, unique } from "./helpers";
 
 /*
- * Abnahme „Marke“ (Q2): Die Marke am Artikel steht im Shop in den strukturierten Daten; ohne
+ * Abnahme „Marke“ (Q3): Die Marke am Artikel steht im Shop in den strukturierten Daten; ohne
  * Eintrag fehlt sie. Eine Variante = Offer mit festem Preis.
  */
 

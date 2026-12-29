@@ -23,7 +23,7 @@ test("SEO: Übersicht, Titel und Beschreibung für einen Artikel", async ({ page
   const reset = () =>
     withOwner(
       (sql) =>
-        sql`update products set seo_title = '', seo_description = '' where id = ${product!.id}`,
+        sql`update products set seo_title = '', seo_description = '', seo_keyword = '' where id = ${product!.id}`,
     );
   await reset();
   try {
@@ -45,8 +45,23 @@ test("SEO: Übersicht, Titel und Beschreibung für einen Artikel", async ({ page
     // Vorschau und Längenanzeige folgen der Eingabe
     await expect(page.getByText(title, { exact: true })).toBeVisible();
     await expect(page.getByText(/^\d+ Zeichen · ca\. \d+ von 580 px$/)).toBeVisible();
+    // Hauptkeyword: live geprüft in Titel, Beschreibung, Überschrift, Adresse
+    const checks = page.getByRole("list", { name: "Hauptkeyword-Prüfung" });
+    await page.getByLabel("Hauptkeyword", { exact: true }).fill(product!.title);
+    await expect(checks.getByText("Steht im Titel")).toBeVisible();
+    await expect(checks.getByText("Steht in der Überschrift (H1)")).toBeVisible();
+    await expect(checks.getByText("Fehlt in der Meta-Beschreibung")).toBeVisible();
+    await page.getByLabel("Hauptkeyword", { exact: true }).fill("Zahnbürste Elefant");
+    await expect(checks.getByText("Fehlt im Titel")).toBeVisible();
+    await expect(checks.getByText("Fehlt in der Adresse")).toBeVisible();
+    await page.getByLabel("Hauptkeyword", { exact: true }).fill(product!.title);
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Gespeichert – der Shop zeigt es ab sofort.")).toBeVisible();
+
+    // Nach dem Speichern meldet die Seite, dass es in der Beschreibung fehlt
+    await page.reload();
+    await expect(page.getByLabel("Hauptkeyword", { exact: true })).toHaveValue(product!.title);
+    await expect(page.getByText("Hauptkeyword nicht in der Meta-Beschreibung")).toBeVisible();
 
     await page.goto(`${SHOP}/produkt/${product!.slug}`);
     await expect(page).toHaveTitle(title);

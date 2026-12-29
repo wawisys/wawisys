@@ -113,7 +113,14 @@ export default async function SeoEditPage({ params }: Props) {
           url={url}
           autoTitle={effectiveTitle({ ...entry, seoTitle: "" }, overview.shopName)}
           autoDescription={auto.text}
-          initial={{ seoTitle: entry.seoTitle, seoDescription: entry.seoDescription }}
+          h1={entry.kind === "home" ? null : entry.name}
+          path={entry.kind === "home" ? null : entry.path}
+          text={entry.text}
+          initial={{
+            seoTitle: entry.seoTitle,
+            seoDescription: entry.seoDescription,
+            seoKeyword: entry.seoKeyword,
+          }}
         />
       </div>
     </>

@@ -1,7 +1,15 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { descriptionWidthPx, SEO_LIMITS, titleWidthPx, type SeoKind } from "@wawisys/db/seo";
+import { Check, X } from "lucide-react";
+import {
+  descriptionWidthPx,
+  keywordIn,
+  keywordInUrl,
+  SEO_LIMITS,
+  titleWidthPx,
+  type SeoKind,
+} from "@wawisys/db/seo";
 import { Alert, Button, Card, Field, Input, Textarea } from "@wawisys/ui";
 import { saveSeoAction, type SeoState } from "./actions";
 
@@ -44,6 +52,42 @@ function Meter({
   );
 }
 
+/** Wo das Hauptkeyword steht – live beim Tippen */
+function KeywordChecks({
+  keyword,
+  places,
+}: {
+  keyword: string;
+  places: { label: string; text: string; url?: boolean }[];
+}) {
+  if (!keyword.trim())
+    return (
+      <p className="text-sm text-muted">
+        Ohne Hauptkeyword prüft der Shop nicht, ob der Suchbegriff an den richtigen Stellen steht.
+      </p>
+    );
+  return (
+    <ul className="grid gap-1 text-sm sm:grid-cols-2" aria-label="Hauptkeyword-Prüfung">
+      {places.map((p) => {
+        const ok = p.url ? keywordInUrl(p.text, keyword) : keywordIn(p.text, keyword);
+        return (
+          <li key={p.label} className="flex items-center gap-2">
+            {ok ? (
+              <Check aria-hidden className="size-4 text-brand" />
+            ) : (
+              <X aria-hidden className="size-4 text-danger" />
+            )}
+            <span className={ok ? "" : "text-danger"}>
+              {ok ? "Steht " : "Fehlt "}
+              {p.label}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Google kürzt etwa an der Pixelgrenze; hier wortweise mit „…“ */
 function cut(text: string, maxPx: number, width: (t: string) => number) {
   if (width(text) <= maxPx) return text;
@@ -62,6 +106,9 @@ export function SeoForm({
   url,
   autoTitle,
   autoDescription,
+  h1,
+  path,
+  text,
   initial,
 }: {
   kind: SeoKind;
@@ -71,8 +118,15 @@ export function SeoForm({
   /** Was der Shop ohne eigene Angaben zeigt */
   autoTitle: string;
   autoDescription: string;
-  initial: { seoTitle: string; seoDescription: string };
+  /** Überschrift (H1); null = Startseite (eigene Abschnitte, nicht prüfbar) */
+  h1: string | null;
+  /** Adresse im Shop; null = Startseite */
+  path: string | null;
+  /** Sichtbarer Text; null = nicht prüfbar (Kategorie, Landingpage) */
+  text: string | null;
+  initial: { seoTitle: string; seoDescription: string; seoKeyword: string };
 }) {
+  const [keyword, setKeyword] = useState(initial.seoKeyword);
   const [title, setTitle] = useState(initial.seoTitle);
   const [description, setDescription] = useState(initial.seoDescription);
   const [state, save, saving] = useActionState<SeoState, FormData>(saveSeoAction, {});
@@ -104,6 +158,29 @@ export function SeoForm({
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <Card className="space-y-4">
+          <Field
+            label="Hauptkeyword"
+            htmlFor="seo-keyword"
+            hint="Der Suchbegriff, für den diese Seite gefunden werden soll, z. B. „Mähroboter Akku“."
+          >
+            <Input
+              id="seo-keyword"
+              name="seoKeyword"
+              value={keyword}
+              maxLength={SEO_LIMITS.keywordChars}
+              onChange={(e) => setKeyword(e.target.value)}
+            />
+          </Field>
+          <KeywordChecks
+            keyword={keyword}
+            places={[
+              { label: "im Titel", text: shownTitle },
+              { label: "in der Meta-Beschreibung", text: shownDescription },
+              ...(h1 !== null ? [{ label: "in der Überschrift (H1)", text: h1 }] : []),
+              ...(path !== null ? [{ label: "in der Adresse", text: path, url: true }] : []),
+              ...(text !== null ? [{ label: "im Text der Seite", text }] : []),
+            ]}
+          />
           <Field
             label="SEO-Titel"
             htmlFor="seo-title"

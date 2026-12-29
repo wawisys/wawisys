@@ -70,9 +70,9 @@ export default async function SeoPage() {
       <PageHeader title="SEO" />
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Die wichtigsten Onpage-Prüfungen für alle Seiten deines Shops: Titel, Meta-Beschreibung,
-          Überschrift, Textmenge, Alt-Texte und Adressen. Geprüft wird, was der Shop gerade zeigt;
-          Entwürfe und inaktive Artikel zählen nicht.
+          Die wichtigsten Onpage-Prüfungen für alle Seiten deines Shops: Hauptkeyword, Titel,
+          Meta-Beschreibung, Überschrift, Textmenge, Alt-Texte und Adressen. Geprüft wird, was der
+          Shop gerade zeigt; Entwürfe und inaktive Artikel zählen nicht.
         </p>
 
         {!overview.live || !overview.searchIndexing ? (
@@ -170,7 +170,12 @@ export default async function SeoPage() {
               <li key={entryKey(entry)} className="flex flex-wrap items-center gap-2 px-4 py-2">
                 <EntryName
                   entry={entry}
-                  detail={entry.seoTitle || entry.seoDescription ? "eigene Angaben" : "automatisch"}
+                  detail={[
+                    entry.seoKeyword ? `Keyword „${entry.seoKeyword}“` : "",
+                    entry.seoTitle || entry.seoDescription ? "eigene Angaben" : "automatisch",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 />
                 <Link
                   href={seoEditHref(entry)}

@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { contentPath } from "../content-rules.js";
+import { contentPath, plainText } from "../content-rules.js";
 import { categories, productImages, products } from "../schema/catalog.js";
 import { contentPages } from "../schema/content.js";
 import { shops } from "../schema/tenant.js";
@@ -15,6 +15,9 @@ import { resolveTheme } from "../theme.js";
 import { membersOnlyProduct } from "./storefront.js";
 
 /** In Unterabfragen ausgeschrieben – sonst liest Postgres "id" als Spalte der Bildtabelle */
+/** So viel Text reicht für „Hauptkeyword im Text“ */
+const TEXT_CHARS = 20_000;
+
 const PRODUCT_ID = sql.raw('"products"."id"');
 
 /*
@@ -58,6 +61,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       searchIndexing: shops.searchIndexing,
       seoTitle: shops.seoTitle,
       seoDescription: shops.seoDescription,
+      seoKeyword: shops.seoKeyword,
       themeSettings: shops.themeSettings,
     })
     .from(shops)
@@ -72,6 +76,8 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       path: "/",
       seoTitle: shop.seoTitle,
       seoDescription: shop.seoDescription,
+      seoKeyword: shop.seoKeyword,
+      text: null,
       autoDescription: theme.heroText,
       words: null,
       imagesWithoutAlt: 0,
@@ -87,6 +93,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       slug: categories.slug,
       seoTitle: categories.seoTitle,
       seoDescription: categories.seoDescription,
+      seoKeyword: categories.seoKeyword,
       membersOnly: categories.membersOnly,
     })
     .from(categories)
@@ -99,6 +106,8 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       path: `/kategorie/${c.slug}`,
       seoTitle: c.seoTitle,
       seoDescription: c.seoDescription,
+      seoKeyword: c.seoKeyword,
+      text: null,
       autoDescription: "",
       words: null,
       imagesWithoutAlt: 0,
@@ -114,6 +123,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       description: products.description,
       seoTitle: products.seoTitle,
       seoDescription: products.seoDescription,
+      seoKeyword: products.seoKeyword,
       membersOnly: membersOnlyProduct,
       withoutAlt: sql<number>`(select count(*)::int from ${productImages} i
         where i.product_id = ${PRODUCT_ID} and btrim(i.alt) = '')`,
@@ -131,6 +141,8 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       path: `/produkt/${p.slug}`,
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
+      seoKeyword: p.seoKeyword,
+      text: plainText(p.description, TEXT_CHARS),
       autoDescription: autoDescription(p.description),
       words: countWords(p.description),
       imagesWithoutAlt: p.withoutAlt,
@@ -148,6 +160,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       excerpt: contentPages.excerpt,
       seoTitle: contentPages.seoTitle,
       seoDescription: contentPages.seoDescription,
+      seoKeyword: contentPages.seoKeyword,
     })
     .from(contentPages)
     .where(eq(contentPages.status, "published"))
@@ -163,6 +176,8 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       path: contentPath(p.kind, p.slug),
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
+      seoKeyword: p.seoKeyword,
+      text: landing ? null : plainText(p.body, TEXT_CHARS),
       autoDescription: p.excerpt,
       words: landing ? null : countWords(p.body),
       imagesWithoutAlt: images.missing,
@@ -184,6 +199,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
 export interface SeoFields {
   seoTitle: string;
   seoDescription: string;
+  seoKeyword: string;
 }
 
 /** Eigenen Titel und eigene Beschreibung speichern; false = Seite gibt es nicht (mehr) */

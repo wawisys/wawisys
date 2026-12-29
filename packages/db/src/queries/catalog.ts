@@ -225,10 +225,11 @@ export interface ProductInput {
   slugExact?: boolean | undefined;
   title: string;
   description: string;
-  /** Marke, SEO-Titel und Meta-Beschreibung; undefined = unverändert (z. B. Formular, CSV) */
+  /** Marke, SEO-Titel, Meta-Beschreibung und Hauptkeyword; undefined = unverändert (z. B. Formular, CSV) */
   brand?: string | undefined;
   seoTitle?: string | undefined;
   seoDescription?: string | undefined;
+  seoKeyword?: string | undefined;
   categoryId: string | null;
   active: boolean;
   options: ProductOption[];
@@ -281,6 +282,7 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
     ...(input.brand !== undefined ? { brand: input.brand } : {}),
     ...(input.seoTitle !== undefined ? { seoTitle: input.seoTitle } : {}),
     ...(input.seoDescription !== undefined ? { seoDescription: input.seoDescription } : {}),
+    ...(input.seoKeyword !== undefined ? { seoKeyword: input.seoKeyword } : {}),
   };
   if (productId) {
     // Sets dürfen seit J3 Varianten haben – jede mit eigenem Inhalt; neue sind leer (nicht

@@ -15,7 +15,7 @@ export default {
     "SEO-Titel per API",
   ],
   answer:
-    "Die Marke in den Produktdaten sagt Suchmaschinen, von welchem Hersteller ein Artikel stammt. In wawisys trägst du sie auf der Artikelseite im Feld „Marke“ ein. Ohne Eintrag lässt der Shop die Angabe weg. Für viele Artikel setzt du Marke, SEO-Titel und Meta-Beschreibung über die REST-API oder mit Claude.",
+    "Die Marke in den Produktdaten sagt Suchmaschinen, von welchem Hersteller ein Artikel stammt. In wawisys trägst du sie auf der Artikelseite im Feld „Marke“ ein. Ohne Eintrag lässt der Shop die Angabe weg. Für viele Artikel setzt du Marke, SEO-Titel, Meta-Beschreibung und Hauptkeyword über die REST-API oder mit Claude.",
   body: `
     Jede Produktseite enthält Daten, die nur Suchmaschinen lesen: Name, Preis, Verfügbarkeit und Bilder. Bisher stand dort als Marke immer der Name des Shops. Das passt, wenn du nur eigene Ware verkaufst. Für Handelsware legst du die Marke in den Produktdaten jetzt selbst fest.
 
@@ -38,6 +38,7 @@ export default {
     - die Marke
     - der SEO-Titel
     - die Meta-Beschreibung
+    - das [Hauptkeyword](/blog/hauptkeyword-festlegen)
 
     Felder, die du nicht angibst, bleiben unverändert. Welche Artikel einen besseren Titel brauchen, zeigt dir die Prüfung unter [SEO im Online-Shop](/blog/seo-im-online-shop).
   `,

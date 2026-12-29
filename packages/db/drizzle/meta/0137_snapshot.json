@@ -1,5 +1,5 @@
 {
-  "id": "b9cf94f0-34df-4341-9595-a61e9451a08d",
+  "id": "4186e8fc-492f-4f31-a4de-1cc42d8217e0",
   "prevId": "767953fd-dd36-4787-b243-e9134ee199fb",
   "version": "7",
   "dialect": "postgresql",
@@ -1020,6 +1020,13 @@
           "notNull": true,
           "default": "''"
         },
+        "seo_keyword": {
+          "name": "seo_keyword",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1702,6 +1709,13 @@
         },
         "seo_description": {
           "name": "seo_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_keyword": {
+          "name": "seo_keyword",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -2445,13 +2459,6 @@
           "notNull": true,
           "default": "''"
         },
-        "brand": {
-          "name": "brand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "seo_title": {
           "name": "seo_title",
           "type": "text",
@@ -2461,6 +2468,13 @@
         },
         "seo_description": {
           "name": "seo_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_keyword": {
+          "name": "seo_keyword",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -14094,6 +14108,13 @@
         },
         "seo_description": {
           "name": "seo_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "seo_keyword": {
+          "name": "seo_keyword",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

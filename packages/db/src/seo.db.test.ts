@@ -108,7 +108,11 @@ describe("SEO-Übersicht", () => {
       shopId: (await seoOverview(tx))!.shopId,
       categoryId: (await createCategory(tx, a, "Kräuter")).id,
     }));
-    const fields = { seoTitle: "Kräutersalz kaufen", seoDescription: "Frische Kräuter." };
+    const fields = {
+      seoTitle: "Kräutersalz kaufen",
+      seoDescription: "Frische Kräuter.",
+      seoKeyword: "kräutersalz",
+    };
     expect(await withTenant(app, b, (tx) => setSeoFields(tx, "category", categoryId, fields))).toBe(
       false,
     );
@@ -118,7 +122,11 @@ describe("SEO-Übersicht", () => {
     );
     expect(
       await withTenant(app, a, (tx) =>
-        setSeoFields(tx, "home", shopId, { seoTitle: "Kräuter & Salz", seoDescription: "" }),
+        setSeoFields(tx, "home", shopId, {
+          seoTitle: "Kräuter & Salz",
+          seoDescription: "",
+          seoKeyword: "",
+        }),
       ),
     ).toBe(true);
     const overview = await withTenant(app, a, (tx) => seoOverview(tx));

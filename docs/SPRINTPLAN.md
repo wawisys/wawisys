@@ -1412,14 +1412,21 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: Regeln ohne Datenbank, DB (Übersicht, Felder speichern, Mandantentrennung), Browsertest `e2e/seo.spec.ts`
   **Done:** Im Demo-Shop einen Befund beheben, im Shop den neuen Titel im Browser-Tab sehen.
 
-### Sprint Q2 – Marke, SEO-Felder über die API, Preisangaben ☑ (Len, 29.12.)
+### Sprint Q2 – Hauptkeyword ☑ (Len, 29.12.: „Hauptkeyword setzen und prüfen, ob es in Titel und Beschreibung steht“)
 
-- ☑ Marke je Artikel (Migration 0137: `products.brand`) in Admin, REST-API und Claude-Verbindung. Strukturierte Daten nennen sie nur, wenn sie eingetragen ist (vorher stand dort der Shopname); der ChatGPT-Feed nimmt die Marke des Artikels zuerst, sonst die aus den Einstellungen
-- ☑ `seo_title` und `seo_description` der Artikel über REST-API und Claude-Verbindung lesen und setzen; ohne Angabe unverändert, leer = automatisch
+- ☑ Feld „Hauptkeyword“ je Seite (Migration 0137: `seo_keyword` an `shops`, `categories`, `products`, `content_pages`), live geprüft beim Tippen: im Titel, in der Meta-Beschreibung, in der Überschrift (H1), in der Adresse (Umlaute wie im Slug), im Text (Artikelbeschreibung, Seiten ohne Abschnitte). Treffer ohne Groß-/Kleinschreibung, Bindestrich = Leerzeichen, alle Wörter in beliebiger Reihenfolge zählen
+- ☑ Prüfung: kein Hauptkeyword (Hinweis), nicht im Titel bzw. in der Beschreibung (Warnung), nicht in H1, Adresse oder Text (Hinweis), dasselbe Keyword auf mehreren Seiten (Warnung, Kannibalisierung)
+- ☑ Tests: Regeln, DB, Browsertest `e2e/seo.spec.ts`
+
+### Sprint Q3 – Marke, SEO-Felder über die API, Preisangaben ☑ (Len, 29.12.)
+
+- ☑ Marke je Artikel (Migration 0138: `products.brand`) in Admin, REST-API und Claude-Verbindung. Strukturierte Daten nennen sie nur, wenn sie eingetragen ist (vorher stand dort der Shopname); der ChatGPT-Feed nimmt die Marke des Artikels zuerst, sonst die aus den Einstellungen
+- ☑ `seo_title`, `seo_description` und `seo_keyword` (Hauptkeyword) der Artikel über REST-API und Claude-Verbindung lesen und setzen; ohne Angabe unverändert, leer = automatisch
 - ☑ Strukturierte Daten: eine Variante = `Offer` mit festem Preis, mehrere = `AggregateOffer` mit Preisspanne
   **Done:** Marke eintragen und im Rich-Results-Test sehen. ☐ Rich-Results-Test nach dem Ausrollen
 
 ### Später
 
+- Hauptkeyword auch in den Abschnitten von Landingpages suchen
 - Prüfung gegen die ausgelieferte Seite (H1/H2 aus dem HTML, Ladezeit) über wanalyse
 - Beschreibungstext für Kategorien

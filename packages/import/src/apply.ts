@@ -74,6 +74,7 @@ export async function applyGroup(
     brand: group.brand,
     seoTitle: group.seoTitle,
     seoDescription: group.seoDescription,
+    seoKeyword: group.seoKeyword,
   };
   let input: ProductInput;
   let outcome: "created" | "updated";

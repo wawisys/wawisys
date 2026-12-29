@@ -165,7 +165,12 @@ describe("Artikel", () => {
   });
 
   it("Marke und SEO-Felder: gespeichert, ohne Angabe unverändert, leer = entfernt", async () => {
-    const seo = { brand: "Filzwerk", seoTitle: "Eigener Titel", seoDescription: "Kurz gesagt" };
+    const seo = {
+      brand: "Filzwerk",
+      seoTitle: "Eigener Titel",
+      seoDescription: "Kurz gesagt",
+      seoKeyword: "Filz",
+    };
     const input = {
       ...shirt({ title: "Mit Marke" }),
       options: [],

@@ -475,6 +475,7 @@ export function GET() {
             brand: { type: "string" },
             seo_title: { type: "string" },
             seo_description: { type: "string" },
+            seo_keyword: { type: "string" },
             category: { type: ["string", "null"] },
             active: { type: "boolean" },
             options: {
@@ -528,6 +529,11 @@ export function GET() {
               type: "string",
               maxLength: 320,
               description: "Meta-Beschreibung; leer = Anfang der Beschreibung",
+            },
+            seo_keyword: {
+              type: "string",
+              maxLength: 80,
+              description: "Hauptkeyword für die SEO-Prüfung",
             },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },

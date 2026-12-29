@@ -41,6 +41,12 @@ export const productUpsertSchema = z.object({
     .max(SEO_LIMITS.descriptionChars)
     .optional()
     .describe("Meta-Beschreibung, empfohlen bis 160 Zeichen; leer = aus der Beschreibung"),
+  seo_keyword: z
+    .string()
+    .trim()
+    .max(SEO_LIMITS.keywordChars)
+    .optional()
+    .describe("Hauptkeyword für die SEO-Prüfung, je Seite ein eigenes; leer = entfernen"),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
   variants: z
@@ -95,6 +101,7 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     brand: body.brand,
     seoTitle: body.seo_title,
     seoDescription: body.seo_description,
+    seoKeyword: body.seo_keyword,
     category: body.category ?? null,
     active: body.active ?? null,
     options,
