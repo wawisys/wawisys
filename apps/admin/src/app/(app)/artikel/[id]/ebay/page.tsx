@@ -19,6 +19,7 @@ import { db } from "@/lib/db";
 import { ebayCategoriesFor, ebayMessage } from "@/lib/ebay";
 import { env } from "@/lib/env";
 import { requirePermission } from "@/lib/session";
+import { ConvertForm, GroupForm } from "./group-form";
 import { ListingForm } from "./listing-form";
 
 export const metadata: Metadata = { title: "Bei eBay verkaufen" };
@@ -30,7 +31,13 @@ const STATUS = {
   error: { label: "Fehler", tone: "danger" },
 } as const;
 
-export default async function ProductEbayPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProductEbayPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ umgestellt?: string }>;
+}) {
   const { tenant } = await requirePermission("products:write");
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
@@ -43,6 +50,7 @@ export default async function ProductEbayPage({ params }: { params: Promise<{ id
     };
   });
   const { product, connection, listings } = data;
+  const converted = (await searchParams).umgestellt;
   if (!product) notFound();
 
   let categories: EbayCategory[] = [];
@@ -54,6 +62,19 @@ export default async function ProductEbayPage({ params }: { params: Promise<{ id
       categoryError = ebayMessage(error);
     }
   }
+  // Ab zwei Varianten: ein Angebot mit Auswahl (Variantengruppe); laufende Einzelangebote
+  // bleiben, bis der Händler umstellt
+  const grouped = product.variants.length >= 2;
+  const legacy = listings.some((l) => !l.details.groupKey && l.status === "active");
+  const members = listings.filter((l) => l.details.groupKey === product.id);
+  const first = members[0] ?? listings[0];
+  const groupStatus = members.some((l) => l.status === "error")
+    ? "error"
+    : members.some((l) => l.status === "active")
+      ? "active"
+      : (members[0]?.status ?? "draft");
+  const groupError = members.find((l) => l.error)?.error ?? null;
+  const groupListingId = members.find((l) => l.status === "active")?.listingId ?? null;
   const ebayHost =
     env.EBAY_ENVIRONMENT === "sandbox" ? "https://sandbox.ebay.de" : "https://www.ebay.de";
   const settings = connection?.settings ?? {};
@@ -68,6 +89,17 @@ export default async function ProductEbayPage({ params }: { params: Promise<{ id
     <>
       <PageHeader title={`${product.title} bei eBay`} />
       <div className="space-y-6">
+        {converted === "1" ? (
+          <Alert tone="success">
+            Einzelangebote beendet und als Variantengruppe neu eingestellt.
+          </Alert>
+        ) : null}
+        {converted === "0" ? (
+          <Alert tone="danger">
+            Die Einzelangebote sind beendet, die Variantengruppe ist noch nicht bei eBay. Grund
+            siehe unten – danach „Bei eBay einstellen“ tippen.
+          </Alert>
+        ) : null}
         {!connection ? (
           <Alert tone="info">
             Verbinde zuerst dein eBay-Konto unter{" "}
@@ -98,7 +130,70 @@ export default async function ProductEbayPage({ params }: { params: Promise<{ id
               gleicht wawisys danach alle fünf Minuten ab; ändern sich Texte oder Bilder, tippe auf
               „Bei eBay aktualisieren“.
             </p>
-            {product.variants.map((v) => {
+            {grouped && legacy ? (
+              <Card className="space-y-3">
+                <p className="text-sm">
+                  Diese Varianten laufen bei eBay noch als Einzelangebote. Als Gruppe stehen sie in
+                  einem Angebot mit Auswahl ({product.options.map((o) => o.name).join(", ")}).
+                </p>
+                <ConvertForm productId={product.id} />
+              </Card>
+            ) : null}
+            {grouped && !legacy ? (
+              <Card className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-medium">Ein Angebot mit Auswahl</h2>
+                    <p className="text-sm text-muted">
+                      {product.options.map((o) => o.name).join(", ")} wählt der Käufer bei eBay.
+                    </p>
+                  </div>
+                  {members.length > 0 ? (
+                    <Badge tone={STATUS[groupStatus].tone}>{STATUS[groupStatus].label}</Badge>
+                  ) : (
+                    <Badge>Nicht eingestellt</Badge>
+                  )}
+                </div>
+                {groupError ? <Alert tone="danger">{groupError}</Alert> : null}
+                {groupStatus === "active" && groupListingId ? (
+                  <p className="text-sm">
+                    <a
+                      href={`${ebayHost}/itm/${groupListingId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-brand underline"
+                    >
+                      Angebot bei eBay ansehen
+                    </a>
+                  </p>
+                ) : null}
+                <GroupForm
+                  productId={product.id}
+                  categories={[
+                    ...(first && !categories.some((c) => c.id === first.categoryId)
+                      ? [{ id: first.categoryId, path: first.categoryName || first.categoryId }]
+                      : []),
+                    ...categories.map((c) => ({ id: c.id, path: c.path })),
+                  ]}
+                  categoryId={first?.categoryId ?? ""}
+                  aspects={first ? formatAspects(first.aspects) : ""}
+                  active={groupStatus === "active"}
+                  variants={product.variants.map((v) => {
+                    const listing = listings.find((l) => l.variantId === v.id);
+                    return {
+                      id: v.id,
+                      label: variantLabel(v.optionValues, product.options) || v.sku,
+                      sku: v.sku,
+                      checked: members.length === 0 || Boolean(listing?.details.groupKey),
+                      price: listing?.price ? formatPriceInput(listing.price) : "",
+                      shopPrice: formatPrice(v.priceGross),
+                      onHand: listing ? listing.onHand : null,
+                    };
+                  })}
+                />
+              </Card>
+            ) : null}
+            {(grouped && !legacy ? [] : product.variants).map((v) => {
               const listing = listings.find((l) => l.variantId === v.id);
               const label = variantLabel(v.optionValues, product.options);
               const options = [

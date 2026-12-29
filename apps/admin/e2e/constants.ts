@@ -159,6 +159,25 @@ export const E2E_EBAY_PRODUCT = {
   stock: 5,
 } as const satisfies E2eProduct;
 
+/** eBay-Variantengruppe (ebay.spec.ts): neu als Gruppe, L bleibt außen vor */
+export const E2E_EBAY_SHIRT = {
+  slug: "e2e-ebayshirt",
+  title: "E2E eBay-Shirt",
+  sku: "E2E-EBAY-SHIRT",
+  price: 1900,
+  stock: 4,
+  sizes: ["S", "M", "L"],
+} as const satisfies E2eProduct;
+/** eBay: laufen als Einzelangebote und werden als Gruppe neu eingestellt */
+export const E2E_EBAY_OLD = {
+  slug: "e2e-ebayalt",
+  title: "E2E eBay-Mütze",
+  sku: "E2E-EBAY-OLD",
+  price: 1500,
+  stock: 3,
+  sizes: ["S", "M"],
+} as const satisfies E2eProduct;
+
 /** Staffelpreise (Sprint C14, staffelpreise.spec.ts): eigener Artikel, damit andere Preise bleiben */
 export const E2E_TIER_PRODUCT = {
   slug: "e2e-staffelartikel",

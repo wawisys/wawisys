@@ -6,9 +6,12 @@ import {
   ebayCarrier,
   ebayCategorySuggestions,
   ebayCreateOffer,
+  ebayDeleteOffer,
   ebayEnsureLocation,
   EbayError,
   ebayFindOffer,
+  ebayGroupProblems,
+  ebayInventoryGroup,
   ebayInventoryItem,
   ebayListingProblems,
   ebayOffer,
@@ -17,15 +20,21 @@ import {
   ebayOrdersSince,
   ebayOrderState,
   ebayPolicies,
+  ebayPublishGroup,
   ebayPublishOffer,
+  ebayPutInventoryGroup,
   ebayPutInventoryItem,
   ebayRefresh,
   ebayShip,
   ebayUpdateOffer,
+  ebayVariantAspects,
+  ebayWithdrawGroup,
   ebayWithdrawOffer,
   getListing,
+  getProduct,
   getMarketplaceConnection,
   importMarketplaceOrder,
+  listListings,
   listingSource,
   listingsToPush,
   marketplaceContext,
@@ -39,6 +48,7 @@ import {
   recordMarketplaceSync,
   setListingResult,
   shipmentsToReport,
+  updateListingDetails,
   updateMarketplaceSettings,
   withTenant,
   type EbayCall,
@@ -244,6 +254,184 @@ export async function endEbayListing(tenantId: string, variantId: string): Promi
     return { ok: true, listingId: listing.listingId ?? "" };
   } catch (error) {
     return { ok: false, error: ebayMessage(error) };
+  }
+}
+
+/* ---------- Variantengruppen ---------- */
+
+/** Ist das Angebot Teil einer Variantengruppe bei eBay? */
+export function inEbayGroup(listing: { details: { groupKey?: string | null } }): boolean {
+  return Boolean(listing.details.groupKey);
+}
+
+/**
+ * Artikel mit mehreren Varianten als ein Angebot mit Auswahl einstellen oder aktualisieren.
+ * `variantIds` sind die angehakten Varianten; ihre Entwürfe (Kategorie, Preis, Merkmale) hat die
+ * Aktion schon gespeichert. Varianten, die die Gruppe verlassen, löscht wawisys bei eBay.
+ */
+export async function publishEbayGroup(
+  tenantId: string,
+  productId: string,
+  variantIds: string[],
+): Promise<ListingOutcome> {
+  const data = await withTenant(db, tenantId, async (tx) => {
+    const product = await getProduct(tx, productId);
+    const rows = await listListings(tx, "ebay", { productId });
+    const sources = [];
+    for (const id of variantIds) sources.push(await listingSource(tx, id));
+    return {
+      product,
+      rows,
+      sources,
+      connection: await getMarketplaceConnection(tx, "ebay"),
+      context: await marketplaceContext(tx),
+    };
+  });
+  if (!data.connection) return { ok: false, error: "eBay ist nicht verbunden." };
+  if (!data.product) return { ok: false, error: "Artikel nicht gefunden." };
+  const { product, rows, connection, context } = data;
+  const settings = connection.settings;
+  const groupKey = product.id;
+  const members = data.sources.flatMap((source) => {
+    const row = rows.find((r) => r.variantId === source?.variantId);
+    return source && row ? [{ source, row }] : [];
+  });
+  if (members.length !== variantIds.length)
+    return { ok: false, error: "Bitte zuerst Kategorie und Preis speichern." };
+  const leaving = rows.filter(
+    (r) => r.details.groupKey === groupKey && !variantIds.includes(r.variantId),
+  );
+  const first = members[0]?.row;
+  const aspects = first?.aspects ?? {};
+  const options = product.options.map((o) => o.name);
+  const productImages = members[0]
+    ? imageUrls(context.shopSlug, members[0].source.images.slice(members[0].source.variantImages))
+    : [];
+  const items = members.map(({ source, row }) => {
+    const own = imageUrls(context.shopSlug, source.images.slice(0, source.variantImages));
+    return {
+      row,
+      ownImages: own,
+      input: {
+        sku: source.sku,
+        title: source.productTitle,
+        description: source.description,
+        ean: source.ean,
+        imageUrls: imageUrls(context.shopSlug, source.images),
+        aspects: ebayVariantAspects(aspects, options, source.optionValues),
+        quantity: source.onHand,
+        price: row.price ?? source.shopPrice,
+        categoryId: row.categoryId,
+        merchantLocationKey: settings.merchantLocationKey ?? "",
+        fulfillmentPolicyId: settings.fulfillmentPolicyId ?? "",
+        paymentPolicyId: settings.paymentPolicyId ?? "",
+        returnPolicyId: settings.returnPolicyId ?? "",
+        weight: source.weight,
+      },
+      optionValues: source.optionValues,
+    };
+  });
+  const group = {
+    groupKey,
+    title: product.title,
+    description: product.description,
+    imageUrls: productImages,
+    aspects,
+    options,
+    variants: items.map((i) => ({
+      sku: i.input.sku,
+      optionValues: i.optionValues,
+      imageUrls: i.ownImages,
+    })),
+  };
+  const problems = [
+    ...ebayGroupProblems(group),
+    ...new Set(items.flatMap((i) => ebayListingProblems(i.input))),
+  ];
+  if (problems.length > 0) return { ok: false, error: problems.join(" ") };
+
+  const offers = new Map<string, string>();
+  try {
+    const c = await ebayCallFor(tenantId);
+    for (const item of items) {
+      await ebayPutInventoryItem(c, item.input.sku, ebayInventoryItem(item.input));
+      // Das Angebot zur SKU fragt wawisys bei eBay ab – gelöschte Einzelangebote zählen nicht
+      let offerId = await ebayFindOffer(c, item.input.sku);
+      if (offerId) await ebayUpdateOffer(c, offerId, ebayOffer(item.input));
+      else offerId = await ebayCreateOffer(c, ebayOffer(item.input));
+      offers.set(item.row.id, offerId);
+    }
+    await ebayPutInventoryGroup(c, groupKey, ebayInventoryGroup(group));
+    const listingId = await ebayPublishGroup(c, groupKey);
+    for (const row of leaving) if (row.offerId) await ebayDeleteOffer(c, row.offerId);
+    await withTenant(db, tenantId, async (tx) => {
+      for (const item of items) {
+        await setListingResult(tx, item.row.id, {
+          status: "active",
+          offerId: offers.get(item.row.id)!,
+          listingId,
+          quantity: item.input.quantity,
+          price: item.input.price,
+        });
+        await updateListingDetails(tx, item.row.id, { groupKey });
+      }
+      for (const row of leaving) {
+        await setListingResult(tx, row.id, { status: "ended" });
+        await updateListingDetails(tx, row.id, { groupKey: null });
+      }
+    });
+    return { ok: true, listingId };
+  } catch (error) {
+    const message = ebayMessage(error);
+    await withTenant(db, tenantId, async (tx) => {
+      for (const item of items) {
+        await setListingResult(tx, item.row.id, {
+          status: "error",
+          error: message,
+          offerId: offers.get(item.row.id) ?? item.row.offerId,
+        });
+        await updateListingDetails(tx, item.row.id, { groupKey });
+      }
+    });
+    return { ok: false, error: message };
+  }
+}
+
+/** Variantengruppe bei eBay beenden; die Entwürfe bleiben zum erneuten Einstellen */
+export async function endEbayGroup(tenantId: string, productId: string): Promise<ListingOutcome> {
+  const rows = (
+    await withTenant(db, tenantId, (tx) => listListings(tx, "ebay", { productId }))
+  ).filter((r) => r.details.groupKey === productId);
+  try {
+    if (rows.some((r) => r.status === "active"))
+      await ebayWithdrawGroup(await ebayCallFor(tenantId), productId);
+    await withTenant(db, tenantId, async (tx) => {
+      for (const row of rows) await setListingResult(tx, row.id, { status: "ended" });
+    });
+    return { ok: true, listingId: rows[0]?.listingId ?? "" };
+  } catch (error) {
+    return { ok: false, error: ebayMessage(error) };
+  }
+}
+
+/**
+ * Einzelangebote eines Artikels beenden und bei eBay löschen – danach kann er als Gruppe neu
+ * eingestellt werden. eBay wandelt Einzelangebote nicht in eine Gruppe um.
+ */
+export async function endEbaySingles(tenantId: string, productId: string): Promise<string | null> {
+  const singles = (
+    await withTenant(db, tenantId, (tx) => listListings(tx, "ebay", { productId }))
+  ).filter((r) => !inEbayGroup(r) && r.offerId);
+  try {
+    const c = await ebayCallFor(tenantId);
+    for (const row of singles) {
+      if (row.status === "active") await ebayWithdrawOffer(c, row.offerId!);
+      await ebayDeleteOffer(c, row.offerId!);
+      await withTenant(db, tenantId, (tx) => setListingResult(tx, row.id, { status: "ended" }));
+    }
+    return null;
+  } catch (error) {
+    return ebayMessage(error);
   }
 }
 

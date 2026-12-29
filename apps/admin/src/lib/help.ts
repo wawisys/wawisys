@@ -754,12 +754,13 @@ const SHOP: HelpSection = {
       steps: [
         "Unter Einstellungen → „Marktplätze (eBay, Amazon, OTTO)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
         "Versand, Zahlung und Rücknahme wählen – das sind deine Geschäftsrichtlinien bei eBay – und „Speichern“ tippen.",
-        "Im Artikel „Bei eBay verkaufen“ tippen, je Variante eine Kategorie wählen, Preis (leer = Shop-Preis) und Merkmale wie „Marke: …“ eintragen.",
+        "Im Artikel „Bei eBay verkaufen“ tippen, eine Kategorie wählen, Preis (leer = Shop-Preis) und Merkmale wie „Marke: …“ eintragen. Hat der Artikel mehrere Varianten, wird er ein Angebot mit Auswahl: dort die Varianten anhaken und je Variante einen Preis eintragen.",
         "„Bei eBay einstellen“ tippen. Fehlt eBay noch etwas, steht es direkt darüber.",
       ],
       tips: [
         "Alle fünf Minuten gleicht wawisys ab: Bestand und Preis zu eBay, bezahlte eBay-Bestellungen als Bestellung mit dem Zeichen „eBay“ zu dir, beim Versand die Sendungsnummer zurück zu eBay.",
         "Titel, Beschreibung, Bilder und EAN kommen aus dem Artikel. Änderst du sie, tippe im Artikel unter „eBay“ auf „Bei eBay aktualisieren“.",
+        "Laufen Varianten noch als Einzelangebote, stellt „Als Gruppe neu einstellen“ sie auf ein Angebot mit Auswahl um. Beobachter und Verkaufszahlen der alten Angebote gehen dabei verloren.",
         "Stornos und Erstattungen erledigst du bei eBay; ein Storno vor dem Versand übernimmt wawisys beim nächsten Abgleich und bucht den Bestand zurück.",
         "Den Versandort bei eBay legt wawisys aus der Firmenadresse an – dafür braucht sie Straße, PLZ, Ort und Telefon.",
         "Für die eigene Installation: Der Betreiber trägt den Schlüsselsatz aus dem eBay Developers Program ein (docs/MARKTPLAETZE.md).",

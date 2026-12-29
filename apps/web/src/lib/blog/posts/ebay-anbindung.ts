@@ -30,7 +30,7 @@ export default {
 
     ## Wie kommen meine Artikel zu eBay?
 
-    Im Artikel tippst du auf „Bei eBay verkaufen“. Je Variante wählst du eine Kategorie – wawisys schlägt passende Kategorien von eBay zum Titel vor –, trägst auf Wunsch einen eigenen eBay-Preis ein und ergänzt Merkmale wie „Marke: …“. Titel, Beschreibung, Bilder, EAN und Bestand kommen aus dem Artikel. Fehlt eBay noch etwas, steht die Meldung direkt am Angebot.
+    Im Artikel tippst du auf „Bei eBay verkaufen“. Du wählst eine Kategorie – wawisys schlägt passende Kategorien von eBay zum Titel vor –, trägst auf Wunsch einen eigenen eBay-Preis ein und ergänzt Merkmale wie „Marke: …“. Artikel mit mehreren Varianten werden ein [Angebot mit Auswahl](/blog/ebay-variantenangebot), etwa nach Größe. Titel, Beschreibung, Bilder, EAN und Bestand kommen aus dem Artikel. Fehlt eBay noch etwas, steht die Meldung direkt am Angebot.
 
     ## Was passiert mit Bestand und Bestellungen?
 

@@ -21,6 +21,7 @@ import b2bPreiseImOnlineShop from "./posts/b2b-preise-im-online-shop";
 import lagerplaetzeVerwalten from "./posts/lagerplaetze-verwalten";
 import chargenUndMhd from "./posts/chargen-und-mhd";
 import amazonAnbindung from "./posts/amazon-anbindung";
+import ebayVariantenangebot from "./posts/ebay-variantenangebot";
 import ottoAnbindung from "./posts/otto-anbindung";
 import ebayAnbindung from "./posts/ebay-anbindung";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
@@ -96,6 +97,7 @@ const ALL: BlogPost[] = [
   chargenUndMhd,
   ebayAnbindung,
   amazonAnbindung,
+  ebayVariantenangebot,
   ottoAnbindung,
   bewertungenInGoogleShopping,
   shopbewertungen,

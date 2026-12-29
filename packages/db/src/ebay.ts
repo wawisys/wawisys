@@ -416,6 +416,52 @@ export async function ebayWithdrawOffer(c: EbayCall, offerId: string): Promise<v
   await call(c, "POST", "api", `/sell/inventory/v1/offer/${encodeURIComponent(offerId)}/withdraw`);
 }
 
+/** Angebot löschen (z. B. eine Variante verlässt die Gruppe); fehlt es schon, ist das kein Fehler */
+export async function ebayDeleteOffer(c: EbayCall, offerId: string): Promise<void> {
+  try {
+    await call(c, "DELETE", "api", `/sell/inventory/v1/offer/${encodeURIComponent(offerId)}`);
+  } catch (error) {
+    if (error instanceof EbayError && error.status === 404) return;
+    throw error;
+  }
+}
+
+/* ---------- Variantengruppen (ein Angebot mit Auswahl, z. B. Größe) ---------- */
+
+export async function ebayPutInventoryGroup(
+  c: EbayCall,
+  groupKey: string,
+  group: unknown,
+): Promise<void> {
+  await call(
+    c,
+    "PUT",
+    "api",
+    `/sell/inventory/v1/inventory_item_group/${encodeURIComponent(groupKey)}`,
+    group,
+  );
+}
+
+/** Alle Angebote der Gruppe als ein Angebot veröffentlichen – auch nach jeder Änderung */
+export async function ebayPublishGroup(c: EbayCall, groupKey: string): Promise<string> {
+  const { data } = await call<{ listingId?: string }>(
+    c,
+    "POST",
+    "api",
+    "/sell/inventory/v1/offer/publish_by_inventory_item_group",
+    { inventoryItemGroupKey: groupKey, marketplaceId: EBAY_MARKETPLACE },
+  );
+  if (!data?.listingId) throw new EbayError("eBay hat die Variantengruppe nicht veröffentlicht.");
+  return data.listingId;
+}
+
+export async function ebayWithdrawGroup(c: EbayCall, groupKey: string): Promise<void> {
+  await call(c, "POST", "api", "/sell/inventory/v1/offer/withdraw_by_inventory_item_group", {
+    inventoryItemGroupKey: groupKey,
+    marketplaceId: EBAY_MARKETPLACE,
+  });
+}
+
 export interface EbayPriceQuantity {
   sku: string;
   offerId: string;
@@ -726,6 +772,72 @@ export function ebayOffer(input: EbayListingInput): Record<string, unknown> {
       returnPolicyId: input.returnPolicyId,
     },
     pricingSummary: { price: ebayAmount(input.price) },
+  };
+}
+
+export interface EbayGroupInput {
+  /** inventoryItemGroupKey – bei wawisys die Artikel-ID */
+  groupKey: string;
+  title: string;
+  description: string;
+  /** Bilder des Artikels (ohne Variantenbilder) */
+  imageUrls: string[];
+  /** Gemeinsame Merkmale, z. B. Marke */
+  aspects: Record<string, string[]>;
+  /** Optionen des Artikels in ihrer Reihenfolge, z. B. ["Größe"] */
+  options: string[];
+  variants: { sku: string; optionValues: Record<string, string>; imageUrls: string[] }[];
+}
+
+/** Was fehlt, bevor eine Gruppe zu eBay darf? */
+export function ebayGroupProblems(input: EbayGroupInput): string[] {
+  const problems: string[] = [];
+  if (input.variants.length === 0) problems.push("Bitte mindestens eine Variante anhaken.");
+  if (input.options.length === 0)
+    problems.push("Der Artikel hat keine Optionen wie Größe oder Farbe.");
+  const combos = input.variants.map((v) =>
+    input.options.map((o) => v.optionValues[o] ?? "").join("|"),
+  );
+  if (combos.some((c, i) => combos.indexOf(c) !== i))
+    problems.push("Zwei Varianten haben dieselben Optionen – eBay kann sie nicht unterscheiden.");
+  if (input.variants.some((v) => input.options.some((o) => !v.optionValues[o])))
+    problems.push("Jede Variante braucht einen Wert für jede Option.");
+  return problems;
+}
+
+/**
+ * Merkmale einer Variante in der Gruppe: die gemeinsamen plus ihre Optionen (z. B. Größe: S).
+ * Optionen gehen vor gleichnamigen gemeinsamen Merkmalen.
+ */
+export function ebayVariantAspects(
+  aspects: Record<string, string[]>,
+  options: string[],
+  optionValues: Record<string, string>,
+): Record<string, string[]> {
+  const out = { ...aspects };
+  for (const option of options) if (optionValues[option]) out[option] = [optionValues[option]];
+  return out;
+}
+
+/** Gruppe für createOrReplaceInventoryItemGroup */
+export function ebayInventoryGroup(input: EbayGroupInput): Record<string, unknown> {
+  const specifications = input.options.map((name) => ({
+    name,
+    values: [...new Set(input.variants.map((v) => v.optionValues[name]!).filter(Boolean))],
+  }));
+  // Haben Varianten eigene Bilder, wechselt eBay das Bild mit der ersten Option (z. B. Farbe)
+  const own = input.variants.some((v) => v.imageUrls.length > 0);
+  const variantImages = input.variants.flatMap((v) => v.imageUrls);
+  return {
+    title: input.title.slice(0, EBAY_TITLE_MAX),
+    description: input.description,
+    imageUrls: [...new Set([...input.imageUrls, ...variantImages])].slice(0, EBAY_IMAGES_MAX),
+    ...(Object.keys(input.aspects).length > 0 ? { aspects: input.aspects } : {}),
+    variantSKUs: input.variants.map((v) => v.sku),
+    variesBy: {
+      specifications,
+      ...(own ? { aspectsImageVariesBy: [input.options[0]] } : {}),
+    },
   };
 }
 
