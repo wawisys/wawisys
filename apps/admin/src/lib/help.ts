@@ -694,17 +694,19 @@ const SHOP: HelpSection = {
       steps: [
         "Unter „Menü“ „Kopfzeile“, „Fußzeile 1“ oder „Fußzeile 2“ wählen.",
         "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Alle Bewertungen, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
-        "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken.",
+        "In der Kopfzeile unter „Einfügen in“ einen Hauptpunkt wählen, damit der neue Eintrag gleich in dessen Untermenü kommt.",
+        "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken. Die Nummern (1, 1.1, 1.2 …) zeigen die Reihenfolge im Shop, Untermenüs sind eingerückt und farbig umrandet.",
         "Einen Eintrag bearbeiten, um die „Beschriftung“ oder bei eigenen Links die „Adresse“ zu ändern.",
         "„Menü speichern“ tippen – der Shop zeigt es sofort.",
       ],
       tips: [
         "Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2 – lassen sich verschieben, aber nicht entfernen oder umbenennen. „Verträge hier kündigen“ und „Mein Abo“ erscheinen, sobald der Shop Abos hat.",
-        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 8 Einträgen. Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
+        "Untermenüs gibt es nur in der Kopfzeile, eine Ebene tief mit höchstens 20 Einträgen (ab 9 zeigt der Shop zwei Spalten). Oberste Ebene: Kopfzeile 12, Fußzeile 1 20, Fußzeile 2 10 Einträge.",
         "„Standardmenü wiederherstellen“ löscht dein eigenes Menü für diesen Bereich.",
       ],
       href: "/menue",
-      keywords: "navigation kopfzeile fußzeile link untermenü widerruf kündigen bewertungen",
+      keywords:
+        "navigation kopfzeile fußzeile link untermenü dropdown marken einrücken widerruf kündigen bewertungen",
     },
     {
       title: "Rechtstexte",

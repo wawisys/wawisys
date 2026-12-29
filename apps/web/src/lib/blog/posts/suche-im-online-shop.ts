@@ -45,5 +45,5 @@ export default {
       a: "Ja, sie sind wie in den Listen als ausverkauft gekennzeichnet. Mit dem Filter „Nur sofort lieferbare Artikel“ blendet der Kunde sie aus.",
     },
   ],
-  related: ["produkt-url-aendern", "merkliste-im-online-shop"],
+  related: ["produkt-url-aendern", "merkliste-im-online-shop", "untermenue-im-online-shop"],
 } satisfies BlogPost;
