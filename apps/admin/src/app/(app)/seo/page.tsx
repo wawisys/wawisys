@@ -10,6 +10,7 @@ import {
   seoOverview,
   withTenant,
   type SeoEntry,
+  type SeoKind,
   type SeoLevel,
 } from "@wawisys/db";
 import { Alert, Badge, Card, type BadgeTone } from "@wawisys/ui";
@@ -43,8 +44,22 @@ const AUTOMATIC = [
   "Entwürfe, inaktive Artikel und Seiten „nur für Mitglieder“ nicht in Google",
 ];
 
-export default async function SeoPage() {
+/** Reiter: Seiten (mit Startseite und Beiträgen), Kategorien, Artikel – Adresse ?bereich=… */
+const TABS = [
+  { slug: "seiten", label: "Seiten", kinds: ["home", "page", "post"] },
+  { slug: "kategorien", label: "Kategorien", kinds: ["category"] },
+  { slug: "artikel", label: "Artikel", kinds: ["product"] },
+] as const satisfies readonly { slug: string; label: string; kinds: readonly SeoKind[] }[];
+
+/** Einträge je Seite der Liste „Alle …“ */
+const PAGE_SIZE = 50;
+
+type Props = { searchParams: Promise<{ bereich?: string; seite?: string }> };
+
+export default async function SeoPage({ searchParams }: Props) {
   const { tenant } = await requirePermission("shop:design");
+  const params = await searchParams;
+  const tab = TABS.find((t) => t.slug === params.bereich) ?? TABS[0];
   const overview = await withTenant(db, tenant.tenantId, (tx) => seoOverview(tx));
   if (!overview) {
     return (
@@ -54,15 +69,30 @@ export default async function SeoPage() {
       </>
     );
   }
-  const findings = checkSeo(overview.entries, overview.shopName);
-  const groups = groupFindings(findings);
+  // Doppelte Titel usw. zählen über alle Seiten; gezeigt wird nur der gewählte Reiter
+  const all = checkSeo(overview.entries, overview.shopName);
+  const inTab = (e: SeoEntry) => (tab.kinds as readonly SeoKind[]).includes(e.kind);
+  const entries = overview.entries.filter(inTab);
   const byKey = new Map(overview.entries.map((e) => [entryKey(e), e]));
+  const findings = all.filter((f) => inTab(byKey.get(f.entry)!));
+  const groups = groupFindings(findings);
+  const counts = new Map(
+    TABS.map((t) => [
+      t.slug,
+      overview.entries.filter((e) => (t.kinds as readonly SeoKind[]).includes(e.kind)).length,
+    ]),
+  );
+  const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(params.seite ?? "1", 10) || 1));
+  const listed = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const tabHref = (slug: string, seite?: number) =>
+    `/seo?bereich=${slug}${seite && seite > 1 ? `&seite=${seite}` : ""}`;
   const count = (level: SeoLevel) =>
     findings.filter((f) => SEO_CHECKS[f.check].level === level).length;
   const flagged = new Set(
     findings.filter((f) => SEO_CHECKS[f.check].level !== "notice").map((f) => f.entry),
   );
-  const clean = overview.entries.filter((e) => !flagged.has(entryKey(e)) && !e.noindex).length;
+  const clean = entries.filter((e) => !flagged.has(entryKey(e)) && !e.noindex).length;
   const home = overview.entries[0]!;
 
   return (
@@ -86,32 +116,50 @@ export default async function SeoPage() {
           </Alert>
         ) : null}
 
+        <nav aria-label="Bereich wählen" className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <Link
+              key={t.slug}
+              href={tabHref(t.slug)}
+              aria-current={t.slug === tab.slug ? "page" : undefined}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border px-4 text-sm font-medium aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand"
+            >
+              {t.label}
+              <span className="text-xs text-muted">{counts.get(t.slug)}</span>
+            </Link>
+          ))}
+        </nav>
+
         <Card className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Seiten geprüft" value={overview.entries.length} />
+          <Stat label={`${tab.label} geprüft`} value={entries.length} />
           <Stat label="Ohne Fehler und Warnung" value={clean} />
           <Stat label="Fehler" value={count("error")} tone={count("error") ? "text-danger" : ""} />
           <Stat label="Warnungen" value={count("warning")} />
         </Card>
 
-        <Card className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-medium">Startseite</h2>
-            <p className="truncate text-sm text-muted">{effectiveTitle(home, overview.shopName)}</p>
-          </div>
-          <Link
-            href={seoEditHref(home)}
-            className="inline-flex min-h-11 items-center rounded-control border border-border px-4 font-medium hover:bg-bg"
-          >
-            Titel und Beschreibung
-          </Link>
-        </Card>
+        {tab.slug === "seiten" ? (
+          <Card className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-medium">Startseite</h2>
+              <p className="truncate text-sm text-muted">
+                {effectiveTitle(home, overview.shopName)}
+              </p>
+            </div>
+            <Link
+              href={seoEditHref(home)}
+              className="inline-flex min-h-11 items-center rounded-control border border-border px-4 font-medium hover:bg-bg"
+            >
+              Titel und Beschreibung
+            </Link>
+          </Card>
+        ) : null}
 
         <section className="space-y-2" aria-labelledby="seo-findings">
           <h2 id="seo-findings" className="font-medium">
             Befunde
           </h2>
           {groups.length === 0 ? (
-            <Alert tone="success">Keine Befunde – alle Seiten bestehen die Prüfung.</Alert>
+            <Alert tone="success">Keine Befunde – alle {tab.label} bestehen die Prüfung.</Alert>
           ) : (
             groups.map(([check, list]) => {
               const info = SEO_CHECKS[check];
@@ -161,12 +209,15 @@ export default async function SeoPage() {
           )}
         </section>
 
-        <details className="rounded-card border border-border bg-surface">
+        <details
+          className="rounded-card border border-border bg-surface"
+          open={params.seite !== undefined}
+        >
           <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 font-medium">
-            Alle Seiten ({overview.entries.length})
+            Alle {tab.label} ({entries.length})
           </summary>
           <ul className="divide-y divide-border border-t border-border">
-            {overview.entries.map((entry) => (
+            {listed.map((entry) => (
               <li key={entryKey(entry)} className="flex flex-wrap items-center gap-2 px-4 py-2">
                 <EntryName
                   entry={entry}
@@ -186,6 +237,32 @@ export default async function SeoPage() {
               </li>
             ))}
           </ul>
+          {pages > 1 ? (
+            <nav
+              aria-label={`Alle ${tab.label} blättern`}
+              className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2 text-sm"
+            >
+              {page > 1 ? (
+                <Link
+                  href={tabHref(tab.slug, page - 1)}
+                  className="inline-flex min-h-11 items-center font-medium text-brand underline"
+                >
+                  Zurück
+                </Link>
+              ) : null}
+              <span className="text-muted">
+                Seite {page} von {pages}
+              </span>
+              {page < pages ? (
+                <Link
+                  href={tabHref(tab.slug, page + 1)}
+                  className="inline-flex min-h-11 items-center font-medium text-brand underline"
+                >
+                  Weiter
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </details>
 
         <Card className="space-y-2">
