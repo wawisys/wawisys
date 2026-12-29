@@ -3,6 +3,8 @@ import type { BlogPost } from "./types";
 import aboKennzahlen from "./posts/abo-kennzahlen";
 import abosVerkaufen from "./posts/abos-verkaufen";
 import aboFuerBestimmteVarianten from "./posts/abo-fuer-bestimmte-varianten";
+import artikelImOnlineShopAnlegen from "./posts/artikel-im-online-shop-anlegen";
+import warenwirtschaftSelbstHosten from "./posts/warenwirtschaft-selbst-hosten";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
 import markeInProduktdaten from "./posts/marke-in-den-produktdaten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
@@ -147,6 +149,8 @@ const ALL: BlogPost[] = [
   shopAufNoindex,
   seoImOnlineShop,
   hauptkeywordFestlegen,
+  artikelImOnlineShopAnlegen,
+  warenwirtschaftSelbstHosten,
   shopEroeffnen,
   rollenUndRechte,
   shopUmzug,

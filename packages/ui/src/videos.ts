@@ -24,6 +24,24 @@ export const VIDEO_SHOP_OPENING: WawisysVideo = {
   duration: "PT1M9S",
 };
 
+export const VIDEO_PRODUCT_CREATE: WawisysVideo = {
+  id: "-1SPYZmnGjY",
+  title: "Artikel im Online-Shop anlegen: Varianten, Bilder und Bestand",
+  description:
+    "Anleitung in gut einer Minute: einen Artikel mit Varianten, Bildern und Preis anlegen, den Bestand als Wareneingang einbuchen und das Ergebnis im Shop sehen.",
+  uploadDate: "2026-12-29T05:45:32-08:00",
+  duration: "PT1M9S",
+};
+
+export const VIDEO_SELF_HOSTING: WawisysVideo = {
+  id: "lz6SO40V7nE",
+  title: "Warenwirtschaft selbst hosten: wawisys mit Docker installieren",
+  description:
+    "Anleitung in gut 80 Sekunden: die Open-Source-Warenwirtschaft mit Online-Shop von GitHub laden und mit Docker Compose auf dem eigenen Linux-Server installieren.",
+  uploadDate: "2026-12-29T10:29:31-08:00",
+  duration: "PT1M23S",
+};
+
 /** Vorschaubild aus public/videos/ */
 export function videoPoster(video: WawisysVideo): string {
   return `/videos/${video.id}.jpg`;
