@@ -86,3 +86,84 @@ test("SEO: Übersicht, Titel und Beschreibung für einen Artikel", async ({ page
     await reset();
   }
 });
+
+test("GEO: häufige Fragen für einen Artikel, im Shop sichtbar und als FAQPage", async ({
+  page,
+  isMobile,
+}) => {
+  const [product] = await withOwner(
+    (sql) => sql<{ id: string; slug: string; title: string }[]>`
+      select p.id, p.slug, p.title from products p
+      join shops s on s.tenant_id = p.tenant_id and s.slug = 'demo'
+      where p.active and not p.members_only
+      order by p.title offset ${isMobile ? 3 : 2} limit 1`,
+  );
+  const reset = () =>
+    withOwner((sql) => sql`update products set seo_faq = '[]'::jsonb where id = ${product!.id}`);
+  await reset();
+  try {
+    await page.goto(`/seo/artikel/${product!.id}`);
+    await expect(page.getByRole("heading", { name: "Häufige Fragen (GEO)" })).toBeVisible();
+    await page.getByRole("button", { name: "Frage hinzufügen" }).click();
+    await page.getByLabel("Frage 1", { exact: true }).fill("Wie schnell wird geliefert?");
+    await page
+      .getByLabel("Antwort 1", { exact: true })
+      .fill("Bestellungen bis 14 Uhr verschicken wir am selben Werktag, Lieferzeit 1–3 Werktage.");
+    await page.getByRole("button", { name: "Frage hinzufügen" }).click();
+    await page.getByLabel("Frage 2", { exact: true }).fill("Leer?");
+    await page.getByRole("button", { name: "Frage 2 entfernen" }).click();
+    await expect(page.getByLabel("Frage 2", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Gespeichert – der Shop zeigt es ab sofort.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Frage 1", { exact: true })).toHaveValue(
+      "Wie schnell wird geliefert?",
+    );
+    // Weniger als 3 Fragen: Hinweis der GEO-Prüfung
+    await expect(page.getByText("Weniger als 3 Fragen")).toBeVisible();
+
+    await page.goto(`${SHOP}/produkt/${product!.slug}`);
+    const faq = page.locator('[data-wws="seo-faq"]');
+    await expect(faq.getByRole("heading", { name: "Häufige Fragen" })).toBeVisible();
+    await faq.getByText("Wie schnell wird geliefert?").click();
+    await expect(faq.getByText(/am selben Werktag/)).toBeVisible();
+    const data = await faq.locator('script[type="application/ld+json"]').textContent();
+    expect(JSON.parse(data!)).toMatchObject({
+      "@type": "FAQPage",
+      mainEntity: [{ name: "Wie schnell wird geliefert?" }],
+    });
+  } finally {
+    await reset();
+  }
+});
+
+test("GEO: KI-Crawler-Schalter und llms.txt", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Schalter gilt für den ganzen Shop – einmal reicht");
+  const reset = () =>
+    withOwner(
+      (sql) =>
+        sql`update shops set ai_crawlers = true where tenant_id = (select tenant_id from shops where slug = 'demo')`,
+    );
+  await reset();
+  try {
+    await page.goto("/seo");
+    const box = page.locator("[data-ai-crawlers]");
+    await box.getByRole("button", { name: "KI-Crawler sperren" }).click();
+    await expect(box.getByText("KI-Crawler sind jetzt im robots.txt gesperrt.")).toBeVisible();
+    const [shop] = await withOwner(
+      (sql) => sql<{ ai_crawlers: boolean; status: string }[]>`
+        select ai_crawlers, status from shops where slug = 'demo'`,
+    );
+    expect(shop!.ai_crawlers).toBe(false);
+    await expect(box.getByRole("button", { name: "KI-Crawler zulassen" })).toBeVisible();
+    const robots = await (await page.request.get(`${SHOP}/robots.txt`)).text();
+    // Vor der Eröffnung sperrt robots.txt ohnehin alles
+    if (shop!.status === "live") expect(robots).toContain("User-agent: GPTBot\nDisallow: /");
+    else expect(robots).toBe("User-agent: *\nDisallow: /\n");
+
+    const llms = await page.request.get(`${SHOP}/llms.txt`);
+    if (llms.status() === 200) expect(await llms.text()).toMatch(/^# .+\n/);
+  } finally {
+    await reset();
+  }
+});

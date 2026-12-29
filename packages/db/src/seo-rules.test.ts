@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoDescription,
   checkSeo,
+  cleanFaq,
   keywordIn,
   keywordInUrl,
   countWords,
@@ -13,6 +14,11 @@ import {
   titleWidthPx,
 } from "./seo-rules.js";
 
+const FAQ = Array.from({ length: 3 }, (_, i) => ({
+  q: `Frage ${i + 1} zum Salz?`,
+  a: "Eine vollständige Antwort mit genug Inhalt, damit sie zitiert werden kann.",
+}));
+
 const entry = (patch: Partial<SeoEntry>): SeoEntry => ({
   kind: "product",
   id: "p1",
@@ -21,6 +27,7 @@ const entry = (patch: Partial<SeoEntry>): SeoEntry => ({
   seoTitle: "",
   seoDescription: "",
   seoKeyword: "",
+  faq: [],
   text: null,
   autoDescription:
     "Grobes Bergkernsalz aus dem Salzbergwerk, naturbelassen und ohne Zusätze – ideal für die Salzmühle.",
@@ -79,8 +86,8 @@ describe("Prüfung", () => {
 
   it("saubere Seite ohne Befund", () => {
     expect(
-      checks([home, entry({ seoKeyword: "Bergkernsalz", text: "Bergkernsalz grob" })]),
-    ).toEqual(["home:shop titleShort", "home:shop keywordMissing"]);
+      checks([home, entry({ seoKeyword: "Bergkernsalz", text: "Bergkernsalz grob", faq: FAQ })]),
+    ).toEqual(["home:shop titleShort", "home:shop faqMissing", "home:shop keywordMissing"]);
   });
 
   it("Titel zu lang, zu kurz, gleich Überschrift", () => {
@@ -188,5 +195,45 @@ describe("Hauptkeyword", () => {
     expect(found).toEqual(
       expect.arrayContaining(["product:p1 keywordDuplicate", "product:p2 keywordDuplicate"]),
     );
+  });
+});
+
+describe("GEO: häufige Fragen", () => {
+  const codes = (e: SeoEntry) => checkSeo([e], "Salzladen").map((f) => f.check);
+  const good = {
+    q: "Wie lange hält das Salz?",
+    a: "Bergkernsalz ist unbegrenzt haltbar, wenn es trocken und verschlossen gelagert wird.",
+  };
+
+  it("meldet fehlende und zu wenige Fragen", () => {
+    expect(codes(entry({}))).toContain("faqMissing");
+    const two = codes(entry({ faq: [good, good] }));
+    expect(two).toContain("faqFew");
+    expect(two).not.toContain("faqMissing");
+    expect(codes(entry({ faq: [good, good, good] }))).not.toContain("faqFew");
+  });
+
+  it("prüft Länge der Antwort und Fragezeichen", () => {
+    const found = codes(
+      entry({
+        faq: [{ q: "Versand", a: "Ja." }, { q: "Wie schwer?", a: "x".repeat(900) }, good],
+      }),
+    );
+    expect(found).toEqual(
+      expect.arrayContaining(["faqAnswerShort", "faqAnswerLong", "faqNoQuestion"]),
+    );
+  });
+
+  it("räumt Eingaben auf", () => {
+    expect(cleanFaq(null)).toEqual([]);
+    expect(
+      cleanFaq([
+        { q: "  Wie  lange? ", a: " Lange. " },
+        { q: "", a: "x" },
+        { q: "Leer?", a: "" },
+        5,
+      ]),
+    ).toEqual([{ q: "Wie lange?", a: "Lange." }]);
+    expect(cleanFaq(Array.from({ length: 20 }, () => good))).toHaveLength(10);
   });
 });

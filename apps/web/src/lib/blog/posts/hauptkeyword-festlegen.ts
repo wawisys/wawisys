@@ -43,5 +43,5 @@ export default {
       a: "Nein. Es dient nur der Prüfung im SEO-Bereich; Kunden und Google sehen es nicht.",
     },
   ],
-  related: ["seo-im-online-shop", "produkt-url-aendern"],
+  related: ["seo-im-online-shop", "produkt-url-aendern", "faq-fuer-ki-suchmaschinen"],
 } satisfies BlogPost;

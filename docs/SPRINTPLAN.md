@@ -1425,8 +1425,20 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Strukturierte Daten: eine Variante = `Offer` mit festem Preis, mehrere = `AggregateOffer` mit Preisspanne
   **Done:** Marke eintragen und im Rich-Results-Test sehen. ☐ Rich-Results-Test nach dem Ausrollen
 
+### Sprint Q4 – GEO: häufige Fragen und KI-Suchmaschinen ☑ (Len, 29.12.: „GEO für KI-Suchmaschinen, FAQ je Seite und Artikel, auch für den Claude-Schlüssel“; Fragen nach wanalyse GEO-3)
+
+- ☑ Häufige Fragen je Seite (Migration 0139: `seo_faq` jsonb an `shops`, `categories`, `products`, `content_pages`; höchstens 10, Frage ≤ 200, Antwort ≤ 1200 Zeichen). Bearbeiten im SEO-Bereich je Seite
+- ☑ Shop zeigt die Fragen aufklappbar unter Startseite, Kategorie, Artikel, Inhalts- und Landingpage sowie Blogbeitrag, dazu `FAQPage` als strukturierte Daten (nur sichtbare Fragen)
+- ☑ GEO-Prüfung: keine Fragen (G01), weniger als 3 (G02), Antwort unter 60 (G03) bzw. über 800 Zeichen (G04), Frage ohne „?“ (G05)
+- ☑ `/llms.txt` je Shop automatisch: Beschreibung, Fragen der Startseite, Kategorien, Artikel (bis 300), Seiten und Blog mit einem Satz; nur geöffnete, aufgenommene Shops, ohne Seiten „nur für Mitglieder“
+- ☑ Schalter „KI-Crawler“ (Migration 0139: `shops.ai_crawlers`): aus = robots.txt sperrt GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, anthropic-ai, PerplexityBot, Perplexity-User, Google-Extended, Applebot-Extended, CCBot, meta-externalagent, Bytespider; Google und Bing bleiben frei
+- ☑ Claude-Verbindung: `wawisys_seo_read` (alle Seiten mit Feldern, Fragen und Befunden) und `wawisys_seo_update` (Titel, Beschreibung, Hauptkeyword, Fragen je Seite) mit dem Recht `shop:design`
+- ☑ Tests: Regeln, DB, llms.txt, robots.txt, Werkzeuge, Browsertest `e2e/seo.spec.ts`
+  **Done:** Für einen Artikel drei Fragen eintragen, im Shop aufklappen und im Rich-Results-Test als FAQ sehen.
+
 ### Später
 
+- Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich
 - Hauptkeyword auch in den Abschnitten von Landingpages suchen
 - Prüfung gegen die ausgelieferte Seite (H1/H2 aus dem HTML, Ladezeit) über wanalyse
 - Beschreibungstext für Kategorien

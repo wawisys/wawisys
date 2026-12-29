@@ -14,6 +14,7 @@ import {
 import { createdAt, updatedAt } from "./columns.js";
 import type { MenuItem } from "../menu-rules.js";
 import { tenantId } from "./tenant.js";
+import type { SeoFaqItem } from "../seo-rules.js";
 
 /**
  * Inhaltsseiten und Blog (Phase U, U3). Text im eigenen, geprüften Format (content-rules.ts) –
@@ -49,6 +50,8 @@ export const contentPages = pgTable(
     seoDescription: text().notNull().default(""),
     /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
     seoKeyword: text().notNull().default(""),
+    /** GEO: häufige Fragen der Seite – sichtbar im Shop und als FAQPage (seo-rules.ts) */
+    seoFaq: jsonb().$type<SeoFaqItem[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

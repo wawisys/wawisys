@@ -9,7 +9,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   const target = await primaryRedirect(front, key);
   if (target) return Response.redirect(target, 308);
   const body = robotsTxt(
-    { live: front.shop.status === "live", searchIndexing: front.searchIndexing },
+    {
+      live: front.shop.status === "live",
+      searchIndexing: front.searchIndexing,
+      aiCrawlers: front.aiCrawlers,
+    },
     await shopOrigin(),
   );
   return new Response(body, {

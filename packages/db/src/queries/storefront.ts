@@ -330,6 +330,8 @@ export async function getStorefrontProduct(
       /** SEO-Bereich: eigener Titel und eigene Meta-Beschreibung */
       seoTitle: products.seoTitle,
       seoDescription: products.seoDescription,
+      /** GEO: häufige Fragen, sichtbar und als FAQPage */
+      seoFaq: products.seoFaq,
       options: products.options,
       categoryName: categories.name,
       categorySlug: categories.slug,

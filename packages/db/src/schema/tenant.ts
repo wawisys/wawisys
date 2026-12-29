@@ -15,6 +15,7 @@ import {
 import { user } from "./auth.js";
 import type { Role } from "../roles.js";
 import { createdAt, updatedAt } from "./columns.js";
+import type { SeoFaqItem } from "../seo-rules.js";
 
 /** regular = Regelbesteuerung, small_business = Kleinunternehmer nach § 19 UStG */
 export const taxModeEnum = pgEnum("tax_mode", ["regular", "small_business"]);
@@ -119,11 +120,15 @@ export const shops = pgTable(
     deliveryNoteAfterShip: boolean().notNull().default(false),
     /** Geöffneten Shop in Suchmaschinen aufnehmen; aus = noindex auf jeder Seite */
     searchIndexing: boolean().notNull().default(true),
+    /** KI-Crawler (GPTBot, ClaudeBot, PerplexityBot, Google-Extended …) dürfen den Shop lesen */
+    aiCrawlers: boolean().notNull().default(true),
     /** SEO-Bereich: Titel und Meta-Beschreibung der Startseite; leer = Shopname bzw. Hero-Text */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),
     /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
     seoKeyword: text().notNull().default(""),
+    /** GEO: häufige Fragen der Seite – sichtbar im Shop und als FAQPage (seo-rules.ts) */
+    seoFaq: jsonb().$type<SeoFaqItem[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

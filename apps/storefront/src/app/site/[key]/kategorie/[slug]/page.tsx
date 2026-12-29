@@ -11,6 +11,7 @@ import { pageHref, pageNumber, pageTitle } from "@/lib/paging";
 import { memberSession, shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
 import { seoMetadata } from "@/lib/seo";
+import { SeoFaq } from "@/components/seo-faq";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -85,6 +86,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         base={base}
         member={Boolean(await shopMember(data.front))}
       />
+      <SeoFaq faq={data.category.seoFaq} className="px-4 py-10" />
       <JsonLd
         data={breadcrumbs([
           { name: data.front.shop.name, url: `${origin}/` },

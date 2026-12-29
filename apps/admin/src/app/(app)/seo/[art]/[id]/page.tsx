@@ -120,6 +120,7 @@ export default async function SeoEditPage({ params }: Props) {
             seoTitle: entry.seoTitle,
             seoDescription: entry.seoDescription,
             seoKeyword: entry.seoKeyword,
+            faq: entry.faq,
           }}
         />
       </div>

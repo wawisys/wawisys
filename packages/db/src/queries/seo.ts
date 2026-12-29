@@ -6,9 +6,11 @@ import { contentPages } from "../schema/content.js";
 import { shops } from "../schema/tenant.js";
 import {
   autoDescription,
+  cleanFaq,
   countWords,
   SEO_LIMITS,
   type SeoEntry,
+  type SeoFaqItem,
   type SeoKind,
 } from "../seo-rules.js";
 import { resolveTheme } from "../theme.js";
@@ -31,6 +33,8 @@ export interface SeoOverview {
   shopSlug: string;
   live: boolean;
   searchIndexing: boolean;
+  /** KI-Crawler dürfen lesen (robots.txt) */
+  aiCrawlers: boolean;
   entries: SeoEntry[];
 }
 
@@ -59,9 +63,11 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       slug: shops.slug,
       status: shops.status,
       searchIndexing: shops.searchIndexing,
+      aiCrawlers: shops.aiCrawlers,
       seoTitle: shops.seoTitle,
       seoDescription: shops.seoDescription,
       seoKeyword: shops.seoKeyword,
+      seoFaq: shops.seoFaq,
       themeSettings: shops.themeSettings,
     })
     .from(shops)
@@ -77,6 +83,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: shop.seoTitle,
       seoDescription: shop.seoDescription,
       seoKeyword: shop.seoKeyword,
+      faq: cleanFaq(shop.seoFaq),
       text: null,
       autoDescription: theme.heroText,
       words: null,
@@ -94,6 +101,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: categories.seoTitle,
       seoDescription: categories.seoDescription,
       seoKeyword: categories.seoKeyword,
+      seoFaq: categories.seoFaq,
       membersOnly: categories.membersOnly,
     })
     .from(categories)
@@ -107,6 +115,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: c.seoTitle,
       seoDescription: c.seoDescription,
       seoKeyword: c.seoKeyword,
+      faq: cleanFaq(c.seoFaq),
       text: null,
       autoDescription: "",
       words: null,
@@ -124,6 +133,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: products.seoTitle,
       seoDescription: products.seoDescription,
       seoKeyword: products.seoKeyword,
+      seoFaq: products.seoFaq,
       membersOnly: membersOnlyProduct,
       withoutAlt: sql<number>`(select count(*)::int from ${productImages} i
         where i.product_id = ${PRODUCT_ID} and btrim(i.alt) = '')`,
@@ -142,6 +152,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
       seoKeyword: p.seoKeyword,
+      faq: cleanFaq(p.seoFaq),
       text: plainText(p.description, TEXT_CHARS),
       autoDescription: autoDescription(p.description),
       words: countWords(p.description),
@@ -161,6 +172,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: contentPages.seoTitle,
       seoDescription: contentPages.seoDescription,
       seoKeyword: contentPages.seoKeyword,
+      seoFaq: contentPages.seoFaq,
     })
     .from(contentPages)
     .where(eq(contentPages.status, "published"))
@@ -177,6 +189,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
       seoKeyword: p.seoKeyword,
+      faq: cleanFaq(p.seoFaq),
       text: landing ? null : plainText(p.body, TEXT_CHARS),
       autoDescription: p.excerpt,
       words: landing ? null : countWords(p.body),
@@ -192,14 +205,17 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
     shopSlug: shop.slug,
     live: shop.status === "live",
     searchIndexing: shop.searchIndexing,
+    aiCrawlers: shop.aiCrawlers,
     entries,
   };
 }
 
+/** Nur angegebene Felder ändern sich (Admin schickt alle, Claude oft nur einen Teil) */
 export interface SeoFields {
-  seoTitle: string;
-  seoDescription: string;
-  seoKeyword: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeyword?: string;
+  seoFaq?: SeoFaqItem[];
 }
 
 /** Eigenen Titel und eigene Beschreibung speichern; false = Seite gibt es nicht (mehr) */
@@ -209,7 +225,11 @@ export async function setSeoFields(
   id: string,
   fields: SeoFields,
 ): Promise<boolean> {
-  const values = { ...fields, updatedAt: new Date() };
+  const values = {
+    ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)),
+    ...(fields.seoFaq ? { seoFaq: cleanFaq(fields.seoFaq) } : {}),
+    updatedAt: new Date(),
+  };
   const rows =
     kind === "home"
       ? await tx.update(shops).set(values).where(eq(shops.id, id)).returning({ id: shops.id })
@@ -231,4 +251,9 @@ export async function setSeoFields(
               .where(and(eq(contentPages.id, id), eq(contentPages.kind, kind)))
               .returning({ id: contentPages.id });
   return rows.length > 0;
+}
+
+/** KI-Crawler im robots.txt erlauben bzw. sperren (SEO-Bereich → KI-Suchmaschinen) */
+export async function setAiCrawlers(tx: Tx, allowed: boolean): Promise<void> {
+  await tx.update(shops).set({ aiCrawlers: allowed, updatedAt: new Date() });
 }

@@ -34,6 +34,7 @@ import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
 import { SectionList } from "@/sections/section-list";
 import { ProductView, type ProductBox, type ProductOffer } from "./product-view";
 import { seoMetadata } from "@/lib/seo";
+import { SeoFaq } from "@/components/seo-faq";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -357,6 +358,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
           </section>
         ) : null}
+        <SeoFaq faq={product.seoFaq} />
         {reviews ? (
           <ReviewSection
             data={reviews}

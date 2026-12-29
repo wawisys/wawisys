@@ -10,7 +10,8 @@ export const API_SCOPES = {
   "orders:write": "Bestellungen bearbeiten",
   "customers:read": "Kunden lesen",
   "customers:write": "Kunden anlegen und ändern",
-  "shop:design": "Shop-Design entwerfen (veröffentlicht wird im Admin)",
+  "shop:design":
+    "Shop-Design entwerfen (veröffentlicht wird im Admin), SEO und häufige Fragen pflegen",
   "subscriptions:read": "Kundenabos lesen",
   "subscriptions:write": "Kundenabos pausieren, fortsetzen, Lieferung überspringen, kündigen",
   "reviews:read": "Bewertungen lesen",

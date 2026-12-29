@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { robotsTxt, shopRobots } from "./indexing";
+import { AI_CRAWLERS, robotsTxt, shopRobots } from "./indexing";
 
 const ORIGIN = "https://shop.example";
 const NOINDEX = { index: false, follow: false };
@@ -22,5 +22,13 @@ describe("Suchmaschinen je Shop", () => {
     expect(shopRobots(state)).toBeUndefined();
     expect(robotsTxt(state, ORIGIN)).toContain("Sitemap: https://shop.example/sitemap.xml");
     expect(shopRobots({ ...state, preview: true })).toEqual(NOINDEX);
+  });
+
+  it("KI-Crawler gesperrt: eigene Gruppen mit Disallow, Google und Bing bleiben frei", () => {
+    const text = robotsTxt({ live: true, searchIndexing: true, aiCrawlers: false }, ORIGIN);
+    for (const bot of AI_CRAWLERS) expect(text).toContain(`User-agent: ${bot}\nDisallow: /\n`);
+    expect(text).toContain("User-agent: *\nAllow: /");
+    expect(text).not.toContain("Googlebot");
+    expect(robotsTxt({ live: true, searchIndexing: true }, ORIGIN)).not.toContain("GPTBot");
   });
 });
