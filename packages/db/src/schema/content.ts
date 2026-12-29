@@ -44,6 +44,9 @@ export const contentPages = pgTable(
     source: text().notNull().default(""),
     /** Hinweis aus dem Umzug, z. B. „Rechtsseite – nicht veröffentlichen, unter Rechtstexte prüfen“ */
     note: text().notNull().default(""),
+    /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
+    seoTitle: text().notNull().default(""),
+    seoDescription: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

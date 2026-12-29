@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   Mail,
   Menu,
+  SearchCheck,
   Package,
   Percent,
   Repeat,
@@ -43,6 +44,7 @@ const ITEMS = [
   { href: "/einstellungen/shop/seiten", label: "Shop-Editor", icon: LayoutTemplate, mobile: false },
   { href: "/inhalte", label: "Content", icon: FileText, mobile: false },
   { href: "/menue", label: "Menü", icon: Menu, mobile: false },
+  { href: "/seo", label: "SEO", icon: SearchCheck, mobile: false },
   { href: "/hilfe", label: "Hilfe", icon: LifeBuoy, mobile: false },
   { href: "/mehr", label: "Einstellungen", icon: Settings, mobile: true },
 ] as const;

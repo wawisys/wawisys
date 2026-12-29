@@ -709,6 +709,25 @@ const SHOP: HelpSection = {
         "navigation kopfzeile fußzeile link untermenü dropdown marken einrücken widerruf kündigen bewertungen",
     },
     {
+      title: "SEO",
+      text: "Alle Shop-Seiten nach den wichtigsten Onpage-Regeln prüfen und je Seite einen eigenen Titel und eine Meta-Beschreibung für Google festlegen.",
+      steps: [
+        "„SEO“ öffnen – oben stehen geprüfte Seiten, Fehler und Warnungen.",
+        "Unter „Befunde“ eine Prüfung aufklappen, z. B. „Meta-Beschreibung fehlt“, und bei einer Seite „Titel und Beschreibung“ tippen.",
+        "„SEO-Titel“ und „Meta-Beschreibung“ eintragen; die Vorschau zeigt, wie Google das Ergebnis etwa anzeigt, der Balken die Länge.",
+        "„Speichern“ tippen – der Shop zeigt es sofort.",
+        "Befunde zu Text und Bildern (z. B. „Wenig Text“, „Bilder ohne Alt-Text“) führen zum Artikel oder zur Seite, wo du sie behebst.",
+      ],
+      tips: [
+        "Leere Felder bedeuten automatisch: Titel „Name · Shop“, Beschreibung aus dem Anfang der Artikelbeschreibung bzw. dem Auszug der Seite.",
+        "Ein eigener Titel steht ohne „· Shop“ in Google – den Shopnamen schreibst du bei Bedarf selbst dazu.",
+        "Die Grenzen (Titel ca. 580 px, Beschreibung ca. 1000 px, mindestens 20 bzw. 70 Zeichen) sind Richtwerte, wie Google abschneidet.",
+      ],
+      href: "/seo",
+      keywords:
+        "seo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking",
+    },
+    {
       title: "Rechtstexte",
       text: "Impressum, AGB, Widerrufsbelehrung und Datenschutzerklärung für den Shop.",
       steps: [

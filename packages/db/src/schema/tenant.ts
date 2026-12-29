@@ -119,6 +119,9 @@ export const shops = pgTable(
     deliveryNoteAfterShip: boolean().notNull().default(false),
     /** Geöffneten Shop in Suchmaschinen aufnehmen; aus = noindex auf jeder Seite */
     searchIndexing: boolean().notNull().default(true),
+    /** SEO-Bereich: Titel und Meta-Beschreibung der Startseite; leer = Shopname bzw. Hero-Text */
+    seoTitle: text().notNull().default(""),
+    seoDescription: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

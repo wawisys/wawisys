@@ -40,5 +40,5 @@ export default {
       a: "Nein. Eine Produkt-URL ändern nur du selbst, eine Import-Datei oder ein verbundenes Programm. Vorhandene Adressen bleiben bestehen.",
     },
   ],
-  related: ["inhaltsseiten-und-weiterleitungen", "suche-im-online-shop"],
+  related: ["inhaltsseiten-und-weiterleitungen", "suche-im-online-shop", "seo-im-online-shop"],
 } satisfies BlogPost;
