@@ -60,16 +60,39 @@ export function matomoEndpoints(
   };
 }
 
+/** Google-Tag-IDs zum Laden: eingetragene IDs plus die AW-ID der Ads-Conversion */
+export function googleTagIds(cfg: ConsentConfig): string[] {
+  const i = cfg.integrations;
+  const conversionId = i.gtagAdsConversion.split("/")[0];
+  return conversionId && !i.gtagIds.includes(conversionId)
+    ? [...i.gtagIds, conversionId]
+    : i.gtagIds;
+}
+
+/**
+ * Ads-Conversion beim Kauf für den Shop: send_to und die Kategorie, in die eingewilligt sein muss
+ * (die mit dem Signal ad_storage, sonst „marketing“). null = keine Conversion eingetragen.
+ */
+export function googleAdsConversion(
+  cfg: ConsentConfig,
+): { sendTo: string; category: string } | null {
+  const sendTo = cfg.integrations.gtagAdsConversion;
+  if (!sendTo) return null;
+  const ads = cfg.categories.find((c) => !c.required && c.gcm.includes("ad_storage"));
+  return { sendTo, category: ads?.key ?? "marketing" };
+}
+
 /** Alle Dienste, die in dieser Konfiguration eine Kennung haben */
 export function activeServices(cfg: ConsentConfig): ActiveService[] {
   const i = cfg.integrations;
   const out: ActiveService[] = [];
 
-  if (i.gtagIds.length > 0) {
+  const gtagIds = googleTagIds(cfg);
+  if (gtagIds.length > 0) {
     const category = i.gtagMode === "basic" ? i.gtagCategory : null;
-    const first = i.gtagIds[0]!;
-    const analytics = i.gtagIds.some((id) => id.startsWith("G-"));
-    const ads = i.gtagIds.some((id) => id.startsWith("AW-") || id.startsWith("DC-"));
+    const first = gtagIds[0]!;
+    const analytics = gtagIds.some((id) => id.startsWith("G-"));
+    const ads = gtagIds.some((id) => id.startsWith("AW-") || id.startsWith("DC-"));
     out.push({
       id: "google",
       category,
@@ -100,12 +123,15 @@ export function activeServices(cfg: ConsentConfig): ActiveService[] {
           "https://*.analytics.google.com",
           "https://*.g.doubleclick.net",
           "https://www.google.com",
+          // Ads-Conversions gehen an googleadservices.com
+          ...(ads ? ["https://www.googleadservices.com"] : []),
         ],
         img: [
           "https://www.googletagmanager.com",
           "https://*.google-analytics.com",
           "https://*.g.doubleclick.net",
           "https://www.google.com",
+          ...(ads ? ["https://www.googleadservices.com"] : []),
         ],
         frame: ["https://td.doubleclick.net", "https://www.googletagmanager.com"],
       }),
@@ -119,8 +145,7 @@ export function activeServices(cfg: ConsentConfig): ActiveService[] {
           id: "wws-gtag",
           category,
           inline:
-            "gtag('js',new Date());" +
-            i.gtagIds.map((id) => `gtag('config',${json(id)});`).join(""),
+            "gtag('js',new Date());" + gtagIds.map((id) => `gtag('config',${json(id)});`).join(""),
         },
       ],
     });

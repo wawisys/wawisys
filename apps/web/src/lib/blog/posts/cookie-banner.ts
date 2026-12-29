@@ -22,7 +22,7 @@ export default {
     ## Wie richte ich den Cookie-Banner ein?
 
     1. Unter „Apps“ „Cookie-Banner“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.
-    2. Unter „Dienste“ die Kennungen eintragen, z. B. Google-Tag-IDs (G-… und AW-…), Meta-Pixel-ID oder TikTok-Pixel-ID.
+    2. Unter „Dienste“ die Kennungen eintragen, z. B. Google-Tag-IDs (G-… und AW-…), Meta-Pixel-ID oder TikTok-Pixel-ID. Für Google Ads gibt es zusätzlich das [Conversion-Tracking beim Kauf](/blog/google-ads-conversion-tracking).
     3. „Texte“ und „Aussehen“ anpassen; die Vorschau zeigt das Ergebnis.
     4. „Banner im Shop zeigen“ anhaken und speichern.
     5. Den Text unter „Für deine Datenschutzerklärung“ in deine Rechtstexte übernehmen.

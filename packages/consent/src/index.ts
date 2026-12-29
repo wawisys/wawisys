@@ -13,6 +13,8 @@ export {
 export { mergePrivacySection, PRIVACY_HEADING, privacySection } from "./privacy-text";
 export {
   activeServices,
+  googleAdsConversion,
+  googleTagIds,
   matomoEndpoints,
   needsBanner,
   serviceHosts,

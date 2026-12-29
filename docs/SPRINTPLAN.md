@@ -492,7 +492,7 @@ Vor U3.
 
 - ☑ view_item (Produktseite), add_to_cart, begin_checkout (Kasse), purchase (Bestellseite, nur am Bestelltag, ohne Test/Abo-Folge) über eine Warteschlange an Google, Meta, Matomo (Warenkorb, Kauf), TikTok, Pinterest (ohne Kassenbeginn) – nur mit Einwilligung, nur Artikelnummer, Name, Preis, Menge, Summe und Bestellnummer (31.10.)
 - ☑ Kauf je Browser nur einmal; gemerkt wird das erst nach dem Senden mit Einwilligung (31.10.)
-- ☐ Später: Google-Ads-Conversion mit eigenem Label (send_to AW-…/…); der OpenAI-Pixel misst Käufe weiter selbst (App „ChatGPT Ads“)
+- ☑ Google-Ads-Conversion mit eigenem Label (send_to AW-…/…) beim Kauf: Warenwert, Währung, Bestellnummer, nur mit Einwilligung in die Kategorie mit ad_storage; die AW-ID lädt mit (Len, 29.12.: „Wert, Währung, Bestellnr.“); der OpenAI-Pixel misst Käufe weiter selbst (App „ChatGPT Ads“)
 
 ### Sprint K4 – Parität, QA, wawisys.com/app
 

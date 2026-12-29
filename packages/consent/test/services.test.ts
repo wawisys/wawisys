@@ -3,6 +3,8 @@ import {
   activeServices,
   buildConsentTags,
   ConsentConfigSchema,
+  googleAdsConversion,
+  googleTagIds,
   matomoEndpoints,
   needsBanner,
   parseConsentConfig,
@@ -115,5 +117,37 @@ describe("Feste Dienste (K1)", () => {
     expect(toPublicConfig(c).categories.find((x) => x.key === "marketing")!.services).toHaveLength(
       1,
     );
+  });
+});
+
+describe("Google-Ads-Conversion beim Kauf", () => {
+  it("lädt die AW-ID mit, Kategorie mit ad_storage, Host für Conversions", () => {
+    const c = cfg({ gtagIds: ["G-ABC123"], gtagAdsConversion: "AW-123456789/AbC-dEf_1" });
+    expect(googleTagIds(c)).toEqual(["G-ABC123", "AW-123456789"]);
+    expect(googleAdsConversion(c)).toEqual({
+      sendTo: "AW-123456789/AbC-dEf_1",
+      category: "marketing",
+    });
+    const google = activeServices(c).find((s) => s.id === "google")!;
+    expect(JSON.stringify(google.tags)).toContain("gtag('config',\\\"AW-123456789\\\")");
+    expect(google.info.name).toBe("Google Analytics und Google Ads");
+    expect(serviceHosts(c).connect).toContain("https://www.googleadservices.com");
+  });
+
+  it("nur die Conversion reicht; AW-ID nicht doppelt; leer = keine", () => {
+    expect(googleTagIds(cfg({ gtagAdsConversion: "AW-1/x" }))).toEqual(["AW-1"]);
+    expect(googleTagIds(cfg({ gtagIds: ["AW-1"], gtagAdsConversion: "AW-1/x" }))).toEqual(["AW-1"]);
+    expect(googleAdsConversion(cfg({ gtagIds: ["G-A"] }))).toBeNull();
+    expect(serviceHosts(cfg({ gtagIds: ["G-A"] })).connect).not.toContain(
+      "https://www.googleadservices.com",
+    );
+  });
+
+  it("lehnt ein falsches Format ab", () => {
+    for (const bad of ["AW-123", "G-ABC/label", "AW-12/<script>", "aw-1/x"])
+      expect(
+        ConsentConfigSchema.safeParse({ integrations: { gtagAdsConversion: bad } }).success,
+        bad,
+      ).toBe(false);
   });
 });

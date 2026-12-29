@@ -1062,6 +1062,7 @@ const APP_HELP: Record<string, HowTo> = {
     steps: [
       "Unter „Apps“ „Cookie-Banner“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.",
       "Unter „Dienste“ die Kennungen eintragen, z. B. „Google-Tag-IDs (Analytics G-…, Ads AW-…)“, „Meta-Pixel-ID“ oder „TikTok-Pixel-ID“.",
+      "Für Google-Ads-Conversions „Google-Ads-Conversion beim Kauf (AW-…/Label)“ ausfüllen: der Wert von „send_to“ aus Google Ads → Conversion-Aktion → Tag einrichten.",
       "„Texte“ und „Aussehen“ anpassen; die „Vorschau“ zeigt das Ergebnis.",
       "„Banner im Shop zeigen“ anhaken und „Speichern“ tippen.",
       "Den Text unter „Für deine Datenschutzerklärung“ in deine Datenschutzerklärung unter Rechtstexte übernehmen.",
