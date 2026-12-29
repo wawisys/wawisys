@@ -46,6 +46,8 @@ export interface ListingDetails {
   safety?: ProductSafetyContact | null;
   /** Laufende Übertragung bei OTTO (Products V5 arbeitet asynchron) */
   taskId?: string | null;
+  /** eBay: Variantengruppe (inventoryItemGroupKey = Artikel-ID); fehlt = Einzelangebot */
+  groupKey?: string | null;
 }
 
 /** Einstellungen der Verbindung, die der Händler in wawisys wählt */

@@ -7,14 +7,19 @@ import {
   ebayChallengeResponse,
   ebayConsentUrl,
   ebayExchangeCode,
+  ebayGroupProblems,
+  ebayInventoryGroup,
   ebayInventoryItem,
   ebayListingProblems,
   ebayOffer,
   ebayOrderState,
   ebayPem,
+  ebayPublishGroup,
   EbayAuthError,
   EbayError,
   ebayShip,
+  ebayVariantAspects,
+  ebayWithdrawGroup,
   formatAspects,
   normalizeEbayOrder,
   parseAspects,
@@ -22,6 +27,7 @@ import {
   parseEbaySignature,
   verifyEbaySignature,
   type EbayConfig,
+  type EbayGroupInput,
   type EbayListingInput,
   type EbayOrder,
 } from "./ebay.js";
@@ -212,6 +218,99 @@ describe("eBay-Angebote", () => {
     expect(ebayCarrier("post")).toBe("DeutschePost");
     expect(ebayCarrier("other")).toBeNull();
     expect(ebayCarrier(null)).toBeNull();
+  });
+});
+
+describe("eBay-Variantengruppen", () => {
+  const group: EbayGroupInput = {
+    groupKey: "artikel-shirt",
+    title: "T-Shirt Bio",
+    description: "Weich.",
+    imageUrls: ["https://demo.wawisys.com/media/shirt-960.webp"],
+    aspects: { Marke: ["Nord"], Größe: ["egal"] },
+    options: ["Farbe", "Größe"],
+    variants: [
+      {
+        sku: "TS-R-S",
+        optionValues: { Farbe: "Rot", Größe: "S" },
+        imageUrls: ["https://demo.wawisys.com/media/rot-960.webp"],
+      },
+      { sku: "TS-R-M", optionValues: { Farbe: "Rot", Größe: "M" }, imageUrls: [] },
+      { sku: "TS-B-S", optionValues: { Farbe: "Blau", Größe: "S" }, imageUrls: [] },
+    ],
+  };
+
+  it("Gruppe: Varianten, Auswahl je Option, Bild wechselt mit der ersten Option", () => {
+    expect(ebayGroupProblems(group)).toEqual([]);
+    expect(ebayInventoryGroup(group)).toEqual({
+      title: "T-Shirt Bio",
+      description: "Weich.",
+      imageUrls: [
+        "https://demo.wawisys.com/media/shirt-960.webp",
+        "https://demo.wawisys.com/media/rot-960.webp",
+      ],
+      aspects: { Marke: ["Nord"], Größe: ["egal"] },
+      variantSKUs: ["TS-R-S", "TS-R-M", "TS-B-S"],
+      variesBy: {
+        specifications: [
+          { name: "Farbe", values: ["Rot", "Blau"] },
+          { name: "Größe", values: ["S", "M"] },
+        ],
+        aspectsImageVariesBy: ["Farbe"],
+      },
+    });
+    const plain = { ...group, variants: group.variants.map((v) => ({ ...v, imageUrls: [] })) };
+    expect(ebayInventoryGroup(plain).variesBy).not.toHaveProperty("aspectsImageVariesBy");
+  });
+
+  it("Merkmale je Variante: Optionen gehen vor gleichnamigen gemeinsamen", () => {
+    expect(ebayVariantAspects(group.aspects, group.options, { Farbe: "Rot", Größe: "S" })).toEqual({
+      Marke: ["Nord"],
+      Größe: ["S"],
+      Farbe: ["Rot"],
+    });
+  });
+
+  it("nennt, was fehlt: keine Variante, doppelte oder fehlende Optionen", () => {
+    expect(ebayGroupProblems({ ...group, variants: [] })).toContain(
+      "Bitte mindestens eine Variante anhaken.",
+    );
+    const twice = { ...group, variants: [group.variants[0]!, { ...group.variants[0]!, sku: "X" }] };
+    expect(ebayGroupProblems(twice)).toContain(
+      "Zwei Varianten haben dieselben Optionen – eBay kann sie nicht unterscheiden.",
+    );
+    const missing = {
+      ...group,
+      variants: [{ sku: "Y", optionValues: { Farbe: "Rot" }, imageUrls: [] }],
+    };
+    expect(ebayGroupProblems(missing)).toContain(
+      "Jede Variante braucht einen Wert für jede Option.",
+    );
+  });
+
+  it("veröffentlicht und beendet über den Gruppenschlüssel auf EBAY_DE", async () => {
+    const { fn, calls } = fakeFetch((url) =>
+      url.pathname.endsWith("publish_by_inventory_item_group")
+        ? Response.json({ listingId: "110000000777" })
+        : new Response(null, { status: 204 }),
+    );
+    const c = { config: config(fn), token: "t" };
+    expect(await ebayPublishGroup(c, group.groupKey)).toBe("110000000777");
+    await ebayWithdrawGroup(c, group.groupKey);
+    expect(
+      calls.map((x) => [x.init.method, x.url.pathname, JSON.parse(String(x.init.body))]),
+    ).toEqual([
+      [
+        "POST",
+        "/sell/inventory/v1/offer/publish_by_inventory_item_group",
+        { inventoryItemGroupKey: group.groupKey, marketplaceId: "EBAY_DE" },
+      ],
+      [
+        "POST",
+        "/sell/inventory/v1/offer/withdraw_by_inventory_item_group",
+        { inventoryItemGroupKey: group.groupKey, marketplaceId: "EBAY_DE" },
+      ],
+    ]);
   });
 });
 

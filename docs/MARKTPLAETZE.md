@@ -68,13 +68,26 @@ angelegt werden.
    Schnittstelle ein und legt den Versandort aus der Firmenadresse an (braucht Straße, PLZ, Ort,
    Telefon)
 3. Richtlinien wählen und speichern
-4. Im Artikel „Bei eBay verkaufen“: je Variante Kategorie, Preis (leer = Shop-Preis), Merkmale;
-   „Bei eBay einstellen“
+4. Im Artikel „Bei eBay verkaufen“: Kategorie, Preis (leer = Shop-Preis), Merkmale;
+   „Bei eBay einstellen“. Hat der Artikel mehrere Varianten, wird er ein Angebot mit Auswahl
+   (Variantengruppe); dann gelten Kategorie und Merkmale für alle, Häkchen und Preis je Variante
 
 ## Regeln
 
 - **Bestand:** Auf eBay steht der verkaufbare Bestand wie im Shop (ohne abgelaufene Chargen, nur
   verkaufbare Lager).
+- **Variantengruppen** (ab zwei Varianten): je Variante ein Artikel und ein Angebot wie sonst,
+  dazu eine Gruppe `inventory_item_group` mit dem Schlüssel = Artikel-ID; veröffentlicht wird mit
+  `publish_by_inventory_item_group`, nach jeder Änderung erneut, beendet mit
+  `withdraw_by_inventory_item_group`. Die Optionen des Artikels (Größe, Farbe) sind `variesBy`
+  und kommen je Variante als Merkmal dazu. Haben Varianten eigene Bilder, wechselt das Bild mit der
+  ersten Option. Abgewählte Varianten verlassen die Gruppe beim nächsten Aktualisieren; ihr
+  Angebot löscht wawisys bei eBay. In wawisys hängt die Gruppe an `marketplace_listings.details.groupKey`;
+  Bestand, Preis und Bestellungen laufen weiter je SKU.
+- **Alte Einzelangebote** eines Artikels mit mehreren Varianten bleiben, bis der Händler „Als Gruppe
+  neu einstellen“ tippt: wawisys beendet und löscht die Einzelangebote und stellt die Gruppe mit
+  Kategorie und Merkmalen der ersten Variante ein. eBay wandelt Einzelangebote nicht um –
+  Beobachter und Verkaufszähler der alten Angebote gehen verloren.
 - **Bestellungen** kommen als „bezahlt“ mit Kanal `ebay`, Zahlart „Bei eBay bezahlt“, Steuer je
   Variante. Unbekannte SKU: Position ohne Bestandsbuchung, Hinweis in der Notiz. Reicht der Bestand
   nicht, geht ab, was da ist, und die Notiz nennt den Fehlbestand.

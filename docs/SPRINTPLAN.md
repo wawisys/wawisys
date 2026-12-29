@@ -1390,7 +1390,14 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: OTTO-Formate ohne Netz, DB (Import ohne Kundenkonto, Retouren-Sendungsnummer, laufende Übertragung), Browsertest `e2e/otto.spec.ts` gegen einen Nachbau von Partner Connect und der OTTO Market API
   **Done:** Mit Lens App in der OTTO-Sandbox: installieren, Artikel übertragen (OTTO nimmt an), Testbestellung → Bestellung in wawisys, Bestand sinkt, versenden mit Retoure → OTTO zeigt den Versand. ☐ offen – braucht Lens App in OTTO Partner Connect (Sandbox Apps)
 
+### Sprint N11 – eBay-Variantengruppen ☑ (Len, 29.12.: „Automatisch ab 2 Varianten“, „Knopf ,Als Gruppe neu einstellen'“, „Häkchen je Variante“)
+
+- ☑ Artikel mit mindestens zwei Varianten gehen als ein Angebot mit Auswahl zu eBay (Inventory API `inventory_item_group`, `publish_by_inventory_item_group`, `withdraw_by_inventory_item_group`): Kategorie und Merkmale für den Artikel, Häkchen und Preis je Variante, Optionen als `variesBy` und als Merkmal je Variante, Bildwechsel mit der ersten Option bei Variantenbildern. Abgewählte Varianten verlassen die Gruppe, ihr Angebot wird gelöscht
+- ☑ Laufende Einzelangebote bleiben; „Als Gruppe neu einstellen“ beendet und löscht sie und stellt die Gruppe ein. Keine Migration: `details.groupKey` an den Angeboten; Bestand, Preis, Bestellungen und Versand weiter je SKU
+- ☑ Tests: Gruppen-Formate ohne Netz, Browsertest `e2e/ebay.spec.ts` (neue Gruppe ohne L, Preis je Variante, beenden; Einzelangebote umstellen)
+  **Done:** Mit Lens eBay-Sandbox: Artikel mit Größen als Gruppe einstellen, bei eBay die Auswahl sehen, eine Größe kaufen → Bestellung in wawisys mit der richtigen Variante. ☐ offen – braucht Lens Schlüsselsatz
+
 ### Später
 
-- Varianten als eine eBay-Gruppe statt je Variante ein Angebot, eBay-Benachrichtigungen statt Abfrage
+- eBay-Benachrichtigungen statt Abfrage
 - OTTO: mehrere Retourenadressen (`returnAddressCarrierId`), Retouren und Rückerstattungen über die Returns-API, Sendungen mit Spedition

@@ -440,6 +440,10 @@ export interface ListingSource {
   weight: number | null;
   /** Bilder der Variante zuerst, dann die des Artikels */
   images: { basePath: string; widths: number[] }[];
+  /** Titel des Artikels ohne Variante (Variantengruppen bei eBay) */
+  productTitle: string;
+  /** So viele der Bilder gehören nur zu dieser Variante (die ersten in `images`) */
+  variantImages: number;
 }
 
 export async function listingSource(tx: Tx, variantId: string): Promise<ListingSource | null> {
@@ -490,6 +494,8 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
       ...images.filter((i) => i.variantId === variantId),
       ...images.filter((i) => i.variantId === null),
     ].map(({ basePath, widths }) => ({ basePath, widths })),
+    productTitle: row.title,
+    variantImages: images.filter((i) => i.variantId === variantId).length,
   };
 }
 

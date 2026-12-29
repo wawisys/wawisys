@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
-import { ADMIN, E2E_EBAY_PRODUCT, EBAY_FAKE } from "./constants";
+import { ADMIN, E2E_EBAY_OLD, E2E_EBAY_PRODUCT, E2E_EBAY_SHIRT, EBAY_FAKE } from "./constants";
 import { withOwner } from "./db";
 import { blockForeignHosts } from "./helpers";
 
@@ -17,6 +17,8 @@ const ORDER_ID = "E2E-12-34567-89012";
 const BUYER_EMAIL = "e2e-ebay-kaeufer@wawisys.test";
 let server: Server;
 let productId = "";
+let shirtId = "";
+let oldId = "";
 let previousPhone: string | null = null;
 let ordersOpen = false;
 let locationExists = false;
@@ -79,7 +81,12 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-function route(method: string, path: string, query: URLSearchParams): [number, unknown] | string {
+function route(
+  method: string,
+  path: string,
+  query: URLSearchParams,
+  body: unknown,
+): [number, unknown] | string {
   if (method === "GET" && path === "/oauth2/authorize")
     return `${ADMIN}/api/ebay/verbinden?state=${encodeURIComponent(query.get("state") ?? "")}&code=e2e-code`;
   if (path === "/identity/v1/oauth2/token")
@@ -124,11 +131,22 @@ function route(method: string, path: string, query: URLSearchParams): [number, u
         ],
       },
     ];
-  if (path === `/sell/inventory/v1/inventory_item/${E2E_EBAY_PRODUCT.sku}`) return [204, null];
+  if (method === "PUT" && path.startsWith("/sell/inventory/v1/inventory_item/")) return [204, null];
   if (method === "GET" && path === "/sell/inventory/v1/offer")
     return [404, { errors: [{ errorId: 25713 }] }];
-  if (method === "POST" && path === "/sell/inventory/v1/offer")
-    return [201, { offerId: "e2e-offer" }];
+  if (method === "POST" && path === "/sell/inventory/v1/offer") {
+    const sku = (body as { sku?: string } | null)?.sku ?? "";
+    return [201, { offerId: sku === E2E_EBAY_PRODUCT.sku ? "e2e-offer" : `offer-${sku}` }];
+  }
+  // Variantengruppen und das Umstellen alter Einzelangebote
+  if (method === "PUT" && path.startsWith("/sell/inventory/v1/inventory_item_group/"))
+    return [204, null];
+  if (path === "/sell/inventory/v1/offer/publish_by_inventory_item_group")
+    return [200, { listingId: "110000000002" }];
+  if (path === "/sell/inventory/v1/offer/withdraw_by_inventory_item_group") return [200, {}];
+  if (method === "POST" && /^\/sell\/inventory\/v1\/offer\/old-[^/]+\/withdraw$/.test(path))
+    return [200, { listingId: "110000000009" }];
+  if (method === "DELETE" && path.startsWith("/sell/inventory/v1/offer/")) return [204, null];
   if (path === "/sell/inventory/v1/offer/e2e-offer/publish")
     return [200, { listingId: "110000000001" }];
   if (path === "/sell/inventory/v1/bulk_update_price_quantity")
@@ -154,7 +172,7 @@ test.beforeAll(async () => {
       const url = new URL(req.url ?? "/", EBAY_FAKE);
       const body = await readBody(req);
       received.push({ method: req.method ?? "GET", path: url.pathname, body });
-      const answer = route(req.method ?? "GET", url.pathname, url.searchParams);
+      const answer = route(req.method ?? "GET", url.pathname, url.searchParams, body);
       if (typeof answer === "string") {
         res.writeHead(302, { location: answer }).end();
         return;
@@ -171,6 +189,17 @@ test.beforeAll(async () => {
       where t.slug = 'demo' and p.slug = ${E2E_EBAY_PRODUCT.slug}`;
     if (!row) throw new Error("Testartikel fehlt – global-setup.ts");
     productId = row.id;
+    for (const [slug, set] of [
+      [E2E_EBAY_SHIRT.slug, (id: string) => (shirtId = id)],
+      [E2E_EBAY_OLD.slug, (id: string) => (oldId = id)],
+    ] as const) {
+      const [other] = await sql<{ id: string }[]>`
+        select id from products where tenant_id = ${row.tenant_id} and slug = ${slug}`;
+      if (!other) throw new Error(`Testartikel ${slug} fehlt – global-setup.ts`);
+      set(other.id);
+      await sql`insert into product_images (tenant_id, product_id, base_path, widths, width, height)
+        values (${row.tenant_id}, ${other.id}, ${`e2e/${slug}`}, ${[960]}, 960, 960)`;
+    }
     // eBay braucht ein Bild; die Datei lädt nur eBay selbst, der Nachbau nicht
     await sql`insert into product_images (tenant_id, product_id, base_path, widths, width, height)
       values (${row.tenant_id}, ${row.id}, 'e2e/ebay-kaffee', ${[960]}, 960, 960)`;
@@ -306,4 +335,91 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
     requests: [{ sku: E2E_EBAY_PRODUCT.sku, shipToLocationAvailability: { quantity: 3 } }],
   });
   expect(received.filter((r) => r.path.endsWith("/shipping_fulfillment"))).toHaveLength(2);
+});
+
+test("Artikel mit Größen als eine Variantengruppe einstellen", async ({ page }) => {
+  await page.goto(`/artikel/${shirtId}/ebay`);
+  await expect(page.getByRole("heading", { name: "Ein Angebot mit Auswahl" })).toBeVisible();
+  await page.getByLabel("eBay-Kategorie").selectOption({ label: "Lebensmittel › Kaffee" });
+  await page.getByLabel("Artikelmerkmale").fill("Marke: E2E Nord");
+  await page.getByRole("checkbox", { name: /^L / }).uncheck();
+  await page.getByLabel("Preis bei eBay für M").fill("21,00");
+  await page.getByRole("button", { name: "Bei eBay einstellen" }).click();
+  await expect(page.getByText("Als Variantengruppe bei eBay eingestellt.")).toBeVisible();
+  await expect(page.getByText("Aktiv bei eBay")).toBeVisible();
+
+  const group = received.find(
+    (r) => r.method === "PUT" && r.path === `/sell/inventory/v1/inventory_item_group/${shirtId}`,
+  );
+  expect(group?.body).toMatchObject({
+    title: E2E_EBAY_SHIRT.title,
+    aspects: { Marke: ["E2E Nord"] },
+    variantSKUs: [`${E2E_EBAY_SHIRT.sku}-S`, `${E2E_EBAY_SHIRT.sku}-M`],
+    variesBy: { specifications: [{ name: "Größe", values: ["S", "M"] }] },
+  });
+  const small = received.find(
+    (r) => r.method === "PUT" && r.path.endsWith(`/inventory_item/${E2E_EBAY_SHIRT.sku}-S`),
+  );
+  expect(small?.body).toMatchObject({
+    product: { aspects: { Marke: ["E2E Nord"], Größe: ["S"] } },
+  });
+  const medium = received.find(
+    (r) =>
+      r.method === "POST" &&
+      r.path === "/sell/inventory/v1/offer" &&
+      (r.body as { sku?: string }).sku === `${E2E_EBAY_SHIRT.sku}-M`,
+  );
+  expect(medium?.body).toMatchObject({ pricingSummary: { price: { value: "21.00" } } });
+  expect(received.some((r) => r.path.endsWith(`/inventory_item/${E2E_EBAY_SHIRT.sku}-L`))).toBe(
+    false,
+  );
+
+  // Nach dem Neuladen: S und M angehakt, L nicht; danach beenden
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: /^S / })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^L / })).not.toBeChecked();
+  await page.getByRole("button", { name: "Angebot bei eBay beenden" }).click();
+  await expect(page.getByText("Angebot bei eBay beendet.")).toBeVisible();
+  expect(
+    received.some((r) => r.path === "/sell/inventory/v1/offer/withdraw_by_inventory_item_group"),
+  ).toBe(true);
+});
+
+test("Einzelangebote als Gruppe neu einstellen", async ({ page }) => {
+  // Zwei Varianten laufen schon einzeln bei eBay (wie vor den Variantengruppen)
+  await withOwner(
+    (sql) => sql`
+      insert into marketplace_listings
+        (tenant_id, channel, variant_id, category_id, category_name, aspects, status, offer_id, listing_id)
+      select v.tenant_id, 'ebay', v.id, '179185', 'Lebensmittel › Kaffee',
+        '{"Marke":["E2E Alt"]}'::jsonb, 'active', 'old-' || v.sku, '11000000000' || v.position
+      from variants v join products p on p.id = v.product_id where p.id = ${oldId}`,
+  );
+  await page.goto(`/artikel/${oldId}/ebay`);
+  await expect(
+    page.getByText("Diese Varianten laufen bei eBay noch als Einzelangebote."),
+  ).toBeVisible();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Als Gruppe neu einstellen" }).click();
+  await expect(
+    page.getByText("Einzelangebote beendet und als Variantengruppe neu eingestellt."),
+  ).toBeVisible();
+  for (const size of E2E_EBAY_OLD.sizes) {
+    const offer = `old-${E2E_EBAY_OLD.sku}-${size}`;
+    expect(received.some((r) => r.path === `/sell/inventory/v1/offer/${offer}/withdraw`)).toBe(
+      true,
+    );
+    expect(
+      received.some((r) => r.method === "DELETE" && r.path === `/sell/inventory/v1/offer/${offer}`),
+    ).toBe(true);
+  }
+  const group = received.find(
+    (r) => r.method === "PUT" && r.path === `/sell/inventory/v1/inventory_item_group/${oldId}`,
+  );
+  expect(group?.body).toMatchObject({
+    aspects: { Marke: ["E2E Alt"] },
+    variantSKUs: [`${E2E_EBAY_OLD.sku}-S`, `${E2E_EBAY_OLD.sku}-M`],
+  });
+  await expect(page.getByRole("heading", { name: "Ein Angebot mit Auswahl" })).toBeVisible();
+  await expect(page.getByText("Aktiv bei eBay")).toBeVisible();
 });
