@@ -150,6 +150,8 @@ export async function cleanup(): Promise<void> {
       // OTTO-Nachbau (otto.spec.ts): ebenso nur das Testkonto
       await sql`delete from marketplace_connections where tenant_id = ${t} and account_id = 'E2E-PARTNER'`;
       // Artikel zuletzt: Varianten, Bestand und Bewegungen hängen per Cascade daran
+      // Abo-Pläne aus abo-varianten.spec.ts
+      await sql`delete from selling_plans where tenant_id = ${t} and name like 'E2E Varianten %'`;
       await sql`delete from products where tenant_id = ${t} and slug like 'e2e-%'`;
       const stores = sql`select id from warehouses where tenant_id = ${t} and name like 'E2E %'`;
       await sql`delete from stock_movements where warehouse_id in (${stores})`;

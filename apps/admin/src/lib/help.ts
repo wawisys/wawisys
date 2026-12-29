@@ -591,6 +591,7 @@ const WAWI: HelpSection = {
         "„Neuer Abo-Plan“ tippen, „Name“ und „Liefern und abrechnen alle“ festlegen, z. B. 4 Wochen.",
         "„Abo-Rabatt“ eintragen und bei Bedarf gestaffelten Rabatt, Probezeit, Mitgliedschaft, Prepaid oder „Mindestlaufzeit in Lieferungen“ einstellen.",
         "Unter „Gilt für“ „Ganze Kategorien“ oder „Einzelne Artikel“ anhaken; „nur im Abo“ macht einen Artikel einzeln unkaufbar.",
+        "Soll der Plan nur für einzelne Größen oder Sorten gelten: beim Artikel „Nur bestimmte Varianten“ aufklappen und die Varianten anhaken, den Artikel selbst nicht.",
         "„Aktiv – im Shop anbieten“ anhaken und „Abo-Plan anlegen“ tippen.",
       ],
       tips: [

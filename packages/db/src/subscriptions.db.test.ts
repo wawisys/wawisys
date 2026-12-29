@@ -12,7 +12,9 @@ import {
   listPlanAssignments,
   listSellingPlans,
   planTerms,
+  planVariantChoices,
   plansForProduct,
+  plansForVariant,
   saveSubscriptionSettings,
   setPlanAssignments,
   setProductSubscriptionOnly,
@@ -243,6 +245,62 @@ describe("Abo-Pläne", () => {
     const targets = await withTenant(app, tenantA, (tx) => listPlanAssignments(tx, planId));
     expect(targets).toEqual([
       { kind: "product", id: productId, label: "Filterkaffee", subscriptionOnly: true },
+    ]);
+  });
+
+  it("Varianten zur Auswahl; einzelne Varianten neben dem ganzen Artikel fallen weg", async () => {
+    const result = await withTenant(app, tenantA, async (tx) => {
+      const productId = await saveProduct(
+        tx,
+        tenantA,
+        coffee({
+          title: "Kakao",
+          variants: coffee().variants.map((v) => ({ ...v, sku: `KAK-${v.sku}` })),
+        }),
+      );
+      const single = await saveProduct(
+        tx,
+        tenantA,
+        coffee({
+          title: "Zucker",
+          options: [],
+          variants: [{ ...coffee().variants[0]!, optionValues: {}, sku: `ZUC-${run}` }],
+        }),
+      );
+      const choices = await planVariantChoices(tx);
+      const [small, large] = choices.get(productId)!;
+      await saveSubscriptionSettings(tx, tenantA, {
+        ...(await getSubscriptionSettings(tx)),
+        enabled: true,
+      });
+      const planId = await createSellingPlan(tx, tenantA, { ...fourWeeks, name: "Kakao-Abo" });
+      await setPlanAssignments(tx, tenantA, planId, {
+        productIds: [],
+        variantIds: [large!.id],
+        categoryIds: [],
+      });
+      const onlyLarge = {
+        small: (await plansForVariant(tx, small!.id)).some((p) => p.id === planId),
+        large: (await plansForVariant(tx, large!.id)).some((p) => p.id === planId),
+      };
+      await setPlanAssignments(tx, tenantA, planId, {
+        productIds: [productId],
+        variantIds: [large!.id],
+        categoryIds: [],
+      });
+      return {
+        labels: choices.get(productId)!.map((c) => c.label),
+        singleListed: choices.has(single),
+        onlyLarge,
+        targets: await listPlanAssignments(tx, planId),
+        productId,
+      };
+    });
+    expect(result.labels).toEqual(["250 g", "1 kg"]);
+    expect(result.singleListed).toBe(false);
+    expect(result.onlyLarge).toEqual({ small: false, large: true });
+    expect(result.targets).toEqual([
+      { kind: "product", id: result.productId, label: "Kakao", subscriptionOnly: false },
     ]);
   });
 
