@@ -24,6 +24,7 @@ import {
   sendPaymentReminder,
   shipOrder,
   shipPartial,
+  setReturnTracking,
   ShipmentError,
   updateShipmentTracking,
   withTenant,
@@ -73,6 +74,40 @@ const shipSchema = z.object({
     .regex(/^[A-Za-z0-9 -]*$/, "Die Sendungsnummer enthält ungültige Zeichen."),
 });
 
+const returnTrackingSchema = z.object({
+  returnCarrier: z.enum(["dhl", "gls", "hermes"], "Bitte den Dienst für die Retoure wählen."),
+  returnTrackingNumber: z
+    .string()
+    .trim()
+    .max(60, "Die Retouren-Sendungsnummer ist zu lang.")
+    .regex(/^[A-Za-z0-9 -]*$/, "Die Retouren-Sendungsnummer enthält ungültige Zeichen."),
+});
+
+type ReturnInput =
+  | {
+      ok: true;
+      value: { returnCarrier: string | null; returnTrackingNumber: string | null } | null;
+    }
+  | { ok: false; error: string };
+
+/** Retouren-Sendungsnummer (nur OTTO-Bestellungen haben das Feld); null = nicht im Formular */
+function parseReturn(form: FormData): ReturnInput {
+  if (!form.has("returnTrackingNumber")) return { ok: true, value: null };
+  const parsed = returnTrackingSchema.safeParse({
+    returnCarrier: form.get("returnCarrier"),
+    returnTrackingNumber: form.get("returnTrackingNumber") ?? "",
+  });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
+  const number = parsed.data.returnTrackingNumber.replace(/\s+/g, "");
+  return {
+    ok: true,
+    value: {
+      returnCarrier: number ? parsed.data.returnCarrier : null,
+      returnTrackingNumber: number || null,
+    },
+  };
+}
+
 export async function shipAction(
   _prev: OrderActionState,
   form: FormData,
@@ -80,16 +115,21 @@ export async function shipAction(
   const { tenant, session } = await requirePermission("orders:ship");
   const parsed = shipSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const returns = parseReturn(form);
+  if (!returns.ok) return { error: returns.error };
   const { id, carrier, trackingNumber } = parsed.data;
-  const result = await withTenant(db, tenant.tenantId, (tx) =>
-    shipOrder(
+  const result = await withTenant(db, tenant.tenantId, async (tx) => {
+    const shipped = await shipOrder(
       tx,
       tenant.tenantId,
       id,
       { carrier, trackingNumber: trackingNumber.replace(/\s+/g, "") || null },
       { userId: session.user.id },
-    ),
-  );
+    );
+    // In derselben Transaktion – sonst meldet der Abgleich den Versand womöglich ohne Retoure
+    if (shipped && returns.value) await setReturnTracking(tx, id, null, returns.value);
+    return shipped;
+  });
   if (!result) return { error: "Nur bezahlte Bestellungen lassen sich versenden." };
   refresh(id);
   return {
@@ -158,17 +198,27 @@ export async function shipPartialAction(
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const labelId = form.get("labelId") ? idSchema.safeParse(form.get("labelId")) : null;
   if (labelId && !labelId.success) return { error: "Etikett nicht gefunden." };
+  const returns = parseReturn(form);
+  if (!returns.ok) return { error: returns.error };
   const { id, carrier, trackingNumber } = parsed.data;
   try {
-    const result = await withTenant(db, tenant.tenantId, (tx) =>
-      shipPartial(tx, tenant.tenantId, id, {
+    const result = await withTenant(db, tenant.tenantId, async (tx) => {
+      const shipped = await shipPartial(tx, tenant.tenantId, id, {
         lines,
         carrier,
         trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
         userId: session.user.id,
         labelId: labelId?.data ?? null,
-      }),
-    );
+      });
+      if (returns.value)
+        await setReturnTracking(
+          tx,
+          id,
+          shipped.status === "partial" ? shipped.shipmentId : null,
+          returns.value,
+        );
+      return shipped;
+    });
     refresh(id);
     return {
       message:
@@ -214,13 +264,17 @@ export async function shipmentTrackingAction(
   const shipmentId = idSchema.safeParse(form.get("shipmentId"));
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   if (!shipmentId.success) return { error: "Unbekannte Sendung." };
+  const returns = parseReturn(form);
+  if (!returns.ok) return { error: returns.error };
   const { id, carrier, trackingNumber } = parsed.data;
-  const ok = await withTenant(db, tenant.tenantId, (tx) =>
-    updateShipmentTracking(tx, id, shipmentId.data, {
+  const ok = await withTenant(db, tenant.tenantId, async (tx) => {
+    const updated = await updateShipmentTracking(tx, id, shipmentId.data, {
       carrier,
       trackingNumber: trackingNumber.replace(/\s+/g, "") || null,
-    }),
-  );
+    });
+    if (updated && returns.value) await setReturnTracking(tx, id, shipmentId.data, returns.value);
+    return updated;
+  });
   if (!ok) return { error: "Unbekannte Sendung." };
   refresh(id);
   return { message: "Sendungsnummer gespeichert." };
@@ -254,7 +308,9 @@ export async function cancelAction(
       error:
         order.channel === "amazon"
           ? "Amazon-Bestellungen stornierst du in Seller Central. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück."
-          : "eBay-Bestellungen stornierst du bei eBay. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück.",
+          : order.channel === "otto"
+            ? "OTTO-Bestellungen stornierst du in OTTO Partner Connect. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück."
+            : "eBay-Bestellungen stornierst du bei eBay. wawisys übernimmt das Storno beim nächsten Abgleich und bucht den Bestand zurück.",
     };
   }
   let refundRef: string | null = null;

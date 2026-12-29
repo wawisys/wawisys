@@ -17,6 +17,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
   prepaid: "Vorab bezahlt (Prepaid-Abo)",
   ebay: "Bei eBay bezahlt",
   amazon: "Bei Amazon bezahlt",
+  otto: "Bei OTTO bezahlt",
 };
 
 export function formatDate(date: Date) {
@@ -54,6 +55,7 @@ export function OrderBadges({ order }: { order: Order & { subscription?: boolean
       ) : null}
       {order.channel === "ebay" ? <Badge tone="info">eBay</Badge> : null}
       {order.channel === "amazon" ? <Badge tone="info">Amazon</Badge> : null}
+      {order.channel === "otto" ? <Badge tone="info">OTTO</Badge> : null}
       {order.test ? <Badge tone="warning">Test</Badge> : null}
       {order.subscription || order.subscriptionContractId ? <Badge tone="info">Abo</Badge> : null}
     </span>

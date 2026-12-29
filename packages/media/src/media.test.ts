@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { copyImage, ImageError, removeImage, storeImage, storeLogo } from "./process.js";
+import {
+  copyImage,
+  ImageError,
+  removeImage,
+  storedJpeg,
+  storeImage,
+  storeLogo,
+} from "./process.js";
 import { readStored } from "./read.js";
 import { pickWidth, srcSet } from "./srcset.js";
 import { resolveInside } from "./paths.js";
@@ -75,6 +82,26 @@ describe("storeImage", () => {
   it("copyImage bleibt im Speicher", async () => {
     const outside = { basePath: "../draussen", widths: [320], width: 320, height: 320 };
     await expect(copyImage(root, outside, "tenants/t1/theme")).rejects.toBeInstanceOf(ImageError);
+  });
+});
+
+describe("storedJpeg", () => {
+  it("macht aus dem WebP ein JPG, legt es ab, removeImage räumt es mit ab", async () => {
+    const image = await storeImage(root, "tenants/t1/products/jpg", await jpeg(700, 400));
+    const relative = `${image.basePath}-640.jpg`;
+    const out = await storedJpeg(root, relative);
+    expect(out).not.toBeNull();
+    const meta = await sharp(out!).metadata();
+    expect([meta.format, meta.width, meta.space]).toEqual(["jpeg", 640, "srgb"]);
+    expect((await readStored(root, relative))?.mime).toBe("image/jpeg");
+    await removeImage(root, image);
+    expect(await readdir(path.join(root, "tenants/t1/products/jpg"))).toEqual([]);
+  });
+
+  it("nur Produktbilder in einer Breite, nur im Speicher", async () => {
+    expect(await storedJpeg(root, "tenants/t1/products/fehlt-640.jpg")).toBeNull();
+    expect(await storedJpeg(root, "tenants/t1/logo.jpg")).toBeNull();
+    expect(await storedJpeg(root, "../aussen-640.jpg")).toBeNull();
   });
 });
 

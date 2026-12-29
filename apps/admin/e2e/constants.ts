@@ -193,6 +193,19 @@ export const E2E_AMAZON_PRODUCT = {
 /** Nachgebauter Amazon-Server (amazon.spec.ts); der Admin bekommt ihn als AMAZON_TEST_URL */
 export const AMAZON_FAKE = "http://localhost:3198";
 
+/** Testartikel für OTTO (otto.spec.ts) – mit EAN und Bild, beides verlangt OTTO */
+export const E2E_OTTO_PRODUCT = {
+  slug: "e2e-ottoartikel",
+  title: "E2E OTTO-Kaffee",
+  sku: "E2E-OTTO-1",
+  price: 1290,
+  stock: 6,
+  ean: "4012345000016",
+} as const satisfies E2eProduct;
+
+/** Nachgebauter OTTO-Server (otto.spec.ts); der Admin bekommt ihn als OTTO_TEST_URL */
+export const OTTO_FAKE = "http://localhost:3196";
+
 /** Betreiber: muss in OPERATOR_EMAILS der Verwaltung stehen (playwright.config.ts setzt das) */
 export const OPERATOR = {
   email: "e2e-betreiber@wawisys.test",

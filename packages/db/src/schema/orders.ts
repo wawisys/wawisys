@@ -89,6 +89,9 @@ export const orders = pgTable(
     /** Versanddienst (dhl, dpd, hermes, gls, ups, post, other) und Sendungsnummer */
     carrier: text(),
     trackingNumber: text(),
+    /** Retouren-Sendungsnummer (beiliegendes Rücksendeetikett) – OTTO verlangt sie beim Versand */
+    returnCarrier: text(),
+    returnTrackingNumber: text(),
     /** Erstattung beim Zahlungsanbieter (Storno), z. B. re_… bei Mollie */
     refundRef: text(),
     refundedAt: timestamp({ withTimezone: true }),
@@ -142,7 +145,7 @@ export const orders = pgTable(
     uniqueIndex("orders_channel_order")
       .on(t.tenantId, t.channel, t.channelOrderId)
       .where(sql`${t.channelOrderId} is not null`),
-    check("orders_channel", sql`${t.channel} in ('shop', 'ebay', 'amazon')`),
+    check("orders_channel", sql`${t.channel} in ('shop', 'ebay', 'amazon', 'otto')`),
     check(
       "orders_amounts",
       sql`${t.subtotal} >= 0 and ${t.shippingCost} >= 0 and ${t.discount} between 0 and ${t.subtotal} and ${t.total} = ${t.subtotal} + ${t.shippingCost} - ${t.discount}`,
@@ -230,6 +233,9 @@ export const shipments = pgTable(
     number: integer().notNull(),
     carrier: text(),
     trackingNumber: text(),
+    /** Retouren-Sendungsnummer dieser Sendung (OTTO) */
+    returnCarrier: text(),
+    returnTrackingNumber: text(),
     /** Mit dieser Sendung war die Bestellung vollständig */
     final: boolean().notNull().default(false),
     /** Marktplatz-Bestellung (L3): wann diese Sendung an eBay bzw. Amazon gemeldet wurde */

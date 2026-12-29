@@ -44,6 +44,7 @@ export * from "./batch-rules.js";
 export * from "./offer-rules.js";
 export * from "./ebay.js";
 export * from "./amazon.js";
+export * from "./otto.js";
 export * from "./e-invoice.js";
 export * from "./datev.js";
 export * from "./margin-rules.js";

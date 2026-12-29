@@ -9,6 +9,8 @@ import {
   cancelMarketplaceOrder,
   getMarketplaceConnection,
   importMarketplaceOrder,
+  listingsWithTask,
+  markListingAccepted,
   marketplaceLines,
   listingsToPush,
   listListings,
@@ -20,8 +22,11 @@ import {
   saveListingDraft,
   saveMarketplaceConnection,
   setListingResult,
+  setReturnTracking,
   shipmentsToReport,
+  updateListingDetails,
 } from "./queries/marketplace.js";
+import { normalizeOttoOrder, type OttoOrder } from "./otto.js";
 import { getOrder, shipOrder } from "./queries/orders.js";
 import { shipPartial } from "./queries/shipments.js";
 import { bookStock, stockForVariants } from "./queries/stock.js";
@@ -176,7 +181,9 @@ describe("Marktplätze", () => {
       bookStock(tx, s.tenant, { variantId: s.variant, quantity: -2, reason: "shrinkage" }),
     );
     const due = await s.inTenant((tx) => listingsToPush(tx, "ebay"));
-    expect(due).toEqual([{ id: listing.id, sku: s.sku, offerId: "o-1", quantity: 3, price: 1290 }]);
+    expect(due).toEqual([
+      { id: listing.id, sku: s.sku, offerId: "o-1", quantity: 3, price: 1290, pushedPrice: 1290 },
+    ]);
     await s.inTenant((tx) => markListingPushed(tx, listing.id, { quantity: 3, price: 1290 }));
     expect(await s.inTenant((tx) => listingsToPush(tx, "ebay"))).toEqual([]);
     // Eigener eBay-Preis zählt als Änderung
@@ -275,6 +282,132 @@ describe("Marktplätze", () => {
     expect(shipped!.note).toMatch(
       /^Amazon-Bestellung 302-.*\nBitte in Seller Central bestätigen\.$/s,
     );
+  });
+
+  it("OTTO: Bestellung ohne Kundenkonto, Stücke je SKU, Versand mit Retouren-Sendungsnummer", async () => {
+    const s = await setup();
+    await s.inTenant((tx) =>
+      saveMarketplaceConnection(
+        tx,
+        s.tenant,
+        { channel: "otto", accountId: "P-1", accountName: "Partner 1", refreshToken: "inst-1" },
+        keys,
+      ),
+    );
+    expect(await marketplaceTenants(app, "otto")).toContain(s.tenant);
+    const connection = await s.inTenant((tx) => getMarketplaceConnection(tx, "otto"));
+    expect(openRefreshToken(connection!, keys)).toBe("inst-1");
+    const position = (id: string) => ({
+      positionItemId: id,
+      fulfillmentStatus: "PROCESSABLE" as const,
+      itemValueGrossPrice: { amount: 12.9, currency: "EUR" },
+      product: { sku: s.sku, productTitle: "Kaffee" },
+    });
+    const otto: OttoOrder = {
+      salesOrderId: randomUUID(),
+      orderNumber: `O${run}`,
+      orderDate: "2026-12-28T10:00:00Z",
+      positionItems: [position("p1"), position("p2")],
+      deliveryAddress: {
+        firstName: "Olga",
+        lastName: "Otto",
+        street: "Weg",
+        houseNumber: "1",
+        zipCode: "22179",
+        city: "Hamburg",
+        countryCode: "DEU",
+        email: `olga-${run}@example.test`,
+      },
+      initialDeliveryFees: [
+        { deliveryFeeAmount: { amount: 4.95, currency: "EUR" }, positionItemIds: ["p1", "p2"] },
+      ],
+    };
+    const result = await s.inTenant((tx) =>
+      importMarketplaceOrder(tx, s.tenant, "otto", normalizeOttoOrder(otto)),
+    );
+    if (result.status !== "created") throw new Error("nicht angelegt");
+    expect(result.order).toMatchObject({
+      channel: "otto",
+      channelOrderId: `O${run}`,
+      paymentProvider: "otto",
+      customerId: null,
+      total: 2 * 1290 + 495,
+    });
+    expect(result.order.note).toContain(`OTTO-Bestellung O${run}`);
+    expect((await s.inTenant((tx) => stockForVariants(tx, [s.variant]))).get(s.variant)).toBe(3);
+    const known = await s.inTenant((tx) =>
+      tx
+        .select()
+        .from(customers)
+        .where(eq(customers.email, `olga-${run}@example.test`)),
+    );
+    expect(known).toEqual([]);
+
+    // Versand mit Retouren-Sendungsnummer (an Bestellung und letzter Sendung)
+    await s.inTenant(async (tx) => {
+      await shipOrder(tx, s.tenant, result.order.id, { carrier: "dhl", trackingNumber: "HIN1" });
+      await setReturnTracking(tx, result.order.id, null, {
+        returnCarrier: "hermes",
+        returnTrackingNumber: "RUECK1",
+      });
+    });
+    expect(await s.inTenant((tx) => shipmentsToReport(tx, "otto"))).toMatchObject([
+      {
+        channelOrderId: `O${run}`,
+        carrier: "dhl",
+        trackingNumber: "HIN1",
+        returnCarrier: "hermes",
+        returnTrackingNumber: "RUECK1",
+      },
+    ]);
+    // Leere Nummer löscht beides
+    await s.inTenant((tx) =>
+      setReturnTracking(tx, result.order.id, null, {
+        returnCarrier: "dhl",
+        returnTrackingNumber: null,
+      }),
+    );
+    const [cleared] = await s.inTenant((tx) =>
+      tx.select().from(orders).where(eq(orders.id, result.order.id)),
+    );
+    expect([cleared!.returnCarrier, cleared!.returnTrackingNumber]).toEqual([null, null]);
+  });
+
+  it("OTTO: lange Kategorienamen, laufende Übertragung, angenommen ohne Bestand", async () => {
+    const s = await setup();
+    const category = "Kaffeevollautomat mit Milchsystem und Mahlwerk";
+    const listing = await s.inTenant((tx) =>
+      saveListingDraft(tx, s.tenant, {
+        channel: "otto",
+        variantId: s.variant,
+        categoryId: category,
+        categoryName: "Kaffeemaschinen",
+        price: null,
+        aspects: { Farbe: ["schwarz"] },
+        details: { brandId: "B1", brandName: "Marke", safety: null },
+      }),
+    );
+    expect(listing.details).toEqual({ brandId: "B1", brandName: "Marke", safety: null });
+    await s.inTenant((tx) => updateListingDetails(tx, listing.id, { taskId: "task-1" }));
+    expect(await s.inTenant((tx) => listingsWithTask(tx, "otto"))).toEqual([
+      { id: listing.id, sku: s.sku, taskId: "task-1", variantId: s.variant },
+    ]);
+    await s.inTenant((tx) =>
+      markListingAccepted(tx, listing.id, { offerId: s.sku, listingId: "task-1", price: 1290 }),
+    );
+    expect(await s.inTenant((tx) => listingsWithTask(tx, "otto"))).toEqual([]);
+    const [row] = await s.inTenant((tx) => listListings(tx, "otto"));
+    expect(row).toMatchObject({
+      status: "active",
+      offerId: s.sku,
+      pushedQuantity: null,
+      pushedPrice: 1290,
+      details: { brandId: "B1" },
+    });
+    // Bestand fehlt noch bei OTTO, der Preis ist schon da
+    expect(await s.inTenant((tx) => listingsToPush(tx, "otto"))).toEqual([
+      { id: listing.id, sku: s.sku, offerId: s.sku, quantity: 5, price: 1290, pushedPrice: 1290 },
+    ]);
   });
 
   it("nimmt die Bestellung auch an, wenn der Bestand nicht reicht", async () => {

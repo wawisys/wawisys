@@ -9,6 +9,8 @@ import {
   amazonConsentUrl,
   disconnectMarketplace,
   ebayConsentUrl,
+  ottoAuthorizeUrl,
+  ottoInstallUrl,
   updateMarketplaceSettings,
   withTenant,
 } from "@wawisys/db";
@@ -32,6 +34,14 @@ import {
   syncEbayTenant,
 } from "@/lib/ebay";
 import { env } from "@/lib/env";
+import {
+  forgetOttoToken,
+  OTTO_COOKIE_PATH,
+  OTTO_STATE_COOKIE,
+  ottoConfig,
+  ottoConfigured,
+  syncOttoTenant,
+} from "@/lib/otto";
 import { requirePermission } from "@/lib/session";
 
 const PAGE = "/einstellungen/marktplaetze";
@@ -136,4 +146,88 @@ export async function disconnectAmazonAction(): Promise<void> {
   await withTenant(db, tenant.tenantId, (tx) => disconnectMarketplace(tx, "amazon"));
   forgetAmazonToken(tenant.tenantId);
   redirect(`${PAGE}?hinweis=amazon-getrennt`);
+}
+
+/* ---------- OTTO ---------- */
+
+/**
+ * Verbinden starten: Installationslink der App (mit state) – oder, wenn die App schon installiert
+ * ist (`installed`), gleich die Anmeldung bei OTTO. OTTO schickt Händler mit installierter App vom
+ * Installationslink nur in die Übersicht in OTTO Partner Connect.
+ */
+export async function connectOttoAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  if (!ottoConfigured()) redirect(`${PAGE}?hinweis=otto-nicht-eingerichtet`);
+  const state = randomBytes(24).toString("base64url");
+  (await cookies()).set(OTTO_STATE_COOKIE, `${state}.${tenant.tenantId}`, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: OTTO_COOKIE_PATH,
+    maxAge: 600,
+  });
+  const config = ottoConfig();
+  redirect(
+    form.get("installed") === "1" ? ottoAuthorizeUrl(config, state) : ottoInstallUrl(config, state),
+  );
+}
+
+const ottoSettingsSchema = z.object({
+  shippingProfileId: z
+    .string()
+    .trim()
+    .min(1, "Bitte ein Versandprofil wählen.")
+    .max(60)
+    .regex(/^[A-Za-z0-9-]+$/, "Unbekanntes Versandprofil."),
+  name: z.string().trim().min(2, "Bitte den Namen der Firma angeben.").max(100),
+  address: z
+    .string()
+    .trim()
+    .min(8, "Bitte die vollständige Anschrift angeben (Straße, PLZ, Ort, Land).")
+    .max(300),
+  regionCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{2}$/, "Land bitte als Kürzel, z. B. DE.")),
+  email: z.union([z.literal(""), z.email("Bitte eine gültige E-Mail angeben.").max(100)]),
+  url: z.union([
+    z.literal(""),
+    z.url("Bitte eine vollständige Adresse mit https:// angeben.").max(300),
+  ]),
+  phone: z.string().trim().max(20, "Die Telefonnummer ist zu lang (höchstens 20 Zeichen)."),
+  role: z.enum(["DISTRIBUTOR", "MANUFACTURER"]).default("DISTRIBUTOR"),
+});
+
+/** Versandprofil und Angaben zur Produktsicherheit (Händler, GPSR) für alle OTTO-Angebote */
+export async function saveOttoSettingsAction(
+  _prev: PolicyState,
+  form: FormData,
+): Promise<PolicyState> {
+  const { tenant } = await requirePermission("settings:write");
+  const parsed = ottoSettingsSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const { shippingProfileId, ...contact } = parsed.data;
+  if (!contact.email && !contact.url)
+    return { error: "OTTO braucht für die Produktsicherheit eine E-Mail oder eine Website." };
+  const saved = await withTenant(db, tenant.tenantId, (tx) =>
+    updateMarketplaceSettings(tx, "otto", { shippingProfileId, productSafety: contact }),
+  );
+  if (!saved) return { error: "OTTO ist nicht verbunden." };
+  revalidatePath(PAGE);
+  return { saved: "Gespeichert. Gilt für alle OTTO-Angebote." };
+}
+
+export async function syncOttoAction(): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  await syncOttoTenant(tenant.tenantId);
+  revalidatePath(PAGE);
+  redirect(`${PAGE}?hinweis=otto-abgeglichen`);
+}
+
+export async function disconnectOttoAction(): Promise<void> {
+  const { tenant } = await requirePermission("settings:write");
+  await withTenant(db, tenant.tenantId, (tx) => disconnectMarketplace(tx, "otto"));
+  forgetOttoToken(tenant.tenantId);
+  redirect(`${PAGE}?hinweis=otto-getrennt`);
 }

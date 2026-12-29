@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   cancelDeadline,
+  CHANNEL_LABELS,
   CARRIERS,
   daysOverdue,
   eq,
@@ -269,7 +270,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {PAYMENT_LABELS[order.paymentProvider] ?? order.paymentProvider}
         {order.paymentRef ? ` (${order.paymentRef}, ${order.paymentStatus ?? "–"})` : null}
         {order.channelOrderId
-          ? ` · ${order.channel === "amazon" ? "Amazon" : "eBay"}-Bestellung ${order.channelOrderId}`
+          ? ` · ${CHANNEL_LABELS[order.channel as keyof typeof CHANNEL_LABELS] ?? order.channel}-Bestellung ${order.channelOrderId}`
           : null}
         {" · "}
         <a
@@ -591,6 +592,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 trackingNumber={order.trackingNumber ?? activeLabel?.trackingNumber ?? null}
                 shipped={order.status === "shipped"}
                 deliveryNoteUrl={deliveryNoteUrl}
+                returnTracking={
+                  order.channel === "otto"
+                    ? { carrier: order.returnCarrier, trackingNumber: order.returnTrackingNumber }
+                    : null
+                }
               />
             ) : null}
             {mayShipPartial ? (
@@ -628,6 +634,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                         : null
                     }
                     deliveryNoteUrl={deliveryNoteUrl}
+                    returnTracking={
+                      order.channel === "otto" ? { carrier: null, trackingNumber: null } : null
+                    }
                   />
                 </div>
               </details>
@@ -735,6 +744,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                           carriers={Object.entries(CARRIERS)}
                           carrier={sh.carrier}
                           trackingNumber={sh.trackingNumber}
+                          returnTracking={
+                            order.channel === "otto"
+                              ? {
+                                  carrier: sh.returnCarrier,
+                                  trackingNumber: sh.returnTrackingNumber,
+                                }
+                              : null
+                          }
                         />
                       </div>
                     </details>

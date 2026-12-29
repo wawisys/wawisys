@@ -4,6 +4,7 @@ import {
   E2E_MAIL_ALLOWLIST,
   EBAY_FAKE,
   OPERATOR,
+  OTTO_FAKE,
   STATE,
   WECLAPP_FAKE,
 } from "./e2e/constants";
@@ -54,6 +55,11 @@ export default defineConfig({
         AMAZON_APP_ID: "amzn1.sellerapps.app.e2e",
         AMAZON_CLIENT_ID: "e2e-amazon-client",
         AMAZON_CLIENT_SECRET: "e2e-amazon-secret",
+        OTTO_TEST_URL: OTTO_FAKE,
+        OTTO_APP_ID: "app-e2e",
+        OTTO_CLIENT_ID: "e2e-otto-client",
+        OTTO_CLIENT_SECRET: "e2e-otto-secret",
+        OTTO_INSTALL_URL: `${OTTO_FAKE}/apps/app-e2e/install`,
         // Angebotsmail (automat.spec.ts) nur an Test-Abonnenten; Mailpit fängt sie ab
         MAIL_ALLOWLIST: E2E_MAIL_ALLOWLIST,
       },

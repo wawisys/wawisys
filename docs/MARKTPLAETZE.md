@@ -1,8 +1,8 @@
 # Marktplätze (Phase N)
 
-wawisys stellt Artikel bei eBay.de und Amazon.de ein, gleicht den Bestand ab, holt bezahlte
+wawisys stellt Artikel bei eBay.de, Amazon.de und OTTO ein, gleicht den Bestand ab, holt bezahlte
 Bestellungen und meldet den Versand zurück. eBay steht in den ersten Abschnitten, Amazon ab
-„Amazon“. Plan und Stand: `docs/SPRINTPLAN.md`, Phase N.
+„Amazon“, OTTO ab „OTTO“. Plan und Stand: `docs/SPRINTPLAN.md`, Phase N.
 
 ## Wie es zusammenhängt
 
@@ -190,3 +190,110 @@ Gebaut nach Amazons API-Modellen (github.com/amzn/selling-partner-api-models) un
 - Amazon-Business-Bestellungen (Nettopreise) und Rechnungen über Amazons Umsatzsteuer-
   Berechnungsservice (VCS): Erstellt Amazon die Rechnung, schickt wawisys trotzdem eine eigene –
   dann in den Einstellungen klären, wer die Rechnung stellt
+
+## OTTO
+
+Gebaut nach der OpenAPI von OTTO Market (`api.otto.market/docs/openapi.json`: Products V5,
+Availability V1, Orders V4, Shipments V1, ShippingProfiles V1) und der Anleitung für
+Service-Partner (`api.otto.market/docs/sp-integration`). Aufrufe in `packages/db/src/otto.ts`,
+Ablauf in `apps/admin/src/lib/otto.ts`.
+
+### Wie es zusammenhängt
+
+- **Eine App je Installation** in OTTO Partner Connect (OTTO Market Apps), per Env eingetragen.
+  Für fremde Firmen ist sie eine **öffentliche App**; zum Testen reicht eine Sandbox-App.
+- **Ein Partner-Konto je Firma.** Der Händler installiert die App über den Installationslink
+  (wawisys hängt einen state an) → OTTO schickt ihn zum **Post-Installation-Redirect**
+  `/api/otto/anmelden` → wawisys startet die Anmeldung bei OTTO (Authorization Code, Scopes
+  `installation partnerId`) → OTTO kommt mit `code` am **Authorization Callback**
+  `/api/otto/verbinden` an → wawisys holt die **Installations-ID** (`GET /v1/apps/{appId}/installation`).
+  Ist die App schon installiert, schickt OTTO den Installationslink nur in die Übersicht – dafür
+  gibt es „App schon installiert – anmelden“ (gleich die Anmeldung).
+- **Kein Erneuerungs-Token.** wawisys speichert die Installations-ID verschlüsselt in
+  `marketplace_connections` und holt bei Bedarf ein Entwickler-Token (Client Credentials, Scope
+  `developer`) und damit ein Installations-Token (30 Minuten, nur im Speicher) für die Scopes
+  `products availability orders shipments shipping-profiles`.
+- **Angebote mit eigenen Produktdaten.** Anders als bei Amazon baut OTTO die Produktseite aus
+  den Daten des Händlers: Titel, Beschreibung (als HTML-Absätze), Bilder (JPG) und EAN aus dem
+  Artikel, dazu OTTO-Kategorie, Marke aus OTTOs Markenliste, Merkmale der Kategorie und Angaben
+  zur Produktsicherheit (GPSR). Products V5 arbeitet asynchron: wawisys überträgt alle Varianten
+  eines Artikels (`productReference` = Artikel), prüft den Vorgang sofort und dann bei jedem
+  Abgleich; angenommene Varianten bekommen das Versandprofil und werden online geschaltet.
+- **Abgleich alle fünf Minuten** wie bei eBay: laufende Übertragungen prüfen, Bestand bis 200
+  SKUs je Aufruf, Preis nur bei Änderung, Bestellungen (`GET /v4/orders`, geändert seit dem
+  letzten Lauf), Versand (`POST /v1/shipments`).
+
+### Einrichtung durch den Betreiber (einmalig)
+
+1. Als **Service-Partner** registrieren (servicepartner.otto.market) und in OTTO Partner Connect
+   die Berechtigung „Sandbox Apps“ beantragen (später „Private Production Apps“, dann „Public
+   Production Apps“ mit Qualitätsprüfung und Schulung durch OTTO).
+2. Unter OTTO Market Apps eine **App anlegen**:
+   - Homepage: `https://wawisys.com`
+   - Authorization Callback URL: `<APP_URL>/api/otto/verbinden` (wawisys Cloud:
+     `https://app.wawisys.com/api/otto/verbinden`)
+   - Post Installation Redirect URL: `<APP_URL>/api/otto/anmelden`
+   - Scopes: Installation, PartnerId, Products, Availability, Orders, Shipments, Shipping Profiles
+3. Notieren: **App ID**, **Client ID**, **Client Secret** und den **Installationslink** aus den
+   App-Details. Ohne IP-Beschränkung laufen die Zugangsdaten nach 180 Tagen ab – rechtzeitig neue
+   anlegen und eintragen.
+4. Env setzen (Admin-Container, `.env.example`) und ausrollen:
+
+   ```
+   OTTO_APP_ID=…
+   OTTO_CLIENT_ID=…
+   OTTO_CLIENT_SECRET=…
+   OTTO_INSTALL_URL=https://…   # Installationslink der App
+   OTTO_ENVIRONMENT=sandbox     # oder production
+   ```
+
+5. Mit einem Sandbox-Testpartner unter Einstellungen → Marktplätze „Mit OTTO verbinden“ testen.
+   Die Adressen für Schritt 2 stehen dort unter „Angaben für OTTO Partner Connect“.
+
+### Was der Händler tut
+
+1. Verkäuferkonto bei OTTO Market mit mindestens einem **Versandprofil** (OTTO Partner Connect)
+2. Einstellungen → Marktplätze → „Mit OTTO verbinden“, App installieren, bei OTTO anmelden
+3. Versandprofil wählen, Angaben zur Produktsicherheit prüfen (Firma, Anschrift, E-Mail oder
+   Website), speichern
+4. Im Artikel „Bei OTTO verkaufen“: Kategorie und Marke suchen und wählen, Merkmale ausfüllen,
+   Preis (leer = Shop-Preis); „Bei OTTO einstellen“
+
+### Regeln
+
+- **Pflicht für jede Variante:** EAN (nicht mit 2 beginnend), mindestens ein Bild, Marke,
+  Kategorie, Händler für die Produktsicherheit. Was fehlt, nennt wawisys vor dem Übertragen;
+  was OTTO ablehnt, steht mit Grund an der Variante.
+- **Merkmale:** die der Kategorie als Felder; Optionen der Varianten (z. B. Farbe, Größe) gehen
+  je Variante als Merkmal mit und gelten vor gleichnamigen Angaben am Artikel.
+- **Produktsicherheit:** OTTO verlangt mindestens einen Händler (`DISTRIBUTOR`). Ein abweichender
+  Hersteller je Artikel kommt als zweite Adresse (`MANUFACTURER`) dazu. In Kategorien mit
+  Lebensmittel-Angaben (`additionalRequirements` mit `foodInformation`) nennt wawisys die Firma
+  als Lebensmittelunternehmer (`FOOD_BUSINESS_OPERATOR`).
+- **Bilder:** OTTO nimmt nur JPG und PNG. wawisys verlinkt `…/media/<bild>-<breite>.jpg`; die
+  Storefront erzeugt die Datei beim ersten Abruf aus dem WebP und legt sie daneben ab.
+- **Abschalten statt löschen:** OTTO löscht keine Produkte. „Bei OTTO abschalten“ setzt die
+  Variante inaktiv (`/v5/products/active-status`), „Wieder anbieten“ aktiv.
+- **Bestellungen:** ANNOUNCED (noch nicht freigegeben, ohne Adresse) wartet; PROCESSABLE kommt
+  als „bezahlt“ mit Kanal `otto`, Zahlart „Bei OTTO bezahlt“, Nummer = OTTO-Bestellnummer. OTTO
+  führt jedes Stück als eigene Position – wawisys fasst sie je SKU zusammen; stornierte fallen
+  weg. Versandkosten aus `initialDeliveryFees`. Sind alle Positionen storniert, storniert
+  wawisys vor dem Versand ebenfalls.
+- **Käuferdaten:** In der Rechnungsadresse steht bei OTTO nur eine Weiterleitungsadresse.
+  wawisys legt wie bei Amazon **kein Kundenkonto** an; Adressen und E-Mail stehen nur an
+  Bestellung und Rechnung.
+- **Versand:** OTTO verlangt für Pakete Sendungsnummer **und** Retouren-Sendungsnummer (DHL,
+  Hermes oder GLS) je Position. Bei OTTO-Bestellungen fragt wawisys sie beim Versenden mit ab.
+  Fehlt eins davon (oder ist der Dienst bei OTTO unbekannt, z. B. Deutsche Post), meldet wawisys
+  nichts und schreibt in die Notiz, dass der Händler den Versand in OTTO Partner Connect meldet.
+  Teillieferungen gehen mit so vielen offenen Positionen je SKU, wie im Paket sind. Absender ist
+  die Firmenadresse (Ort, PLZ, Land).
+- **Storno und Erstattung** nur in OTTO Partner Connect.
+
+### Noch zu prüfen mit der App in der Sandbox
+
+- Werte von `relevance` bei den Merkmalen (wawisys zeigt HIGH und MANDATORY zuerst) und ob
+  OTTO für die Lebensmittel-Erkennung `additionalRequirements` so liefert
+- Name der Partner-ID im Token (wawisys liest `partnerId`, sonst `sub`, nur zur Anzeige)
+- Mehrere Retourenadressen: dann verlangt OTTO `returnAddressCarrierId` – noch nicht gebaut
+- Preisänderungen (`/v5/products/prices`) laufen asynchron; Fehler zeigt nur OTTO Partner Connect

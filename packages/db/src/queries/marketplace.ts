@@ -19,9 +19,11 @@ import {
   stockLevels,
   tenants,
   variants,
+  type ListingDetails,
   type ListingStatus,
   type MarketplaceChannel,
   type MarketplaceSettings,
+  type ProductSafetyContact,
 } from "../schema/index.js";
 import { createCustomer } from "./customers.js";
 import { cancelOrder, nextOrderNumber, noteOrderLimit, type Order } from "./orders.js";
@@ -32,7 +34,13 @@ import { enqueueEvent } from "./webhooks.js";
 
 export class MarketplaceError extends Error {}
 
-export type { ListingStatus, MarketplaceChannel, MarketplaceSettings };
+export type {
+  ListingDetails,
+  ListingStatus,
+  MarketplaceChannel,
+  MarketplaceSettings,
+  ProductSafetyContact,
+};
 
 export type MarketplaceConnection = typeof marketplaceConnections.$inferSelect;
 export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
@@ -43,7 +51,14 @@ export const CHANNEL_LABELS: Record<MarketplaceChannel | "shop", string> = {
   shop: "Shop",
   ebay: "eBay",
   amazon: "Amazon",
+  otto: "OTTO",
 };
+
+/**
+ * Kanäle ohne Kundenkonto in wawisys: Käuferdaten nur für die Bestellung (Amazons Datenschutzregeln
+ * für Entwickler; OTTO nennt in der Rechnungsadresse nur eine Weiterleitungsadresse).
+ */
+const WITHOUT_CUSTOMER: MarketplaceChannel[] = ["amazon", "otto"];
 
 /* ---------- Verbindung ---------- */
 
@@ -275,6 +290,7 @@ export async function saveListingDraft(
     categoryName: string;
     price: number | null;
     aspects: Record<string, string[]>;
+    details?: ListingDetails;
   },
 ): Promise<MarketplaceListing> {
   const [variant] = await tx
@@ -287,6 +303,7 @@ export async function saveListingDraft(
     categoryName: input.categoryName,
     price: input.price,
     aspects: input.aspects,
+    ...(input.details ? { details: input.details } : {}),
     updatedAt: new Date(),
   };
   const [row] = await tx
@@ -338,6 +355,70 @@ export async function setListingResult(
     .where(eq(marketplaceListings.id, id));
 }
 
+/**
+ * OTTO hat das Produkt angenommen: aktiv, Preis gilt als übertragen. Der Bestand folgt beim
+ * nächsten Abgleich (pushedQuantity leer).
+ */
+export async function markListingAccepted(
+  tx: Tx,
+  id: string,
+  values: { offerId: string; listingId: string; price: number },
+): Promise<void> {
+  const now = new Date();
+  await tx
+    .update(marketplaceListings)
+    .set({
+      status: "active",
+      offerId: values.offerId,
+      listingId: values.listingId,
+      pushedPrice: values.price,
+      pushedQuantity: null,
+      pushedAt: now,
+      error: null,
+      details: sql`${marketplaceListings.details} - 'taskId'`,
+      updatedAt: now,
+    })
+    .where(eq(marketplaceListings.id, id));
+}
+
+/** Angaben am Angebot ergänzen (OTTO: laufende Übertragung) */
+export async function updateListingDetails(
+  tx: Tx,
+  id: string,
+  patch: Partial<ListingDetails>,
+): Promise<void> {
+  await tx
+    .update(marketplaceListings)
+    .set({
+      details: sql`${marketplaceListings.details} || ${JSON.stringify(patch)}::jsonb`,
+      updatedAt: new Date(),
+    })
+    .where(eq(marketplaceListings.id, id));
+}
+
+/** OTTO: Angebote mit laufender Übertragung (Products V5 prüft asynchron) */
+export async function listingsWithTask(
+  tx: Tx,
+  channel: MarketplaceChannel,
+): Promise<{ id: string; sku: string; taskId: string; variantId: string }[]> {
+  const rows = await tx
+    .select({
+      id: marketplaceListings.id,
+      sku: variants.sku,
+      variantId: marketplaceListings.variantId,
+      taskId: sql<string>`${marketplaceListings.details}->>'taskId'`,
+    })
+    .from(marketplaceListings)
+    .innerJoin(variants, eq(variants.id, marketplaceListings.variantId))
+    .where(
+      and(
+        eq(marketplaceListings.channel, channel),
+        sql`${marketplaceListings.details}->>'taskId' is not null`,
+      ),
+    );
+  return rows;
+}
+
 export async function deleteListing(tx: Tx, id: string): Promise<void> {
   await tx.delete(marketplaceListings).where(eq(marketplaceListings.id, id));
 }
@@ -345,6 +426,11 @@ export async function deleteListing(tx: Tx, id: string): Promise<void> {
 /** Was ein Angebot aus dem Artikel braucht: Texte, Bilder, Bestand, Preis */
 export interface ListingSource {
   variantId: string;
+  productId: string;
+  productSlug: string;
+  /** Optionen der Variante, z. B. { Farbe: "Rot" } */
+  optionValues: Record<string, string>;
+  taxRate: number;
   sku: string;
   ean: string | null;
   title: string;
@@ -361,6 +447,8 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
     .select({
       variantId: variants.id,
       productId: variants.productId,
+      productSlug: products.slug,
+      taxRate: variants.taxRate,
       sku: variants.sku,
       ean: variants.ean,
       optionValues: variants.optionValues,
@@ -387,6 +475,10 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
   const label = variantLabel(row.optionValues);
   return {
     variantId: row.variantId,
+    productId: row.productId,
+    productSlug: row.productSlug,
+    optionValues: row.optionValues,
+    taxRate: row.taxRate,
     sku: row.sku,
     ean: row.ean,
     title: label ? `${row.title} – ${label}` : row.title,
@@ -407,6 +499,8 @@ export interface ListingPush {
   offerId: string;
   quantity: number;
   price: number;
+  /** Zuletzt übertragener Preis – OTTO bekommt Preis und Bestand getrennt */
+  pushedPrice: number | null;
 }
 
 /**
@@ -427,6 +521,7 @@ export async function listingsToPush(
       offerId: marketplaceListings.offerId,
       quantity,
       price,
+      pushedPrice: marketplaceListings.pushedPrice,
     })
     .from(marketplaceListings)
     .innerJoin(variants, eq(variants.id, marketplaceListings.variantId))
@@ -447,6 +542,7 @@ export async function listingsToPush(
     offerId: r.offerId!,
     quantity: Number(r.quantity),
     price: Number(r.price),
+    pushedPrice: r.pushedPrice,
   }));
 }
 
@@ -528,9 +624,8 @@ export async function importMarketplaceOrder(
   const number = await nextOrderNumber(tx, tenantId);
   const email = input.email.toLowerCase();
   let customerId: string | null = null;
-  // Amazon: Käuferdaten nur für diese Bestellung (Amazons Datenschutzregeln für Entwickler) –
-  // kein Kundenkonto in wawisys, die E-Mail ist ohnehin Amazons Weiterleitungsadresse
-  if (email && channel !== "amazon") {
+  // Amazon und OTTO: Käuferdaten nur für diese Bestellung – kein Kundenkonto in wawisys
+  if (email && !WITHOUT_CUSTOMER.includes(channel)) {
     const [known] = await tx
       .select({ id: customers.id })
       .from(customers)
@@ -692,6 +787,9 @@ export interface ShipmentToReport {
   channelOrderId: string;
   carrier: string | null;
   trackingNumber: string | null;
+  /** Retouren-Sendungsnummer (OTTO) */
+  returnCarrier: string | null;
+  returnTrackingNumber: string | null;
   shippedAt: Date;
   /** Teilsendung (L3): ihre ID und Nummer; null = die ganze Bestellung auf einmal */
   shipmentId: string | null;
@@ -716,6 +814,8 @@ export async function shipmentsToReport(
       channelOrderId: orders.channelOrderId,
       carrier: orders.carrier,
       trackingNumber: orders.trackingNumber,
+      returnCarrier: orders.returnCarrier,
+      returnTrackingNumber: orders.returnTrackingNumber,
       shippedAt: orders.shippedAt,
     })
     .from(orders)
@@ -739,6 +839,8 @@ export async function shipmentsToReport(
       shipmentNumber: shipments.number,
       carrier: shipments.carrier,
       trackingNumber: shipments.trackingNumber,
+      returnCarrier: shipments.returnCarrier,
+      returnTrackingNumber: shipments.returnTrackingNumber,
       shippedAt: shipments.createdAt,
     })
     .from(shipments)
@@ -777,6 +879,8 @@ export async function shipmentsToReport(
       channelOrderId: r.channelOrderId!,
       carrier: r.carrier,
       trackingNumber: r.trackingNumber,
+      returnCarrier: r.returnCarrier,
+      returnTrackingNumber: r.returnTrackingNumber,
       shippedAt: r.shippedAt ?? new Date(),
       shipmentId: null,
       shipmentNumber: null,
@@ -788,6 +892,8 @@ export async function shipmentsToReport(
       channelOrderId: r.channelOrderId!,
       carrier: r.carrier,
       trackingNumber: r.trackingNumber,
+      returnCarrier: r.returnCarrier,
+      returnTrackingNumber: r.returnTrackingNumber,
       shippedAt: r.shippedAt,
       shipmentId: r.shipmentId,
       shipmentNumber: r.shipmentNumber,
@@ -856,4 +962,34 @@ export async function markShipmentReported(
       ...(note ? { note: sql`trim(both e'\n' from ${orders.note} || e'\n' || ${note})` } : {}),
     })
     .where(eq(orders.id, orderId));
+}
+
+/**
+ * Retouren-Sendungsnummer festhalten (OTTO verlangt sie beim Versand). Ohne `shipmentId` für die
+ * ganze Bestellung und ihre letzte Sendung, sonst für diese Sendung (bei der letzten auch an der
+ * Bestellung). Leere Nummer löscht.
+ */
+export async function setReturnTracking(
+  tx: Tx,
+  orderId: string,
+  shipmentId: string | null,
+  values: { returnCarrier: string | null; returnTrackingNumber: string | null },
+): Promise<void> {
+  const set = values.returnTrackingNumber
+    ? values
+    : { returnCarrier: null, returnTrackingNumber: null };
+  if (shipmentId) {
+    const [row] = await tx
+      .update(shipments)
+      .set(set)
+      .where(and(eq(shipments.id, shipmentId), eq(shipments.orderId, orderId)))
+      .returning({ final: shipments.final });
+    if (!row?.final) return;
+  } else {
+    await tx
+      .update(shipments)
+      .set(set)
+      .where(and(eq(shipments.orderId, orderId), eq(shipments.final, true)));
+  }
+  await tx.update(orders).set(set).where(eq(orders.id, orderId));
 }

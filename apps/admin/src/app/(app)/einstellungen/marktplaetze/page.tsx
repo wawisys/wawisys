@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getMarketplaceConnection, listListings, withTenant, type EbayPolicies } from "@wawisys/db";
+import {
+  getMarketplaceConnection,
+  listListings,
+  withTenant,
+  type EbayPolicies,
+  type OttoShippingProfile,
+} from "@wawisys/db";
 import { Alert, Badge, Button, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
@@ -15,16 +21,28 @@ import {
   ebayPoliciesFor,
 } from "@/lib/ebay";
 import { env } from "@/lib/env";
+import {
+  OTTO_LOGIN_PATH,
+  OTTO_REDIRECT_PATH,
+  ottoConfigured,
+  ottoDistributor,
+  ottoMessage,
+  ottoShippingProfilesFor,
+} from "@/lib/otto";
 import { requirePermission } from "@/lib/session";
 import {
   connectAmazonAction,
   connectEbayAction,
+  connectOttoAction,
   disconnectAmazonAction,
   disconnectEbayAction,
+  disconnectOttoAction,
   setupEbayAction,
   syncAmazonAction,
   syncEbayAction,
+  syncOttoAction,
 } from "./actions";
+import { OttoSettingsForm } from "./otto-form";
 import { PolicyForm } from "./policy-form";
 
 export const metadata: Metadata = { title: "Marktplätze" };
@@ -78,6 +96,28 @@ const HINTS: Record<string, { tone: "success" | "info" | "danger"; text: string 
     tone: "info",
     text: "Amazon ist getrennt. Angebote bei Amazon bleiben bestehen, bis du sie in Seller Central löschst.",
   },
+  "otto-verbunden": {
+    tone: "success",
+    text: "OTTO ist verbunden. Wähle jetzt das Versandprofil und prüfe die Angaben zur Produktsicherheit.",
+  },
+  "otto-abgebrochen": { tone: "info", text: "Abgebrochen – bei OTTO wurde nichts freigegeben." },
+  "otto-fehler": {
+    tone: "danger",
+    text: "Die Verbindung mit OTTO hat nicht geklappt. Bitte noch einmal versuchen.",
+  },
+  "otto-nicht-installiert": {
+    tone: "danger",
+    text: "OTTO kennt für dein Konto keine Installation der wawisys-App. Installiere sie zuerst über „Mit OTTO verbinden“.",
+  },
+  "otto-nicht-eingerichtet": {
+    tone: "danger",
+    text: "OTTO ist in dieser wawisys-Installation noch nicht eingerichtet.",
+  },
+  "otto-abgeglichen": { tone: "success", text: "Abgleich mit OTTO ist gelaufen." },
+  "otto-getrennt": {
+    tone: "info",
+    text: "OTTO ist getrennt. Artikel bei OTTO bleiben online, bis du sie in OTTO Partner Connect abschaltest; deinstalliere dort auch die App.",
+  },
 };
 
 /** Amazon verlangt die Erneuerung der Freigabe nach einem Jahr – 30 Tage vorher erinnern */
@@ -95,7 +135,8 @@ export default async function MarketplacesPage({
   const hint = hinweis ? HINTS[hinweis] : undefined;
   const configured = ebayConfigured();
   const amazonReady = amazonConfigured();
-  const { connection, listings, amazon, amazonListings } = await withTenant(
+  const ottoReady = ottoConfigured();
+  const { connection, listings, amazon, amazonListings, otto, ottoListings } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => ({
@@ -103,8 +144,22 @@ export default async function MarketplacesPage({
       listings: await listListings(tx, "ebay"),
       amazon: await getMarketplaceConnection(tx, "amazon"),
       amazonListings: await listListings(tx, "amazon"),
+      otto: await getMarketplaceConnection(tx, "otto"),
+      ottoListings: await listListings(tx, "otto"),
     }),
   );
+  const ottoActive = ottoListings.filter((l) => l.status === "active").length;
+  const ottoFailing = ottoListings.filter((l) => l.status === "error" || l.error).length;
+  let ottoProfiles: OttoShippingProfile[] | null = null;
+  let ottoProfileError: string | null = null;
+  if (ottoReady && otto) {
+    try {
+      ottoProfiles = await ottoShippingProfilesFor(tenant.tenantId);
+    } catch (error) {
+      ottoProfileError = ottoMessage(error);
+    }
+  }
+  const ottoContact = otto ? await ottoDistributor(tenant.tenantId, otto.settings) : null;
   const amazonActive = amazonListings.filter((l) => l.status === "active").length;
   const amazonFailing = amazonListings.filter((l) => l.status === "error" || l.error).length;
   let policies: EbayPolicies | null = null;
@@ -132,8 +187,8 @@ export default async function MarketplacesPage({
       <div className="space-y-6">
         {hint ? <Alert tone={hint.tone}>{hint.text}</Alert> : null}
         <p className="text-sm text-muted">
-          Verkaufe deine Artikel zusätzlich auf eBay und Amazon. Es gibt einen Bestand für alle
-          Kanäle: Was im Shop verkauft wird, ist auf dem Marktplatz weg – und umgekehrt.
+          Verkaufe deine Artikel zusätzlich auf eBay, Amazon und OTTO. Es gibt einen Bestand für
+          alle Kanäle: Was im Shop verkauft wird, ist auf dem Marktplatz weg – und umgekehrt.
           Bestellungen vom Marktplatz landen als normale Bestellungen in wawisys.
         </p>
 
@@ -345,6 +400,128 @@ export default async function MarketplacesPage({
                 <code>{`${env.APP_URL}${AMAZON_REDIRECT_PATH}`}</code>
               </li>
               <li>App-Stand: {env.AMAZON_APP_DRAFT ? "Entwurf (Test)" : "Veröffentlicht"}</li>
+            </ul>
+          </details>
+        ) : null}
+
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">OTTO Market</h2>
+            {otto ? (
+              <Badge tone={otto.settings.shippingProfileId ? "brand" : "warning"}>
+                {otto.settings.shippingProfileId ? "Verbunden" : "Verbunden · Einrichtung offen"}
+              </Badge>
+            ) : (
+              <Badge>Nicht verbunden</Badge>
+            )}
+          </div>
+
+          {!ottoReady ? (
+            <Alert tone="info">
+              OTTO ist in dieser wawisys-Installation noch nicht eingerichtet. Der Betreiber trägt
+              dafür die App aus OTTO Partner Connect ein (Anleitung in docs/MARKTPLAETZE.md).
+            </Alert>
+          ) : null}
+
+          {ottoReady && !otto ? (
+            <div className="space-y-2">
+              <p className="text-sm">
+                Du installierst die wawisys-App in OTTO Partner Connect und meldest dich bei OTTO
+                an. Danach überträgt wawisys Artikel, Bestand und Preise, holt Bestellungen und
+                meldet den Versand. Dein OTTO-Passwort sieht wawisys nicht.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <form action={connectOttoAction}>
+                  <Button type="submit">Mit OTTO verbinden</Button>
+                </form>
+                <form action={connectOttoAction}>
+                  <input type="hidden" name="installed" value="1" />
+                  <Button type="submit" variant="secondary">
+                    App schon installiert – anmelden
+                  </Button>
+                </form>
+              </div>
+              <p className="text-xs text-muted">
+                Voraussetzung: ein Verkäuferkonto bei OTTO Market mit Versandprofil. Artikel
+                brauchen eine EAN, eine Marke aus OTTOs Markenliste und Bilder von mindestens 500
+                Pixeln Breite.
+              </p>
+            </div>
+          ) : null}
+
+          {otto ? (
+            <>
+              <p className="text-sm">
+                Verbunden mit <b>{otto.accountName || "deinem OTTO-Konto"}</b>.{" "}
+                {ottoActive === 1 ? "1 aktives Angebot" : `${ottoActive} aktive Angebote`}
+                {ottoFailing > 0 ? `, ${ottoFailing} mit Fehler` : ""}.{" "}
+                {otto.lastSyncAt
+                  ? `Zuletzt abgeglichen: ${formatDate(otto.lastSyncAt)}.`
+                  : "Noch nicht abgeglichen."}
+              </p>
+              {otto.lastError ? (
+                <Alert tone="danger">Beim letzten Abgleich: {otto.lastError}</Alert>
+              ) : null}
+              {ottoProfiles && ottoContact ? (
+                ottoProfiles.length === 0 ? (
+                  <Alert tone="info">
+                    In deinem OTTO-Konto gibt es noch kein Versandprofil. Lege es in OTTO Partner
+                    Connect an und lade diese Seite neu.
+                  </Alert>
+                ) : (
+                  <OttoSettingsForm
+                    profiles={ottoProfiles}
+                    shippingProfileId={otto.settings.shippingProfileId ?? ""}
+                    contact={ottoContact}
+                  />
+                )
+              ) : ottoProfileError ? (
+                <Alert tone="danger">Versandprofile nicht abrufbar: {ottoProfileError}</Alert>
+              ) : null}
+              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                <form action={syncOttoAction}>
+                  <Button type="submit" variant="secondary">
+                    Jetzt abgleichen
+                  </Button>
+                </form>
+                <form action={disconnectOttoAction}>
+                  <ConfirmButton
+                    type="submit"
+                    variant="secondary"
+                    question="OTTO trennen? Artikel bei OTTO bleiben online, wawisys gleicht Bestand und Bestellungen aber nicht mehr ab."
+                  >
+                    Trennen
+                  </ConfirmButton>
+                </form>
+              </div>
+              <p className="text-sm text-muted">
+                Artikel stellst du im Artikel unter „OTTO“ ein. wawisys gleicht alle fünf Minuten
+                ab: Bestand und Preis zu OTTO, bezahlte Bestellungen zu wawisys, Versand mit
+                Sendungs- und Retouren-Sendungsnummer zu OTTO.
+              </p>
+            </>
+          ) : null}
+        </Card>
+
+        {ottoReady ? (
+          <details className="text-sm text-muted">
+            <summary className="min-h-11 cursor-pointer py-3">
+              Angaben für OTTO Partner Connect (OTTO Market Apps)
+            </summary>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                Post-Installation-Redirect: <code>{`${env.APP_URL}${OTTO_LOGIN_PATH}`}</code>
+              </li>
+              <li>
+                Authorization Callback: <code>{`${env.APP_URL}${OTTO_REDIRECT_PATH}`}</code>
+              </li>
+              <li>
+                Bereiche (Scopes): Installation, PartnerId, Products, Availability, Orders,
+                Shipments, Shipping Profiles
+              </li>
+              <li>
+                Umgebung: {env.OTTO_ENVIRONMENT === "sandbox" ? "Sandbox (Test)" : "Produktion"}
+              </li>
             </ul>
           </details>
         ) : null}

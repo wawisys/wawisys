@@ -8,6 +8,7 @@ export {
   removeImage,
   storeImage,
   storeLogo,
+  storedJpeg,
   type ProcessedImage,
 } from "./process.js";
 export { FileTooLargeError, removeFile, storeFile } from "./files.js";

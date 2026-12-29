@@ -136,6 +136,10 @@ export default async function EditProductPage({
         product && (await getMarketplaceConnection(tx, "amazon"))
           ? await listListings(tx, "amazon", { productId: product.id })
           : null,
+      ottoListings:
+        product && (await getMarketplaceConnection(tx, "otto"))
+          ? await listListings(tx, "otto", { productId: product.id })
+          : null,
       shopSlug: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0]?.slug ?? null,
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
       // Merkliste (C13): wie oft im Shop gemerkt, nur die Anzahl
@@ -495,6 +499,23 @@ export default async function EditProductPage({
           </p>
           <Link href={`/artikel/${product.id}/amazon`} className={buttonClass("secondary")}>
             Bei Amazon verkaufen
+          </Link>
+        </Card>
+      ) : null}
+
+      {data.ottoListings && mayWrite && !product.box && product.delivery !== "none" ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">OTTO</h2>
+          <p className="text-sm text-muted">
+            {data.ottoListings.filter((l) => l.status === "active").length > 0
+              ? `${data.ottoListings.filter((l) => l.status === "active").length} von ${product.variants.length} ${product.variants.length === 1 ? "Variante" : "Varianten"} bei OTTO online.`
+              : "Noch nicht bei OTTO eingestellt."}
+            {data.ottoListings.some((l) => l.status === "error")
+              ? " Ein Angebot hat einen Fehler."
+              : ""}
+          </p>
+          <Link href={`/artikel/${product.id}/otto`} className={buttonClass("secondary")}>
+            Bei OTTO verkaufen
           </Link>
         </Card>
       ) : null}

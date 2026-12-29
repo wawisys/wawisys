@@ -58,5 +58,10 @@ export default {
       a: "Nein. wawisys holt nur Bestellungen, die du selbst versendest. Bestellungen, die Amazon aus dem eigenen Lager verschickt, bleiben bei Amazon.",
     },
   ],
-  related: ["ebay-anbindung", "lager-und-mindestbestand", "warenwirtschaft-und-online-shop"],
+  related: [
+    "ebay-anbindung",
+    "otto-anbindung",
+    "lager-und-mindestbestand",
+    "warenwirtschaft-und-online-shop",
+  ],
 } satisfies BlogPost;

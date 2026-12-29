@@ -750,7 +750,7 @@ const SHOP: HelpSection = {
       title: "Bei eBay verkaufen",
       text: "Artikel aus wawisys bei eBay.de einstellen. Ein Bestand für Shop und eBay, eBay-Bestellungen kommen automatisch herein.",
       steps: [
-        "Unter Einstellungen → „Marktplätze (eBay, Amazon)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
+        "Unter Einstellungen → „Marktplätze (eBay, Amazon, OTTO)“ „Mit eBay verbinden“ tippen, bei eBay anmelden und zustimmen.",
         "Versand, Zahlung und Rücknahme wählen – das sind deine Geschäftsrichtlinien bei eBay – und „Speichern“ tippen.",
         "Im Artikel „Bei eBay verkaufen“ tippen, je Variante eine Kategorie wählen, Preis (leer = Shop-Preis) und Merkmale wie „Marke: …“ eintragen.",
         "„Bei eBay einstellen“ tippen. Fehlt eBay noch etwas, steht es direkt darüber.",
@@ -769,7 +769,7 @@ const SHOP: HelpSection = {
       title: "Bei Amazon verkaufen",
       text: "Angebote zu Produkten, die es bei Amazon.de schon gibt. Ein Bestand für Shop und Amazon, Amazon-Bestellungen kommen automatisch herein.",
       steps: [
-        "Unter Einstellungen → „Marktplätze (eBay, Amazon)“ „Mit Amazon verbinden“ tippen, in Seller Central anmelden und wawisys freigeben.",
+        "Unter Einstellungen → „Marktplätze (eBay, Amazon, OTTO)“ „Mit Amazon verbinden“ tippen, in Seller Central anmelden und wawisys freigeben.",
         "Im Artikel „Bei Amazon verkaufen“ tippen. wawisys sucht das Amazon-Produkt über die EAN und trägt die ASIN ein; ohne Treffer trägst du sie selbst ein.",
         "Preis eintragen (leer = Shop-Preis) und „Bei Amazon einstellen“ tippen. Lehnt Amazon ab, steht der Grund direkt darüber.",
       ],
@@ -784,6 +784,30 @@ const SHOP: HelpSection = {
       ],
       href: "/einstellungen/marktplaetze",
       keywords: "amazon marktplatz marktplätze seller central asin ean angebot abgleich",
+    },
+    {
+      title: "Bei OTTO verkaufen",
+      text: "Artikel aus wawisys bei OTTO Market einstellen. Ein Bestand für Shop und OTTO, OTTO-Bestellungen kommen automatisch herein.",
+      steps: [
+        "Unter Einstellungen → „Marktplätze (eBay, Amazon, OTTO)“ „Mit OTTO verbinden“ tippen, die wawisys-App in OTTO Partner Connect installieren und dich bei OTTO anmelden. Ist die App schon installiert, „App schon installiert – anmelden“ tippen.",
+        "Versandprofil wählen und die Angaben zur Produktsicherheit prüfen – vorbefüllt mit deiner Firma, dazu eine E-Mail oder Website – und „Speichern“ tippen.",
+        "Im Artikel „Bei OTTO verkaufen“ tippen, OTTO-Kategorie und Marke suchen und wählen, die Merkmale der Kategorie ausfüllen und den Preis eintragen (leer = Shop-Preis).",
+        "„Bei OTTO einstellen“ tippen. OTTO prüft die Daten; was OTTO ablehnt, steht mit Grund an der Variante.",
+      ],
+      tips: [
+        "OTTO baut die Produktseite aus deinen Daten: Titel, Beschreibung und Bilder kommen aus dem Artikel. Jede Variante braucht eine EAN, Bilder gehen als JPG an OTTO.",
+        "Optionen wie Farbe oder Größe gehen je Variante als Merkmal mit; im Formular fehlen sie deshalb.",
+        "Stellt jemand anderes den Artikel her, trägst du ihn im Artikel unter „Anderer Hersteller“ ein – sonst nennt OTTO deine Firma.",
+        "Alle fünf Minuten gleicht wawisys ab: Bestand und Preis zu OTTO, bezahlte Bestellungen mit dem Zeichen „OTTO“ zu dir, beim Versand Sendungs- und Retouren-Sendungsnummer zurück zu OTTO.",
+        "OTTO verlangt beim Paketversand auch die Retouren-Sendungsnummer vom beiliegenden Rücksendeetikett (DHL, Hermes oder GLS). Fehlt sie, meldest du den Versand selbst in OTTO Partner Connect; die Bestellung sagt es dir in der Notiz.",
+        "Käuferdaten von OTTO nutzt wawisys nur für die Bestellung: Es entsteht kein Kundenkonto.",
+        "Stornos und Erstattungen erledigst du in OTTO Partner Connect; ein Storno vor dem Versand übernimmt wawisys beim nächsten Abgleich.",
+        "„Bei OTTO abschalten“ nimmt eine Variante aus dem Verkauf, „Wieder anbieten“ stellt sie zurück – löschen kann man bei OTTO nicht.",
+        "Für die eigene Installation: Der Betreiber trägt die App aus OTTO Partner Connect ein (docs/MARKTPLAETZE.md).",
+      ],
+      href: "/einstellungen/marktplaetze",
+      keywords:
+        "otto otto market marktplatz marktplätze partner connect kategorie marke merkmale gpsr produktsicherheit retoure abgleich",
     },
     {
       title: "Buchhaltung (DATEV)",
