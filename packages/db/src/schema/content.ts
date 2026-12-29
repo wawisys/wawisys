@@ -47,6 +47,8 @@ export const contentPages = pgTable(
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),
+    /** Hauptkeyword: soll in Titel, Beschreibung, Überschrift, Adresse und Text stehen */
+    seoKeyword: text().notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

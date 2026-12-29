@@ -22,6 +22,10 @@ const schema = z.object({
     .string()
     .trim()
     .max(SEO_LIMITS.titleChars, `Titel höchstens ${SEO_LIMITS.titleChars} Zeichen.`),
+  seoKeyword: z
+    .string()
+    .trim()
+    .max(SEO_LIMITS.keywordChars, `Hauptkeyword höchstens ${SEO_LIMITS.keywordChars} Zeichen.`),
   seoDescription: z
     .string()
     .trim()
@@ -38,6 +42,7 @@ export async function saveSeoAction(_prev: SeoState, form: FormData): Promise<Se
     id: form.get("id"),
     seoTitle: String(form.get("seoTitle") ?? "").replace(/\s+/g, " "),
     seoDescription: String(form.get("seoDescription") ?? "").replace(/\s+/g, " "),
+    seoKeyword: String(form.get("seoKeyword") ?? "").replace(/\s+/g, " "),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { kind, id, ...fields } = parsed.data;

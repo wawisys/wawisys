@@ -26,6 +26,7 @@ export const SEO_KIND_SLUGS: Record<SeoKind, string> = {
 export const SEO_LIMITS = {
   /** Eigener Titel bzw. Beschreibung: so viele Zeichen höchstens speichern */
   titleChars: 120,
+  keywordChars: 80,
   descriptionChars: 320,
   /** wanalyse T05: kürzer als 20 Zeichen, breiter als 580 px (Google, 20 px Arial) */
   titleMinChars: 20,
@@ -116,6 +117,38 @@ export function effectiveDescription(
   return { text: "", source: "none" };
 }
 
+/** Kleinschreibung, Bindestriche und Satzzeichen als Leerzeichen – „Mähroboter-Akku“ = „mähroboter akku“ */
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Steht das Hauptkeyword im Text? Als Ganzes oder mit allen Wörtern (Reihenfolge egal) –
+ * „akku mähroboter“ zählt in „Mähroboter-Akku tauschen“.
+ */
+export function keywordIn(text: string, keyword: string): boolean {
+  const k = normalize(keyword);
+  if (!k) return true;
+  const t = normalize(text);
+  if (t.includes(k)) return true;
+  return k.split(" ").every((word) => t.includes(word));
+}
+
+/** Adresse: Umlaute wie im Slug (ä → ae, ß → ss) */
+export function keywordInUrl(path: string, keyword: string): boolean {
+  const slug = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/ä/g, "ae")
+      .replace(/ö/g, "oe")
+      .replace(/ü/g, "ue")
+      .replace(/ß/g, "ss");
+  return keywordIn(slug(decodeURIComponent(path)), slug(keyword));
+}
+
 export interface SeoEntry {
   kind: SeoKind;
   id: string;
@@ -125,6 +158,10 @@ export interface SeoEntry {
   path: string;
   seoTitle: string;
   seoDescription: string;
+  /** Hauptkeyword der Seite; leer = keins gesetzt */
+  seoKeyword: string;
+  /** Sichtbarer Text der Seite (ohne Markdown/HTML), für „Hauptkeyword im Text“; null = nicht prüfen */
+  text: string | null;
   /** Was der Shop ohne eigene Beschreibung zeigt (z. B. Anfang der Artikelbeschreibung) */
   autoDescription: string;
   /** Wörter im Text; null = nicht prüfen (Kategorie, Startseite, Landingpage aus Abschnitten) */
@@ -244,6 +281,48 @@ export const SEO_CHECKS = {
     title: "Großbuchstaben oder Unterstrich in der Adresse",
     hint: "Adressen besser klein und mit Bindestrich.",
   },
+  keywordMissing: {
+    code: "K01",
+    level: "notice",
+    title: "Kein Hauptkeyword",
+    hint: "Lege fest, für welchen Suchbegriff die Seite gefunden werden soll – dann prüft der Shop, ob er an den richtigen Stellen steht.",
+  },
+  keywordNotInTitle: {
+    code: "K02",
+    level: "warning",
+    title: "Hauptkeyword nicht im Titel",
+    hint: "Der Titel ist das stärkste Signal – das Hauptkeyword gehört hinein, am besten nach vorne.",
+  },
+  keywordNotInDescription: {
+    code: "K03",
+    level: "warning",
+    title: "Hauptkeyword nicht in der Meta-Beschreibung",
+    hint: "Google hebt Suchbegriffe in der Beschreibung fett hervor – das fällt auf.",
+  },
+  keywordNotInH1: {
+    code: "K04",
+    level: "notice",
+    title: "Hauptkeyword nicht in der Überschrift (H1)",
+    hint: "Die Überschrift sagt Besuchern und Google, worum es geht.",
+  },
+  keywordNotInUrl: {
+    code: "K05",
+    level: "notice",
+    title: "Hauptkeyword nicht in der Adresse",
+    hint: "Ein Suchbegriff in der Adresse hilft ein wenig – ändere sie nur mit Weiterleitung.",
+  },
+  keywordNotInText: {
+    code: "K06",
+    level: "notice",
+    title: "Hauptkeyword nicht im Text",
+    hint: "Der Suchbegriff sollte im sichtbaren Text vorkommen, nicht nur in Titel und Beschreibung.",
+  },
+  keywordDuplicate: {
+    code: "K07",
+    level: "warning",
+    title: "Hauptkeyword mehrfach vergeben",
+    hint: "Mehrere Seiten mit demselben Hauptkeyword machen sich in Google gegenseitig Konkurrenz.",
+  },
   noindex: {
     code: "T14",
     level: "notice",
@@ -271,6 +350,7 @@ export function checkSeo(entries: SeoEntry[], shopName: string): SeoFinding[] {
   const findings: SeoFinding[] = [];
   const titles = new Map<string, string[]>();
   const descriptions = new Map<string, string[]>();
+  const keywords = new Map<string, string[]>();
 
   for (const entry of entries) {
     const key = entryKey(entry);
@@ -320,11 +400,26 @@ export function checkSeo(entries: SeoEntry[], shopName: string): SeoFinding[] {
       add("altLong", `${entry.longAlts} ${entry.longAlts === 1 ? "Bild" : "Bilder"}`);
     if (entry.path.length > SEO_LIMITS.urlChars) add("urlLong", `${entry.path.length} Zeichen`);
     if (/[A-Z_]/.test(entry.path)) add("urlChars", entry.path);
+
+    const keyword = entry.seoKeyword.trim();
+    if (!keyword) add("keywordMissing");
+    else {
+      if (title && !keywordIn(title, keyword)) add("keywordNotInTitle", keyword);
+      if (description.text && !keywordIn(description.text, keyword))
+        add("keywordNotInDescription", keyword);
+      if (entry.kind !== "home" && !keywordIn(entry.name, keyword)) add("keywordNotInH1", keyword);
+      if (entry.kind !== "home" && !keywordInUrl(entry.path, keyword))
+        add("keywordNotInUrl", keyword);
+      if (entry.text !== null && !keywordIn(entry.text, keyword)) add("keywordNotInText", keyword);
+      const k = normalize(keyword);
+      keywords.set(k, [...(keywords.get(k) ?? []), key]);
+    }
   }
 
   for (const [map, check] of [
     [titles, "titleDuplicate"],
     [descriptions, "descriptionDuplicate"],
+    [keywords, "keywordDuplicate"],
   ] as const)
     for (const keys of map.values())
       if (keys.length > 1)
