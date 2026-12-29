@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import {
+  ARCHIVE_PAGE_SIZE,
   archivedOrdersForCustomer,
   getArchivedDocument,
   hasArchive,
@@ -14,7 +15,7 @@ import {
 } from "./queries/archive.js";
 import { createCustomer } from "./queries/customers.js";
 import { createTenant } from "./queries/tenants.js";
-import { importRefs, tenants, user } from "./schema/index.js";
+import { archivedDocuments, importRefs, tenants, user } from "./schema/index.js";
 
 /* Archiv aus dem alten System (Phase I) gegen wawisys_test, als App-Rolle. */
 const owner = createDb(
@@ -176,5 +177,28 @@ describe("Archiv", () => {
         upsertArchivedDocuments(tx, tenant, [doc({ externalId: "x" })]),
       ),
     ).rejects.toThrow();
+  });
+
+  it("Blättern: gleiches Datum und gleiche Nummer liefern jeden Beleg genau einmal", async () => {
+    const paging = await makeTenant("arc-seiten");
+    try {
+      const sorted = Array.from({ length: ARCHIVE_PAGE_SIZE * 2 + 2 }, () => randomUUID())
+        .sort()
+        .reverse();
+      // Gemischt schreiben: weder Tabelle noch Index (vor- oder rückwärts) passen zufällig zur ID
+      const mixed = [...sorted.filter((_, i) => i % 2), ...sorted.filter((_, i) => i % 2 === 0)];
+      const pages = await withTenant(app, paging, async (tx) => {
+        await tx
+          .insert(archivedDocuments)
+          .values(mixed.map((id) => ({ ...doc({ externalId: id }), id, tenantId: paging })));
+        const ids: string[] = [];
+        for (let page = 1; page <= 3; page++)
+          ids.push(...(await listArchivedDocuments(tx, { page })).items.map((d) => d.id));
+        return ids;
+      });
+      expect(pages).toEqual(sorted);
+    } finally {
+      await owner.delete(tenants).where(eq(tenants.id, paging));
+    }
   });
 });
