@@ -180,8 +180,57 @@ export function MenuEditor({
     return { title: own || MENU_KIND_LABELS[item.kind], hidden: null };
   }
 
+  /** Hauptpunkt über einem Eintrag im Untermenü */
+  function parentTitle(index: number): string {
+    let i = index;
+    while (i > 0 && rows[i]!.depth === 1) i--;
+    return `„${name(rows[i]!.item).title}“`;
+  }
+
   const topCount = rows.filter((r) => r.depth === 0).length;
   const limit = MENU_LIMITS[location].items;
+  const childLimit = MENU_LIMITS[location].children;
+
+  // Position wie im Shop: 1, 1.1, 1.2, 2 … – damit klar ist, wo ein Eintrag steht
+  const numbers: string[] = [];
+  const childCounts = new Map<number, number>();
+  {
+    let top = 0;
+    let child = 0;
+    let parent = -1;
+    rows.forEach((row, i) => {
+      if (row.depth === 0) {
+        top++;
+        child = 0;
+        parent = i;
+        numbers.push(String(top));
+      } else {
+        child++;
+        childCounts.set(parent, child);
+        numbers.push(`${top}.${child}`);
+      }
+    });
+  }
+  const parents = rows.flatMap((row, i) =>
+    header && row.depth === 0
+      ? [
+          {
+            id: row.item.id,
+            title: `${numbers[i]} ${name(row.item).title}`,
+            full: (childCounts.get(i) ?? 0) >= childLimit,
+          },
+        ]
+      : [],
+  );
+
+  /** Neuen Eintrag oben anhängen oder ans Ende des Untermenüs eines Eintrags */
+  function add(item: Row["item"], parentId: string | null) {
+    const at = parentId ? rows.findIndex((r) => r.item.id === parentId) : -1;
+    if (at < 0) return change([...rows, { item, depth: 0 }]);
+    let end = at + 1;
+    while (rows[end]?.depth === 1) end++;
+    change([...rows.slice(0, end), { item, depth: 1 }, ...rows.slice(end)]);
+  }
 
   return (
     <div className="space-y-4">
@@ -201,14 +250,36 @@ export function MenuEditor({
               const { title, hidden } = name(row.item);
               const open = editing === row.item.id;
               return (
-                <li key={row.item.id} className={row.depth === 1 ? "pl-6 sm:pl-10" : ""}>
+                <li
+                  key={row.item.id}
+                  className={
+                    row.depth === 1
+                      ? // Untermenü: eingerückt, mit Linie zum Hauptpunkt und eigenem Hintergrund
+                        "ml-6 border-l-4 border-brand/40 bg-bg sm:ml-10"
+                      : ""
+                  }
+                >
                   <div className="flex flex-wrap items-center gap-1 px-2 py-1 sm:px-4">
+                    <span
+                      aria-hidden
+                      className={`w-8 shrink-0 text-right font-mono text-xs ${row.depth === 1 ? "text-muted" : "font-medium text-text"}`}
+                    >
+                      {numbers[index]}
+                    </span>
                     <div className="min-w-0 flex-1 py-1">
-                      <span className="block truncate font-medium">
-                        {row.depth === 1 ? "↳ " : ""}
+                      <span
+                        className={`block truncate ${row.depth === 1 ? "text-sm" : "font-medium"}`}
+                      >
                         {title}
                       </span>
                       <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                        {row.depth === 1 ? `Untermenü von ${parentTitle(index)} · ` : ""}
+                        {row.depth === 0 && childCounts.get(index) ? (
+                          <Badge tone="brand">
+                            Untermenü mit {childCounts.get(index)}{" "}
+                            {childCounts.get(index) === 1 ? "Eintrag" : "Einträgen"}
+                          </Badge>
+                        ) : null}
                         {isLocked(row.item) ? "Pflicht · " : ""}
                         {MENU_KIND_LABELS[row.item.kind]}
                         {row.item.kind === "link" ? ` · ${row.item.href ?? ""}` : ""}
@@ -338,10 +409,12 @@ export function MenuEditor({
           (k) => k !== "account" || !rows.some((r) => r.item.kind === "account"),
         )}
         targets={targets}
-        disabled={topCount >= limit}
+        parents={parents}
+        topFull={topCount >= limit}
         limit={limit}
-        onAdd={(item) => {
-          change([...rows, { item, depth: 0 }]);
+        childLimit={childLimit}
+        onAdd={(item, parentId) => {
+          add(item, parentId);
           if (item.kind === "link") setEditing(item.id);
         }}
       />
@@ -382,16 +455,24 @@ const ADD_KINDS: Record<MenuLocation, MenuKind[]> = {
 function AddItem({
   kinds,
   targets,
-  disabled,
+  parents,
+  topFull,
   limit,
+  childLimit,
   onAdd,
 }: {
   kinds: MenuKind[];
   targets: MenuTarget[];
-  disabled: boolean;
+  /** Hauptpunkte, in deren Untermenü sich einfügen lässt (nur Kopfzeile) */
+  parents: { id: string; title: string; full: boolean }[];
+  topFull: boolean;
   limit: number;
-  onAdd: (item: Row["item"]) => void;
+  childLimit: number;
+  onAdd: (item: Row["item"], parentId: string | null) => void;
 }) {
+  const [place, setPlace] = useState("");
+  const parent = parents.find((p) => p.id === place) ?? null;
+  const disabled = parent ? parent.full : topFull;
   const [chosen, setKind] = useState<MenuKind>(kinds[0]!);
   const kind = kinds.includes(chosen) ? chosen : kinds[0]!;
   const options = targets.filter((t) => t.kind === kind);
@@ -403,6 +484,24 @@ function AddItem({
     <Card className="space-y-3">
       <h2 className="font-medium">Eintrag hinzufügen</h2>
       <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+        {parents.length > 0 ? (
+          <Field label="Einfügen in" htmlFor="add-place" className="sm:col-span-3">
+            <select
+              id="add-place"
+              value={parent?.id ?? ""}
+              onChange={(e) => setPlace(e.target.value)}
+              className={SELECT}
+            >
+              <option value="">Oberste Ebene (am Ende)</option>
+              {parents.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Untermenü von {p.title}
+                  {p.full ? " (voll)" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         <Field label="Art" htmlFor="add-kind">
           <select
             id="add-kind"
@@ -460,11 +559,14 @@ function AddItem({
           variant="secondary"
           disabled={disabled || (needsTarget && !selected)}
           onClick={() =>
-            onAdd({
-              id: newId(),
-              kind,
-              ...(needsTarget && selected ? { ref: selected.id } : {}),
-            })
+            onAdd(
+              {
+                id: newId(),
+                kind,
+                ...(needsTarget && selected ? { ref: selected.id } : {}),
+              },
+              parent?.id ?? null,
+            )
           }
         >
           <Plus aria-hidden className="size-4" />
@@ -472,7 +574,11 @@ function AddItem({
         </Button>
       </div>
       {disabled ? (
-        <p className="text-sm text-muted">Höchstens {limit} Einträge auf der obersten Ebene.</p>
+        <p className="text-sm text-muted">
+          {parent
+            ? `Höchstens ${childLimit} Einträge im Untermenü.`
+            : `Höchstens ${limit} Einträge auf der obersten Ebene.`}
+        </p>
       ) : null}
     </Card>
   );
