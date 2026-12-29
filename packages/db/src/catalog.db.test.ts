@@ -299,6 +299,46 @@ describe("Artikel", () => {
     expect(product?.categoryId).toBeNull();
     expect(product?.tenantId).toBe(tenantA);
   });
+
+  it("Blättern: gleiches Änderungsdatum liefert jeden Artikel genau einmal", async () => {
+    const tenantP = await makeTenant("kat-seiten");
+    try {
+      const ids: string[] = [];
+      for (let i = 0; i < 12; i++)
+        ids.push(
+          await withTenant(app, tenantP, (tx) =>
+            saveProduct(
+              tx,
+              tenantP,
+              shirt({
+                title: `Teil ${i}`,
+                options: [],
+                variants: [
+                  { optionValues: {}, sku: `P-${i}`, ean: null, priceGross: 990, taxRate: 19 },
+                ],
+              }),
+            ),
+          ),
+        );
+      const sorted = [...ids].sort();
+      // Rückwärts schreiben, damit die Ablage in der Tabelle nicht zufällig schon zur ID passt
+      const sameTime = new Date("2026-12-29T20:00:00.000Z");
+      await withTenant(app, tenantP, async (tx) => {
+        for (const id of [...sorted].reverse())
+          await tx.update(products).set({ updatedAt: sameTime }).where(eq(products.id, id));
+      });
+      const paged: string[] = [];
+      for (let offset = 0; offset < 12; offset += 5) {
+        const page = await withTenant(app, tenantP, (tx) =>
+          listProducts(tx, {}, { limit: 5, offset }),
+        );
+        paged.push(...page.map((p) => p.id));
+      }
+      expect(paged).toEqual(sorted);
+    } finally {
+      await owner.delete(tenants).where(eq(tenants.id, tenantP));
+    }
+  });
 });
 
 describe("Artikel gesammelt aktivieren", () => {

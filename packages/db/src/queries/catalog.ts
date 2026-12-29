@@ -179,6 +179,8 @@ export async function listProducts(
       ...(filter.sort === "saved"
         ? [desc(saved), desc(products.updatedAt)]
         : [desc(products.updatedAt)]),
+      // Gleiches Änderungsdatum (Import, API): ohne festen Zweitschlüssel springen Artikel beim Blättern
+      asc(products.id),
     )
     .limit(page.limit ?? 1000)
     .offset(page.offset ?? 0);
