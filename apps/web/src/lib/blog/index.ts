@@ -5,6 +5,8 @@ import abosVerkaufen from "./posts/abos-verkaufen";
 import aboFuerBestimmteVarianten from "./posts/abo-fuer-bestimmte-varianten";
 import artikelImOnlineShopAnlegen from "./posts/artikel-im-online-shop-anlegen";
 import warenwirtschaftSelbstHosten from "./posts/warenwirtschaft-selbst-hosten";
+import shopDesignAnpassen from "./posts/shop-design-anpassen";
+import bestellungAbwickeln from "./posts/bestellung-abwickeln";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
 import markeInProduktdaten from "./posts/marke-in-den-produktdaten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
@@ -159,6 +161,8 @@ const ALL: BlogPost[] = [
   hauptkeywordFestlegen,
   artikelImOnlineShopAnlegen,
   warenwirtschaftSelbstHosten,
+  shopDesignAnpassen,
+  bestellungAbwickeln,
   faqAufProduktseiten,
   faqFuerKiSuchmaschinen,
   restpostenVerkaufen,

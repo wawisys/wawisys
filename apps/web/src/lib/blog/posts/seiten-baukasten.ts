@@ -69,6 +69,7 @@ export default {
     },
   ],
   related: [
+    "shop-design-anpassen",
     "medienverwaltung",
     "inhaltsseiten-und-weiterleitungen",
     "ausverkaufte-artikel-ausblenden",
