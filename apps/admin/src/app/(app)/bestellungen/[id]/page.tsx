@@ -21,6 +21,7 @@ import {
   listShipments,
   listWithdrawals,
   shippableItems,
+  eansFor,
   missingInvoiceFields,
   REFUND_STATUS_LABELS,
   remaining,
@@ -54,6 +55,7 @@ import { dhlProductOf } from "@/lib/dhl";
 import { dhlOptionsFor, sendcloudFor } from "@/lib/shipping";
 import { allowed, requirePermission } from "@/lib/session";
 import { markPaidAction } from "../actions";
+import { PackScan } from "./pack-scan";
 import { CancelLabelForm, CreateLabelForm } from "./label-forms";
 import { PartialShipForm, ShipmentTrackingForm } from "./shipment-forms";
 import {
@@ -121,6 +123,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     // Gewichte (Verpackung, Standard) vom Anbieter der Versandart der Zone
     const weightAccount = (dhlProductOf(zoneOption?.code) ? dhl : account) ?? dhl ?? account;
     const shippable = order?.ships ? await shippableItems(tx, id) : [];
+    // Scanner beim Packen erkennt Positionen auch am Barcode
+    const eans = await eansFor(
+      tx,
+      shippable.flatMap((i) => (i.variantId ? [i.variantId] : [])),
+    );
     // Nach Teilsendungen wiegt das nächste Etikett nur den Rest (L3)
     const rest = order?.partiallyShippedAt
       ? shippable
@@ -148,6 +155,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       // Teillieferungen (Versand ausbauen)
       shipments: await listShipments(tx, id),
       shippable,
+      eans,
       openAfterShip: order
         ? ((
             await tx
@@ -160,7 +168,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   });
   const { order, invoice, missing, withdrawals, account, dhl, labels, weight, zoneOption } = data;
   const { reminders, invoiceSettings, notices, returns, shipments, shippable } = data;
-  const { payments, balance } = data;
+  const { payments, balance, eans } = data;
   if (!order) notFound();
   // Kauf auf Rechnung (O2): offen, solange nicht bezahlt und nicht ganz gutgeschrieben (C8)
   const openInvoice =
@@ -370,6 +378,22 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <span className="block text-xs text-muted">Ohne Preise, mit dem Gruß.</span>
               ) : null}
             </p>
+          ) : null}
+          {order.ships &&
+          order.status === "paid" &&
+          mayShip &&
+          shippable.some((i) => i.open > 0) ? (
+            <PackScan
+              lines={shippable
+                .filter((i) => i.open > 0)
+                .map((i) => ({
+                  id: i.orderItemId,
+                  sku: i.sku,
+                  ean: i.variantId ? (eans.get(i.variantId) ?? null) : null,
+                  title: i.label ? `${i.title} – ${i.label}` : i.title,
+                  open: i.open,
+                }))}
+            />
           ) : null}
           {invoice ? (
             <p>

@@ -66,6 +66,7 @@ export default {
     },
   ],
   related: [
+    "barcodescanner-im-lager",
     "lieferanten-importieren",
     "marge-berechnen",
     "lager-und-mindestbestand",

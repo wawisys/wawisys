@@ -107,6 +107,8 @@ export const ROUTES = [
   "/lager/[variantId]",
   "/lager/chargen",
   "/lager/chargen/[id]",
+  "/lager/eingang",
+  "/lager/inventur",
   "/lager/mhd",
   "/medien",
   "/mehr",

@@ -63,6 +63,7 @@ export default {
     },
   ],
   related: [
+    "barcodescanner-im-lager",
     "chargen-und-mhd",
     "einkauf-und-wareneingang",
     "sets-und-stuecklisten",

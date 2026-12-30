@@ -7,6 +7,7 @@ import {
   itemsOfSupplier,
   listWarehouses,
   binsFor,
+  eansFor,
   trackedVariants,
   PURCHASE_STATUS_LABELS,
   purchasableVariants,
@@ -28,6 +29,7 @@ import {
   updatePurchaseLineAction,
 } from "../actions";
 import { StateForm } from "../forms";
+import { ReceiptScan } from "./receipt-scan";
 import { orderMail } from "@/lib/purchase-mail";
 import { formatDay, selectClass, STATUS_TONES } from "../ui";
 
@@ -62,6 +64,10 @@ export default async function PurchaseOrderPage({
         tx,
         detail.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
       ),
+      eans: await eansFor(
+        tx,
+        detail.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
+      ),
       supplierItems: draft && write ? await itemsOfSupplier(tx, detail.supplier.id) : [],
       variants: draft && write ? await purchasableVariants(tx) : [],
     };
@@ -72,7 +78,7 @@ export default async function PurchaseOrderPage({
     .int()
     .positive()
     .safeParse((await searchParams).geliefert);
-  const { detail, warehouses, supplierItems, variants, bins, tracked } = data;
+  const { detail, warehouses, supplierItems, variants, bins, tracked, eans } = data;
   const { order, supplier, lines } = detail;
   const draft = order.status === "draft";
   const open = order.status === "ordered" || order.status === "partial";
@@ -162,6 +168,17 @@ export default async function PurchaseOrderPage({
               Trage ein, was angekommen ist – vorbelegt ist die offene Menge. Gebucht wird als
               „Wareneingang“ ins Lager; mehr als bestellt geht auch.
             </p>
+            <ReceiptScan
+              lines={byBin
+                .filter((l) => l.variantId)
+                .map((l) => ({
+                  id: l.id,
+                  sku: l.sku,
+                  ean: eans.get(l.variantId!) ?? null,
+                  title: l.title,
+                  rest: Math.max(l.quantity - l.received, 0),
+                }))}
+            />
             <StateForm action={receivePurchaseAction} className="space-y-3">
               <input type="hidden" name="orderId" value={order.id} />
               <ul className="divide-y divide-border">

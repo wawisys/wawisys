@@ -49,7 +49,9 @@ describe("Tracking auf Login und Registrieren (K4)", () => {
     };
     const t = trackingSettings(env);
     const csp = trackingPageCsp(t);
-    expect(csp).toContain("script-src 'self' 'unsafe-inline' https://analytics.klatxt.de;");
+    expect(csp).toContain(
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://analytics.klatxt.de;",
+    );
     expect(csp).toContain("frame-ancestors 'none'");
     // Nur Matomo (wie in der Cloud): eigener Banner, nicht die Vorgaben
     const consent = trackingConsent(t)!;

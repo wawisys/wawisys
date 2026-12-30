@@ -1372,6 +1372,18 @@ gesondert.
 - ☑ Tests: `remnant-rules.test.ts`, `remnants.db.test.ts`, KI-Texte, Browsertest `e2e/restbestand.spec.ts`
   **Done:** Artikel als Restbestand markieren, Testlauf ohne MHD-Charge, freigeben – Preis sinkt, Banner zeigt den Grund.
 
+### Sprint M14 – Scanner: Wareneingang, Inventur, Packen ☑ (Len, 30.12.: „Handy-Kamera + Handscanner“; Orte „Wareneingang zur Bestellung, Wareneingang ohne Bestellung, Inventur, Packen“)
+
+- ☑ Komponente `Scanner`: Feld für Handscanner (Code + Enter) und Kamera im Browser – natives `BarcodeDetector`, sonst `barcode-detector` (MIT, zxing-wasm) mit WASM vom eigenen Origin (`public/scanner/`, Prüfsummen-Test); EAN, UPC, Code 128/39, ITF, QR; Ton und Vibration; Scans laufen nacheinander
+- ☑ Code → Variante (`findVariantsByCode`): SKU ohne Groß/klein, EAN exakt oder ohne führende Nullen; mehrdeutig/Set → Meldung
+- ☑ Lager → „Wareneingang scannen“: Liste mit Mengen, Charge/MHD bei Chargenpflicht, ein Buchen als „Wareneingang“
+- ☑ Lager → „Inventur“: gezählt gegen Bestand im gewählten Lager, gebucht nur die Differenz als „Korrektur“ (Notiz „Inventur“)
+- ☑ Einkauf → Bestellung → „Mit Scanner zählen“: füllt die gelieferten Mengen, meldet Nicht-Bestelltes
+- ☑ Bestellung → „Packen mit Scanner“: Fortschritt je Position, falsche Artikel und zu viele Stück rot, „Alles im Paket“; speichert nichts
+- ☑ Admin-Header: `Permissions-Policy camera=(self)`, CSP `'wasm-unsafe-eval'`
+- ☑ Tests: `stock.db.test.ts` (Code → Variante), `scan-codes.test.ts`, `scanner-wasm.test.ts`, Browsertests `e2e/scanner.spec.ts` und `e2e/einkauf.spec.ts`
+  **Done:** Ware per Handscanner einbuchen, Inventur mit Differenz buchen, Lieferung zur Bestellung zählen, Paket gegen die Bestellung prüfen.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

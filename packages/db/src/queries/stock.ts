@@ -667,3 +667,57 @@ export async function binsFor(
   }
   return result;
 }
+
+export interface ScannedVariant {
+  variantId: string;
+  productTitle: string;
+  productOptions: ProductOption[];
+  optionValues: OptionValues;
+  sku: string;
+  ean: string | null;
+  batchTracked: boolean;
+  isSet: boolean;
+}
+
+/**
+ * Gescannter Code → Varianten (Scanner im Lager): SKU ohne Groß/Klein, EAN auch mit oder ohne
+ * führende Nullen (UPC-A mit 12 Stellen ist eine EAN-13 mit führender 0). Höchstens 5 Treffer –
+ * mehrere heißen: Code ist nicht eindeutig.
+ */
+export async function findVariantsByCode(tx: Tx, code: string): Promise<ScannedVariant[]> {
+  const clean = code.trim();
+  if (!clean || clean.length > 64) return [];
+  const digits = /^\d{6,14}$/.test(clean) ? clean.replace(/^0+/, "") : null;
+  return tx
+    .select({
+      variantId: variants.id,
+      productTitle: products.title,
+      productOptions: products.options,
+      optionValues: variants.optionValues,
+      sku: variants.sku,
+      ean: variants.ean,
+      batchTracked: products.batchTracked,
+      isSet: products.isSet,
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(
+      or(
+        sql`lower(${variants.sku}) = lower(${clean})`,
+        eq(variants.ean, clean),
+        digits ? sql`ltrim(${variants.ean}, '0') = ${digits}` : undefined,
+      ),
+    )
+    .orderBy(asc(products.title), asc(variants.position))
+    .limit(5);
+}
+
+/** EAN je Variante – damit der Scanner Positionen auch am Barcode erkennt */
+export async function eansFor(tx: Tx, variantIds: string[]): Promise<Map<string, string>> {
+  if (variantIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: variants.id, ean: variants.ean })
+    .from(variants)
+    .where(and(inArray(variants.id, variantIds), isNotNull(variants.ean)));
+  return new Map(rows.map((r) => [r.id, r.ean!]));
+}
