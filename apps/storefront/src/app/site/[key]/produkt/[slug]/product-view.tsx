@@ -476,44 +476,51 @@ export function ProductView({
           ) : null}
         </div>
 
-        {options.map((option) => (
-          <fieldset key={option.name} className="space-y-2">
-            <legend className="text-sm">
-              <span className="font-medium">{option.name}:</span> {selected[option.name]}
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {option.values.map((value) => {
-                const match = lookup(option.name, value);
-                const offered = variants.some((v) => v.optionValues[option.name] === value);
-                const empty = match ? match.stock <= 0 : false;
-                const active = selected[option.name] === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={!offered}
-                    onClick={() => choose(option.name, value)}
-                    className={cx(
-                      "min-h-11 min-w-11 rounded-button border px-4 text-sm transition",
-                      active ? "border-brand bg-brand" : "border-border hover:border-text",
-                      // Genau eine Textfarbe je Zustand (ohne tailwind-merge)
-                      active
-                        ? empty || !match
-                          ? "text-brand-contrast/80"
-                          : "text-brand-contrast"
-                        : (empty || !match) && "text-muted",
-                      (empty || !match) && "line-through decoration-1",
-                      !offered && "opacity-40",
-                    )}
-                  >
-                    {value}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        ))}
+        {/* Nur ein Wert: nichts zu wählen, also Text statt Knopf */}
+        {options.map((option) =>
+          option.values.length === 1 ? (
+            <p key={option.name} className="text-sm">
+              <span className="font-medium">{option.name}:</span> {option.values[0]}
+            </p>
+          ) : (
+            <fieldset key={option.name} className="space-y-2">
+              <legend className="text-sm">
+                <span className="font-medium">{option.name}:</span> {selected[option.name]}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {option.values.map((value) => {
+                  const match = lookup(option.name, value);
+                  const offered = variants.some((v) => v.optionValues[option.name] === value);
+                  const empty = match ? match.stock <= 0 : false;
+                  const active = selected[option.name] === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={!offered}
+                      onClick={() => choose(option.name, value)}
+                      className={cx(
+                        "min-h-11 min-w-11 rounded-button border px-4 text-sm transition",
+                        active ? "border-brand bg-brand" : "border-border hover:border-text",
+                        // Genau eine Textfarbe je Zustand (ohne tailwind-merge)
+                        active
+                          ? empty || !match
+                            ? "text-brand-contrast/80"
+                            : "text-brand-contrast"
+                          : (empty || !match) && "text-muted",
+                        (empty || !match) && "line-through decoration-1",
+                        !offered && "opacity-40",
+                      )}
+                    >
+                      {value}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ),
+        )}
 
         {offer && variant && variant.stock > 0 ? (
           <fieldset className="space-y-2" data-angebot="">
@@ -757,7 +764,9 @@ export function ProductView({
         ) : null}
         <p className="text-sm" aria-live="polite">
           {soldOut ? (
-            <span className="text-danger">Diese Variante ist leider ausverkauft.</span>
+            <span className="text-danger">
+              {variants.length > 1 ? "Diese Variante" : "Dieser Artikel"} ist leider ausverkauft.
+            </span>
           ) : stock <= LOW_STOCK ? (
             <span className="font-medium text-[oklch(55%_0.15_60)]">
               Nur noch {stock} auf Lager

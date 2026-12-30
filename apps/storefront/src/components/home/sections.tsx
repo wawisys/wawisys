@@ -80,7 +80,7 @@ export function Categories({
       ) : null}
       <ul className={`grid ${grid.list}`}>
         {categories.map((c, i) => (
-          <li key={c.id}>
+          <li key={c.id} className="min-w-0">
             <Link href={`${base}/kategorie/${c.slug}`} className="group block space-y-2">
               <span
                 data-wws="kategorie-kachel"
@@ -96,14 +96,14 @@ export function Categories({
                   />
                 ) : null}
                 {overlay ? (
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 to-transparent p-3 font-display text-lg font-semibold text-white">
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 to-transparent p-3 font-display text-lg font-semibold wrap-break-word hyphens-auto text-white">
                     {c.name}
                   </span>
                 ) : null}
               </span>
               {overlay ? null : (
                 <span
-                  className={`block font-display font-semibold group-hover:text-brand ${layout === "raster" ? "text-sm" : "text-lg"}`}
+                  className={`block font-display font-semibold wrap-break-word hyphens-auto group-hover:text-brand ${layout === "raster" ? "text-sm" : "text-lg"}`}
                 >
                   {c.name}
                 </span>
