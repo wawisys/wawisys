@@ -64,6 +64,8 @@ services:
     environment:
       DATABASE_URL: postgres://wawisys_app:${WAWISYS_APP_PASSWORD}@db:5432/wawisys
       SHOPS_BASE_DOMAIN: wawisys.com
+      # Shops der Cloud ohne Link „Quellcode“ (leer = ausgeblendet); die Verwaltung behält ihn
+      SOURCE_URL: ""
       # „Vorschau beenden“ führt zurück in den Admin
       APP_URL: https://app.wawisys.com
       # Zugriffs-Tokens der mit Mollie Connect verbundenen Händler erneuern
