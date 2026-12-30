@@ -18,8 +18,11 @@ export const shopCategories = cache((tenantId: string, member: boolean) =>
   withTenant(db, tenantId, (tx) => listStorefrontCategories(tx, member)),
 );
 
-export const newestProducts = cache((tenantId: string, member: boolean, limit: number) =>
-  withTenant(db, tenantId, (tx) => listStorefrontProducts(tx, { sort: "neu", limit, member })),
+export const newestProducts = cache(
+  (tenantId: string, member: boolean, limit: number, inStockOnly = false) =>
+    withTenant(db, tenantId, (tx) =>
+      listStorefrontProducts(tx, { sort: "neu", limit, member, inStockOnly }),
+    ),
 );
 
 /** Eigener Pfad bekommt die Basis des Shops, fremde Ziele bleiben */

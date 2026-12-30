@@ -15,6 +15,7 @@ import {
   toggle,
 } from "./fields.js";
 import { legacyHome } from "./legacy.js";
+import { productGridSection } from "./products.js";
 import { newSection, resolveTemplate, TEMPLATE_LIMITS } from "./template.js";
 import { SECTION_TYPES } from "./types.js";
 
@@ -125,6 +126,17 @@ describe("Vorlagen", () => {
     const s = newSection("usps", "neu");
     expect(s.blocks).toHaveLength(3);
     expect(newSection("latest", "n").settings).toEqual({ title: "Neu eingetroffen", count: 8 });
+  });
+
+  it("Artikel-Auswahl: „Nur lieferbare Artikel“ ist aus, bis der Händler es einschaltet", () => {
+    expect(newSection("product-grid", "g").settings).toMatchObject({ onlyInStock: false });
+    // Alte gespeicherte Abschnitte ohne das Feld bleiben wie bisher
+    expect(resolveSettings(productGridSection.settings, { source: "neu" })).toMatchObject({
+      onlyInStock: false,
+    });
+    expect(resolveSettings(productGridSection.settings, { onlyInStock: true })).toMatchObject({
+      onlyInStock: true,
+    });
   });
 
   it("jeder Abschnitt hat Bezeichnung, Gruppe und gültige Standardwerte", () => {
