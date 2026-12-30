@@ -13,6 +13,7 @@
 
 /** Ankerpunkte im Shop – Name → Beschreibung. Umbenennen bricht Shops: Test in der Storefront. */
 export const CSS_ANCHORS = {
+  "top-leiste": "Top-Leiste über der Kopfzeile",
   kopfzeile: "Kopfzeile (ganze Leiste)",
   logo: "Logo bzw. Shopname",
   menue: "Menü der Kategorien (am Rechner)",
@@ -33,6 +34,7 @@ export const CSS_ANCHORS = {
   "produkt-nummern": "Hersteller- und Artikelnummern auf der Produktseite",
   suche: "Suchfeld",
   "suche-abschnitt": "Abschnitt Suche",
+  "suche-beispiele": "Links unter dem großen Suchfeld",
   "kaufen-knopf": "„In den Warenkorb“ auf der Produktseite",
   laufband: "Laufband (Abschnitt, Phase W)",
   badge: "Badge in Banner und Kacheln",
@@ -50,6 +52,7 @@ export const CSS_ANCHORS = {
   "produkt-slider": "Artikel-Auswahl als Slider",
   bewertungen: "Abschnitt Bewertungen (echte Bewertungen, R5)",
   "bewertungs-siegel": "Schwebendes Bewertungs-Siegel",
+  fusszeile: "Fußzeile",
 } as const;
 export type CssAnchor = keyof typeof CSS_ANCHORS;
 

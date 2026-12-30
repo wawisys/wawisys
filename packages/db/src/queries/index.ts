@@ -18,6 +18,7 @@ export * from "./boxes.js";
 export * from "./sets.js";
 export * from "./production.js";
 export * from "./content.js";
+export * from "./frame.js";
 export * from "./downloads.js";
 export * from "./membership.js";
 export * from "./cart.js";

@@ -696,7 +696,7 @@ const SHOP: HelpSection = {
     },
     {
       title: "Menü",
-      text: "Kopfzeile, Fußzeile 1 und Fußzeile 2 zusammenstellen: Kategorien, Seiten, Beiträge, Blog und eigene Links, oben mit Untermenüs.",
+      text: "Top-Leiste, Kopfzeile und Fußzeile zusammenstellen: Hinweise mit Icon oder als Laufschrift, Kategorien, Seiten, Beiträge, Blog und eigene Links, oben mit Untermenüs.",
       steps: [
         "Unter „Menü“ „Kopfzeile“, „Fußzeile 1“ oder „Fußzeile 2“ wählen.",
         "Bei „Eintrag hinzufügen“ die „Art“ wählen (z. B. Kategorie, Seite, Beitrag, Blog, Alle Artikel, Alle Bewertungen, Eigener Link), das Ziel auswählen und „Hinzufügen“ tippen.",
@@ -704,6 +704,8 @@ const SHOP: HelpSection = {
         "Mit den Pfeilen verschieben; in der Kopfzeile lässt sich ein Eintrag ins Untermenü des Eintrags darüber rücken. Die Nummern (1, 1.1, 1.2 …) zeigen die Reihenfolge im Shop, Untermenüs sind eingerückt und farbig umrandet.",
         "Einen Eintrag bearbeiten, um die „Beschriftung“ oder bei eigenen Links die „Adresse“ zu ändern.",
         "„Menü speichern“ tippen – der Shop zeigt es sofort.",
+        "Unter „Top-Leiste“ kurze Hinweise mit Icon und Link eintragen, auf Wunsch „Als Laufschrift“, dann „Top-Leiste anzeigen“ einschalten und speichern.",
+        "Unter „Fußzeile gestalten“ Text, Überschriften, soziale Netzwerke und die Copyright-Zeile festlegen.",
       ],
       tips: [
         "Pflichteinträge – die Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2 – lassen sich verschieben, aber nicht entfernen oder umbenennen. „Verträge hier kündigen“ und „Mein Abo“ erscheinen, sobald der Shop Abos hat.",
@@ -712,7 +714,7 @@ const SHOP: HelpSection = {
       ],
       href: "/menue",
       keywords:
-        "navigation kopfzeile fußzeile link untermenü dropdown marken einrücken widerruf kündigen bewertungen",
+        "navigation kopfzeile fußzeile footer copyright social top-leiste laufschrift laufband icon link untermenü dropdown marken einrücken widerruf kündigen bewertungen",
     },
     {
       title: "SEO",

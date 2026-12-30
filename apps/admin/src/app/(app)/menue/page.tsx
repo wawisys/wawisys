@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   MENU_LOCATION_LABELS,
   getReviewSettings,
+  getShopFrame,
   needsCancelButton,
   listCategories,
   listContentPages,
@@ -15,7 +16,9 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
+import { FooterEditor } from "./footer-editor";
 import { MenuEditor, type MenuTarget } from "./menu-editor";
+import { TopbarEditor } from "./topbar-editor";
 
 export const metadata: Metadata = { title: "Menü" };
 
@@ -31,13 +34,23 @@ const SLUGS: Record<MenuLocation, string> = {
   footer2: "fusszeile-2",
 };
 
+/** Alle Reiter in der Reihenfolge des Shops, von oben nach unten */
+const TABS: { slug: string; label: string }[] = [
+  { slug: "top-leiste", label: "Top-Leiste" },
+  { slug: SLUGS.header, label: MENU_LOCATION_LABELS.header },
+  { slug: "fusszeile-aufbau", label: "Fußzeile gestalten" },
+  { slug: SLUGS.footer, label: MENU_LOCATION_LABELS.footer },
+  { slug: SLUGS.footer2, label: MENU_LOCATION_LABELS.footer2 },
+];
+
 type Props = { searchParams: Promise<{ ort?: string }> };
 
 export default async function MenuPage({ searchParams }: Props) {
   const { tenant } = await requirePermission("shop:design");
   const ort = (await searchParams).ort;
   const location = (Object.keys(SLUGS) as MenuLocation[]).find((l) => SLUGS[l] === ort) ?? "header";
-  const { menus, targets, subscriptions, reviews } = await withTenant(
+  const tab = TABS.find((t) => t.slug === ort)?.slug ?? SLUGS.header;
+  const { menus, targets, subscriptions, reviews, frame } = await withTenant(
     db,
     tenant.tenantId,
     async (tx) => {
@@ -63,7 +76,13 @@ export default async function MenuPage({ searchParams }: Props) {
           hidden: p.status === "published" ? null : "Entwurf",
         })),
       ];
-      return { menus: await shopMenuItems(tx, sources), targets, subscriptions, reviews };
+      return {
+        menus: await shopMenuItems(tx, sources),
+        targets,
+        subscriptions,
+        reviews,
+        frame: await getShopFrame(tx),
+      };
     },
   );
   const menu = menus[location];
@@ -73,37 +92,44 @@ export default async function MenuPage({ searchParams }: Props) {
       <PageHeader title="Menü" />
       <div className="space-y-6">
         <p className="text-sm text-muted">
-          Stelle zusammen, was im Shop oben in der Kopfzeile und unten in den beiden Fußzeilen
-          steht: Kategorien, Seiten, Beiträge, den Blog, „Alle Bewertungen“ oder eigene Links. Die
-          Kopfzeile kann Untermenüs haben. Gesetzlich vorgeschriebene Einträge (Rechtsseiten in
-          Fußzeile 1, „Vertrag widerrufen“ und „Verträge hier kündigen“ in Fußzeile 2) lassen sich
-          verschieben, aber nicht entfernen. Neue Seiten legst du unter{" "}
+          Stelle zusammen, was im Shop ganz oben in der Top-Leiste, darunter in der Kopfzeile und
+          unten in den beiden Fußzeilen steht: Kategorien, Seiten, Beiträge, den Blog, „Alle
+          Bewertungen“ oder eigene Links. Die Kopfzeile kann Untermenüs haben. Gesetzlich
+          vorgeschriebene Einträge (Rechtsseiten in Fußzeile 1, „Vertrag widerrufen“ und „Verträge
+          hier kündigen“ in Fußzeile 2) lassen sich verschieben, aber nicht entfernen. Neue Seiten
+          legst du unter{" "}
           <Link href="/inhalte" className="font-medium text-brand underline">
             Content
           </Link>{" "}
           an.
         </p>
         <nav aria-label="Menü wählen" className="flex flex-wrap gap-2">
-          {(Object.keys(SLUGS) as MenuLocation[]).map((key) => (
+          {TABS.map((t) => (
             <Link
-              key={key}
-              href={`/menue${key === "header" ? "" : `?ort=${SLUGS[key]}`}`}
-              aria-current={key === location ? "page" : undefined}
+              key={t.slug}
+              href={`/menue${t.slug === SLUGS.header ? "" : `?ort=${t.slug}`}`}
+              aria-current={t.slug === tab ? "page" : undefined}
               className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-medium aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand"
             >
-              {MENU_LOCATION_LABELS[key]}
+              {t.label}
             </Link>
           ))}
         </nav>
-        <MenuEditor
-          key={location}
-          location={location}
-          initial={menu.items}
-          custom={menu.custom}
-          targets={targets}
-          subscriptions={subscriptions}
-          reviews={reviews}
-        />
+        {tab === "top-leiste" ? (
+          <TopbarEditor initial={frame.topbar} />
+        ) : tab === "fusszeile-aufbau" ? (
+          <FooterEditor initial={frame.footer} shopName={tenant.name} />
+        ) : (
+          <MenuEditor
+            key={location}
+            location={location}
+            initial={menu.items}
+            custom={menu.custom}
+            targets={targets}
+            subscriptions={subscriptions}
+            reviews={reviews}
+          />
+        )}
       </div>
     </>
   );

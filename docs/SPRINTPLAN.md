@@ -1488,6 +1488,15 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Shop, Feinschliff: Option mit nur einem Wert steht als Text da (kein durchgestrichener Knopf bei „ausverkauft“), Abstand über „Häufige Fragen“, lange Kategorienamen brechen am Handy um
   **Done:** Am Artikel fünf Fragen eintragen und im Shop unter dem Artikel aufklappen.
 
+### Sprint Q8 – Top-Leiste, Handy-Menü, beliebte Suchen, Fußzeile ☑ (Len, 30.12.: „Top Navigation fehlt generell … mit Icons und oder auch eine Laufschrift“)
+
+- ☑ Menü → „Top-Leiste“: bis zu sechs Hinweise mit Icon und Link, stehend oder als Laufschrift, eigene Farbe (`shop_frames`, Migration 0143, RLS)
+- ☑ Handy: Die Leiste mit Kategorien unter dem Logo entfällt; dafür Menüknopf mit Seitenleiste, Untermenüs zum Aufklappen und „Mein Konto“
+- ☑ Abschnitt „Suche“: Beispiele als kleine farbige Links in höchstens zwei Zeilen; „Beliebtes aus dem Shop, dann eigene“ oder „Nur eigene Beispiele“
+- ☑ Beliebt = meistgesucht, angeklickt und gekauft in 60 Tagen (`shop_popular`): nur Summen je Tag ohne Besucherdaten, nur Suchen mit Treffern, ohne Bots
+- ☑ Menü → „Fußzeile gestalten“: Text, Adresse, Überschriften, soziale Netzwerke, Copyright-Zeile; Links als Spalten statt in einer Reihe
+  **Done:** Laufschrift mit Icon anlegen, am Handy das Menü öffnen, nach einem Teil suchen und es unter dem Suchfeld wiederfinden.
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich

@@ -69,6 +69,7 @@ export default {
     },
   ],
   related: [
+    "laufschrift-im-online-shop",
     "shop-design-anpassen",
     "medienverwaltung",
     "inhaltsseiten-und-weiterleitungen",
