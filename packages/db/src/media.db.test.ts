@@ -6,8 +6,15 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { saveContentPage } from "./queries/content.js";
-import { getDesign, saveDraft } from "./queries/design.js";
-import { mediaUsage } from "./queries/media.js";
+import { designImages, getDesign, saveDraft } from "./queries/design.js";
+import {
+  forgetMediaAsset,
+  listMediaAssets,
+  mediaAlts,
+  mediaUsage,
+  recordMediaAsset,
+  setMediaAlt,
+} from "./queries/media.js";
 import { createNewsletterCampaign } from "./queries/newsletter.js";
 import { createTenant } from "./queries/tenants.js";
 import { newsletterCampaigns, user } from "./schema/index.js";
@@ -91,5 +98,60 @@ describe("mediaUsage", () => {
       return mediaUsage(tx, shopId, [theme]);
     });
     expect(usage.size).toBe(0);
+  });
+});
+
+describe("Medienbibliothek", () => {
+  const basePath = () => `tenants/${tenant}/theme/eeeeeeeeeeeeeeee`;
+
+  it("hält Name und Maße fest, setzt den Alt-Text und bietet das Bild im Editor an", async () => {
+    const { assets, alts, images } = await withTenant(app, tenant, async (tx) => {
+      await recordMediaAsset(tx, tenant, {
+        basePath: basePath(),
+        name: "header-marken",
+        widths: [640, 1200],
+        width: 2400,
+        height: 800,
+      });
+      // doppelt hochgeladen: bleibt beim ersten Eintrag
+      await recordMediaAsset(tx, tenant, {
+        basePath: basePath(),
+        name: "anders",
+        widths: [640],
+        width: 1,
+        height: 1,
+      });
+      await setMediaAlt(tx, tenant, basePath(), "Ersatzteile für Mähroboter");
+      // älteres Bild ohne Zeile bekommt nur den Alt-Text
+      await setMediaAlt(tx, tenant, `tenants/${tenant}/content/ffffffffffffffff`, "Laden");
+      const { shopId } = (await getDesign(tx))!;
+      return {
+        assets: await listMediaAssets(tx),
+        alts: await mediaAlts(tx),
+        images: await designImages(tx, shopId),
+      };
+    });
+    const asset = assets.find((a) => a.basePath === basePath());
+    expect(asset).toMatchObject({
+      name: "header-marken",
+      width: 2400,
+      alt: "Ersatzteile für Mähroboter",
+    });
+    expect(alts.get(basePath())).toBe("Ersatzteile für Mähroboter");
+    expect(alts.get(`tenants/${tenant}/content/ffffffffffffffff`)).toBe("Laden");
+    const picked = images.filter((i) => i.id.startsWith("medien-"));
+    // nur Bilder mit Maßen stehen zur Wahl
+    expect(picked.map((i) => i.id)).toEqual(["medien-eeeeeeeeeeeeeeee"]);
+    expect(picked[0]!.label).toBe("Bild „header-marken“ aus den Medien");
+  });
+
+  it("sieht nur die eigene Firma (RLS) und vergisst gelöschte Bilder", async () => {
+    const foreign = await withTenant(app, other, (tx) => listMediaAssets(tx));
+    expect(foreign).toEqual([]);
+    const left = await withTenant(app, tenant, async (tx) => {
+      await forgetMediaAsset(tx, basePath());
+      return listMediaAssets(tx);
+    });
+    expect(left.some((a) => a.basePath === basePath())).toBe(false);
   });
 });

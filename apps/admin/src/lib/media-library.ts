@@ -1,13 +1,16 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { resolveInside } from "@wawisys/media";
+import { recordMediaAsset, withTenant } from "@wawisys/db";
+import { resolveInside, type ProcessedImage } from "@wawisys/media";
+import { db } from "./db";
 import { STORAGE_ROOT, tenantDir } from "./storage";
 
 /*
- * Medienverwaltung (Phase W): Bilder, die für Design, Shop-Editor, Seiten und Blog hochgeladen
- * wurden. Sie haben keine eigene Tabelle – jedes Bild sind mehrere Dateien `<hex>-<breite>.webp`
- * und `.avif` in `tenants/<id>/theme` bzw. `…/content` (storeImage in @wawisys/media).
- * Produktbilder, Logos und Bewertungsfotos verwaltet ihr eigener Bereich.
+ * Medienbibliothek (Phase W): Bilder, die für Design, Shop-Editor, Seiten und Blog hochgeladen
+ * wurden. Jedes Bild sind mehrere Dateien `<hex>-<breite>.webp` und `.avif` in
+ * `tenants/<id>/theme` bzw. `…/content` (storeImage in @wawisys/media); Name, Alt-Text und Maße
+ * stehen in `media_assets` – ältere Bilder ohne Zeile zeigt die Bibliothek trotzdem.
+ * Produktbilder kommen aus product_images dazu; Logos und Bewertungsfotos bleiben außen vor.
  */
 
 export const MEDIA_FOLDERS = {
@@ -99,4 +102,31 @@ export function isOwnMediaPath(tenantId: string, basePath: string): MediaFolder 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
+}
+
+/** Dateiname ohne Endung als Name in der Bibliothek */
+export function mediaName(fileName: string): string {
+  return fileName
+    .trim()
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[\u0000-\u001f]/g, "")
+    .trim()
+    .slice(0, 120);
+}
+
+/** Hochgeladenes Bild in der Bibliothek festhalten – damit es Editor und Claude anbieten */
+export async function rememberUpload(
+  tenantId: string,
+  image: ProcessedImage,
+  fileName: string,
+): Promise<void> {
+  await withTenant(db, tenantId, (tx) =>
+    recordMediaAsset(tx, tenantId, {
+      basePath: image.basePath,
+      name: mediaName(fileName),
+      widths: image.widths,
+      width: image.width,
+      height: image.height,
+    }),
+  );
 }

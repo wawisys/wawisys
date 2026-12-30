@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   LockKeyhole,
   Sparkles,
+  Images,
 } from "lucide-react";
 import { APPS } from "@wawisys/apps";
 import { ROLES, type Permission } from "@wawisys/db";
@@ -173,6 +174,7 @@ const MOBILE_ONLY = [
     icon: FileText,
     permission: "shop:design",
   },
+  { href: "/medien", label: "Medien (alle Bilder)", icon: Images, permission: "shop:design" },
   { href: "/menue", label: "Menü", icon: Menu, permission: "shop:design" },
   { href: "/seo", label: "SEO", icon: SearchCheck, permission: "shop:design" },
   { href: "/hilfe", label: "Hilfe", icon: LifeBuoy },

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   FileText,
   House,
+  Images,
   LayoutTemplate,
   LifeBuoy,
   Mail,
@@ -42,6 +43,7 @@ const ITEMS = [
   { href: "/kunden/rabattcodes", label: "Rabattcodes", icon: Percent, mobile: false },
   { href: "/kunden/newsletter", label: "Newsletter", icon: Mail, mobile: false },
   { href: "/einstellungen/shop/seiten", label: "Shop-Editor", icon: LayoutTemplate, mobile: false },
+  { href: "/medien", label: "Medien", icon: Images, mobile: false },
   { href: "/inhalte", label: "Content", icon: FileText, mobile: false },
   { href: "/menue", label: "Menü", icon: Menu, mobile: false },
   { href: "/seo", label: "SEO", icon: SearchCheck, mobile: false },

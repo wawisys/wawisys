@@ -27,7 +27,7 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { SearchForm } from "@/components/search-form";
 import { WordRotator } from "@/components/word-rotator";
 import { db } from "@/lib/db";
-import { shopHref } from "./data";
+import { altOf, shopHref } from "./data";
 import type { Renderer } from "./types";
 
 /*
@@ -37,9 +37,10 @@ import type { Renderer } from "./types";
 
 const href = (base: string, link: string) => (link ? shopHref(base, link) : null);
 
-export const renderPromo: Renderer<"promo"> = async (section, { base, priority }) => {
+export const renderPromo: Renderer<"promo"> = async (section, { front, base, priority }) => {
   const s = settingsOf(promoSection, section);
   if (!s.title.trim() && !s.text.trim() && !s.image) return null;
+  const alt = await altOf(front.shop.tenantId, s.image);
   return (
     <section
       data-wws="aktionsbanner"
@@ -62,7 +63,7 @@ export const renderPromo: Renderer<"promo"> = async (section, { base, priority }
         <div className="aspect-[4/3] md:aspect-auto">
           <Picture
             image={s.image}
-            alt=""
+            alt={alt}
             sizes="(min-width: 768px) 576px, 100vw"
             priority={priority}
             className="size-full object-cover"
@@ -73,9 +74,13 @@ export const renderPromo: Renderer<"promo"> = async (section, { base, priority }
   );
 };
 
-export const renderImageText: Renderer<"image-text"> = async (section, { base, priority }) => {
+export const renderImageText: Renderer<"image-text"> = async (
+  section,
+  { front, base, priority },
+) => {
   const s = settingsOf(imageTextSection, section);
   if (!s.title.trim() && !s.text.trim() && !s.image) return null;
+  const alt = await altOf(front.shop.tenantId, s.image);
   return (
     <section data-wws="bild-text" className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
       {s.image ? (
@@ -84,7 +89,7 @@ export const renderImageText: Renderer<"image-text"> = async (section, { base, p
         >
           <Picture
             image={s.image}
-            alt=""
+            alt={alt}
             sizes="(min-width: 768px) 576px, 100vw"
             priority={priority}
             className="h-auto w-full object-cover"

@@ -15,7 +15,7 @@ export default {
 
     ## Wo finde ich die Medienverwaltung?
 
-    Unter Einstellungen → „Shop gestalten“ oben bei „Medien“.
+    Links im Menü unter „Medien“, auf dem Handy unter „Einstellungen“. Seit dem 30.12. ist daraus die [Medienbibliothek](/blog/medienbibliothek) geworden – mit Hochladen, Alt-Texten und den Artikelbildern.
 
     ## Was zeigt sie?
 
@@ -41,8 +41,13 @@ export default {
     },
     {
       q: "Stehen Produktbilder in der Medienverwaltung?",
-      a: "Nein. Produktbilder verwaltest du direkt beim jeweiligen Artikel.",
+      a: "Seit dem 30.12. ja: Die Medienbibliothek zeigt sie mit Alt-Text. Hochladen und löschen kannst du sie weiter beim jeweiligen Artikel.",
     },
   ],
-  related: ["seiten-baukasten", "inhaltsseiten-und-weiterleitungen", "newsletter-double-opt-in"],
+  related: [
+    "medienbibliothek",
+    "seiten-baukasten",
+    "inhaltsseiten-und-weiterleitungen",
+    "newsletter-double-opt-in",
+  ],
 } satisfies BlogPost;

@@ -16,6 +16,7 @@ export function Hero({
   badge = "",
   ctaHref,
   priority,
+  imageAlt = "",
 }: {
   theme: ShopTheme;
   layout: HomeLayout;
@@ -25,6 +26,8 @@ export function Hero({
   /** null = kein Knopf (noch keine Artikel) */
   ctaHref: string | null;
   priority: boolean;
+  /** Alt-Text aus der Medienbibliothek; leer = Bild schmückt nur */
+  imageAlt?: string;
 }) {
   const cta = ctaHref ? (
     <Link
@@ -68,7 +71,7 @@ export function Hero({
             <div className="shop-card aspect-[16/9] overflow-hidden rounded-card md:aspect-[21/9]">
               <Picture
                 image={theme.heroImage}
-                alt=""
+                alt={imageAlt}
                 sizes="(min-width: 1024px) 1024px, 100vw"
                 priority={priority}
                 className="size-full object-cover"
@@ -96,7 +99,7 @@ export function Hero({
         <div className="absolute inset-0">
           <Picture
             image={theme.heroImage}
-            alt=""
+            alt={imageAlt}
             sizes="100vw"
             priority={priority}
             className="size-full object-cover"

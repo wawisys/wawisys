@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, groupFiles, isOwnMediaPath } from "./media-library";
+import { formatBytes, groupFiles, isOwnMediaPath, mediaName } from "./media-library";
 
 const t = (iso: string) => new Date(iso);
 
@@ -38,5 +38,15 @@ describe("formatBytes", () => {
   it("KB und MB", () => {
     expect(formatBytes(2048)).toBe("2 KB");
     expect(formatBytes(1536 * 1024)).toBe("1,5 MB");
+  });
+});
+
+describe("mediaName", () => {
+  it("nimmt den Dateinamen ohne Endung", () => {
+    expect(mediaName("header-marken.jpg")).toBe("header-marken");
+    expect(mediaName("  Laden Kiel.webp ")).toBe("Laden Kiel");
+    expect(mediaName("ohne-endung")).toBe("ohne-endung");
+    expect(mediaName("a\u0007b.png")).toBe("ab");
+    expect(mediaName(`${"x".repeat(200)}.png`)).toHaveLength(120);
   });
 });

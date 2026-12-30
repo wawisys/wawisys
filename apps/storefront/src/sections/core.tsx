@@ -10,7 +10,7 @@ import {
 import { Hero } from "@/components/home/hero";
 import { Categories, Latest, TextBlock, Usps } from "@/components/home/sections";
 import { withGroupPrices } from "@/lib/group-prices";
-import { newestProducts, shopCategories, shopHref } from "./data";
+import { altOf, newestProducts, shopCategories, shopHref } from "./data";
 import type { Renderer } from "./types";
 
 /*
@@ -35,6 +35,7 @@ export const renderHero: Renderer<"hero"> = async (section, { front, base, membe
       badge={s.badge}
       ctaHref={ctaHref}
       priority={priority}
+      imageAlt={await altOf(front.shop.tenantId, s.image)}
     />
   );
 };

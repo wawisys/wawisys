@@ -21,7 +21,8 @@ export async function dropIfUnused(tenantId: string, shopId: string, image: Hero
 
 /**
  * Bannerbild aus den vorhandenen Bildern (designImages). Ein Artikelbild wird kopiert, damit das
- * Banner bleibt, wenn der Artikel gelöscht wird; Bannerbilder anderer Designs werden geteilt.
+ * Banner bleibt, wenn der Artikel gelöscht wird; Bannerbilder anderer Designs und Bilder der
+ * Medienbibliothek werden geteilt.
  * null = unbekannte Kennung.
  */
 export async function pickHeroImage(
@@ -32,7 +33,8 @@ export async function pickHeroImage(
   const images = await withTenant(db, tenantId, (tx) => designImages(tx, shopId, 500));
   const found = images.find((i) => i.id === id);
   if (!found) return null;
-  if (id.startsWith("banner-")) return found.image;
+  // Banner- und Bibliotheksbilder liegen schon im Design-Ordner und werden geteilt
+  if (id.startsWith("banner-") || id.startsWith("medien-")) return found.image;
   return copyImage(STORAGE_ROOT, found.image, themeImageDir(tenantId));
 }
 
