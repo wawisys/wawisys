@@ -13,6 +13,8 @@ export const E2E_CONFIG = {
     gtagIds: ["G-E2ETEST"],
     gtagAdsConversion: "AW-123456789/E2Ekauf",
     metaPixelId: "123456",
+    // Tag Manager in „Werbe-Cookies“ (Standard): lädt nur mit Einwilligung in Marketing
+    gtmId: "GTM-E2ETEST",
   },
 };
 

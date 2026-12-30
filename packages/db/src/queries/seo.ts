@@ -7,11 +7,13 @@ import { shops } from "../schema/tenant.js";
 import {
   autoDescription,
   cleanFaq,
+  cleanSiteVerification,
   countWords,
   SEO_LIMITS,
   type SeoEntry,
   type SeoFaqItem,
   type SeoKind,
+  type SiteVerification,
 } from "../seo-rules.js";
 import { resolveTheme } from "../theme.js";
 import { membersOnlyProduct } from "./storefront.js";
@@ -35,6 +37,8 @@ export interface SeoOverview {
   searchIndexing: boolean;
   /** KI-Crawler dürfen lesen (robots.txt) */
   aiCrawlers: boolean;
+  /** Bestätigungs-Tags je Plattform (nur gültige Codes) */
+  siteVerification: SiteVerification;
   entries: SeoEntry[];
 }
 
@@ -64,6 +68,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       status: shops.status,
       searchIndexing: shops.searchIndexing,
       aiCrawlers: shops.aiCrawlers,
+      siteVerification: shops.siteVerification,
       seoTitle: shops.seoTitle,
       seoDescription: shops.seoDescription,
       seoKeyword: shops.seoKeyword,
@@ -206,6 +211,7 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
     live: shop.status === "live",
     searchIndexing: shop.searchIndexing,
     aiCrawlers: shop.aiCrawlers,
+    siteVerification: cleanSiteVerification(shop.siteVerification),
     entries,
   };
 }
@@ -256,4 +262,11 @@ export async function setSeoFields(
 /** KI-Crawler im robots.txt erlauben bzw. sperren (SEO-Bereich → KI-Suchmaschinen) */
 export async function setAiCrawlers(tx: Tx, allowed: boolean): Promise<void> {
   await tx.update(shops).set({ aiCrawlers: allowed, updatedAt: new Date() });
+}
+
+/** Bestätigungs-Tags speichern: leere Codes fallen weg (Aufrufer prüft mit parseVerificationCode) */
+export async function setSiteVerification(tx: Tx, codes: SiteVerification): Promise<void> {
+  await tx
+    .update(shops)
+    .set({ siteVerification: cleanSiteVerification(codes), updatedAt: new Date() });
 }

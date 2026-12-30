@@ -68,6 +68,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       searchIndexing: front.searchIndexing,
       preview: front.preview || front.drafts,
     }),
+    // Domain-Bestätigung für Search Console, Meta, Bing, Pinterest – auch vor dem Livegang
+    verification: front.verification,
   };
 }
 

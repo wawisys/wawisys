@@ -49,6 +49,7 @@ interface TrackingWindow {
   _paq?: unknown[][];
   ttq?: { track?: Fn };
   pintrk?: Fn;
+  dataLayer?: unknown[];
   __wwsCommerce?: CommerceEvent[];
 }
 
@@ -81,6 +82,26 @@ const SENDERS: Record<
         currency: e.currency,
         transaction_id: e.transactionId ?? "",
       });
+    return true;
+  },
+  // Tag Manager: Ereignisse im GA4-Format in den dataLayer – die Tags im Container greifen sie ab
+  gtm: (w, e) => {
+    if (!Array.isArray(w.dataLayer)) return false;
+    w.dataLayer.push({ ecommerce: null });
+    w.dataLayer.push({
+      event: e.name,
+      ecommerce: {
+        currency: e.currency,
+        value: total(e),
+        ...(e.transactionId ? { transaction_id: e.transactionId } : {}),
+        items: e.items.map((i) => ({
+          item_id: i.id,
+          item_name: i.name,
+          price: euro(i.price),
+          quantity: i.quantity,
+        })),
+      },
+    });
     return true;
   },
   meta: (w, e) => {

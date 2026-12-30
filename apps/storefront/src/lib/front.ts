@@ -31,6 +31,7 @@ import {
   TRACKINGS,
   TYPE_SCALES,
   type FontChoice,
+  verificationMetadata,
   type FontName,
 } from "@wawisys/db";
 import { db } from "./db";
@@ -96,6 +97,8 @@ export const getFront = cache(async (key: string) => {
     searchIndexing: data.front.shop.searchIndexing,
     /** KI-Crawler im robots.txt zulassen (SEO-Bereich → KI-Suchmaschinen) */
     aiCrawlers: data.front.shop.aiCrawlers,
+    /** Bestätigungs-Tags (SEO-Bereich): Google, Meta, Bing, Pinterest – auf jeder Seite */
+    verification: verificationMetadata(data.front.shop.siteVerification),
     /** SEO-Bereich: Titel und Meta-Beschreibung der Startseite (leer = Shopname bzw. Hero-Text) */
     seo: {
       seoTitle: data.front.shop.seoTitle,

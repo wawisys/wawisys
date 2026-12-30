@@ -64,6 +64,7 @@ import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
 import hauptkeywordFestlegen from "./posts/hauptkeyword-festlegen";
 import faqFuerKiSuchmaschinen from "./posts/faq-fuer-ki-suchmaschinen";
 import restpostenVerkaufen from "./posts/restposten-verkaufen";
+import googleTagManagerEinbinden from "./posts/google-tag-manager-einbinden";
 import seoImOnlineShop from "./posts/seo-im-online-shop";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
 import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
@@ -157,6 +158,7 @@ const ALL: BlogPost[] = [
   warenwirtschaftSelbstHosten,
   faqFuerKiSuchmaschinen,
   restpostenVerkaufen,
+  googleTagManagerEinbinden,
   shopEroeffnen,
   rollenUndRechte,
   shopUmzug,

@@ -171,6 +171,16 @@ export const IntegrationsSchema = z.object({
   // Standard „basic“: Der Tag lädt erst nach Einwilligung (TDDDG § 25) – „advanced“ nur bewusst
   gtagMode: z.enum(["advanced", "basic"]).default("basic"),
   gtagCategory: z.string().default("statistics"),
+  /**
+   * Google Tag Manager: Container-ID „GTM-…“. Lädt erst nach Einwilligung in gtmCategory; die
+   * Tags im Container verwaltet der Händler bei Google. Leer = nicht laden.
+   */
+  gtmId: z
+    .string()
+    .trim()
+    .regex(/^(GTM-[A-Z0-9]{4,12})?$/, "Container-ID wie GTM-ABC1234")
+    .default(""),
+  gtmCategory: z.string().default("marketing"),
   metaPixelId: z.string().regex(/^\d*$/).default(""),
   metaCategory: z.string().default("marketing"),
   /** Matomo (K1): Adresse der Instanz (Cloud oder selbst betrieben) und Website-ID */
@@ -301,7 +311,14 @@ export const ConsentConfigSchema = z
         message: `Kategorie-ID „${dup}“ ist doppelt.`,
       });
     }
-    for (const field of ["gtagCategory", "metaCategory"] as const) {
+    // gtmCategory nur mit Container-ID prüfen: gespeicherte Konfigurationen ohne „marketing“
+    // fielen sonst beim Lesen auf die Vorgaben zurück
+    const fields: ("gtagCategory" | "metaCategory" | "gtmCategory")[] = [
+      "gtagCategory",
+      "metaCategory",
+      ...(cfg.integrations.gtmId ? (["gtmCategory"] as const) : []),
+    ];
+    for (const field of fields) {
       if (!keys.includes(cfg.integrations[field])) {
         ctx.addIssue({
           code: "custom",

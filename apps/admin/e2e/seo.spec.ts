@@ -167,3 +167,39 @@ test("GEO: KI-Crawler-Schalter und llms.txt", async ({ page, isMobile }) => {
     await reset();
   }
 });
+
+test("Bestätigungs-Tags: Code oder ganzen Meta-Tag eintragen, der Shop zeigt ihn", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Gilt für den ganzen Shop – einmal reicht");
+  const reset = () =>
+    withOwner(
+      (sql) =>
+        sql`update shops set site_verification = '{}'::jsonb where tenant_id = (select tenant_id from shops where slug = 'demo')`,
+    );
+  await reset();
+  try {
+    await page.goto("/seo");
+    const box = page.locator("[data-site-verification]");
+    await box
+      .getByLabel("Google Search Console")
+      .fill('<meta name="google-site-verification" content="E2E_google-Code123" />');
+    await box.getByLabel("Bing Webmaster Tools").fill("E2EBING0123456789");
+    await box.getByRole("button", { name: "Speichern" }).click();
+    await expect(box.getByText(/Gespeichert – die Tags stehen/)).toBeVisible();
+
+    const html = await (await page.request.get(`${SHOP}/`)).text();
+    expect(html).toContain('<meta name="google-site-verification" content="E2E_google-Code123"/>');
+    expect(html).toContain('<meta name="msvalidate.01" content="E2EBING0123456789"/>');
+
+    // Tag einer anderen Plattform im falschen Feld wird abgewiesen
+    await box
+      .getByLabel("Pinterest")
+      .fill('<meta name="msvalidate.01" content="E2EBING0123456789" />');
+    await box.getByRole("button", { name: "Speichern" }).click();
+    await expect(box.getByText(/Pinterest: Bitte nur den Code/)).toBeVisible();
+  } finally {
+    await reset();
+  }
+});

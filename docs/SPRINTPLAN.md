@@ -502,6 +502,15 @@ Vor U3.
 - ☐ Lighthouse ≥ 95 mit Banner – kein Lighthouse im Projekt; mit der C9-Prüfung per PageSpeed (Len)
 - ☑ app.wawisys.com: Tracking nur auf Login und Registrieren, Conversion „signup_completed“ nach der Registrierung, nie im eingeloggten Admin; aus ohne Kennungen beim Bauen (31.10.)
 
+### Sprint K5 – Google Tag Manager und Bestätigungs-Tags ☑ (Len, 29./30.12.: „nur noch die ID hinterlegen, das Script bauen wir ein“)
+
+- ☑ Google Tag Manager als fester Dienst: nur die Container-ID (GTM-…) im Cookie-Banner, Kategorie wählbar (Standard Werbe-Cookies), lädt erst nach Einwilligung; steht im Präferenz-Center und im Baustein für die Datenschutzerklärung
+- ☑ E-Commerce-Ereignisse (K3) zusätzlich im GA4-Format im dataLayer (vorher `ecommerce: null`), nur mit Einwilligung in die Kategorie des Containers
+- ☑ CSP: Google-Hosts für den Container; Tags im Container zu anderen Anbietern blockiert der Shop – diese als eigene Dienste eintragen
+- ☑ Bestätigungs-Tags im SEO-Bereich (Migration 0142: `shops.site_verification`): Google Search Console, Meta (Facebook), Bing, Pinterest – Code oder ganzer Meta-Tag (der Code wird herausgelöst, falscher Tag abgewiesen), auf jeder Seite, auch vor dem Livegang
+- ☑ Tests: Dienste und dataLayer, Regeln, DB, Browsertests `e2e/seo.spec.ts` (Admin) und `e2e/consent.spec.ts` (Shop)
+  **Done:** Container-ID eintragen, mit „Alle zulassen“ lädt gtm.js; Search-Console-Code eintragen und die Domain bei Google bestätigen. ☐ Bestätigung bei Google nach dem Ausrollen (Len)
+
 Zwei-Klick-Einbettungen (YouTube, Vimeo, Maps) kommen mit U3 (Inhaltsseiten).
 
 ## Phase U – Frontend-Umzug: Design und Inhalte (Len, 31.10.)

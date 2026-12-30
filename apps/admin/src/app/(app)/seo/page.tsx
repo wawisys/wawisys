@@ -20,6 +20,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { shopUrl } from "@/lib/urls";
 import { AiCrawlers } from "./ai-crawlers";
+import { SiteVerificationCard } from "./site-verification";
 import { fixHref, seoEditHref } from "./links";
 
 export const metadata: Metadata = { title: "SEO" };
@@ -276,6 +277,8 @@ export default async function SeoPage({ searchParams }: Props) {
         </details>
 
         <AiCrawlers allowed={overview.aiCrawlers} origin={origin} />
+
+        <SiteVerificationCard codes={overview.siteVerification} />
 
         <Card className="space-y-2">
           <h2 className="font-medium">Erledigt der Shop automatisch</h2>

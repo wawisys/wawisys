@@ -5,7 +5,7 @@ import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
 import { createCategory } from "./queries/catalog.js";
 import { saveContentPage, setContentStatus } from "./queries/content.js";
-import { seoOverview, setAiCrawlers, setSeoFields } from "./queries/seo.js";
+import { seoOverview, setAiCrawlers, setSeoFields, setSiteVerification } from "./queries/seo.js";
 import { createTenant } from "./queries/tenants.js";
 import { productImages, products, tenants, user } from "./schema/index.js";
 import { checkSeo } from "./seo-rules.js";
@@ -141,6 +141,14 @@ describe("SEO-Übersicht", () => {
     expect(overview!.aiCrawlers).toBe(true);
     await withTenant(app, a, (tx) => setAiCrawlers(tx, false));
     expect((await withTenant(app, a, (tx) => seoOverview(tx)))!.aiCrawlers).toBe(false);
+    // Bestätigungs-Tags: gespeichert je Mandant, leere Codes fallen weg
+    expect(overview!.siteVerification).toEqual({});
+    await withTenant(app, a, (tx) =>
+      setSiteVerification(tx, { google: "Ab12_cd-EF34gh", bing: "" }),
+    );
+    expect((await withTenant(app, a, (tx) => seoOverview(tx)))!.siteVerification).toEqual({
+      google: "Ab12_cd-EF34gh",
+    });
     expect(overview!.entries[0]).toMatchObject({ kind: "home", seoTitle: "Kräuter & Salz" });
     // Seite als falsche Art: kein Treffer
     expect(await withTenant(app, a, (tx) => setSeoFields(tx, "post", categoryId, fields))).toBe(

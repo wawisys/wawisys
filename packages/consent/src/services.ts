@@ -151,6 +151,52 @@ export function activeServices(cfg: ConsentConfig): ActiveService[] {
     });
   }
 
+  if (i.gtmId) {
+    out.push({
+      id: "gtm",
+      category: i.gtmCategory,
+      info: {
+        name: "Google Tag Manager",
+        provider: "Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland",
+        country: "USA (EU-US Data Privacy Framework)",
+        purpose:
+          "Verwaltung und Auslieferung von Analyse- und Werbe-Tags; welche Dienste der Container lädt, legt der Shopbetreiber fest",
+        cookies: "je nach Tags im Container, z. B. _ga, _gcl_*",
+        duration: "bis zu 2 Jahre",
+        privacyUrl: "https://policies.google.com/privacy",
+      },
+      // Tags im Container können weitere Hosts brauchen – erlaubt sind die von Google
+      hosts: hosts({
+        script: ["https://www.googletagmanager.com", "https://*.googletagmanager.com"],
+        connect: [
+          "https://www.googletagmanager.com",
+          "https://*.google-analytics.com",
+          "https://*.analytics.google.com",
+          "https://*.g.doubleclick.net",
+          "https://www.google.com",
+          "https://www.googleadservices.com",
+        ],
+        img: [
+          "https://www.googletagmanager.com",
+          "https://*.google-analytics.com",
+          "https://*.g.doubleclick.net",
+          "https://www.google.com",
+          "https://www.googleadservices.com",
+        ],
+        frame: ["https://www.googletagmanager.com", "https://td.doubleclick.net"],
+      }),
+      tags: [
+        {
+          id: "wws-gtm",
+          category: i.gtmCategory,
+          inline:
+            "(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+encodeURIComponent(i);f.parentNode.insertBefore(j,f);})" +
+            `(window,document,'script','dataLayer',${json(i.gtmId)});`,
+        },
+      ],
+    });
+  }
+
   if (i.metaPixelId) {
     out.push({
       id: "meta",

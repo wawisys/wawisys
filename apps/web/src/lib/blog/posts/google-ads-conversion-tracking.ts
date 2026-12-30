@@ -46,5 +46,5 @@ export default {
       a: "Nein. Es gehen nur Warenwert, Währung und Bestellnummer an Google Ads, keine personenbezogenen Daten des Käufers.",
     },
   ],
-  related: ["cookie-banner", "warenwirtschaft-und-online-shop", "shop-eroeffnen"],
+  related: ["cookie-banner", "google-tag-manager-einbinden", "shop-eroeffnen"],
 } satisfies BlogPost;

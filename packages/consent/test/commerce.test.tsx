@@ -162,4 +162,36 @@ describe("E-Commerce-Ereignisse (K3)", () => {
     render(page()).unmount();
     expect(events).toHaveLength(1);
   });
+
+  it("Tag Manager: Ereignis im GA4-Format in den dataLayer, vorher ecommerce geleert", () => {
+    const dataLayer: unknown[] = [];
+    const sent = sendCommerceEvent(
+      { ...cart, name: "purchase", transactionId: "B-1001" },
+      [{ id: "gtm", category: "marketing" }],
+      (c) => c === "marketing",
+      { dataLayer },
+    );
+    expect(sent).toEqual(["gtm"]);
+    expect(dataLayer).toEqual([
+      { ecommerce: null },
+      {
+        event: "purchase",
+        ecommerce: {
+          currency: "EUR",
+          value: 25.8,
+          transaction_id: "B-1001",
+          items: [{ item_id: "TEE-1", item_name: "Earl Grey", price: 12.9, quantity: 2 }],
+        },
+      },
+    ]);
+    // Ohne Einwilligung oder ohne geladenen Container: nichts
+    expect(
+      sendCommerceEvent(cart, [{ id: "gtm", category: "marketing" }], () => false, {
+        dataLayer: [],
+      }),
+    ).toEqual([]);
+    expect(sendCommerceEvent(cart, [{ id: "gtm", category: "marketing" }], () => true, {})).toEqual(
+      [],
+    );
+  });
 });
