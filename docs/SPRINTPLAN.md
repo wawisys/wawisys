@@ -1384,6 +1384,36 @@ gesondert.
 - ☑ Tests: `stock.db.test.ts` (Code → Variante), `scan-codes.test.ts`, `scanner-wasm.test.ts`, Browsertests `e2e/scanner.spec.ts` und `e2e/einkauf.spec.ts`
   **Done:** Ware per Handscanner einbuchen, Inventur mit Differenz buchen, Lieferung zur Bestellung zählen, Paket gegen die Bestellung prüfen.
 
+### Sprint M15 – KI Automat: Restposten automatisch erkennen, MHD und Restposten je Woche ☐ (Len, 30.12.: „bei KI Automat nicht nur MHD-Artikel, sondern auch Restposten von Produkten, die aus dem Lager müssen“; „Automatisch vorschlagen“, „Beide je Woche“, „Einstellbar, Vorgabe 90 Tage / 6 Monate“)
+
+Ziel: Der Automat findet Ladenhüter selbst und bewirbt jede Woche neben dem MHD-Angebot auch einen Restposten. So lohnt er sich auch für Shops ohne Lebensmittel. Baut auf M13 (Restbestand per Haken) auf.
+
+- ☐ **Erkennen (reine Regel, Vitest):** Ein Artikel ist Restposten, wenn er
+  - seit **90 Tagen** nicht verkauft wurde (Bestellpositionen aller Kanäle ohne Storno; bei neuen Artikeln zählt erst das Datum des ersten Wareneingangs bzw. das Anlegedatum) **oder**
+  - sein Bestand bei der Abverkaufsrate der letzten 90 Tage für mehr als **6 Monate** reicht (gleiche Reichweiten-Rechnung wie Bestellvorschlag K3, Abos eingerechnet).
+  - Beide Werte stellst du im KI Automat ein (Tage 30–365, Monate 1–24). Neue Spalten in `automations`, Migration; RLS besteht schon.
+- ☐ **Wer kommt infrage:** aktiv, mit Bild, Bestand > 0, kein Set, nicht nur für Mitglieder, noch nicht gesenkt (`remnant_reduced_at`) – wie M13. Der Haken „Restbestand für KI Automat“ bleibt und hat Vorrang. Neu am Artikel ist der Haken **„Nie als Restposten“** (`products.remnant_excluded`, Migration), z. B. für Saisonware oder Ersatzteile mit langer Lagerzeit. Rabatt: der Prozentwert am Artikel, sonst die neue Vorgabe im Automat (Standard 30 %, 1–90).
+- ☐ **Reihenfolge:** angehakte zuerst, dann nach gebundenem Warenwert (Bestand × EK, ohne EK × Preis). `remnantCandidates` bekommt `{ auto: { days, months } }` und liefert je Kandidat den **Grund** („seit 143 Tagen kein Verkauf“, „Bestand reicht 11 Monate“) für Freigabe-Ansicht, Protokoll und KI-Prompt.
+- ☐ **Beide je Woche:**
+  - Heute ist nur ein Lauf je Woche erlaubt (`automation_runs_period` = Automat + Woche). Neu: eindeutig je Automat + Woche + `kind` (Migration). Der Wochenlauf legt einen MHD-Lauf an (wenn eine Charge passt) **und** einen Restposten-Lauf (wenn ein Kandidat passt).
+  - Ohne MHD-Ware läuft nur der Restposten. Freigabe, Prüfung der Shopseite und Rücknahme laufen je Lauf wie bisher.
+- ☐ **Banner und Mail:**
+  - Zwei Angebote zugleich: Das Angebotsbanner zeigt beide nebeneinander bzw. im Wechsel (M8 anpassen).
+  - Die Angebotsmail (M9) geht **einmal** je Woche mit beiden Angeboten, nicht zweimal. Texte mit MHD-Hinweis und mit Tiefstpreis-Hinweis (PAngV § 11) bleiben je Angebot getrennt.
+- ☐ **Admin:**
+  - KI Automat → Einstellungen: Abschnitt „Restposten“ mit Schalter „Restposten automatisch finden“ (Standard an), Tage, Monate und Rabatt-Vorgabe.
+  - Neuer Reiter **„Mögliche Restposten“**: Liste mit Grund, Bestand, gebundenem Wert und „Nie als Restposten“ zum Abhaken.
+  - Die Auswertung je Lauf zeigt, ob der Lauf aus Haken oder Erkennung kam.
+- ☐ **Tarif:** zählt wie bisher je Lauf gegen die Läufe im Tarif. Zwei Läufe je Woche verbrauchen zwei; mit nur noch einem Lauf im Tarif hat MHD Vorrang. Hinweis in der Tarif-Ansicht.
+- ☐ **Claude/MCP:** `wawisys_low_stock` bzw. ein neues Lesewerkzeug liefert „mögliche Restposten“ mit Grund (nur lesen).
+- ☐ **Tests:**
+  - `remnant-rules.test.ts`: Erkennung, Grenzen, neue Artikel, Abos.
+  - `remnants.db.test.ts`: Auto-Kandidaten, Ausschluss, Vorrang Haken.
+  - `automat-week` db-Test: zwei Läufe in einer Woche, eine Mail, Tarif mit nur einem Lauf.
+  - Browsertest `e2e/restbestand.spec.ts` erweitern: Ladenhüter ohne Haken erscheint unter „Mögliche Restposten“; Testlauf erzeugt MHD- und Restposten-Lauf.
+- ☐ **Hilfe** (KI Automat), **Blogbeitrag** (Hauptkeyword z. B. „ladenhüter verkaufen“, verlinkt mit `restposten-verkaufen`).
+  **Done:** Im Demo-Shop einen Artikel 90 Tage ohne Verkauf (Testdaten) – er steht unter „Mögliche Restposten“. Der Testlauf schlägt in derselben Woche das MHD-Angebot der Butterkekse und den Restposten vor. Nach der Freigabe zeigt das Banner beide, und es geht eine Mail.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).
