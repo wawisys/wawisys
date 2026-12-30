@@ -30,6 +30,7 @@ const idParam = {
   required: true,
   schema: { type: "string", format: "uuid" },
 };
+const imageIdParam = { ...idParam, name: "image_id" };
 const list = (item: string) => ({
   type: "object",
   properties: {
@@ -157,6 +158,46 @@ export function GET() {
             404: { $ref: "#/components/responses/Error" },
             409: { $ref: "#/components/responses/Error" },
             422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
+      "/products/{id}/images/{image_id}": {
+        put: {
+          summary: "Bild ersetzen",
+          description:
+            "multipart/form-data: file (JPG, PNG, WebP, AVIF, bis 10 MB), alt. Platz, Variante und ohne Angabe der Alt-Text bleiben.",
+          "x-scope": "products:write",
+          parameters: [idParam, imageIdParam],
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  required: ["file"],
+                  properties: {
+                    file: { type: "string", format: "binary" },
+                    alt: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: json(one("Product"), "Ersetzt"),
+            404: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+        delete: {
+          summary: "Bild löschen",
+          "x-scope": "products:write",
+          parameters: [idParam, imageIdParam],
+          responses: {
+            204: { description: "Gelöscht" },
+            404: { $ref: "#/components/responses/Error" },
             ...errors,
           },
         },
@@ -479,6 +520,7 @@ export function GET() {
             seo_title: { type: "string" },
             seo_description: { type: "string" },
             seo_keyword: { type: "string" },
+            faq: { type: "array", items: ref("Faq") },
             category: { type: ["string", "null"] },
             active: { type: "boolean" },
             options: {
@@ -508,6 +550,14 @@ export function GET() {
             },
             created_at: { type: "string", format: "date-time" },
             updated_at: { type: "string", format: "date-time" },
+          },
+        },
+        Faq: {
+          type: "object",
+          required: ["q", "a"],
+          properties: {
+            q: { type: "string", maxLength: 200, description: "Frage" },
+            a: { type: "string", maxLength: 1200, description: "Antwort, reiner Text" },
           },
         },
         ProductUpsert: {
@@ -554,6 +604,13 @@ export function GET() {
               type: "string",
               maxLength: 80,
               description: "Hauptkeyword für die SEO-Prüfung",
+            },
+            faq: {
+              type: "array",
+              maxItems: 10,
+              items: ref("Faq"),
+              description:
+                "Häufige Fragen, sichtbar unter dem Artikel; ersetzt die ganze Liste, [] = entfernen",
             },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },

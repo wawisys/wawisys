@@ -62,6 +62,7 @@ import rabattcodes from "./posts/rabattcodes";
 import seitenBaukasten from "./posts/seiten-baukasten";
 import setsUndStuecklisten from "./posts/sets-und-stuecklisten";
 import hauptkeywordFestlegen from "./posts/hauptkeyword-festlegen";
+import faqAufProduktseiten from "./posts/faq-auf-produktseiten";
 import faqFuerKiSuchmaschinen from "./posts/faq-fuer-ki-suchmaschinen";
 import restpostenVerkaufen from "./posts/restposten-verkaufen";
 import googleTagManagerEinbinden from "./posts/google-tag-manager-einbinden";
@@ -156,6 +157,7 @@ const ALL: BlogPost[] = [
   hauptkeywordFestlegen,
   artikelImOnlineShopAnlegen,
   warenwirtschaftSelbstHosten,
+  faqAufProduktseiten,
   faqFuerKiSuchmaschinen,
   restpostenVerkaufen,
   googleTagManagerEinbinden,

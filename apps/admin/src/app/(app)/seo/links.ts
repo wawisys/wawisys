@@ -34,8 +34,22 @@ const HERE = new Set<SeoCheckKey>([
   "keywordDuplicate",
 ]);
 
+/** Befunde zu häufigen Fragen: bei Artikeln direkt am Artikel, sonst im SEO-Bereich */
+const FAQ = new Set<SeoCheckKey>([
+  "faqMissing",
+  "faqFew",
+  "faqAnswerShort",
+  "faqAnswerLong",
+  "faqNoQuestion",
+]);
+
 export function fixHref(check: SeoCheckKey, e: Pick<SeoEntry, "kind" | "id">) {
   if (check === "noindex") return null;
+  if (FAQ.has(check))
+    return {
+      href: `${e.kind === "product" ? sourceHref(e).href : seoEditHref(e)}#fragen`,
+      label: "Fragen eintragen",
+    };
   return HERE.has(check)
     ? { href: seoEditHref(e), label: "Titel und Beschreibung" }
     : sourceHref(e);

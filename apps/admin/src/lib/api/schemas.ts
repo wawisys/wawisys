@@ -12,6 +12,7 @@ import {
 import { SEO_LIMITS } from "@wawisys/db/seo";
 import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
 import type { ImportGroup } from "@wawisys/import";
+import { seoFaqSchema } from "../seo-faq";
 
 /* Eingaben der REST-API (snake_case wie die Antworten). */
 
@@ -69,6 +70,11 @@ export const productUpsertSchema = z.object({
     .max(SEO_LIMITS.keywordChars)
     .optional()
     .describe("Hauptkeyword für die SEO-Prüfung, je Seite ein eigenes; leer = entfernen"),
+  faq: seoFaqSchema
+    .optional()
+    .describe(
+      "Häufige Fragen mit Antworten: [{ q, a }], sichtbar unter dem Artikel; ersetzt die Liste, [] = entfernen",
+    ),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
   variants: z

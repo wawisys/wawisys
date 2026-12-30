@@ -7,11 +7,12 @@ import {
   updateProductImage,
   withTenant,
 } from "@wawisys/db";
-import { ImageError, MAX_UPLOAD_BYTES, removeImage, storeImage } from "@wawisys/media";
+import { removeImage } from "@wawisys/media";
 import { apiError, apiJson, authenticate } from "@/lib/api/context";
+import { readImageForm, storeUpload } from "@/lib/api/image-upload";
 import { loadProductJson } from "@/lib/api/products";
 import { db } from "@/lib/db";
-import { productImageDir, STORAGE_ROOT } from "@/lib/storage";
+import { STORAGE_ROOT } from "@/lib/storage";
 
 /**
  * POST /api/v1/products/{id}/images – multipart: file (Pflicht), alt, variant_sku.
@@ -22,15 +23,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (ctx instanceof Response) return ctx;
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) return apiError(404, "not_found", "Artikel nicht gefunden.");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 64 * 1024) {
-    return apiError(413, "too_large", "Das Bild ist größer als 10 MB.");
-  }
-  const form = await request.formData().catch(() => null);
-  const file = form?.get("file");
-  if (!(file instanceof File) || file.size === 0)
-    return apiError(422, "invalid", "Feld „file“ fehlt.");
-  const alt = String(form?.get("alt") ?? "").slice(0, 200);
-  const variantSku = String(form?.get("variant_sku") ?? "").trim();
+  const upload = await readImageForm(request);
+  if (upload instanceof Response) return upload;
+  const alt = String(upload.form.get("alt") ?? "").slice(0, 200);
+  const variantSku = String(upload.form.get("variant_sku") ?? "").trim();
 
   const check = await withTenant(db, ctx.tenantId, async (tx) => {
     const product = await getProduct(tx, id.data);
@@ -48,17 +44,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (check.count >= MAX_IMAGES_PER_PRODUCT)
     return apiError(409, "conflict", `Höchstens ${MAX_IMAGES_PER_PRODUCT} Bilder pro Artikel.`);
 
-  let stored;
-  try {
-    stored = await storeImage(
-      STORAGE_ROOT,
-      productImageDir(ctx.tenantId, id.data),
-      Buffer.from(await file.arrayBuffer()),
-    );
-  } catch (error) {
-    if (error instanceof ImageError) return apiError(422, "invalid", error.message);
-    throw error;
-  }
+  const stored = await storeUpload(ctx.tenantId, id.data, upload.file);
+  if (stored instanceof Response) return stored;
   try {
     const product = await withTenant(db, ctx.tenantId, async (tx) => {
       const image = await addProductImage(tx, ctx.tenantId, { productId: id.data, ...stored });
