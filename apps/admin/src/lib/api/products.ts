@@ -6,6 +6,7 @@ import {
   listProductImages,
   schema,
   availableStock,
+  setSeoFields,
   withTenant,
   type Tx,
 } from "@wawisys/db";
@@ -54,6 +55,8 @@ export async function upsertProduct(
       filename: source,
     });
     const [variant] = await findVariantsBySkus(tx, [group.variants[0]!.sku]);
+    // Häufige Fragen kennt der CSV-Import nicht – hier direkt am Artikel
+    if (body.faq) await setSeoFields(tx, "product", variant!.productId, { seoFaq: body.faq });
     return { outcome, product: await loadProductJson(tx, variant!.productId) };
   });
 }

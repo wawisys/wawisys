@@ -49,6 +49,24 @@ export async function addProductImage(
   return row!;
 }
 
+/**
+ * Datei eines Bildes tauschen; Position, Alt-Text und Variante bleiben. Gibt den alten Stand zurück –
+ * dessen Dateien räumt der Aufrufer danach weg. null = Bild gehört nicht zu diesem Artikel.
+ */
+export async function replaceProductImage(
+  tx: Tx,
+  productId: string,
+  id: string,
+  file: Omit<NewImage, "productId">,
+): Promise<ProductImage | null> {
+  const own = and(eq(productImages.id, id), eq(productImages.productId, productId));
+  const [old] = await tx.select().from(productImages).where(own).for("update");
+  if (!old) return null;
+  const { basePath, widths, width, height } = file;
+  await tx.update(productImages).set({ basePath, widths, width, height }).where(own);
+  return old;
+}
+
 export async function updateProductImage(
   tx: Tx,
   id: string,

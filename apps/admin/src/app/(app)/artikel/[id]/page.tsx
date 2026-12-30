@@ -54,6 +54,7 @@ import { DeliveryForm } from "./delivery-form";
 import { RemnantForm } from "./remnant-form";
 import { removePriceTierAction } from "./price-tier-actions";
 import { PriceTierForm } from "./price-tier-form";
+import { ProductFaqForm } from "./faq-form";
 import { FilesSection } from "./files-section";
 import { ImageManager } from "./image-manager";
 import Link from "next/link";
@@ -256,6 +257,10 @@ export default async function EditProductPage({
               label: variantLabel(v.optionValues, product.options) || v.sku,
             }))}
           />
+        </div>
+
+        <div className="mt-6">
+          <ProductFaqForm productId={product.id} initial={product.seoFaq} />
         </div>
       </fieldset>
 

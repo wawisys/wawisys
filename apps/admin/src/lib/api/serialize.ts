@@ -38,6 +38,7 @@ export function productJson(
     seo_title: product.seoTitle,
     seo_description: product.seoDescription,
     seo_keyword: product.seoKeyword,
+    faq: product.seoFaq,
     category: product.categoryName ?? null,
     active: product.active,
     options: product.options,

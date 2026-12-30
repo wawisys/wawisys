@@ -21,6 +21,7 @@ import {
   deleteProductImage,
   listProductImages,
   reorderProductImages,
+  replaceProductImage,
   updateProductImage,
 } from "./queries/images.js";
 import { findRedirect, saveRedirect } from "./queries/imports.js";
@@ -438,6 +439,15 @@ describe("Produktbilder", () => {
         variantId: null,
         alt: "Grün, Größe M",
       });
+
+      // Datei tauschen: Platz und Alt-Text bleiben, der alte Stand kommt zurück
+      const old = await replaceProductImage(tx, productId, a.id, img(productId, "neu"));
+      expect(old?.basePath).toContain("/a");
+      const replaced = (await listProductImages(tx, productId)).find((i) => i.id === a.id);
+      expect(replaced).toMatchObject({ alt: "Grün, Größe M", position: 1 });
+      expect(replaced?.basePath).toContain("/neu");
+      // Bild eines anderen Artikels: nichts ändert sich
+      expect(await replaceProductImage(tx, randomUUID(), a.id, img(productId, "x"))).toBeNull();
 
       expect((await deleteProductImage(tx, b.id))?.basePath).toContain("/b");
       expect(await listProductImages(tx, productId)).toHaveLength(1);

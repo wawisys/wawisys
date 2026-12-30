@@ -1472,6 +1472,15 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: Feed ohne Datenbank, DB, Browsertest `e2e/google-shopping.spec.ts`
   **Done:** ☐ Feed-URL im Merchant Center von Roboteile ohne Fehler abgerufen (Len)
 
+### Sprint Q7 – Fragen direkt am Artikel, Bilder ersetzen ☑ (Len, 30.12.: „die Funktion zum manuellen Erstellen muss auch unter dem jeweiligen Artikel im Backend“)
+
+- ☑ „Häufige Fragen (GEO)“ auf der Artikelseite mit eigenem „Fragen speichern“ (Recht `products:write`), dieselben Daten wie im SEO-Bereich. Keine Migration
+- ☑ Befunde G01–G05 führen dorthin, wo die Fragen stehen: Artikel zur Artikelseite, alles andere in den SEO-Bereich (vorher zur Kategorien- bzw. Artikelseite ohne Feld)
+- ☑ REST-API und Claude-Verbindung: `faq` beim Artikel lesen und setzen
+- ☑ REST-API: Bild ersetzen (`PUT /products/{id}/images/{image_id}`, Platz, Variante und Alt-Text bleiben) und löschen (`DELETE`)
+- ☑ Shop: Die Galerie nimmt das Seitenverhältnis des Titelbilds (4:5 bis 16:9), Bilder werden nicht mehr beschnitten
+  **Done:** Am Artikel fünf Fragen eintragen und im Shop unter dem Artikel aufklappen.
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich

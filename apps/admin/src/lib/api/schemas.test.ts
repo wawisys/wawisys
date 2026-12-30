@@ -54,6 +54,20 @@ describe("API-Schemas", () => {
     ).toBe(false);
   });
 
+  it("nimmt häufige Fragen an; ohne Angabe unverändert, halbe Paare nicht", () => {
+    const variants = [{ sku: "S1" }];
+    const faq = [{ q: "Passt der Akku?", a: "Ja, für das Modell 310." }];
+    expect(productUpsertSchema.parse({ faq, variants }).faq).toEqual(faq);
+    expect(productUpsertSchema.parse({ faq: [], variants }).faq).toEqual([]);
+    expect(productUpsertSchema.parse({ variants }).faq).toBeUndefined();
+    expect(
+      productUpsertSchema.safeParse({ faq: [{ q: "Nur Frage?", a: "" }], variants }).success,
+    ).toBe(false);
+    expect(productUpsertSchema.safeParse({ faq: Array(11).fill(faq[0]), variants }).success).toBe(
+      false,
+    );
+  });
+
   it("prüft EAN, Steuersatz und Preis als ganze Cent", () => {
     expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", ean: "123" }] }).success).toBe(
       false,

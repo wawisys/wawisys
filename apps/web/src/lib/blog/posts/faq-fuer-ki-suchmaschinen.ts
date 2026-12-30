@@ -20,7 +20,7 @@ export default {
     2. Unter „Häufige Fragen (GEO)“ auf „Frage hinzufügen“ tippen, Frage und Antwort eintragen.
     3. „Speichern“ tippen. Der Shop zeigt die Fragen sofort unter dem Inhalt.
 
-    Titel, Beschreibung und [Hauptkeyword](/blog/hauptkeyword-festlegen) stehen auf derselben Seite – so pflegst du alles, was Google und KI-Suche lesen, an einer Stelle.
+    Titel, Beschreibung und [Hauptkeyword](/blog/hauptkeyword-festlegen) stehen auf derselben Seite – so pflegst du alles, was Google und KI-Suche lesen, an einer Stelle. Bei Artikeln geht es auch ohne Umweg: Die [FAQ auf Produktseiten](/blog/faq-auf-produktseiten) trägst du direkt beim Artikel ein.
 
     ## Was prüft der SEO-Bereich bei den Fragen?
 
@@ -51,5 +51,10 @@ export default {
       a: "Drei bis acht je Seite, höchstens zehn. Lieber wenige echte Kaufzweifel gut beantworten als viele allgemeine Fragen.",
     },
   ],
-  related: ["hauptkeyword-festlegen", "seo-im-online-shop", "claude-verbinden"],
+  related: [
+    "faq-auf-produktseiten",
+    "hauptkeyword-festlegen",
+    "seo-im-online-shop",
+    "claude-verbinden",
+  ],
 } satisfies BlogPost;

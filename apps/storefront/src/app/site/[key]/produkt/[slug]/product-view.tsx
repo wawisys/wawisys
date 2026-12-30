@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import {
   expiryLabel,
@@ -27,6 +27,7 @@ import { formatBestBefore } from "@wawisys/db/batches";
 import { offerReason } from "@wawisys/db/offers";
 import { remnantReason } from "@wawisys/db/remnant";
 import { cx } from "@/lib/cx";
+import { galleryRatio } from "@/lib/gallery";
 import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
@@ -307,11 +308,12 @@ export function ProductView({
             // Galerie: am Rechner zwei Bilder nebeneinander über die volle Breite – erst ab zwei
             // Bildern, sonst mittig in normaler Größe (ein Bild quer zu beschneiden wirkt leer)
             wide && images.length > 1
-              ? "aspect-[4/5] md:aspect-[16/9] md:[&>*]:w-1/2"
+              ? "aspect-[var(--gallery)] md:aspect-[calc(var(--gallery)*2)] md:[&>*]:w-1/2"
               : wide
-                ? "aspect-[4/5] md:mx-auto md:max-w-xl"
-                : "aspect-[4/5]",
+                ? "aspect-[var(--gallery)] md:mx-auto md:max-w-xl"
+                : "aspect-[var(--gallery)]",
           )}
+          style={{ "--gallery": galleryRatio(images) } as CSSProperties}
           onScroll={(e) =>
             setSlide(Math.round(e.currentTarget.scrollLeft / slideWidth(e.currentTarget)))
           }
@@ -335,7 +337,7 @@ export function ProductView({
                 height={image.height}
                 loading={i === 0 ? "eager" : "lazy"}
                 fetchPriority={i === 0 ? "high" : "auto"}
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             </picture>
           ))}

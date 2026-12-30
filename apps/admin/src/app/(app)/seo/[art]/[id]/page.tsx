@@ -96,7 +96,7 @@ export default async function SeoEditPage({ params }: Props) {
                       {f.detail ? `${f.detail} – ` : ""}
                       {check.hint}
                     </span>
-                    {fix && fix.href !== `/seo/${art}/${id}` ? (
+                    {fix && fix.href.split("#")[0] !== `/seo/${art}/${id}` ? (
                       <Link href={fix.href} className="font-medium text-brand underline">
                         {fix.label}
                       </Link>

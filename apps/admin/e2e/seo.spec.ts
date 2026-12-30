@@ -137,6 +137,46 @@ test("GEO: häufige Fragen für einen Artikel, im Shop sichtbar und als FAQPage"
   }
 });
 
+test("GEO: häufige Fragen direkt auf der Artikelseite", async ({ page, isMobile }) => {
+  const [product] = await withOwner(
+    (sql) => sql<{ id: string; slug: string }[]>`
+      select p.id, p.slug from products p
+      join shops s on s.tenant_id = p.tenant_id and s.slug = 'demo'
+      where p.active and not p.members_only
+      order by p.title offset ${isMobile ? 5 : 4} limit 1`,
+  );
+  const reset = () =>
+    withOwner((sql) => sql`update products set seo_faq = '[]'::jsonb where id = ${product!.id}`);
+  await reset();
+  try {
+    await page.goto(`/artikel/${product!.id}#fragen`);
+    const title = page.getByLabel("Titel", { exact: true });
+    const original = await title.inputValue();
+    // Ungespeicherte Eingaben im Artikelformular überstehen das Speichern der Fragen
+    await title.fill(`${original} (Entwurf)`);
+    await page.getByRole("button", { name: "Frage hinzufügen" }).click();
+    await page.getByLabel("Frage 1", { exact: true }).fill("Was ist im Lieferumfang?");
+    await page.getByRole("button", { name: "Fragen speichern" }).click();
+    await expect(page.getByText("Jede Frage braucht eine Antwort.")).toBeVisible();
+    await page.getByLabel("Antwort 1", { exact: true }).fill("Ein Stück, wie abgebildet.");
+    await page.getByRole("button", { name: "Fragen speichern" }).click();
+    await expect(page.getByText(/^Gespeichert – der Shop zeigt die Fragen/)).toBeVisible();
+    await expect(title).toHaveValue(`${original} (Entwurf)`);
+    await page.reload();
+    await expect(title).toHaveValue(original);
+    await expect(page.getByLabel("Frage 1", { exact: true })).toHaveValue(
+      "Was ist im Lieferumfang?",
+    );
+
+    await page.goto(`${SHOP}/produkt/${product!.slug}`);
+    const faq = page.locator('[data-wws="seo-faq"]');
+    await faq.getByText("Was ist im Lieferumfang?").click();
+    await expect(faq.getByText("Ein Stück, wie abgebildet.")).toBeVisible();
+  } finally {
+    await reset();
+  }
+});
+
 test("GEO: KI-Crawler-Schalter und llms.txt", async ({ page, isMobile }) => {
   test.skip(isMobile, "Schalter gilt für den ganzen Shop – einmal reicht");
   const reset = () =>
