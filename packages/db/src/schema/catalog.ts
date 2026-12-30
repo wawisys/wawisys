@@ -67,6 +67,18 @@ export const products = pgTable(
     description: text().notNull().default(""),
     /** Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = keine Angabe */
     brand: text().notNull().default(""),
+    /** Herstellernummern (OE-Vergleichsnummern): sichtbar auf der Produktseite und suchbar */
+    partNumbers: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Modelle und Typnummern der Geräte, zu denen der Artikel passt: sichtbar und suchbar */
+    fitsModels: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Weitere Suchwörter für die Shopsuche, für Kunden unsichtbar (z. B. „Batterie“ beim Akku) */
+    searchKeywords: text().notNull().default(""),
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),

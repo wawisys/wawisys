@@ -988,6 +988,13 @@
       "when": 1798619845365,
       "tag": "0140_restbestand",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798623582697,
+      "tag": "0141_part_numbers",
+      "breakpoints": true
     }
   ]
 }

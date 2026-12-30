@@ -7,6 +7,7 @@ import {
   combinations,
   formatUnitPrice,
   MAX_OPTIONS,
+  SEARCH_KEYWORDS_MAX,
   normalizeOptions,
   parsePrice,
   parseVariantContent,
@@ -28,6 +29,11 @@ export interface ProductFormValues {
   description: string;
   /** Marke des Herstellers; leer = keine Angabe */
   brand: string;
+  /** Herstellernummern und Gerätemodelle, je Zeile eine */
+  partNumbers: string;
+  fitsModels: string;
+  /** Weitere Suchwörter für die Shopsuche */
+  searchKeywords: string;
   categoryId: string;
   active: boolean;
   options: { name: string; values: string[] }[];
@@ -83,6 +89,9 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
   const [slug, setSlug] = useState(initial.slug);
   const [description, setDescription] = useState(initial.description);
   const [brand, setBrand] = useState(initial.brand);
+  const [partNumbers, setPartNumbers] = useState(initial.partNumbers);
+  const [fitsModels, setFitsModels] = useState(initial.fitsModels);
+  const [searchKeywords, setSearchKeywords] = useState(initial.searchKeywords);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [active, setActive] = useState(initial.active);
   const [drafts, setDrafts] = useState<OptionDraft[]>(
@@ -167,6 +176,9 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
     slug,
     description,
     brand,
+    partNumbers,
+    fitsModels,
+    searchKeywords,
     categoryId,
     active,
     options,
@@ -241,6 +253,52 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
             maxLength={BRAND_MAX}
             onChange={(e) => setBrand(e.target.value)}
             aria-invalid={Boolean(errors.brand)}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Herstellernummern"
+            htmlFor="partNumbers"
+            error={errors.partNumbers}
+            hint="Je Zeile eine Nummer, auch OE- und Vergleichsnummern. Steht auf der Produktseite und ist im Shop suchbar."
+          >
+            <Textarea
+              id="partNumbers"
+              rows={3}
+              value={partNumbers}
+              spellCheck={false}
+              onChange={(e) => setPartNumbers(e.target.value)}
+              aria-invalid={Boolean(errors.partNumbers)}
+            />
+          </Field>
+          <Field
+            label="Passt zu Modellen"
+            htmlFor="fitsModels"
+            error={errors.fitsModels}
+            hint="Je Zeile ein Gerät oder eine Typnummer vom Typenschild. Sichtbar und suchbar."
+          >
+            <Textarea
+              id="fitsModels"
+              rows={3}
+              value={fitsModels}
+              spellCheck={false}
+              onChange={(e) => setFitsModels(e.target.value)}
+              aria-invalid={Boolean(errors.fitsModels)}
+            />
+          </Field>
+        </div>
+        <Field
+          label="Suchwörter"
+          htmlFor="searchKeywords"
+          error={errors.searchKeywords}
+          hint="Andere Wörter, nach denen Kunden suchen, z. B. „Batterie“ beim Akku. Nur für die Suche im Shop, nicht sichtbar."
+        >
+          <Input
+            id="searchKeywords"
+            value={searchKeywords}
+            maxLength={SEARCH_KEYWORDS_MAX}
+            onChange={(e) => setSearchKeywords(e.target.value)}
+            aria-invalid={Boolean(errors.searchKeywords)}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -81,6 +81,10 @@ interface Props {
   /** Für die Merkliste (C13); ohne ID kein Herz */
   productId?: string;
   title: string;
+  /** Herstellernummern (OE- und Vergleichsnummern) */
+  partNumbers?: string[];
+  /** Modelle und Typnummern der passenden Geräte */
+  fitsModels?: string[];
   options: ProductOption[];
   variants: Variant[];
   images: Image[];
@@ -140,6 +144,8 @@ const slideWidth = (el: HTMLElement) =>
 export function ProductView({
   productId,
   title,
+  partNumbers = [],
+  fitsModels = [],
   options,
   variants,
   images,
@@ -364,6 +370,31 @@ export function ProductView({
               <WishlistButton productId={productId} title={title} className="shrink-0" />
             ) : null}
           </div>
+          {partNumbers.length > 0 || fitsModels.length > 0 ? (
+            <dl data-wws="produkt-nummern" className="space-y-1 text-sm">
+              {partNumbers.length > 0 ? (
+                <div>
+                  <dt className="inline text-muted">
+                    {partNumbers.length === 1 ? "Herstellernummer" : "Herstellernummern"}{" "}
+                    (OE-Vergleich):{" "}
+                  </dt>
+                  <dd className="inline font-semibold tabular-nums">{partNumbers.join(", ")}</dd>
+                </div>
+              ) : null}
+              {fitsModels.length > 0 ? (
+                <div>
+                  <dt className="inline text-muted">Passt zu: </dt>
+                  <dd className="inline">{fitsModels.join(", ")}</dd>
+                </div>
+              ) : null}
+              {variant ? (
+                <div>
+                  <dt className="inline text-muted">Artikelnummer: </dt>
+                  <dd className="inline">{variant.sku}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
           {rating ? (
             <a
               href="#bewertungen"

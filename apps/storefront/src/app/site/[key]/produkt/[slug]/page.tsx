@@ -29,7 +29,7 @@ import { db } from "@/lib/db";
 import { alternates, deliveryTime, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { memberSession } from "@/lib/portal";
 import { groupUnitPrice } from "@wawisys/db/groups";
-import { productBrand, productOffers, summary } from "@/lib/product-seo";
+import { productBrand, productOffers, productPartNumbers, summary } from "@/lib/product-seo";
 import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
@@ -263,6 +263,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       .slice(0, 5)
       .map((i) => `${origin}/media/${i.basePath}-${pickWidth(i, 1280)}.webp`),
     ...productBrand(product.brand),
+    ...productPartNumbers(product.partNumbers),
     sku: product.variants[0]?.sku,
     ...(product.variants[0]?.ean ? { gtin: product.variants[0].ean } : {}),
     offers: productOffers({
@@ -334,6 +335,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <ProductView
           productId={product.id}
           title={product.title}
+          partNumbers={product.partNumbers}
+          fitsModels={product.fitsModels}
           options={product.options}
           variants={product.variants.map((v) => ({
             id: v.id,

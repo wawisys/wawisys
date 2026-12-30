@@ -4,6 +4,10 @@ import {
   combinations,
   isValidEan,
   MAX_OPTIONS,
+  PART_NUMBER_CHARS,
+  PART_NUMBERS_MAX,
+  SEARCH_KEYWORDS_MAX,
+  splitPartNumbers,
   MAX_VARIANTS,
   normalizeOptions,
   parsePrice,
@@ -45,6 +49,18 @@ const variantSchema = z.object({
   content: z.string().trim().max(30, "Höchstens 30 Zeichen.").default(""),
 });
 
+/** Mehrzeiliges Feld: je Zeile (oder Komma) ein Eintrag */
+const partNumberList = z
+  .string()
+  .max(5_000)
+  .default("")
+  .transform(splitPartNumbers)
+  .refine((v) => v.length <= PART_NUMBERS_MAX, `Höchstens ${PART_NUMBERS_MAX} Einträge.`)
+  .refine(
+    (v) => v.every((n) => n.length <= PART_NUMBER_CHARS),
+    `Je Eintrag höchstens ${PART_NUMBER_CHARS} Zeichen.`,
+  );
+
 export const productPayloadSchema = z.object({
   id: z.uuid().optional(),
   title: z.string().trim().min(2, "Bitte einen Titel angeben.").max(200),
@@ -57,6 +73,13 @@ export const productPayloadSchema = z.object({
     .transform((v) => v || null),
   description: z.string().max(20_000),
   brand: z.string().trim().max(BRAND_MAX, `Höchstens ${BRAND_MAX} Zeichen.`).default(""),
+  partNumbers: partNumberList,
+  fitsModels: partNumberList,
+  searchKeywords: z
+    .string()
+    .trim()
+    .max(SEARCH_KEYWORDS_MAX, `Höchstens ${SEARCH_KEYWORDS_MAX} Zeichen.`)
+    .default(""),
   categoryId: z.union([z.literal(""), z.uuid()]).transform((v) => (v === "" ? null : v)),
   active: z.boolean(),
   options: z
@@ -73,6 +96,9 @@ export interface ParsedProduct {
   slug: string | null;
   description: string;
   brand: string;
+  partNumbers: string[];
+  fitsModels: string[];
+  searchKeywords: string;
   categoryId: string | null;
   active: boolean;
   options: ProductOption[];
@@ -154,6 +180,9 @@ export function parseProductPayload(
       slug: data.slug,
       description: data.description,
       brand: data.brand,
+      partNumbers: data.partNumbers,
+      fitsModels: data.fitsModels,
+      searchKeywords: data.searchKeywords,
       categoryId: data.categoryId,
       active: data.active,
       options,

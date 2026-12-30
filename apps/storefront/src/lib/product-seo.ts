@@ -13,6 +13,22 @@ export function productBrand(brand: string) {
   return brand ? { brand: { "@type": "Brand", name: brand } } : {};
 }
 
+/**
+ * OE-Vergleichsnummern als eigene Eigenschaft. Nicht als `mpn`: Das wäre die Nummer des Artikels
+ * selbst und bei Nachbauteilen falsch.
+ */
+export function productPartNumbers(numbers: string[]) {
+  return numbers.length > 0
+    ? {
+        additionalProperty: numbers.map((value) => ({
+          "@type": "PropertyValue",
+          name: "OE-Vergleichsnummer",
+          value,
+        })),
+      }
+    : {};
+}
+
 const euro = (cents: number) => (cents / 100).toFixed(2);
 
 /** Ein Preis = Offer, mehrere Varianten = Preisspanne als AggregateOffer (Preise in Cent) */

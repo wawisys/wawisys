@@ -16,11 +16,15 @@ import {
   variants,
 } from "../schema/index.js";
 import {
+  correctSearch,
   escapeLike,
+  joinedTerms,
+  MIN_CODE_LENGTH,
+  normalizeCode,
   normalizeSearch,
-  SEARCH_REPLACEMENTS,
   searchTerms,
 } from "../storefront-search.js";
+import { normalized, normalizedCode } from "../search-sql.js";
 import { setStockSql } from "./sets.js";
 
 /*
@@ -114,7 +118,8 @@ export async function getStorefrontCategory(tx: Tx, slug: string) {
   return row ?? null;
 }
 
-export type StorefrontSort = "neu" | "preis-auf" | "preis-ab" | "name";
+/** „treffer“ = beste Treffer zuerst, nur mit Suchtext (sonst wie „neu“) */
+export type StorefrontSort = "treffer" | "neu" | "preis-auf" | "preis-ab" | "name";
 
 export interface StorefrontFilter {
   categoryId?: string | undefined;
@@ -123,7 +128,7 @@ export interface StorefrontFilter {
   inStockOnly?: boolean;
   /** Höchstpreis in Cent */
   maxPrice?: number | undefined;
-  /** Suchtext: jedes Wort muss in Titel, Kategorie, SKU (Anfang) oder EAN vorkommen */
+  /** Suchtext: jedes Wort muss passen (termCondition) */
   q?: string | undefined;
   sort?: StorefrontSort;
   limit?: number;
@@ -153,23 +158,87 @@ export interface StorefrontProductCard {
   createdAt: Date;
 }
 
-/** Spalte wie normalizeSearch() vereinheitlicht */
-const normalized = (column: SQL) =>
-  SEARCH_REPLACEMENTS.reduce(
-    (value, [from, to]) => sql`replace(${value}, ${from}, ${to})`,
-    sql`lower(${column})`,
-  );
+const PRODUCT = {
+  title: sql.raw('"products"."title"'),
+  keywords: sql.raw(
+    `("products"."brand" || ' ' || "products"."search_keywords" || ' ' || "products"."seo_keyword")`,
+  ),
+  partNumbers: sql.raw('"products"."part_numbers"'),
+  fitsModels: sql.raw('"products"."fits_models"'),
+  categoryId: sql.raw('"products"."category_id"'),
+};
 
-/** Suche: eine Bedingung je Wort */
+/** Ein Suchwort: Titel, Suchwörter, Kategorie, Herstellernummer, Gerätemodell, SKU oder EAN */
+function termCondition(term: string): SQL {
+  const part = `%${escapeLike(normalizeSearch(term))}%`;
+  const code = normalizeCode(term);
+  const options = [
+    sql`${normalized(PRODUCT.title)} like ${part}`,
+    sql`${normalized(PRODUCT.keywords)} like ${part}`,
+    sql`exists (select 1 from ${categories} sc
+      where sc.id = ${PRODUCT.categoryId} and ${normalized(sql`sc.name`)} like ${part})`,
+    sql`exists (select 1 from ${variants} sv where sv.product_id = ${PRODUCT_ID}
+      and (sv.sku ilike ${`${escapeLike(term)}%`} or sv.ean = ${term}))`,
+  ];
+  if (code.length >= 2)
+    options.push(sql`exists (select 1 from unnest(${PRODUCT.fitsModels}) m
+      where ${normalizedCode(sql`m`)} like ${`${code}%`})`);
+  if (code.length >= MIN_CODE_LENGTH)
+    options.push(sql`exists (select 1 from unnest(${PRODUCT.partNumbers}) n
+      where ${normalizedCode(sql`n`)} like ${`%${code}%`})`);
+  return sql`(${sql.join(options, sql` or `)})`;
+}
+
+/** Suche: jedes Wort muss passen; aufgeteilt getippte Nummern gelten auch zusammengesetzt */
 function searchConditions(q: string | undefined): SQL[] {
-  return searchTerms(q ?? "").map((term) => {
-    const part = `%${escapeLike(normalizeSearch(term))}%`;
-    return sql`(${normalized(sql.raw('"products"."title"'))} like ${part}
-      or exists (select 1 from ${categories} sc
-        where sc.id = ${sql.raw('"products"."category_id"')} and ${normalized(sql`sc.name`)} like ${part})
-      or exists (select 1 from ${variants} sv where sv.product_id = ${PRODUCT_ID}
-        and (sv.sku ilike ${`${escapeLike(term)}%`} or sv.ean = ${term})))`;
-  });
+  const terms = searchTerms(q ?? "");
+  if (terms.length === 0) return [];
+  const all = (list: string[]) => sql`(${sql.join(list.map(termCondition), sql` and `)})`;
+  const joined = joinedTerms(terms);
+  return [joined ? sql`(${all(terms)} or ${all(joined)})` : all(terms)];
+}
+
+/**
+ * Rang eines Treffers, klein = besser: genau diese Nummer (Hersteller, SKU, EAN), Anfang einer
+ * Nummer, genau dieses Gerätemodell, alle Wörter im Titel, übrige.
+ */
+function searchRank(q: string): SQL {
+  const terms = searchTerms(q);
+  const parts = joinedTerms(terms) ?? terms;
+  const codes = [...new Set([...parts, terms.join(" ")].map(normalizeCode))].filter(
+    (c) => c.length >= MIN_CODE_LENGTH,
+  );
+  const models = parts.map(normalizeCode).filter((c) => c.length >= 2);
+  const list = (values: string[]) =>
+    sql.join(
+      values.map((v) => sql`${v}`),
+      sql`, `,
+    );
+  const cases: SQL[] = [];
+  if (codes.length > 0) {
+    cases.push(sql`when exists (select 1 from unnest(${PRODUCT.partNumbers}) n
+        where ${normalizedCode(sql`n`)} in (${list(codes)}))
+      or exists (select 1 from ${variants} rv where rv.product_id = ${PRODUCT_ID}
+        and (${normalizedCode(sql`rv.sku`)} in (${list(codes)}) or rv.ean in (${list(codes)}))) then 0`);
+    cases.push(sql`when exists (select 1 from unnest(${PRODUCT.partNumbers}) n
+        where ${sql.join(
+          codes.map((c) => sql`${normalizedCode(sql`n`)} like ${`${c}%`}`),
+          sql` or `,
+        )}) then 1`);
+  }
+  if (models.length > 0)
+    cases.push(sql`when exists (select 1 from unnest(${PRODUCT.fitsModels}) m
+        where ${normalizedCode(sql`m`)} in (${list(models)})) then 2`);
+  if (terms.length > 0)
+    cases.push(
+      sql`when ${sql.join(
+        terms.map(
+          (t) => sql`${normalized(PRODUCT.title)} like ${`%${escapeLike(normalizeSearch(t))}%`}`,
+        ),
+        sql` and `,
+      )} then 3`,
+    );
+  return cases.length > 0 ? sql`case ${sql.join(cases, sql` `)} else 4 end` : sql`4`;
 }
 
 /** Bedingungen für Liste und Anzahl – beide müssen dieselben Artikel meinen */
@@ -221,6 +290,11 @@ export async function listStorefrontProducts(
 
   const minPrice = sql<number>`(select min(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`;
   const order = {
+    // Bei gleichem Rang der kürzere Name: „Filter Roborock S7“ vor „… S7 MaxV Ultra“
+    treffer: [
+      ...(filter.q ? [asc(searchRank(filter.q)), asc(sql`length(${products.title})`)] : []),
+      desc(products.createdAt),
+    ],
     neu: [desc(products.createdAt)],
     "preis-auf": [asc(minPrice), asc(products.title)],
     "preis-ab": [desc(minPrice), asc(products.title)],
@@ -259,6 +333,84 @@ export async function listStorefrontProducts(
   if (!filter.ids) return rows;
   const position = new Map(filter.ids.map((id, i) => [id, i]));
   return rows.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
+}
+
+/** Treffer im Vorschlagsfeld: Kachel und die Nummer oder das Modell, das zur Eingabe passt */
+export interface SearchSuggestion extends StorefrontProductCard {
+  match: string | null;
+}
+
+/** Vorschläge beim Tippen: beste Treffer zuerst */
+export async function suggestStorefrontProducts(
+  tx: Tx,
+  q: string,
+  options: { limit?: number; member?: boolean } = {},
+): Promise<SearchSuggestion[]> {
+  const cards = await listStorefrontProducts(tx, {
+    q,
+    sort: "treffer",
+    limit: options.limit ?? 6,
+    member: options.member ?? false,
+  });
+  if (cards.length === 0) return [];
+  const rows = await tx
+    .select({
+      id: products.id,
+      partNumbers: products.partNumbers,
+      fitsModels: products.fitsModels,
+    })
+    .from(products)
+    .where(
+      inArray(
+        products.id,
+        cards.map((c) => c.id),
+      ),
+    );
+  const numbers = new Map(rows.map((r) => [r.id, r]));
+  const terms = searchTerms(q);
+  const codes = (joinedTerms(terms) ?? terms).map(normalizeCode);
+  return cards.map((card) => {
+    const row = numbers.get(card.id);
+    const hit = (values: string[] | undefined, min: number, inside: boolean) =>
+      values?.find((value) => {
+        const code = normalizeCode(value);
+        return codes.some(
+          (c) => c.length >= min && (inside ? code.includes(c) : code.startsWith(c)),
+        );
+      });
+    return {
+      ...card,
+      match: hit(row?.partNumbers, MIN_CODE_LENGTH, true) ?? hit(row?.fitsModels, 2, false) ?? null,
+    };
+  });
+}
+
+/** Berichtigte Suche bei Tippfehlern („Aku Gardna“ → „Akku Gardena“); null = kein Vorschlag */
+export async function correctStorefrontSearch(
+  tx: Tx,
+  q: string,
+  member = false,
+): Promise<string | null> {
+  const rows = await tx.execute<{ word: string }>(sql`
+    select w as word from (
+      select w, count(*) as n
+      from ${products}
+      left join ${categories} on ${categories.id} = ${products.categoryId}
+      cross join lateral regexp_split_to_table(
+        concat_ws(' ', ${products.title}, ${products.brand}, ${products.searchKeywords}, ${categories.name}),
+        '[[:space:]]+') w
+      where ${products.active} and ${member ? sql`true` : sql`not ${membersOnlyProduct}`}
+        and length(w) >= 3
+      group by w
+      order by n desc, w
+      limit 5000
+    ) words`);
+  const corrected = correctSearch(
+    q,
+    rows.map((r) => r.word),
+  );
+  if (!corrected) return null;
+  return (await countStorefrontProducts(tx, { q: corrected, member })) > 0 ? corrected : null;
 }
 
 export interface Facets {
@@ -327,6 +479,8 @@ export async function getStorefrontProduct(
       title: products.title,
       description: products.description,
       brand: products.brand,
+      partNumbers: products.partNumbers,
+      fitsModels: products.fitsModels,
       /** SEO-Bereich: eigener Titel und eigene Meta-Beschreibung */
       seoTitle: products.seoTitle,
       seoDescription: products.seoDescription,

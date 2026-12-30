@@ -268,6 +268,7 @@ describe("Abschnitte der ersten Liste (W4)", () => {
       "word-rotator",
       "image-text",
       "accordion",
+      "search",
       "steps",
       "logos",
       "testimonials",

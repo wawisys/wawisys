@@ -26,6 +26,8 @@ import {
 import { saveRedirect } from "./imports.js";
 import { assertNotInSet } from "./sets.js";
 import { PRODUCT_SLUG_MAX, slugify } from "../slug.js";
+import { normalizedCode } from "../search-sql.js";
+import { MIN_CODE_LENGTH, normalizeCode } from "../storefront-search.js";
 import { enqueueEvent } from "./webhooks.js";
 
 /*
@@ -121,7 +123,7 @@ export interface ProductListItem {
   updatedAt: Date;
 }
 
-/** Bedingungen der Artikelliste (Suche in Titel, SKU und EAN, Status, Kategorie). */
+/** Bedingungen der Artikelliste (Suche in Titel, SKU, EAN und Herstellernummer, Status, Kategorie). */
 function productConditions(filter: ProductFilter): SQL[] {
   const conditions: SQL[] = [];
   const q = filter.q?.trim();
@@ -132,6 +134,12 @@ function productConditions(filter: ProductFilter): SQL[] {
         ilike(products.title, pattern),
         sql`exists (select 1 from ${variants} v where v.product_id = ${products.id}
           and (v.sku ilike ${pattern} or v.ean ilike ${pattern}))`,
+        ...(normalizeCode(q).length >= MIN_CODE_LENGTH
+          ? [
+              sql`exists (select 1 from unnest(${products.partNumbers}) n
+                where ${normalizedCode(sql`n`)} like ${`%${normalizeCode(q)}%`})`,
+            ]
+          : []),
       )!,
     );
   }
@@ -229,6 +237,10 @@ export interface ProductInput {
   description: string;
   /** Marke, SEO-Titel, Meta-Beschreibung und Hauptkeyword; undefined = unverändert (z. B. Formular, CSV) */
   brand?: string | undefined;
+  /** Herstellernummern, Gerätemodelle und Suchwörter; undefined = unverändert */
+  partNumbers?: string[] | undefined;
+  fitsModels?: string[] | undefined;
+  searchKeywords?: string | undefined;
   seoTitle?: string | undefined;
   seoDescription?: string | undefined;
   seoKeyword?: string | undefined;
@@ -282,6 +294,9 @@ export async function saveProduct(tx: Tx, tenantId: string, input: ProductInput)
     active: input.active,
     options: input.options,
     ...(input.brand !== undefined ? { brand: input.brand } : {}),
+    ...(input.partNumbers !== undefined ? { partNumbers: input.partNumbers } : {}),
+    ...(input.fitsModels !== undefined ? { fitsModels: input.fitsModels } : {}),
+    ...(input.searchKeywords !== undefined ? { searchKeywords: input.searchKeywords } : {}),
     ...(input.seoTitle !== undefined ? { seoTitle: input.seoTitle } : {}),
     ...(input.seoDescription !== undefined ? { seoDescription: input.seoDescription } : {}),
     ...(input.seoKeyword !== undefined ? { seoKeyword: input.seoKeyword } : {}),
