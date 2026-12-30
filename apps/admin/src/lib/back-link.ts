@@ -70,6 +70,7 @@ export const ROUTES = [
   "/einstellungen/domains",
   "/einstellungen/e-mail",
   "/einstellungen/firma",
+  "/einstellungen/google-shopping",
   "/einstellungen/lager",
   "/einstellungen/livegang",
   "/einstellungen/marktplaetze",

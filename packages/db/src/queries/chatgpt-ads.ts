@@ -321,6 +321,11 @@ export interface FeedVariant {
   optionValues: Record<string, string>;
   priceGross: number;
   stock: number;
+  /** Versandgewicht in Gramm; null = keins eingetragen */
+  weight: number | null;
+  /** Inhalt für den Grundpreis (Tausendstel von contentUnit) */
+  contentAmount: number | null;
+  contentUnit: string | null;
 }
 
 export interface FeedImage {
@@ -377,6 +382,9 @@ export async function listFeedProducts(tx: Tx): Promise<FeedProduct[]> {
       ean: variants.ean,
       optionValues: variants.optionValues,
       priceGross: variants.priceGross,
+      weight: variants.weight,
+      contentAmount: variants.contentAmount,
+      contentUnit: variants.contentUnit,
       // Sets (J): so oft, wie die Inhalte reichen
       stock: sql<number>`case when exists (select 1 from ${products} p
           where p.id = ${variants.productId} and p.is_set)

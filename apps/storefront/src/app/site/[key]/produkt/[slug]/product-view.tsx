@@ -117,6 +117,8 @@ interface Props {
   offers?: Record<string, ProductOffer>;
   /** Angebot vorgewählt (Link mit ?angebot=1) */
   preferOffer?: boolean;
+  /** Variante vorgewählt (Link aus dem Produktfeed mit ?variante=SKU) */
+  preferSku?: string;
   /**
    * Restbestand, vom KI Automat gesenkt: je Variante Tiefstpreis der 30 Tage vor der Senkung und
    * Rabatt (PAngV § 11); leer = nur „Restposten“; null = kein Restbestand
@@ -165,6 +167,7 @@ export function ProductView({
   expiryType = "best_before",
   offers = {},
   preferOffer = false,
+  preferSku,
   remnant = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
@@ -179,6 +182,7 @@ export function ProductView({
   const wide = layout === "galerie";
   // Start: erste verfügbare Variante, sonst die erste
   const initial =
+    (preferSku ? variants.find((v) => v.sku === preferSku) : undefined) ??
     (preferOffer ? variants.find((v) => offers[v.id]) : undefined) ??
     variants.find((v) => v.stock > 0 || offers[v.id]) ??
     variants[0]!;

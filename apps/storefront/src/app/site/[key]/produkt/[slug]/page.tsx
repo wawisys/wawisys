@@ -40,7 +40,7 @@ import { SeoFaq } from "@/components/seo-faq";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
-  searchParams?: Promise<ReviewQuery & { angebot?: string }>;
+  searchParams?: Promise<ReviewQuery & { angebot?: string; variante?: string }>;
 };
 
 // Einmal pro Anfrage: generateMetadata und die Seite teilen sich das Ergebnis
@@ -357,6 +357,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
           remnant={remnant}
           // Link aus dem Newsletter (Sprint 3): Angebot vorgewählt
           preferOffer={query.angebot === "1"}
+          // Link aus dem Produktfeed (Google Shopping): diese Variante vorgewählt
+          preferSku={typeof query.variante === "string" ? query.variante : undefined}
           netTaxNote={netTaxNote}
           groupName={group?.name ?? null}
           tiers={tiers}

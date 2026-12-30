@@ -52,5 +52,5 @@ export default {
       a: "Der Shop lässt die Angabe in den Produktdaten weg. Der Artikel bleibt ganz normal im Shop und in der Sitemap.",
     },
   ],
-  related: ["seo-im-online-shop", "bewertungen-in-google-shopping", "suche-im-online-shop"],
+  related: ["seo-im-online-shop", "google-shopping-feed", "bewertungen-in-google-shopping"],
 } satisfies BlogPost;

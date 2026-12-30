@@ -1144,6 +1144,22 @@ const APP_HELP: Record<string, HowTo> = {
       "„Neue URL erzeugen“ macht die alte Feed-Adresse ungültig – dann die neue in ChatGPT Ads eintragen.",
     ],
   },
+  "google-shopping": {
+    steps: [
+      "Unter „Apps“ „Google Shopping“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.",
+      "„Öffnen“ tippen und die „Feed-URL“ kopieren.",
+      "In Google Merchant Center unter Produkte → Datenquellen → „Produktquelle hinzufügen“ → „Datei hinzufügen“ die URL eintragen und täglichen Abruf wählen.",
+      "Im Merchant Center unter Einstellungen → Versand und Rückgabe die Versandkosten wie unter Einstellungen → Versand eintragen.",
+      "Auf der Seite der App prüfen, welche Artikel fehlen („Übersprungen“) oder keine Marke haben, und im Artikel nachtragen.",
+    ],
+    tips: [
+      "Die Feed-Adresse antwortet erst, wenn der Shop eröffnet ist. Artikel nur für Mitglieder, nur im Abo und Abo-Boxen stehen nicht im Feed.",
+      "Je Variante ein Eintrag mit eigenem Link – die Produktseite wählt die Variante vor, damit Preis und Bestand zu Google passen.",
+      "Mit EAN wird Markenware besser angezeigt; ohne EAN meldet der Feed den Artikel als „ohne Kennzeichnung“.",
+      "Dieselbe Adresse nehmen Meta (Commerce Manager → Katalog → Datenquellen) für Facebook und Instagram, Pinterest und Microsoft Merchant Center.",
+      "Sterne in Google Shopping kommen über den Bewertungsfeed /google-bewertungen.xml (Einstellungen → Bewertungen).",
+    ],
+  },
 };
 
 /** Apps aus dem Katalog – verfügbare zuerst */
