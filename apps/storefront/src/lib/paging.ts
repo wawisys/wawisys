@@ -10,19 +10,19 @@ export function pageNumber(value: unknown): number {
   return Math.max(n, 1);
 }
 
-export function pageCount(total: number): number {
-  return Math.max(Math.ceil(total / PAGE_SIZE), 1);
+export function pageCount(total: number, size = PAGE_SIZE): number {
+  return Math.max(Math.ceil(total / size), 1);
 }
 
 /** Seite hinter dem Ende → letzte Seite */
-export function clampPage(page: number, total: number): number {
-  return Math.min(page, pageCount(total));
+export function clampPage(page: number, total: number, size = PAGE_SIZE): number {
+  return Math.min(page, pageCount(total, size));
 }
 
 /** Adresse einer Seite; Suche, Filter und Sortierung bleiben */
 export function pageHref(path: string, params: Params, page: number): string {
   const next = new URLSearchParams();
-  for (const key of ["q", "sort", "opt", "verfuegbar", "max"])
+  for (const key of ["q", "sort", "opt", "verfuegbar", "max", "modell", "teil"])
     for (const value of [params[key] ?? []].flat()) next.append(key, value);
   if (page > 1) next.set("seite", String(page));
   return next.size ? `${path}?${next}` : path;

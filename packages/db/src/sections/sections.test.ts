@@ -139,6 +139,17 @@ describe("Vorlagen", () => {
     });
   });
 
+  it("Artikelliste mit Filtern: Standardwerte, nur im Inhalt einer Seite", () => {
+    expect(newSection("product-list", "l").settings).toMatchObject({
+      option: "Marke",
+      optionValue: "",
+      models: true,
+      categories: true,
+      count: 48,
+    });
+    expect(SECTION_TYPES["product-list"].places).toEqual(["main"]);
+  });
+
   it("jeder Abschnitt hat Bezeichnung, Gruppe und gültige Standardwerte", () => {
     for (const def of Object.values(SECTION_TYPES)) {
       expect(def.label).not.toBe("");

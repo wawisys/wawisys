@@ -49,6 +49,7 @@ export const CSS_ANCHORS = {
   newsletter: "Newsletter",
   boxen: "Boxen-Kacheln",
   showcase: "Produkt-Showcase",
+  artikelliste: "Artikelliste mit Filtern",
   "produkt-slider": "Artikel-Auswahl als Slider",
   bewertungen: "Abschnitt Bewertungen (echte Bewertungen, R5)",
   "bewertungs-siegel": "Schwebendes Bewertungs-Siegel",

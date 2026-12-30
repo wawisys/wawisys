@@ -49,6 +49,49 @@ export function SortSelect({
   );
 }
 
+/** Auswahlfeld über der Artikelliste: ein Wert, der in der Adresse landet (Sprint W7) */
+export function FilterSelect({
+  label,
+  param,
+  choices,
+  selected,
+}: {
+  label: string;
+  param: "modell" | "teil";
+  choices: { value: string; name: string; count: number }[];
+  selected: string | undefined;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  return (
+    <label className="block min-w-0 space-y-1.5 text-sm">
+      <span className="block font-medium">{label}</span>
+      <select
+        value={selected ?? ""}
+        onChange={(e) => {
+          const next = new URLSearchParams(params);
+          if (e.target.value) next.set(param, e.target.value);
+          else next.delete(param);
+          // Eine neue Auswahl beginnt vorn
+          next.delete("seite");
+          router.push(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+        }}
+        className={`min-h-12 w-full truncate rounded-button border bg-bg px-4 text-base sm:text-sm ${
+          selected ? "border-brand font-medium" : "border-border"
+        }`}
+      >
+        <option value="">Alle</option>
+        {choices.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.name} ({c.count})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface FilterProps {
   facets: Facets;
   /** Suchtext – bleibt beim Filtern erhalten */
