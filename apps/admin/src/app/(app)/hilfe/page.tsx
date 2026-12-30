@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Card } from "@wawisys/ui";
 import { YouTubeVideo } from "@wawisys/ui/video";
 import {
+  VIDEO_ORDER_PROCESSING,
   VIDEO_PRODUCT_CREATE,
   VIDEO_SELF_HOSTING,
+  VIDEO_SHOP_DESIGN,
   VIDEO_SHOP_OPENING,
   type WawisysVideo,
 } from "@wawisys/ui/videos";
@@ -18,6 +20,8 @@ export const metadata: Metadata = { title: "Hilfe" };
 const VIDEOS: { heading: string; video: WawisysVideo }[] = [
   { heading: "Video: Online-Shop eröffnen in gut einer Minute", video: VIDEO_SHOP_OPENING },
   { heading: "Video: Artikel mit Varianten, Bildern und Bestand", video: VIDEO_PRODUCT_CREATE },
+  { heading: "Video: Shop-Design mit Farben, Schrift und Banner", video: VIDEO_SHOP_DESIGN },
+  { heading: "Video: Bestellung mit Zahlung, Versand und Rechnung", video: VIDEO_ORDER_PROCESSING },
   { heading: "Video: wawisys selbst hosten mit Docker", video: VIDEO_SELF_HOSTING },
 ];
 

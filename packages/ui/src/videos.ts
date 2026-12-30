@@ -42,6 +42,24 @@ export const VIDEO_SELF_HOSTING: WawisysVideo = {
   duration: "PT1M23S",
 };
 
+export const VIDEO_SHOP_DESIGN: WawisysVideo = {
+  id: "bU2ldhPTTjY",
+  title: "Shop-Design anpassen ohne Code: Farben, Schrift und Banner",
+  description:
+    "Anleitung in unter einer Minute: Hauptfarbe, Schrift, Ecken und Banner des Online-Shops ändern, in der Handy-Vorschau prüfen und das neue Design veröffentlichen.",
+  uploadDate: "2026-12-30T06:11:48-08:00",
+  duration: "PT53S",
+};
+
+export const VIDEO_ORDER_PROCESSING: WawisysVideo = {
+  id: "zNVJNhlYUfU",
+  title: "Bestellung im Online-Shop abwickeln: Zahlung, Versand, Rechnung",
+  description:
+    "Anleitung in unter einer Minute: vom Kauf im Shop über den Zahlungseingang bis zu Versand, Mail mit Rechnung und Ausbuchung aus dem Bestand.",
+  uploadDate: "2026-12-29T11:28:02-08:00",
+  duration: "PT54S",
+};
+
 /** Vorschaubild aus public/videos/ */
 export function videoPoster(video: WawisysVideo): string {
   return `/videos/${video.id}.jpg`;
