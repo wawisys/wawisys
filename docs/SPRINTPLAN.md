@@ -1479,6 +1479,7 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ REST-API und Claude-Verbindung: `faq` beim Artikel lesen und setzen
 - ☑ REST-API: Bild ersetzen (`PUT /products/{id}/images/{image_id}`, Platz, Variante und Alt-Text bleiben) und löschen (`DELETE`)
 - ☑ Shop: Die Galerie nimmt das Seitenverhältnis des Titelbilds (4:5 bis 16:9), Bilder werden nicht mehr beschnitten
+- ☑ Shop, Feinschliff: Option mit nur einem Wert steht als Text da (kein durchgestrichener Knopf bei „ausverkauft“), Abstand über „Häufige Fragen“, lange Kategorienamen brechen am Handy um
   **Done:** Am Artikel fünf Fragen eintragen und im Shop unter dem Artikel aufklappen.
 
 ### Später

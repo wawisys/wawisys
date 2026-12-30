@@ -5,11 +5,23 @@ import { JsonLd } from "@/components/json-ld";
  * GEO (SEO-Bereich → Häufige Fragen): sichtbar als aufklappbare Liste und als FAQPage für Google
  * und KI-Suchmaschinen. Nur sichtbare Fragen stehen in den Daten – so verlangt es Google.
  */
-export function SeoFaq({ faq, className = "" }: { faq: unknown; className?: string }) {
+export function SeoFaq({
+  faq,
+  className = "",
+  center = true,
+}: {
+  faq: unknown;
+  className?: string;
+  /** false: linksbündig, wenn der Text darüber auch links steht */
+  center?: boolean;
+}) {
   const items = cleanFaq(faq);
   if (items.length === 0) return null;
   return (
-    <section data-wws="seo-faq" className={`mx-auto w-full max-w-3xl space-y-4 ${className}`}>
+    <section
+      data-wws="seo-faq"
+      className={`w-full max-w-3xl space-y-4 ${center ? "mx-auto" : ""} ${className}`}
+    >
       <h2 className="font-display text-2xl font-semibold">Häufige Fragen</h2>
       <div className="divide-y divide-border rounded-card border border-border bg-surface">
         {items.map((item, i) => (

@@ -391,7 +391,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
           </section>
         ) : null}
-        <SeoFaq faq={product.seoFaq} />
+        <SeoFaq
+          faq={product.seoFaq}
+          className="mt-12"
+          center={front.theme.productLayout === "galerie"}
+        />
         {reviews ? (
           <ReviewSection
             data={reviews}
