@@ -19,7 +19,10 @@ import { redirectOrNotFound } from "@/lib/redirects";
  */
 
 type Kind = keyof typeof LEGAL_PAGES;
-type Params = { params: Promise<{ key: string; pfad: string[] }> };
+type Params = {
+  params: Promise<{ key: string; pfad: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 function kindFor(path: string): Kind | null {
   const entry = Object.entries(LEGAL_PAGES).find(([, page]) => page.path === path);
@@ -88,7 +91,7 @@ async function ShippingAndPayment({ front }: { front: Front }) {
   );
 }
 
-export default async function LegalPage({ params }: Params) {
+export default async function LegalPage({ params, searchParams }: Params) {
   const { key, pfad } = await params;
   const front = await getFront(key);
   if (!front) notFound();
@@ -97,7 +100,7 @@ export default async function LegalPage({ params }: Params) {
   if (!kind) {
     const page = pfad.length === 1 ? await loadContentPage(key, pfad[0]!) : null;
     if (page && contentPath("page", page.page.slug) === `/${page.page.slug}`)
-      return <ContentPageView data={page} />;
+      return <ContentPageView data={page} params={await searchParams} />;
     return redirectOrNotFound(key, `/${pfad.map((p) => decodeURIComponent(p)).join("/")}`);
   }
   const company = front.company;

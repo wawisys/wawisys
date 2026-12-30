@@ -3,6 +3,7 @@ import { SECTION_TYPES, type SectionInstance, type SectionType } from "@wawisys/
 import type { Front } from "@/lib/front";
 import { renderCategories, renderHero, renderLatest, renderText, renderUsps } from "./core";
 import { renderAnnouncement } from "./announcement";
+import { renderProductList } from "./product-list";
 import { renderBoxTiles, renderProductGrid, renderShowcase } from "./products";
 import {
   renderAccordion,
@@ -16,7 +17,7 @@ import {
   renderNewsletter,
 } from "./content";
 import { renderReviews } from "./reviews";
-import type { Renderer, SectionContext } from "./types";
+import type { ListingPage, Renderer, SectionContext } from "./types";
 
 /**
  * Zu jedem Abschnitt der Registry genau ein Renderer – über SectionType vollständig typisiert:
@@ -29,6 +30,7 @@ const RENDERERS: { [K in SectionType]: Renderer<K> } = {
   latest: renderLatest,
   text: renderText,
   "product-grid": renderProductGrid,
+  "product-list": renderProductList,
   announcement: renderAnnouncement,
   "box-tiles": renderBoxTiles,
   "product-showcase": renderShowcase,
@@ -58,6 +60,7 @@ export async function SectionList({
   base,
   member,
   leadBanner,
+  listing,
 }: {
   sections: SectionInstance[];
   front: Front;
@@ -68,6 +71,8 @@ export async function SectionList({
    * steht es ganz oben. Die Vorlage selbst bleibt unverändert.
    */
   leadBanner?: ReactNode;
+  /** Für Abschnitte mit Filtern (Artikelliste) */
+  listing?: ListingPage;
 }) {
   let visible = sections.filter((s) => s.visible);
   if (leadBanner && !visible.some((s) => s.type === "hero"))
@@ -81,7 +86,7 @@ export async function SectionList({
     visible.map((section) =>
       section.id === replaced
         ? leadBanner
-        : render(section, { front, base, member, priority: section.id === lead }),
+        : render(section, { front, base, member, priority: section.id === lead, listing }),
     ),
   );
   const blocks = visible

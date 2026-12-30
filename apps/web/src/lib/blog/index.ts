@@ -70,6 +70,7 @@ import restpostenVerkaufen from "./posts/restposten-verkaufen";
 import googleTagManagerEinbinden from "./posts/google-tag-manager-einbinden";
 import googleShoppingFeed from "./posts/google-shopping-feed";
 import laufschriftImOnlineShop from "./posts/laufschrift-im-online-shop";
+import markenseiteImOnlineShop from "./posts/markenseite-im-online-shop";
 import ausverkaufteArtikelAusblenden from "./posts/ausverkaufte-artikel-ausblenden";
 import seoImOnlineShop from "./posts/seo-im-online-shop";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
@@ -170,6 +171,7 @@ const ALL: BlogPost[] = [
   googleTagManagerEinbinden,
   googleShoppingFeed,
   laufschriftImOnlineShop,
+  markenseiteImOnlineShop,
   ausverkaufteArtikelAusblenden,
   shopEroeffnen,
   rollenUndRechte,

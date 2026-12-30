@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { alternates, getFront, shopBase, shopOrigin } from "@/lib/front";
 import { shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
+import type { ListingPage } from "@/sections/types";
 import { seoMetadata } from "@/lib/seo";
 import { SeoFaq } from "@/components/seo-faq";
 
@@ -34,7 +35,14 @@ export async function contentPageMetadata({ page }: Loaded): Promise<Metadata> {
   };
 }
 
-export async function ContentPageView({ data }: { data: Loaded }) {
+export async function ContentPageView({
+  data,
+  params = {},
+}: {
+  data: Loaded;
+  /** Suchparameter für Filter und Blättern in Abschnitten */
+  params?: ListingPage["params"];
+}) {
   const base = await shopBase();
   const origin = await shopOrigin();
   const trail = (
@@ -56,6 +64,7 @@ export async function ContentPageView({ data }: { data: Loaded }) {
           front={data.front}
           base={base}
           member={Boolean(await shopMember(data.front))}
+          listing={{ path: `${base}${contentPath("page", data.page.slug)}`, params }}
         />
         <SeoFaq faq={data.page.seoFaq} className="px-4 py-10" />
         {trail}

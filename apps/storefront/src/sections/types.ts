@@ -10,6 +10,13 @@ export interface SectionContext {
   member: boolean;
   /** Erster Abschnitt mit Bildern: Bilder sofort laden (LCP) */
   priority: boolean;
+  /** Seite, auf der gefiltert und geblättert werden kann: Adresse mit base und Suchparameter */
+  listing?: ListingPage | undefined;
+}
+
+export interface ListingPage {
+  path: string;
+  params: Record<string, string | string[] | undefined>;
 }
 
 /** null = Abschnitt hat nichts zu zeigen und fällt weg */

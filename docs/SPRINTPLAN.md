@@ -804,6 +804,14 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
 - ☑ Tests: Abschnitt (Standard, alte Daten), Browsertest `e2e/nur-lieferbare.spec.ts`
   **Done:** Auf einer Markenseite von Roboteile einschalten, veröffentlichen – keine „ausverkauft“-Kacheln mehr (Len)
 
+### Sprint W7 – Artikelliste mit Filtern ☑ (Len, 30.12.: „es sollen alle artikel bei den markenseiten erscheinen … modell und bauteile bitte als Filter darstellen über den produkten“)
+
+- ☑ Neuer Abschnitt „Artikelliste mit Filtern“ (`product-list`): alle Artikel mit einer Option (z. B. Marke = Bosch) oder aus einer Kategorie, darüber Filter nach Gerätemodell und Kategorie mit Anzahl, Sortieren und Blättern
+- ☑ Modelle kommen aus „Passt zu Modellen“; mit Marke nur Einträge, die damit beginnen – Typnummern bleiben draußen.
+- ☑ Filter sind zwei Auswahlfelder über den Artikeln; die Auswahl steht in der Adresse (`?modell=…&teil=…`)
+- ☑ Tests: Bezeichnungen und Anzahl, Datenbank, Browsertest `e2e/artikelliste.spec.ts`
+  **Done:** Markenseite öffnen, Modell und Bauteil wählen – nur passende Artikel bleiben (Len)
+
 ## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
 
 ### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)

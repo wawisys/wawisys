@@ -6,7 +6,12 @@
 
 import { categoriesSection, heroSection, latestSection, textSection, uspsSection } from "./core.js";
 import { announcementSection } from "./announcement.js";
-import { boxTilesSection, productGridSection, showcaseSection } from "./products.js";
+import {
+  boxTilesSection,
+  productGridSection,
+  productListSection,
+  showcaseSection,
+} from "./products.js";
 import {
   accordionSection,
   imageTextSection,
@@ -27,6 +32,7 @@ export const SECTION_TYPES = {
   latest: latestSection,
   text: textSection,
   "product-grid": productGridSection,
+  "product-list": productListSection,
   announcement: announcementSection,
   "box-tiles": boxTilesSection,
   "product-showcase": showcaseSection,
