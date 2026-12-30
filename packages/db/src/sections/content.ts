@@ -107,6 +107,33 @@ export const accordionSection = defineSection({
   ],
 });
 
+/** Suche: großes Suchfeld mit Vorschlägen, z. B. für Ersatzteile nach Herstellernummer */
+export const searchSection = defineSection({
+  type: "search",
+  label: "Suche",
+  group: "produkte",
+  description: "Großes Suchfeld für Artikelname, Herstellernummer und Gerätemodell.",
+  wide: false,
+  media: false,
+  settings: {
+    title: title("Wonach suchst du?"),
+    text: textarea({ label: "Text", max: 300 }),
+    placeholder: text({
+      label: "Text im Suchfeld",
+      max: 60,
+      default: "Herstellernummer, Modell oder Artikel",
+    }),
+    background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
+  },
+  blocks: {
+    example: defineBlock({
+      label: "Beispiel",
+      settings: { term: text({ label: "Suchwort", max: 60, help: "Ein Tipp startet die Suche" }) },
+    }),
+  },
+  maxBlocks: 8,
+});
+
 /** Schritte: „So funktioniert’s“ mit Nummern */
 export const stepsSection = defineSection({
   type: "steps",

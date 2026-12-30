@@ -473,6 +473,9 @@ export function GET() {
             slug: { type: "string" },
             description: { type: "string" },
             brand: { type: "string" },
+            part_numbers: { type: "array", items: { type: "string" } },
+            fits_models: { type: "array", items: { type: "string" } },
+            search_keywords: { type: "string" },
             seo_title: { type: "string" },
             seo_description: { type: "string" },
             seo_keyword: { type: "string" },
@@ -520,6 +523,23 @@ export function GET() {
             },
             description: { type: "string" },
             brand: { type: "string", maxLength: 80, description: "Marke des Herstellers" },
+            part_numbers: {
+              type: "array",
+              maxItems: 40,
+              items: { type: "string", maxLength: 60 },
+              description: "Herstellernummern (OE- und Vergleichsnummern); [] = entfernen",
+            },
+            fits_models: {
+              type: "array",
+              maxItems: 40,
+              items: { type: "string", maxLength: 60 },
+              description: "Modelle und Typnummern der passenden Geräte; [] = entfernen",
+            },
+            search_keywords: {
+              type: "string",
+              maxLength: 300,
+              description: "Weitere Suchwörter für die Shopsuche, nicht sichtbar",
+            },
             seo_title: {
               type: "string",
               maxLength: 120,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productBrand, productOffers, summary } from "./product-seo";
+import { productBrand, productOffers, productPartNumbers, summary } from "./product-seo";
 
 const url = "https://demo.wawisys.com/produkt/tee";
 
@@ -7,6 +7,17 @@ describe("Produktdaten für Suchmaschinen", () => {
   it("nennt die Marke nur, wenn sie eingetragen ist", () => {
     expect(productBrand("Filzwerk")).toEqual({ brand: { "@type": "Brand", name: "Filzwerk" } });
     expect(productBrand("")).toEqual({});
+  });
+
+  it("nennt OE-Nummern als Eigenschaft, nicht als eigene Herstellernummer", () => {
+    expect(productPartNumbers([])).toEqual({});
+    const data = productPartNumbers(["577 86 46-03"]);
+    expect(data).toEqual({
+      additionalProperty: [
+        { "@type": "PropertyValue", name: "OE-Vergleichsnummer", value: "577 86 46-03" },
+      ],
+    });
+    expect(data).not.toHaveProperty("mpn");
   });
 
   it("gibt bei einer Variante ein Offer mit festem Preis aus", () => {

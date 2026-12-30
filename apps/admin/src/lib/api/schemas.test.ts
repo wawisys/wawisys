@@ -38,6 +38,22 @@ describe("API-Schemas", () => {
     );
   });
 
+  it("übernimmt Herstellernummern ohne Doppelte; ohne Angabe unverändert", () => {
+    const variants = [{ sku: "S1" }];
+    const group = toImportGroup(
+      productUpsertSchema.parse({
+        part_numbers: ["577 86 46-03", " 577 86 46-03 "],
+        fits_models: [],
+        variants,
+      }),
+    );
+    expect(group).toMatchObject({ partNumbers: ["577 86 46-03"], fitsModels: [] });
+    expect(group.searchKeywords).toBeUndefined();
+    expect(
+      productUpsertSchema.safeParse({ part_numbers: ["x".repeat(61)], variants }).success,
+    ).toBe(false);
+  });
+
   it("prüft EAN, Steuersatz und Preis als ganze Cent", () => {
     expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", ean: "123" }] }).success).toBe(
       false,

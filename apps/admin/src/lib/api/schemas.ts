@@ -3,6 +3,10 @@ import {
   isValidEan,
   parseVariantContent,
   BRAND_MAX,
+  PART_NUMBER_CHARS,
+  PART_NUMBERS_MAX,
+  SEARCH_KEYWORDS_MAX,
+  splitPartNumbers,
   type VariantContent,
 } from "@wawisys/db/catalog";
 import { SEO_LIMITS } from "@wawisys/db/seo";
@@ -12,6 +16,12 @@ import type { ImportGroup } from "@wawisys/import";
 /* Eingaben der REST-API (snake_case wie die Antworten). */
 
 const sku = z.string().trim().min(1).max(64);
+
+const partNumberList = z
+  .array(z.string().trim().min(1).max(PART_NUMBER_CHARS))
+  .max(PART_NUMBERS_MAX)
+  .transform((list) => splitPartNumbers(list.join("\n")))
+  .optional();
 
 export const productUpsertSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -29,6 +39,18 @@ export const productUpsertSchema = z.object({
     .max(BRAND_MAX)
     .optional()
     .describe("Marke des Herstellers für Suchmaschinen und Produktfeeds; leer = entfernen"),
+  part_numbers: partNumberList.describe(
+    "Herstellernummern (OE- und Vergleichsnummern), sichtbar und suchbar; [] = entfernen",
+  ),
+  fits_models: partNumberList.describe(
+    "Modelle und Typnummern der passenden Geräte, sichtbar und suchbar; [] = entfernen",
+  ),
+  search_keywords: z
+    .string()
+    .trim()
+    .max(SEARCH_KEYWORDS_MAX)
+    .optional()
+    .describe("Weitere Suchwörter für die Shopsuche, nicht sichtbar; leer = entfernen"),
   seo_title: z
     .string()
     .trim()
@@ -99,6 +121,9 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     ...(body.slug ? { slug: body.slug, slugExact: true } : {}),
     description: body.description ?? null,
     brand: body.brand,
+    partNumbers: body.part_numbers,
+    fitsModels: body.fits_models,
+    searchKeywords: body.search_keywords,
     seoTitle: body.seo_title,
     seoDescription: body.seo_description,
     seoKeyword: body.seo_keyword,

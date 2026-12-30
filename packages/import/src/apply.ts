@@ -72,6 +72,9 @@ export async function applyGroup(
 
   const seo = {
     brand: group.brand,
+    partNumbers: group.partNumbers,
+    fitsModels: group.fitsModels,
+    searchKeywords: group.searchKeywords,
     seoTitle: group.seoTitle,
     seoDescription: group.seoDescription,
     seoKeyword: group.seoKeyword,

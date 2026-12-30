@@ -7,13 +7,21 @@ import { formatPrice } from "@wawisys/db/catalog";
 import type { Facets, StorefrontSort } from "@wawisys/db";
 
 const SORT_LABELS: Record<StorefrontSort, string> = {
+  treffer: "Beste Treffer",
   neu: "Neueste",
   "preis-auf": "Preis aufsteigend",
   "preis-ab": "Preis absteigend",
   name: "Name",
 };
 
-export function SortSelect({ current }: { current: StorefrontSort }) {
+export function SortSelect({
+  current,
+  search = false,
+}: {
+  current: StorefrontSort;
+  /** „Beste Treffer“ gibt es nur bei einer Suche */
+  search?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -30,11 +38,13 @@ export function SortSelect({ current }: { current: StorefrontSort }) {
       }}
       className="min-h-11 rounded-button border border-border bg-surface px-4 text-sm"
     >
-      {Object.entries(SORT_LABELS).map(([value, label]) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
+      {Object.entries(SORT_LABELS)
+        .filter(([value]) => search || value !== "treffer")
+        .map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
     </select>
   );
 }

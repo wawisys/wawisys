@@ -21,7 +21,7 @@ export default {
     - **Artikelnummer:** Der Anfang der SKU genügt.
     - **EAN:** Die vollständige Nummer findet genau den passenden Artikel.
 
-    Umlaute, Leerzeichen und Bindestriche spielen keine Rolle: „Raeder“ findet „Räder“, und „S7MaxV“ findet „S7 MaxV“. Tippfehler gleicht die Suche nicht aus.
+    Umlaute, Leerzeichen und Bindestriche spielen keine Rolle: „Raeder“ findet „Räder“, und „S7MaxV“ findet „S7 MaxV“. Seit dem 30. Dezember gleicht sie auch kleine Tippfehler aus und kennt die [Herstellernummer](/blog/suche-nach-herstellernummer).
 
     ## Wie funktioniert das Blättern?
 

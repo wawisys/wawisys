@@ -1446,6 +1446,14 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Tests: Regeln, DB, llms.txt, robots.txt, Werkzeuge, Browsertest `e2e/seo.spec.ts`
   **Done:** Für einen Artikel drei Fragen eintragen, im Shop aufklappen und im Rich-Results-Test als FAQ sehen.
 
+### Sprint Q5 – Suche nach Herstellernummer ☑ (Len, 30.12.: „Supersuche nach Keywords und Artikelnummer, auf die Startseite; die Nummer muss auf jeder Produktseite stehen“)
+
+- ☑ Je Artikel Herstellernummern (OE-Vergleich), passende Gerätemodelle und unsichtbare Suchwörter (Migration 0141: `products.part_numbers`, `fits_models`, `search_keywords`) in Admin, REST-API und Claude-Verbindung
+- ☑ Suche: Trennzeichen egal, Teil der Nummer ab 4 Zeichen, genaue Nummer zuerst („Beste Treffer“), Tippfehler werden nur bei Wörtern ohne Ziffern ausgeglichen
+- ☑ Vorschläge beim Tippen (`/suche/vorschlaege`, 120 Anfragen je Minute und IP), auch ohne JavaScript weiter als normales Formular nutzbar
+- ☑ Abschnitt „Suche“ für die Startseite; Nummern und Modelle auf der Produktseite; strukturierte Daten als `additionalProperty`, nicht als `mpn`
+  **Done:** Nummer vom alten Teil auf der Startseite eintippen und beim richtigen Artikel landen.
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich

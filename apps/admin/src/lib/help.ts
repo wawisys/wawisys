@@ -219,14 +219,15 @@ const WAWI: HelpSection = {
         "Jede SKU gibt es nur einmal. Im Tarif Start sind bis 50 Artikel möglich.",
         "„Artikel löschen“ entfernt ihn mit allen Varianten endgültig; mit Bestellungen bleibt nur „Deaktivieren“.",
         "Viele auf einmal: in der Liste Häkchen setzen (oder „Alle auf dieser Seite“) und „Aktivieren“ bzw. „Deaktivieren“ tippen. „Alle Treffer aktivieren“ gilt für alle Artikel der aktuellen Suche und Filter – auch für die, die nicht angezeigt werden.",
-        "Suche im Shop: Kunden finden aktive Artikel nach Titel, Kategorie, Artikelnummer (SKU) und EAN. Marke und Modell gehören deshalb in den Titel.",
+        "Suche im Shop: Kunden finden aktive Artikel nach Titel, Kategorie, Marke, Herstellernummer, Gerätemodell, Artikelnummer (SKU) und EAN. Beim Tippen erscheinen Vorschläge, kleine Tippfehler gleicht die Suche aus.",
+        "Herstellernummern: Bei Ersatzteilen trägst du auf der Artikelseite die OE- und Vergleichsnummern ein, je Zeile eine. Leerzeichen, Punkte und Bindestriche sind bei der Suche egal. Unter „Passt zu Modellen“ stehen Geräte und Typnummern. Das große Suchfeld für die Startseite ist der Abschnitt „Suche“ unter Shop gestalten.",
         "Marke: Auf der Artikelseite kannst du die Marke des Herstellers eintragen. Sie steht in den Produktdaten für Google und im Produktfeed für ChatGPT Ads. Ohne Eintrag lässt der Shop die Marke weg.",
         "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
         "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt die Stufen auf der Produktseite und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
       ],
       href: "/artikel",
       keywords:
-        "produkt adresse url slug seo marke hersteller variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
+        "produkt adresse url slug seo marke hersteller herstellernummer teilenummer oe vergleichsnummer modell suchwörter variante sku ean preis bild digital download option aktivieren deaktivieren alle mehrere sammel set stückliste bundle geschenkset merkliste wunschliste gemerkt herz staffelpreis staffel mengenrabatt mengenpreis grundpreis inhalt füllmenge preis je kg pangv",
     },
     {
       title: "Kategorien",

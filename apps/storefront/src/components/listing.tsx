@@ -22,10 +22,11 @@ export type ListingParams = {
   seite?: string | string[];
 };
 
-const SORTS: StorefrontSort[] = ["neu", "preis-auf", "preis-ab", "name"];
+const SORTS: StorefrontSort[] = ["treffer", "neu", "preis-auf", "preis-ab", "name"];
 
 /** Suchparameter → Filter. Optionen als opt=Größe:M (mehrfach). */
-export function parseListing(params: ListingParams) {
+export function parseListing(params: ListingParams, search = false) {
+  const fallback: StorefrontSort = search ? "treffer" : "neu";
   const options: Record<string, string[]> = {};
   for (const entry of [params.opt ?? []].flat()) {
     const i = entry.indexOf(":");
@@ -35,7 +36,9 @@ export function parseListing(params: ListingParams) {
   }
   const max = Number(params.max);
   return {
-    sort: SORTS.includes(params.sort as StorefrontSort) ? (params.sort as StorefrontSort) : "neu",
+    sort: SORTS.includes(params.sort as StorefrontSort)
+      ? (params.sort as StorefrontSort)
+      : fallback,
     inStockOnly: params.verfuegbar === "1",
     maxPrice: Number.isFinite(max) && max > 0 ? Math.round(max * 100) : undefined,
     options,
@@ -61,7 +64,7 @@ export async function Listing({
   q?: string;
   params: ListingParams;
 }) {
-  const filter = parseListing(params);
+  const filter = parseListing(params, Boolean(q));
   // Mitglied (S8): auch Artikel „nur für Mitglieder“
   const member = Boolean(await shopMember(front));
   const {
@@ -103,7 +106,7 @@ export async function Listing({
         </div>
         <div className="flex gap-2">
           <FilterSheet facets={facets} q={q} current={filter} activeCount={activeCount} />
-          <SortSelect current={filter.sort} />
+          <SortSelect current={filter.sort} search={Boolean(q)} />
         </div>
       </div>
       {products.length > 0 ? (
@@ -112,7 +115,11 @@ export async function Listing({
           <Pagination path={`${base}${path}`} params={params} page={page} total={total} />
         </>
       ) : (
-        <p className="py-16 text-center text-muted">Keine Artikel für diese Auswahl.</p>
+        <p className="py-16 text-center text-muted">
+          {q && activeCount === 0
+            ? "Nichts gefunden. Versuch es mit Gerät und Bauteil oder nur dem Anfang der Nummer."
+            : "Keine Artikel für diese Auswahl."}
+        </p>
       )}
     </div>
   );

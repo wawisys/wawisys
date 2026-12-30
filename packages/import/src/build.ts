@@ -71,6 +71,10 @@ export interface ImportGroup {
   description: string | null;
   /** Marke, SEO-Titel, Meta-Beschreibung und Hauptkeyword; fehlt = unverändert, leer = entfernen */
   brand?: string | undefined;
+  /** Herstellernummern, Gerätemodelle, Suchwörter; fehlt = unverändert, leer = entfernen */
+  partNumbers?: string[] | undefined;
+  fitsModels?: string[] | undefined;
+  searchKeywords?: string | undefined;
   seoTitle?: string | undefined;
   seoDescription?: string | undefined;
   seoKeyword?: string | undefined;

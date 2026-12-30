@@ -3,14 +3,22 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
-import { createCategory, getProduct, pickProducts, saveProduct } from "./queries/catalog.js";
+import {
+  createCategory,
+  getProduct,
+  listProducts,
+  pickProducts,
+  saveProduct,
+} from "./queries/catalog.js";
 import { bookStock } from "./queries/stock.js";
 import {
+  correctStorefrontSearch,
   countStorefrontProducts,
   getStorefrontProduct,
   listStorefrontCategories,
   listStorefrontProducts,
   storefrontFacets,
+  suggestStorefrontProducts,
 } from "./queries/storefront.js";
 import { createTenant } from "./queries/tenants.js";
 import { tenants, user } from "./schema/index.js";
@@ -154,6 +162,69 @@ describe("Storefront", () => {
       storefrontFacets(tx, undefined, false, "mütze"),
     );
     expect(facets).toEqual({ options: [], maxPrice: 900 });
+  });
+
+  it("Suche nach Herstellernummer, Modell und Suchwort; genaue Nummer zuerst", async () => {
+    const shop = await makeTenant("sf-c");
+    const add = (title: string, sku: string, extra: object) =>
+      withTenant(app, shop, (tx) =>
+        saveProduct(tx, shop, {
+          title,
+          description: "",
+          categoryId: null,
+          active: true,
+          options: [],
+          variants: [{ optionValues: {}, sku, ean: null, priceGross: 900, taxRate: 19 }],
+          ...extra,
+        }),
+      );
+    const find = (q: string) =>
+      withTenant(app, shop, (tx) => listStorefrontProducts(tx, { q, sort: "treffer" })).then((r) =>
+        r.map((p) => p.title),
+      );
+    try {
+      await add("Akku Rasenfreund 310", "RT-1", {
+        partNumbers: ["577 86 46-03", "588 14 64-01"],
+        fitsModels: ["RF-310"],
+        searchKeywords: "Batterie",
+      });
+      await add("Akku Rasenfreund 420", "RT-2", { partNumbers: ["577 86 46-0355"] });
+      await add("Messer 5778", "RT-3", {});
+      for (const q of ["577 86 46-03", "5778646-03", "577864603", "577.86.46.03"])
+        expect(await find(q)).toEqual(["Akku Rasenfreund 310", "Akku Rasenfreund 420"]);
+      expect(await find("Akku 577 86 46-03")).toEqual([
+        "Akku Rasenfreund 310",
+        "Akku Rasenfreund 420",
+      ]);
+      expect(await find("5881464")).toEqual(["Akku Rasenfreund 310"]);
+      expect(await find("rf310")).toEqual(["Akku Rasenfreund 310"]);
+      // Gleicher Rang: das kürzere, also genauere Modell zuerst
+      await add("Messer 5778 Max Ultra", "RT-4", {});
+      expect(await find("messer 5778")).toEqual(["Messer 5778", "Messer 5778 Max Ultra"]);
+      expect(await find("batterie rasenfreund")).toEqual(["Akku Rasenfreund 310"]);
+      expect(await find("577 86 46-99")).toEqual([]);
+      // Zu kurz für die Suche mitten in Nummern
+      expect(await find("864")).toEqual([]);
+      await withTenant(app, shop, async (tx) => {
+        const hits = await suggestStorefrontProducts(tx, "5881464");
+        expect(hits.map((h) => h.match)).toEqual(["588 14 64-01"]);
+        expect(await correctStorefrontSearch(tx, "Rasenfreudn")).toBe("Rasenfreund");
+        expect(await correctStorefrontSearch(tx, "577 86 46-99")).toBeNull();
+        const product = await getStorefrontProduct(tx, "akku-rasenfreund-310");
+        expect(product).toMatchObject({
+          partNumbers: ["577 86 46-03", "588 14 64-01"],
+          fitsModels: ["RF-310"],
+        });
+        expect((await listProducts(tx, { q: "5881464" })).map((p) => p.title)).toEqual([
+          "Akku Rasenfreund 310",
+        ]);
+      });
+      expect(
+        await withTenant(app, tenant, (tx) => suggestStorefrontProducts(tx, "577864603")),
+      ).toEqual([]);
+    } finally {
+      await owner.delete(tenants).where(sql`${tenants.id} = ${shop}`);
+    }
   });
 
   it("Blättern: Anzahl zählt alle Treffer, Seiten überschneiden sich nicht", async () => {

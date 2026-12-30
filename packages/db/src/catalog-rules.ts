@@ -23,6 +23,26 @@ export const MAX_OPTIONS = 3;
 export const MAX_VARIANTS = 100;
 /** Marke am Artikel: Obergrenze des Feldes */
 export const BRAND_MAX = 80;
+/** Herstellernummern (OE-Vergleichsnummern) und Gerätemodelle je Artikel */
+export const PART_NUMBERS_MAX = 40;
+export const PART_NUMBER_CHARS = 60;
+/** Weitere Suchwörter je Artikel (Shopsuche, für Kunden unsichtbar) */
+export const SEARCH_KEYWORDS_MAX = 300;
+
+/** Eingabefeld → Liste: je Zeile, Komma oder Semikolon ein Eintrag, ohne Leere und Doppelte */
+export function splitPartNumbers(input: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of input.split(/[\n,;]+/)) {
+    const value = raw.replace(/\s+/g, " ").trim();
+    const key = value.toLowerCase();
+    if (value && !seen.has(key)) {
+      seen.add(key);
+      result.push(value);
+    }
+  }
+  return result;
+}
 
 /**
  * „19,99“, „19.99“, „1.299,00“, „19“ → Cent. null bei ungültiger Eingabe.

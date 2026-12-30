@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { correctStorefrontSearch, countStorefrontProducts, withTenant } from "@wawisys/db";
 import { cleanSearch } from "@wawisys/db/storefront-search";
 import { Listing, type ListingParams } from "@/components/listing";
 import { SearchForm } from "@/components/search";
+import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
+import { shopMember } from "@/lib/portal";
 
 type SearchParams = ListingParams & { q?: string | string[] };
 
@@ -22,6 +25,15 @@ export default async function SearchPage({
   const base = await shopBase();
   const query = await searchParams;
   const q = cleanSearch(query.q);
+  // Nichts gefunden: Tippfehler ausgleichen und sagen, wonach stattdessen gesucht wurde
+  const member = q ? Boolean(await shopMember(front)) : false;
+  const corrected = q
+    ? await withTenant(db, front.shop.tenantId, async (tx) =>
+        (await countStorefrontProducts(tx, { q, member })) === 0
+          ? correctStorefrontSearch(tx, q, member)
+          : null,
+      )
+    : null;
   return (
     <>
       <div className="mx-auto max-w-6xl px-4 pt-8">
@@ -30,22 +42,32 @@ export default async function SearchPage({
           action={`${base}/suche`}
           q={q}
           autoFocus={!q}
-          className="flex max-w-xl"
+          large
+          placeholder="Herstellernummer, Modell oder Artikel"
+          className="flex max-w-3xl"
         />
+        {corrected ? (
+          <p role="status" className="pt-4">
+            Keine Treffer für „{q}“. Hier sind die Ergebnisse für <strong>{corrected}</strong>.
+          </p>
+        ) : null}
       </div>
       {q ? (
         <Listing
           front={front}
           base={base}
           path="/suche"
-          title={`Suche: ${q}`}
-          q={q}
+          title={`Suche: ${corrected ?? q}`}
+          q={corrected ?? q}
           params={query}
         />
       ) : (
         <div className="mx-auto max-w-6xl px-4 pt-6">
           <h1 className="font-display text-3xl font-semibold tracking-tight">Suche</h1>
-          <p className="pt-2 text-muted">Such nach Artikelname, Kategorie oder Artikelnummer.</p>
+          <p className="pt-2 text-muted">
+            Such nach Herstellernummer, Gerätemodell, Artikelname oder Artikelnummer. Leerzeichen
+            und Bindestriche sind egal.
+          </p>
         </div>
       )}
     </>

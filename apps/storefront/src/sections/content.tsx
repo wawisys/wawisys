@@ -5,6 +5,7 @@ import {
   logosSection,
   newsletterSection,
   promoSection,
+  searchSection,
   settingsOf,
   stepsSection,
   testimonialsSection,
@@ -17,6 +18,7 @@ import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
 import { JsonLd } from "@/components/json-ld";
 import { Picture } from "@/components/picture";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { SearchForm } from "@/components/search-form";
 import { WordRotator } from "@/components/word-rotator";
 import { shopHref } from "./data";
 import type { Renderer } from "./types";
@@ -318,6 +320,46 @@ export const renderWordRotator: Renderer<"word-rotator"> = async (section, { bas
         {s.after}
       </p>
       <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+    </section>
+  );
+};
+
+export const renderSearch: Renderer<"search"> = async (section, { base }) => {
+  const s = settingsOf(searchSection, section);
+  const examples = blocksOf(searchSection, section, "example")
+    .map((b) => b.settings.term.trim())
+    .filter(Boolean);
+  return (
+    <section
+      data-wws="suche-abschnitt"
+      className="shop-card relative z-10 rounded-card px-4 py-8 md:px-10 md:py-10"
+      style={surface(s.background, "surface")}
+    >
+      <div className="mx-auto max-w-3xl space-y-4">
+        {s.title ? <SectionTitle>{s.title}</SectionTitle> : null}
+        {s.text ? <p className="opacity-90">{s.text}</p> : null}
+        <SearchForm
+          action={`${base}/suche`}
+          large
+          placeholder={s.placeholder || undefined}
+          className="flex"
+        />
+        {examples.length > 0 ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span>Zum Beispiel:</span>
+            {examples.map((term) => (
+              <a
+                key={term}
+                href={`${base}/suche?q=${encodeURIComponent(term)}`}
+                rel="nofollow"
+                className="inline-flex min-h-11 items-center rounded-full border border-current/30 px-4 hover:underline"
+              >
+                {term}
+              </a>
+            ))}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 };
