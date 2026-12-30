@@ -9,6 +9,7 @@ import { getProduct, saveProduct } from "./queries/catalog.js";
 import {
   bookStock,
   countLowStock,
+  findVariantsByCode,
   listMovements,
   listStockOverview,
   NegativeStockError,
@@ -45,7 +46,11 @@ async function makeTenant(label: string): Promise<{ tenantId: string; userId: st
   return { tenantId, userId };
 }
 
-async function makeVariant(tenantId: string, sku: string): Promise<string> {
+async function makeVariant(
+  tenantId: string,
+  sku: string,
+  ean: string | null = null,
+): Promise<string> {
   return withTenant(app, tenantId, async (tx) => {
     const productId = await saveProduct(tx, tenantId, {
       title: `Artikel ${sku}`,
@@ -53,7 +58,7 @@ async function makeVariant(tenantId: string, sku: string): Promise<string> {
       categoryId: null,
       active: true,
       options: [],
-      variants: [{ optionValues: {}, sku, ean: null, priceGross: 1000, taxRate: 19 }],
+      variants: [{ optionValues: {}, sku, ean, priceGross: 1000, taxRate: 19 }],
     });
     return (await getProduct(tx, productId))!.variants[0]!.id;
   });
@@ -199,5 +204,20 @@ describe("Lagerjournal", () => {
     ).rejects.toThrow();
     const overviewA = await inA((tx) => listStockOverview(tx));
     expect(overviewA.some((r) => r.variantId === variantB)).toBe(false);
+  });
+});
+
+describe("Scanner: Code → Variante", () => {
+  it("findet SKU ohne Groß/Klein und EAN mit oder ohne führende Null – nur in der eigenen Firma", async () => {
+    const ean = `4${String(Date.now()).slice(-11)}0`; // 13 Stellen
+    const id = await makeVariant(tenantA, `Scan-${run}`, ean);
+    const find = (tenant: string, code: string) =>
+      withTenant(app, tenant, (tx) => findVariantsByCode(tx, code));
+    expect((await find(tenantA, `scan-${run}`)).map((v) => v.variantId)).toEqual([id]);
+    expect((await find(tenantA, ` ${ean} `)).map((v) => v.variantId)).toEqual([id]);
+    expect((await find(tenantA, `0${ean}`)).map((v) => v.variantId)).toEqual([id]);
+    expect(await find(tenantA, "gibt-es-nicht")).toEqual([]);
+    expect(await find(tenantA, "")).toEqual([]);
+    expect(await find(tenantB, ean)).toEqual([]);
   });
 });

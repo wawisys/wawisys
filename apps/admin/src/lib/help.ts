@@ -303,6 +303,28 @@ const WAWI: HelpSection = {
         "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo verbrauchsdatum zu verbrauchen bis",
     },
     {
+      title: "Scanner: Wareneingang, Inventur und Packen",
+      text: "Barcodes mit der Handy-Kamera oder einem Handscanner lesen – für Ware ohne Bestellung, zum Zählen im Lager, für Lieferungen zu einer Bestellung und beim Packen.",
+      steps: [
+        "Wareneingang ohne Bestellung: unter „Lager“ oben „Wareneingang scannen“ tippen. Jeder Scan zählt den Artikel eins hoch; mit „… Stück einbuchen“ buchst du alles als „Wareneingang“.",
+        "Inventur: unter „Lager“ oben „Inventur“ tippen und jeden Artikel einmal scannen. Die gezählte Menge trägst du ein (oder scannst jedes Stück); „Gezählte Mengen übernehmen“ bucht nur die Differenz als „Korrektur“.",
+        "Lieferung zu einer Bestellung: die Bestellung unter „Einkauf“ öffnen, bei „Wareneingang“ „Mit Scanner zählen“ tippen und die gelieferte Ware scannen. Gebucht wird wie immer mit „Wareneingang buchen“.",
+        "Packen: in der bezahlten Bestellung „Packen mit Scanner“ tippen und jeden Artikel fürs Paket scannen. Falsche Artikel und zu viele Stück meldet wawisys sofort; „Alles im Paket“ heißt: fertig zum Versand.",
+        "Kamera: „Kamera“ tippen und den Zugriff erlauben. Ein Handscanner (USB oder Bluetooth) braucht keine Einrichtung – er tippt den Code ins Feld „Code scannen“ und drückt Enter.",
+      ],
+      tips: [
+        "Erkannt werden EAN/GTIN und die SKU, auch als QR-Code oder Code 128. Eine EAN ohne führende Nullen (UPC) findet wawisys ebenfalls.",
+        "Hat ein Artikel keinen Barcode, tippst du die SKU ins Feld oder zählst mit „+“ von Hand.",
+        "Bei Artikeln mit Chargenpflicht fragt der Wareneingang nach Charge und MHD.",
+        "Die Inventur ändert nur die gescannten Artikel. Bei mehreren Lagern wählst du das Lager vor dem ersten Scan.",
+        "Die Kamera braucht eine sichere Verbindung (https) – auf app.wawisys.com ist das so.",
+        "Scannen im Lager darf, wer „Bestand buchen“ darf; Packen mit Scanner, wer Bestellungen versenden darf.",
+      ],
+      href: "/lager/eingang",
+      keywords:
+        "scanner barcode barcodescanner handscanner kamera ean gtin qr code 128 einscannen scannen inventur zählen bestand zählen wareneingang packen kontrolle falscher artikel",
+    },
+    {
       title: "Einkauf",
       text: "Lieferanten mit Artikelnummer und Einkaufspreis, Bestellvorschlag aus Abverkauf, Abos und Mindestbestand, Bestellungen beim Lieferanten als PDF und per Mail, Wareneingang gegen die Bestellung und der Lagerwert zum Stichtag.",
       steps: [

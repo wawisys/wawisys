@@ -29,7 +29,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Kamera nur für den eigenen Origin: Scanner im Lager und beim Packen
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
           // HTTPS erzwingen (TLS macht mittwald); app.wawisys.com hat keine eigenen Subdomains
           ...(production ? [{ key: "Strict-Transport-Security", value: HSTS_ADMIN }] : []),
           ...(production ? [{ key: "Content-Security-Policy", value: CSP }] : []),

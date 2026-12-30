@@ -118,7 +118,21 @@ test("Lieferant, Bestellvorschlag, Bestellung und Wareneingang", async ({ page }
   // Zwei Wareneingänge
   const received = page.getByRole("textbox", { name: new RegExp(E2E_PURCHASE.title) });
   await expect(received).toHaveValue("8");
-  await received.fill("5");
+  // Der erste Eingang per Scanner: „Mit Scanner zählen“ setzt auf 0, jeder Scan zählt eins hoch
+  await page.getByRole("button", { name: "Mit Scanner zählen" }).click();
+  await expect(received).toHaveValue("0");
+  const code = page.getByLabel("Code scannen");
+  await code.fill("NICHT-BESTELLT");
+  await code.press("Enter");
+  await expect(page.locator("[data-scan-feedback]")).toContainText(
+    "Nicht in dieser Bestellung: NICHT-BESTELLT",
+  );
+  for (let i = 1; i <= 5; i++) {
+    await code.fill(E2E_PURCHASE.sku);
+    await code.press("Enter");
+    await expect(page.locator("[data-scan-feedback]")).toContainText(`${i} von 8`);
+  }
+  await expect(received).toHaveValue("5");
   await page.getByRole("button", { name: "Wareneingang buchen" }).click();
   await expect(page.getByText("5 Stück eingebucht. Der Rest ist noch offen.")).toBeVisible();
   await expect(status.getByText("Teilweise geliefert", { exact: true })).toBeVisible();

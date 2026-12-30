@@ -75,11 +75,16 @@ export function trackingCsp(t: Tracking): { script: string[]; connect: string[];
  * die Seite ohne neues Dokument, es bleibt die CSP der vorigen Seite – die Vorschau blieb dann
  * leer (21.12.). Die Adressen der Shops stehen beim Bauen nicht fest (eigene Domains, selbst
  * gehostete Images), darum jede https-Adresse; Daten nach außen sperrt weiter connect-src.
+ *
+ * 'wasm-unsafe-eval': Der Scanner (Lager, Packen) liest Barcodes mit WebAssembly vom eigenen
+ * Origin (/scanner/zxing_reader.wasm). Das erlaubt nur das Übersetzen von WebAssembly, kein eval().
  */
+const SCRIPT_SRC = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'";
+
 export const CSP = [
   "default-src 'self'",
   "frame-src 'self' https:",
-  "script-src 'self' 'unsafe-inline'",
+  SCRIPT_SRC,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -93,10 +98,7 @@ export const CSP = [
 export function trackingPageCsp(t: Tracking): string {
   if (!trackingActive(t)) return CSP;
   const hosts = trackingCsp(t);
-  return CSP.replace(
-    "script-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'unsafe-inline' ${hosts.script.join(" ")}`,
-  )
+  return CSP.replace(SCRIPT_SRC, `${SCRIPT_SRC} ${hosts.script.join(" ")}`)
     .replace("img-src 'self' data: blob:", `img-src 'self' data: blob: ${hosts.img.join(" ")}`)
     .replace("connect-src 'self'", `connect-src 'self' ${hosts.connect.join(" ")}`);
 }

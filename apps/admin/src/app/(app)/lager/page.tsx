@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ScanBarcode, Search } from "lucide-react";
 import { z } from "zod";
 import {
   countExpiringBatches,
@@ -56,6 +56,17 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <SectionTabs section="artikel" current="lager" />
       <PageHeader title="Lager">
+        {allowed(context, "stock:write") ? (
+          <>
+            <Link href="/lager/eingang" className={buttonClass("secondary")}>
+              <ScanBarcode aria-hidden className="size-4" />
+              Wareneingang scannen
+            </Link>
+            <Link href="/lager/inventur" className={buttonClass("secondary")}>
+              Inventur
+            </Link>
+          </>
+        ) : null}
         <Link href="/lager/mhd" className={buttonClass("secondary")}>
           MHD
           {expiring > 0 ? <Badge tone="warning">{expiring}</Badge> : null}

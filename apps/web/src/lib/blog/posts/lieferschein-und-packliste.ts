@@ -49,6 +49,7 @@ export default {
     },
   ],
   related: [
+    "barcodescanner-im-lager",
     "bestellung-abwickeln",
     "teillieferung-im-online-shop",
     "lagerplaetze-verwalten",
