@@ -31,6 +31,7 @@ import {
   type FixedTarget,
 } from "@/lib/page-input";
 import { createLandingPage, saveTemplate } from "@/lib/page-save";
+import { rememberUpload } from "@/lib/media-library";
 import { requirePermission } from "@/lib/session";
 import { STORAGE_ROOT } from "@/lib/storage";
 import { shopUrl } from "@/lib/urls";
@@ -111,6 +112,7 @@ export async function uploadSectionImageAction(
       themeImageDir(tenant.tenantId),
       Buffer.from(await file.arrayBuffer()),
     );
+    await rememberUpload(tenant.tenantId, image, file.name);
     return { ok: true, image };
   } catch (error) {
     if (error instanceof ImageError) return { ok: false, error: error.message };

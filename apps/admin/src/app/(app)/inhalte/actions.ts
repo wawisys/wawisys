@@ -9,11 +9,13 @@ import {
   deleteContentPage,
   saveContentPage,
   setContentStatus,
+  setMediaAlt,
   withTenant,
 } from "@wawisys/db";
 import { ImageError, pickWidth, storeImage } from "@wawisys/media";
 import type { BulkState } from "@/components/bulk-bar";
 import { db } from "@/lib/db";
+import { rememberUpload } from "@/lib/media-library";
 import { requirePermission } from "@/lib/session";
 import { STORAGE_ROOT, tenantDir } from "@/lib/storage";
 
@@ -94,6 +96,11 @@ export async function uploadContentImageAction(
       .trim()
       .replace(/[[\]()]/g, "")
       .slice(0, 120);
+    await rememberUpload(tenant.tenantId, image, file.name);
+    if (alt)
+      await withTenant(db, tenant.tenantId, (tx) =>
+        setMediaAlt(tx, tenant.tenantId, image.basePath, alt),
+      );
     return {
       snippet: `![${alt}](/media/${image.basePath}-${pickWidth(image, 1200)}.webp)`,
       notice: "Bild hochgeladen – die Zeile steht unten im Text.",

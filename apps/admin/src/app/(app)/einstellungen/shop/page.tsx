@@ -61,7 +61,7 @@ export default async function ShopDesignPage({
     <>
       <PageHeader title="Shop gestalten">
         <div className="flex flex-wrap gap-2">
-          <Link href="/einstellungen/shop/medien" className={buttonClass("secondary")}>
+          <Link href="/medien" className={buttonClass("secondary")}>
             <Images aria-hidden className="size-4" />
             Medien
           </Link>

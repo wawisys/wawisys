@@ -1,7 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, notInArray, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { productImages, products, shops, themeVersions, user } from "../schema/index.js";
+import {
+  mediaAssets,
+  productImages,
+  products,
+  shops,
+  themeVersions,
+  user,
+} from "../schema/index.js";
 import {
   resolveTheme,
   themeImages,
@@ -398,7 +405,7 @@ export async function themeImageInUse(tx: Tx, shopId: string, basePath: string):
 }
 
 export interface DesignImage {
-  /** Kennung für Claude: „banner-<hex>“ (Bannerbild eines Designs) oder „artikel-<uuid>“ */
+  /** Kennung für Claude: „banner-<hex>“ (Bannerbild eines Designs), „medien-<hex>“ (Medienbibliothek) oder „artikel-<uuid>“ */
   id: string;
   label: string;
   image: HeroImage;
@@ -406,7 +413,8 @@ export interface DesignImage {
 
 /**
  * Bilder, aus denen Claude das Bannerbild wählt (ENTSCHEIDUNGEN.md Punkt 37: nur vorhandene):
- * Bannerbilder aus Live, Entwurf und Versionen sowie das erste Bild jedes aktiven Artikels.
+ * Bannerbilder aus Live, Entwurf und Versionen, Bilder der Medienbibliothek sowie das erste Bild
+ * jedes aktiven Artikels.
  */
 export async function designImages(tx: Tx, shopId: string, limit = 60): Promise<DesignImage[]> {
   const [shop] = await tx
@@ -431,6 +439,27 @@ export async function designImages(tx: Tx, shopId: string, limit = 60): Promise<
       seen.add(image.basePath);
       result.push({ id: `banner-${image.basePath.split("/").at(-1)}`, label, image });
     }
+  }
+  // Medienbibliothek: hochgeladene Bilder mit bekannten Maßen
+  const library = await tx
+    .select()
+    .from(mediaAssets)
+    .orderBy(desc(mediaAssets.createdAt))
+    .limit(200);
+  for (const asset of library) {
+    if (seen.has(asset.basePath) || !asset.width || !asset.height || asset.widths.length === 0)
+      continue;
+    seen.add(asset.basePath);
+    result.push({
+      id: `medien-${asset.basePath.split("/").at(-1)}`,
+      label: asset.name ? `Bild „${asset.name}“ aus den Medien` : "Bild aus den Medien",
+      image: {
+        basePath: asset.basePath,
+        widths: asset.widths,
+        width: asset.width,
+        height: asset.height,
+      },
+    });
   }
   const rows = await tx
     .selectDistinctOn([productImages.productId], {

@@ -108,6 +108,7 @@ export const ROUTES = [
   "/lager/chargen",
   "/lager/chargen/[id]",
   "/lager/mhd",
+  "/medien",
   "/mehr",
   "/menue",
   "/seo",
@@ -130,13 +131,21 @@ const TOP = new Set([
   "/kunden/gruppen",
   "/kunden/newsletter",
   "/inhalte",
+  "/medien",
   "/menue",
   "/seo",
   "/hilfe",
 ]);
 
 /** Im Menü links, auf dem Handy aber nur über „Einstellungen“ erreichbar */
-const MOBILE_VIA_SETTINGS = new Set(["/automat", "/inhalte", "/menue", "/seo", "/hilfe"]);
+const MOBILE_VIA_SETTINGS = new Set([
+  "/automat",
+  "/inhalte",
+  "/medien",
+  "/menue",
+  "/seo",
+  "/hilfe",
+]);
 
 /** Seiten, die fachlich unter einer anderen Seite hängen als ihr Pfad sagt */
 const OVERRIDES: Record<string, string> = {

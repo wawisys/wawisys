@@ -1,6 +1,15 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { contentPages, newsletterCampaigns, shops, themeVersions } from "../schema/index.js";
+import {
+  contentPages,
+  mediaAssets,
+  newsletterCampaigns,
+  productImages,
+  products,
+  shops,
+  themeVersions,
+  type MediaAsset,
+} from "../schema/index.js";
 
 /*
  * Medienverwaltung (Phase W): Wo wird ein hochgeladenes Bild verwendet? Die Bilder der Firma liegen
@@ -111,4 +120,88 @@ export async function mediaUsage(
     if (uses.length > 0) usage.set(basePath, uses);
   }
   return usage;
+}
+
+/* ---- Medienbibliothek: Name, Alt-Text und Maße hochgeladener Bilder ---- */
+
+export interface NewMediaAsset {
+  basePath: string;
+  name: string;
+  widths: number[];
+  width: number;
+  height: number;
+}
+
+/** Nach dem Hochladen festhalten (doppelter Pfad: bleibt beim ersten Eintrag) */
+export async function recordMediaAsset(
+  tx: Tx,
+  tenantId: string,
+  asset: NewMediaAsset,
+): Promise<void> {
+  await tx
+    .insert(mediaAssets)
+    .values({ ...asset, tenantId })
+    .onConflictDoNothing();
+}
+
+export async function listMediaAssets(tx: Tx): Promise<MediaAsset[]> {
+  return tx.select().from(mediaAssets).orderBy(desc(mediaAssets.createdAt));
+}
+
+/** Alt-Text setzen – auch für ältere Bilder, die noch keine Zeile haben */
+export async function setMediaAlt(
+  tx: Tx,
+  tenantId: string,
+  basePath: string,
+  alt: string,
+): Promise<void> {
+  await tx
+    .insert(mediaAssets)
+    .values({ basePath, alt, tenantId })
+    .onConflictDoUpdate({ target: [mediaAssets.tenantId, mediaAssets.basePath], set: { alt } });
+}
+
+export async function forgetMediaAsset(tx: Tx, basePath: string): Promise<void> {
+  await tx.delete(mediaAssets).where(eq(mediaAssets.basePath, basePath));
+}
+
+/** Alt-Texte je Pfad – für Bilder in Abschnitten des Shops */
+export async function mediaAlts(tx: Tx): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ basePath: mediaAssets.basePath, alt: mediaAssets.alt })
+    .from(mediaAssets)
+    .where(sql`${mediaAssets.alt} <> ''`);
+  return new Map(rows.map((r) => [r.basePath, r.alt]));
+}
+
+export interface ProductMedia {
+  id: string;
+  productId: string;
+  title: string;
+  basePath: string;
+  widths: number[];
+  width: number;
+  height: number;
+  alt: string;
+  createdAt: Date;
+}
+
+/** Alle Produktbilder mit ihrem Artikel, neueste zuerst */
+export async function listProductMedia(tx: Tx, limit = 2000): Promise<ProductMedia[]> {
+  return tx
+    .select({
+      id: productImages.id,
+      productId: productImages.productId,
+      title: products.title,
+      basePath: productImages.basePath,
+      widths: productImages.widths,
+      width: productImages.width,
+      height: productImages.height,
+      alt: productImages.alt,
+      createdAt: productImages.createdAt,
+    })
+    .from(productImages)
+    .innerJoin(products, eq(products.id, productImages.productId))
+    .orderBy(desc(productImages.createdAt), asc(productImages.position))
+    .limit(limit);
 }

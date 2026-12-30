@@ -4,6 +4,7 @@ import {
   getReviewSettings,
   listStorefrontCategories,
   listStorefrontProducts,
+  mediaAlts,
   shopReviewSummary,
   withTenant,
 } from "@wawisys/db";
@@ -53,3 +54,16 @@ export const shownReviews = cache(
   (tenantId: string, minStars: number, limit: number, withPhoto: boolean) =>
     withTenant(db, tenantId, (tx) => featuredReviews(tx, { minStars, limit, withPhoto })),
 );
+
+/** Alt-Texte aus der Medienbibliothek – Bilder ohne bleiben schmückend (alt="") */
+export const imageAlts = cache((tenantId: string) =>
+  withTenant(db, tenantId, (tx) => mediaAlts(tx)),
+);
+
+export async function altOf(
+  tenantId: string,
+  image: { basePath: string } | null | undefined,
+): Promise<string> {
+  if (!image) return "";
+  return (await imageAlts(tenantId)).get(image.basePath) ?? "";
+}

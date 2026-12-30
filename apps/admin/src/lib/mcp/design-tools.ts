@@ -545,7 +545,7 @@ export const DESIGN_TOOLS = {
   wawisys_design_images: tool({
     title: "Bilder fürs Banner",
     description:
-      "Vorhandene Bilder, die als Bannerbild in Frage kommen: Bannerbilder aus Shop, Entwurf und früheren Versionen sowie das erste Bild jedes aktiven Artikels – mit Kennung, Größe und Adresse zum Anschauen. Hochladen geht nur im Admin.",
+      "Vorhandene Bilder, die als Bannerbild in Frage kommen: Bannerbilder aus Shop, Entwurf und früheren Versionen, Bilder der Medienbibliothek (Kennung medien-…) sowie das erste Bild jedes aktiven Artikels – mit Kennung, Größe und Adresse zum Anschauen. Hochladen geht nur im Admin unter „Medien“.",
     permission: "shop:design",
     readOnly: true,
     input: {},

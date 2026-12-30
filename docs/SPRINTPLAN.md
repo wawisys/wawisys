@@ -804,6 +804,16 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
 - ☑ Tests: Abschnitt (Standard, alte Daten), Browsertest `e2e/nur-lieferbare.spec.ts`
   **Done:** Auf einer Markenseite von Roboteile einschalten, veröffentlichen – keine „ausverkauft“-Kacheln mehr (Len)
 
+### Sprint W7 – Medienbibliothek ☑ (Len, 30.12.: „Volle Bibliothek“ – eigener Menüpunkt, Hochladen, Alt-Text, Suche, Artikelbilder)
+
+- ☑ Eigener Menüpunkt „Medien“ (`/medien`, auf dem Handy unter „Einstellungen“); die alte Adresse unter „Shop gestalten“ leitet weiter
+- ☑ Hochladen per Ziehen oder Auswahl, mehrere auf einmal (je Bild bis 3 MB); Name und Maße in `media_assets` (Migration 0144, RLS)
+- ☑ Alt-Text je Bild – für Medien in `media_assets`, für Artikelbilder in `product_images`; der Shop gibt ihn an Banner, Aktionsbanner und „Bild mit Text“ aus
+- ☑ Suche (Name, Alt-Text, Artikel), Filter nach Art und Verwendung, Artikelbilder mit Link zum Artikel
+- ☑ Hochgeladene Bilder im Shop-Editor wählbar und für Claude (`wawisys_design_images`, Kennung `medien-…`)
+- ☑ Tests: `media.db.test.ts` (Bibliothek, RLS), `media-library.test.ts`, Browsertest `e2e/medien.spec.ts`
+  **Done:** Headerbilder für Roboteile unter „Medien“ hochladen, Alt-Text eintragen, im Editor bzw. per Claude als Banner setzen (Len)
+
 ## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
 
 ### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)

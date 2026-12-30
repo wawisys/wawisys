@@ -659,19 +659,24 @@ const SHOP: HelpSection = {
     },
     {
       title: "Medien",
-      text: "Alle Bilder, die du für Design, Shop-Editor, Seiten und Blog hochgeladen hast – mit der Angabe, wo sie verwendet werden. Ungenutzte Bilder räumst du hier auf.",
+      text: "Die Medienbibliothek: alle Bilder deines Shops an einem Ort – für Design, Shop-Editor, Seiten und Blog sowie die Artikelbilder. Hier lädst du hoch, pflegst Alt-Texte, siehst, wo ein Bild verwendet wird, und räumst Ungenutztes auf.",
       steps: [
-        "Unter Einstellungen → „Shop gestalten“ oben „Medien“ tippen.",
-        "Mit „Ungenutzt“ nur die Bilder zeigen, die nirgends mehr vorkommen.",
-        "Einzelne Bilder mit „Löschen“ entfernen – oder alle auf einmal mit „Ungenutzte löschen“.",
+        "Links im Menü „Medien“ wählen (auf dem Handy unter „Einstellungen“).",
+        "Bilder in das Feld oben ziehen oder tippen und mehrere auswählen – je Bild bis 3 MB.",
+        "Unter jedem Bild den Alt-Text eintragen („Was zeigt das Bild?“) und „Speichern“ tippen.",
+        "Mit „Design und Editor“, „Seiten und Blog“ oder „Artikel“ eingrenzen, mit der Suche nach Name, Alt-Text oder Artikel finden.",
+        "Mit „Ungenutzt“ nur die Bilder zeigen, die nirgends mehr vorkommen, und sie einzeln oder alle auf einmal löschen.",
       ],
       tips: [
+        "Hochgeladene Bilder stehen im Shop-Editor unter „Vorhandenes Bild wählen“ bereit – und Claude kann sie für Entwürfe nutzen.",
+        "Der Alt-Text erscheint im Shop am Banner, am Aktionsbanner und bei „Bild mit Text“; ohne Alt-Text gilt ein Bild als reiner Schmuck.",
         "Als verwendet zählt ein Bild im veröffentlichten Shop, im Entwurf, in einer früheren Version, in einer Seite, einem Beitrag oder einem Newsletter.",
         "Gerade hochgeladene Bilder bleiben 24 Stunden stehen, damit nichts verschwindet, bevor der Editor speichert.",
-        "Produktbilder verwaltest du beim jeweiligen Artikel.",
+        "Artikelbilder lädst und löschst du beim Artikel; hier pflegst du ihren Alt-Text.",
       ],
-      href: "/einstellungen/shop/medien",
-      keywords: "medien bilder mediathek aufräumen speicher löschen ungenutzt upload",
+      href: "/medien",
+      keywords:
+        "medien medienbibliothek bilder mediathek hochladen upload alt-text aufräumen speicher löschen ungenutzt artikelbilder",
     },
     {
       title: "Content",
