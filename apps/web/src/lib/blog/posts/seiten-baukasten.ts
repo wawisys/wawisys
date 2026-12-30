@@ -68,5 +68,9 @@ export default {
       a: "Ja. Unter „Shop gestalten“ → „Frühere Versionen“ holt „In den Entwurf laden“ einen alten Stand zurück.",
     },
   ],
-  related: ["medienverwaltung", "inhaltsseiten-und-weiterleitungen", "newsletter-double-opt-in"],
+  related: [
+    "medienverwaltung",
+    "inhaltsseiten-und-weiterleitungen",
+    "ausverkaufte-artikel-ausblenden",
+  ],
 } satisfies BlogPost;

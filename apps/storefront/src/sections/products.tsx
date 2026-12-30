@@ -34,16 +34,23 @@ export const renderProductGrid: Renderer<"product-grid"> = async (
   let products;
   if (s.source === "auswahl") {
     products = await pickedProducts(tenantId, member, s.products);
+    // Nur lieferbare: Ausverkaufte fallen weg, die Reihenfolge der Auswahl bleibt
+    if (s.onlyInStock) products = products.filter((p) => p.inStock);
     link = null;
   } else if (s.source === "kategorie") {
     const cat = (await shopCategories(tenantId, member)).find((c) => c.id === s.category);
     if (!cat) return null;
     products = await withTenant(db, tenantId, (tx) =>
-      listStorefrontProducts(tx, { categoryId: cat.id, member, limit: s.count }),
+      listStorefrontProducts(tx, {
+        categoryId: cat.id,
+        member,
+        limit: s.count,
+        inStockOnly: s.onlyInStock,
+      }),
     );
     link = { href: `${base}/kategorie/${cat.slug}`, label: `Alle aus ${cat.name}` };
   } else {
-    products = await newestProducts(tenantId, member, s.count);
+    products = await newestProducts(tenantId, member, s.count, s.onlyInStock);
   }
   // B2B-Preise (C12)
   products = await withGroupPrices(front, products);

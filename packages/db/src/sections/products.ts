@@ -50,6 +50,11 @@ export const productGridSection = defineSection({
       help: "Bei „Eigene Auswahl“, in dieser Reihenfolge",
     }),
     count: range({ label: "Anzahl Artikel", min: 2, max: MAX_PICKED_PRODUCTS, default: 8 }),
+    onlyInStock: toggle({
+      label: "Nur lieferbare Artikel",
+      default: false,
+      help: "Ausverkaufte fallen weg; bei „Neueste“ und „Aus einer Kategorie“ rücken die nächsten lieferbaren nach",
+    }),
     showLink: toggle({ label: "Link „Alle ansehen“", default: true }),
     display: select({
       label: "Darstellung",

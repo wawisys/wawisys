@@ -798,6 +798,12 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
   Lokal geprüft am 09.12. (Landingpage mit Banner, Boxen, FAQ über den MCP-Endpunkt; im Editor
   sichtbar, live erst nach Veröffentlichen).
 
+### Sprint W6 – Nur lieferbare Artikel ☑ (Len, 30.12.: „Schalter ‚nur lieferbare‘“, Anlass: Markenseiten von Roboteile zeigten nur ausverkaufte Teile)
+
+- ☑ „Artikel-Auswahl“: Schalter „Nur lieferbare Artikel“ (Standard aus, alte Abschnitte bleiben gleich). Neueste und Kategorie fragen nur Artikel mit Bestand ab und füllen auf; eigene Auswahl lässt Ausverkaufte weg und behält die Reihenfolge
+- ☑ Tests: Abschnitt (Standard, alte Daten), Browsertest `e2e/nur-lieferbare.spec.ts`
+  **Done:** Auf einer Markenseite von Roboteile einschalten, veröffentlichen – keine „ausverkauft“-Kacheln mehr (Len)
+
 ## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
 
 ### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)

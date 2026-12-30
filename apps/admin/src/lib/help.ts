@@ -647,11 +647,12 @@ const SHOP: HelpSection = {
         "Eine bestehende Textseite lässt sich mit „Mit Abschnitten gestalten“ umbauen – und wieder zurück.",
         "Rückgängig und Wiederholen gehen auch mit Strg/Cmd+Z und Strg/Cmd+Umschalt+Z.",
         "Kundenstimmen nur mit echten Zitaten und einem Hinweis, woher sie stammen.",
+        "In der „Artikel-Auswahl“ blendet „Nur lieferbare Artikel“ Ausverkauftes aus – bei „Neueste“ und „Aus einer Kategorie“ rücken die nächsten lieferbaren nach, bei der eigenen Auswahl bleibt die Reihenfolge.",
         "Claude kann Seiten im Entwurf bauen („Bau mir eine Landingpage für den Adventskalender“); veröffentlichen kannst nur du.",
       ],
       href: "/einstellungen/shop/seiten",
       keywords:
-        "seiten editor shop-editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage",
+        "seiten editor shop-editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage ausverkauft lieferbar bestand",
     },
     {
       title: "Medien",
