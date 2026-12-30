@@ -14,6 +14,16 @@ export async function listInstalledApps(tx: Tx): Promise<AppInstallation[]> {
   return tx.select().from(appInstallations).where(isNull(appInstallations.uninstalledAt));
 }
 
+/** Ist diese App bei der Firma installiert? (z. B. Feed nur mit App) */
+export async function isAppInstalled(tx: Tx, appId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: appInstallations.id })
+    .from(appInstallations)
+    .where(and(eq(appInstallations.appId, appId), isNull(appInstallations.uninstalledAt)))
+    .limit(1);
+  return Boolean(row);
+}
+
 /**
  * App installieren. Die Rechte prüft die Rolle der installierenden Person: Eine App bekommt nie
  * ein Recht, das diese Person selbst nicht hat. Ob die App die Rechte überhaupt anfordert, prüft

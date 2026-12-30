@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
-import { installApp } from "./queries/apps.js";
+import { installApp, isAppInstalled } from "./queries/apps.js";
 import { addToCart, createCart } from "./queries/cart.js";
 import { getProduct, saveProduct } from "./queries/catalog.js";
 import {
@@ -237,11 +237,24 @@ describe("ChatGPT Ads", () => {
     const feed = await withTenant(app, tenant, (tx) => listFeedProducts(tx));
     expect(feed).toHaveLength(1);
     expect(feed[0]).toMatchObject({ title: "Tischset", membersOnly: false, box: false });
-    expect(feed[0]!.variants[0]).toMatchObject({ sku: `TS-${run}`, priceGross: 3900, stock: 15 });
+    expect(feed[0]!.variants[0]).toMatchObject({
+      sku: `TS-${run}`,
+      priceGross: 3900,
+      stock: 15,
+      weight: null,
+      contentAmount: null,
+      contentUnit: null,
+    });
+    // Google Shopping (eigene App): installiert nur, was die Firma installiert hat
+    await withTenant(app, tenant, async (tx) => {
+      expect(await isAppInstalled(tx, "chatgpt-ads")).toBe(true);
+      expect(await isAppInstalled(tx, "google-shopping")).toBe(false);
+    });
 
     await withTenant(app, other, async (tx) => {
       expect(await listConversions(tx)).toEqual([]);
       expect(await listFeedProducts(tx)).toEqual([]);
+      expect(await isAppInstalled(tx, "chatgpt-ads")).toBe(false);
       expect(await activeChatgptAdsSettings(tx)).toBeNull();
     });
   });
