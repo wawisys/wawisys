@@ -25,7 +25,7 @@ import type {
   ShopCheckItem,
 } from "../automation-rules.js";
 import { user } from "./auth.js";
-import { batchOffers, stockBatches } from "./catalog.js";
+import { batchOffers, stockBatches, variants } from "./catalog.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -70,15 +70,22 @@ export const automationRuns = pgTable(
     /** Geprüfte Chargen mit Grund (die ersten 20) */
     candidates: jsonb().$type<CandidateVerdict[]>().notNull().default([]),
     batchId: uuid(),
+    /** „mhd“ = Charge mit MHD, „remnant“ = Restbestand eines Artikels (Preissenkung) */
+    kind: text().$type<"mhd" | "remnant">().notNull().default("mhd"),
+    /** Restbestand: Variante für Banner und Prüfung (der Preis sinkt für alle Varianten) */
+    variantId: uuid(),
     /** Auswahl: Rabatt heute, Angebotspreis, Normalpreis, MHD, letzter Verkaufstag */
     decision: jsonb().$type<{
       percent: number;
       offerPrice: number;
       listPrice: number;
-      bestBefore: string;
+      /** null bei Restbestand */
+      bestBefore: string | null;
       lastSaleDay: string;
       quantity: number;
       productTitle: string;
+      /** Restbestand: Preise vor der Senkung je Variante (zum Zurücknehmen) */
+      previousPrices?: Record<string, number>;
     }>(),
     /** Texte mit Platzhaltern, wie geprüft */
     texts: jsonb().$type<OfferTexts>(),
@@ -125,12 +132,18 @@ export const automationRuns = pgTable(
       name: "automation_runs_batch_same_tenant",
     }).onDelete("set null"),
     foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "automation_runs_variant_same_tenant",
+    }).onDelete("set null"),
+    foreignKey({
       columns: [t.batchOfferId, t.tenantId],
       foreignColumns: [batchOffers.id, batchOffers.tenantId],
       name: "automation_runs_offer_same_tenant",
     }).onDelete("set null"),
     index().on(t.tenantId, t.createdAt),
     check("automation_runs_check_value", sql`${t.checkStatus} in ('passed', 'failed')`),
+    check("automation_runs_kind_value", sql`${t.kind} in ('mhd', 'remnant')`),
     check("automation_runs_mail_value", sql`${t.mailStatus} in ('started', 'skipped', 'manual')`),
     check(
       "automation_runs_status_value",

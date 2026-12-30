@@ -25,6 +25,7 @@ import type { ProductLayout } from "@wawisys/db/theme";
 import { formatRating } from "@wawisys/db/reviews";
 import { formatBestBefore } from "@wawisys/db/batches";
 import { offerReason } from "@wawisys/db/offers";
+import { remnantReason } from "@wawisys/db/remnant";
 import { cx } from "@/lib/cx";
 import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
@@ -111,6 +112,11 @@ interface Props {
   offers?: Record<string, ProductOffer>;
   /** Angebot vorgewählt (Link mit ?angebot=1) */
   preferOffer?: boolean;
+  /**
+   * Restbestand, vom KI Automat gesenkt: je Variante Tiefstpreis der 30 Tage vor der Senkung und
+   * Rabatt (PAngV § 11); leer = nur „Restposten“; null = kein Restbestand
+   */
+  remnant?: Record<string, { reference: number; percent: number }> | null;
 }
 
 /** Angebot je Charge (KI Automat Sprint 2) für eine Variante */
@@ -152,6 +158,7 @@ export function ProductView({
   expiryType = "best_before",
   offers = {},
   preferOffer = false,
+  remnant = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -397,6 +404,13 @@ export function ProductView({
             // Grund der Preissenkung: kurzes MHD (§ 11 Abs. 4 PAngV)
             <p className="text-sm font-medium text-brand">
               {offerReason(offer!.percent, offer!.bestBefore)}
+            </p>
+          ) : remnant && variant ? (
+            // Restbestand: Rabatt vom niedrigsten Preis der letzten 30 Tage (§ 11 Abs. 1 PAngV)
+            <p className="text-sm font-medium text-brand" data-restposten="">
+              {remnant[variant.id]
+                ? remnantReason(remnant[variant.id]!.percent, remnant[variant.id]!.reference)
+                : "Restposten – solange der Vorrat reicht"}
             </p>
           ) : variant?.bestBefore && !soldOut ? (
             <p className="text-sm">

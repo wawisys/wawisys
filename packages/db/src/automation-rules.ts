@@ -1,5 +1,6 @@
 import { addDays, formatBestBefore } from "./batch-rules.js";
 import { formatPrice } from "./catalog-rules.js";
+import { remnantReason } from "./remnant-rules.js";
 import {
   DEFAULT_OFFER_END_DAYS,
   DEFAULT_OFFER_STEPS,
@@ -367,6 +368,39 @@ export const STANDARD_TEXTS: OfferTexts = {
   reason: "Diese Charge hat die meiste Ware, die sonst vor dem MHD voraussichtlich liegen bliebe.",
 };
 
+/** Standardtext für Restbestände (Preissenkung) – ohne MHD */
+export const STANDARD_REMNANT_TEXTS: OfferTexts = {
+  subject: "Restposten günstiger: {artikel}",
+  preheader: "{prozent} % günstiger, solange der Vorrat reicht",
+  bannerTitle: "{artikel} jetzt günstiger",
+  mailText:
+    "Von {artikel} haben wir nur noch einen Restbestand – darum gibt es ihn jetzt für {preis} statt {normalpreis}. Wenn er weg ist, ist er weg.",
+  reason:
+    "Dieser Artikel ist als Restbestand markiert; diese Woche gibt es keine passende MHD-Charge.",
+};
+
+export type OfferKind = "mhd" | "remnant";
+
+/** Standardtext je Art */
+export const standardTexts = (kind: OfferKind) =>
+  kind === "remnant" ? STANDARD_REMNANT_TEXTS : STANDARD_TEXTS;
+
+/** Restbestand: das MHD gibt es nicht – Text mit {mhd} wird verworfen */
+export function kindTextsProblem(kind: OfferKind, texts: OfferTexts): string | null {
+  const problem = textsProblem(texts);
+  if (problem) return problem;
+  if (kind !== "remnant") return null;
+  // Was Kunden sehen (die Begründung liest nur der Händler)
+  const shown = (Object.keys(texts) as TextField[])
+    .filter((f) => f !== "reason")
+    .map((f) => texts[f]);
+  if (shown.some((t) => t.includes("{mhd}")))
+    return "Restbestand hat kein MHD – Platzhalter {mhd} passt nicht.";
+  if (shown.some((t) => /mhd|haltbar/i.test(t)))
+    return "Restbestand hat kein MHD – Text spricht von Haltbarkeit.";
+  return null;
+}
+
 /** Platzhalter füllen */
 export function fillTexts(texts: OfferTexts, values: Record<string, string>): OfferTexts {
   const fill = (t: string) =>
@@ -402,8 +436,15 @@ export interface BannerContent {
   bannerTitle: string;
   percent: number;
   offerPrice: number;
+  /** MHD: Normalpreis; Restbestand: niedrigster Preis der letzten 30 Tage vor der Senkung */
   listPrice: number;
-  bestBefore: string;
+  /** null = Restbestand (Preissenkung) */
+  bestBefore: string | null;
+}
+
+/** Link aus Banner und Mail: MHD auf die Angebotsoption, Restbestand auf die Artikelseite */
+export function offerHref(c: Pick<BannerContent, "bestBefore">, productSlug: string): string {
+  return c.bestBefore ? `/produkt/${productSlug}?angebot=1` : `/produkt/${productSlug}`;
 }
 
 /** Platzhalter füllen, wie in Mail und Vorschau */
@@ -413,7 +454,7 @@ export function bannerValues(c: BannerContent): Record<string, string> {
     prozent: String(c.percent),
     preis: formatPrice(c.offerPrice),
     normalpreis: formatPrice(c.listPrice),
-    mhd: formatBestBefore(c.bestBefore),
+    mhd: c.bestBefore ? formatBestBefore(c.bestBefore) : "",
   };
 }
 
@@ -428,7 +469,9 @@ export function bannerLines(c: BannerContent): {
 } {
   const values = bannerValues(c);
   const title = fillTexts({ ...STANDARD_TEXTS, bannerTitle: c.bannerTitle }, values).bannerTitle;
-  const note = `${c.percent} % günstiger, weil das MHD am ${values.mhd} abläuft – solange der Vorrat reicht`;
+  const note = c.bestBefore
+    ? `${c.percent} % günstiger, weil das MHD am ${values.mhd} abläuft – solange der Vorrat reicht`
+    : `${remnantReason(c.percent, c.listPrice)} – solange der Vorrat reicht`;
   return {
     title,
     badge: `−${c.percent} %`,
@@ -460,7 +503,7 @@ export function bannerKey(
     c.percent,
     c.offerPrice,
     c.listPrice,
-    c.bestBefore,
+    c.bestBefore ?? "rest",
     c.productTitle,
     c.bannerTitle,
     colors.brand,
@@ -504,7 +547,9 @@ export function offerMailContent(
     `**${values.preis}** statt ${values.normalpreis} (−${source.content.percent} %)${
       source.unitPrice ? ` · Grundpreis ${source.unitPrice}` : ""
     }`,
-    `Mindestens haltbar bis ${values.mhd}. Das Angebot gilt bis ${formatBestBefore(source.endsOn)}, solange der Vorrat reicht.`,
+    source.content.bestBefore
+      ? `Mindestens haltbar bis ${values.mhd}. Das Angebot gilt bis ${formatBestBefore(source.endsOn)}, solange der Vorrat reicht.`
+      : `${remnantReason(source.content.percent, source.content.listPrice)}. Restposten – nur, solange der Vorrat reicht.`,
   ]
     .filter((l): l is string => l !== null)
     .join("\n\n");
@@ -513,7 +558,7 @@ export function offerMailContent(
     preheader: texts.preheader,
     body,
     ctaLabel: "Zum Angebot",
-    ctaHref: `/produkt/${source.productSlug}?angebot=1`,
+    ctaHref: offerHref(source.content, source.productSlug),
   };
 }
 
@@ -530,7 +575,7 @@ export interface ShopCheckItem {
 export const SHOP_CHECK_LABELS: Record<ShopCheckKey, string> = {
   page: "Artikelseite erreichbar",
   price: "Angebotspreis",
-  note: "Hinweis zum MHD",
+  note: "Hinweis zum Grund",
   buy: "Kaufen möglich",
   banner: "Banner mit Link auf der Startseite",
 };
@@ -560,7 +605,13 @@ function pageText(html: string): string {
  */
 export function evaluateShopCheck(
   pages: { product: ShopPage | null; home: ShopPage | null },
-  expected: { productSlug: string; offerPrice: number; percent: number; bestBefore: string },
+  expected: {
+    productSlug: string;
+    offerPrice: number;
+    percent: number;
+    /** null = Restbestand: Hinweis auf den Tiefstpreis der letzten 30 Tage statt MHD */
+    bestBefore: string | null;
+  },
 ): ShopCheckItem[] {
   const items: ShopCheckItem[] = [];
   const product = pages.product;
@@ -578,7 +629,7 @@ export function evaluateShopCheck(
   // direkt als Preis mit Grund „N % günstiger, weil das MHD am … abläuft“
   const text = reachable ? pageText(product.html) : "";
   const price = formatPrice(expected.offerPrice).replace(/\s/g, " ");
-  const date = formatBestBefore(expected.bestBefore);
+  const date = expected.bestBefore ? formatBestBefore(expected.bestBefore) : "";
   const percentShown =
     text.includes(`−${expected.percent} %`) || text.includes(`${expected.percent} % günstiger`);
   items.push({
@@ -590,12 +641,19 @@ export function evaluateShopCheck(
         ? `${price} (−${expected.percent} %) wird angezeigt.`
         : `Erwartet ${price} (−${expected.percent} %), nicht gefunden.`,
   });
-  const noteShown =
-    text.includes(`Mindestens haltbar bis ${date}`) || text.includes(`MHD am ${date}`);
+  const noteShown = expected.bestBefore
+    ? text.includes(`Mindestens haltbar bis ${date}`) || text.includes(`MHD am ${date}`)
+    : text.includes("niedrigste Preis der letzten 30 Tage");
   items.push({
     key: "note",
     ok: noteShown,
-    message: noteShown ? `MHD ${date} wird genannt.` : `Hinweis auf das MHD ${date} fehlt.`,
+    message: expected.bestBefore
+      ? noteShown
+        ? `MHD ${date} wird genannt.`
+        : `Hinweis auf das MHD ${date} fehlt.`
+      : noteShown
+        ? "Restposten mit Tiefstpreis der letzten 30 Tage wird genannt."
+        : "Hinweis auf den niedrigsten Preis der letzten 30 Tage fehlt.",
   });
   const button = reachable
     ? (/<button[^>]*data-wws="kaufen-knopf"[^>]*>[\s\S]*?<\/button>/.exec(product.html)?.[0] ?? "")
@@ -616,7 +674,7 @@ export function evaluateShopCheck(
     !!home &&
     home.status === 200 &&
     /data-angebotsbanner=""/.test(home.html) &&
-    home.html.includes(`/produkt/${expected.productSlug}?angebot=1`);
+    home.html.includes(offerHref(expected, expected.productSlug));
   items.push({
     key: "banner",
     ok: banner,
@@ -636,7 +694,7 @@ export interface RunResult {
   sold: number;
   /** Umsatz brutto in Cent */
   revenue: number;
-  /** Rest der Charge */
+  /** Rest der Charge bzw. des Artikels (Restbestand) */
   rest: number;
   /** Abmeldungen vom Newsletter seit der Angebotsmail; null = keine Mail */
   unsubscribes: number | null;

@@ -52,5 +52,6 @@ export default {
     "mhd-wochenangebot",
     "angebotsmail-ueber-eigenen-mailserver",
     "angebotsbanner-auf-der-startseite",
+    "restposten-verkaufen",
   ],
 } satisfies BlogPost;

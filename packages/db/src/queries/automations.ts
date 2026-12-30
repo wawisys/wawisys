@@ -17,7 +17,9 @@ import {
   reached,
   type AutomationMode,
   type BatchCandidate,
+  type CandidateVerdict,
   type MhdWeeklyConfig,
+  type OfferKind,
   type OfferTexts,
   type RunStatus,
 } from "../automation-rules.js";
@@ -37,6 +39,13 @@ import {
 import type { CampaignImage } from "../schema/automations.js";
 import { activeOffers, endBatchOffer, getOffer, OfferError, startBatchOffer } from "./offers.js";
 import { tenantLimits } from "./limits.js";
+import {
+  applyRemnant,
+  remnantCandidates,
+  RemnantError,
+  variantPrices,
+  type RemnantCandidate,
+} from "./remnants.js";
 
 /*
  * KI Automat (Sprint 3): Einstellungen, Läufe, Freigabe, Protokoll. Ein Lauf je Kalenderwoche:
@@ -57,8 +66,11 @@ export interface TextInput {
   description: string;
   percent: number;
   offerPrice: number;
+  /** MHD: Normalpreis; Restbestand: Tiefstpreis der letzten 30 Tage */
   listPrice: number;
-  bestBefore: string;
+  /** null = Restbestand */
+  bestBefore: string | null;
+  kind: OfferKind;
 }
 
 export interface TextResult {
@@ -362,21 +374,26 @@ export async function prepareRun(
       today,
     );
     const best = verdicts.find((v) => !v.excluded) ?? null;
+    // MHD hat Vorrang (Len, 30.12.); sonst der Restbestand mit dem höchsten Warenwert
+    const remnant = best ? null : ((await remnantCandidates(tx, now))[0] ?? null);
     const description = best
       ? (candidates.find((c) => c.batchId === best.batchId)?.description ?? "")
-      : "";
+      : (remnant?.description ?? "");
     return {
       automation,
       config,
       run,
       verdicts: verdicts.slice(0, 20),
       best,
+      remnant,
+      lastSaleDay: weekOfferEnd(liveDay > today ? liveDay : today, config),
       description,
-      allowAi: best ? (await aiRunsLeft(tx, now)) > 0 : false,
+      allowAi: best || remnant ? (await aiRunsLeft(tx, now)) > 0 : false,
     };
   });
   if (!claimed) return null;
-  const { automation, config, run, verdicts, best } = claimed;
+  const { automation, config, run, verdicts, best, remnant } = claimed;
+  if (remnant) return prepareRemnantRun(db, tenantId, writeTexts, claimed, remnant, now, today);
   if (!best) {
     return withTenant(db, tenantId, async (tx) => {
       const [done] = await tx
@@ -389,8 +406,8 @@ export async function prepareRun(
         tenantId,
         automation.id,
         verdicts.length === 0
-          ? "Keine Charge mit MHD im Shop – kein Angebot diese Woche"
-          : `Keine passende Charge – ${verdicts.length} geprüft, kein Angebot diese Woche`,
+          ? "Keine Charge mit MHD und kein Restbestand im Shop – kein Angebot diese Woche"
+          : `Keine passende Charge – ${verdicts.length} geprüft, kein Restbestand, kein Angebot diese Woche`,
         { runId: run.id },
       );
       return done!;
@@ -405,6 +422,7 @@ export async function prepareRun(
       offerPrice: best.offerPrice,
       listPrice: best.listPrice,
       bestBefore: best.bestBefore,
+      kind: "mhd",
     },
     claimed.allowAi,
   );
@@ -469,6 +487,95 @@ export async function prepareRun(
   });
 }
 
+/** Statuswechsel nach dem Vorbereiten, je Modus */
+const preparedStatus = (mode: AutomationMode): RunStatus =>
+  mode === "preview" ? "prepared" : mode === "approval" ? "awaiting_approval" : "approved";
+
+/** Restbestand vorschlagen: Texte, Entscheidung, Banner – wie bei einer Charge */
+async function prepareRemnantRun(
+  db: Database,
+  tenantId: string,
+  writeTexts: WriteTexts,
+  claimed: {
+    automation: Automation;
+    config: MhdWeeklyConfig;
+    run: AutomationRun;
+    verdicts: CandidateVerdict[];
+    lastSaleDay: string;
+    description: string;
+    allowAi: boolean;
+  },
+  remnant: RemnantCandidate,
+  now: Date,
+  today: string,
+): Promise<AutomationRun | null> {
+  const { automation, config, run } = claimed;
+  const text = await writeTexts(
+    {
+      productTitle: remnant.productTitle,
+      description: claimed.description,
+      percent: remnant.percent,
+      offerPrice: remnant.newPrice,
+      listPrice: remnant.reference,
+      bestBefore: null,
+      kind: "remnant",
+    },
+    claimed.allowAi,
+  );
+  return withTenant(db, tenantId, async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(automationRuns)
+      .where(eq(automationRuns.id, run.id))
+      .for("update");
+    if (!current || current.status !== "planned") return current ?? null;
+    const status = preparedStatus(automation.mode);
+    const live = liveTime(today, config);
+    const [done] = await tx
+      .update(automationRuns)
+      .set({
+        status,
+        kind: "remnant",
+        candidates: claimed.verdicts,
+        variantId: remnant.variantId,
+        decision: {
+          percent: remnant.percent,
+          offerPrice: remnant.newPrice,
+          listPrice: remnant.reference,
+          bestBefore: null,
+          lastSaleDay: claimed.lastSaleDay,
+          quantity: remnant.stock,
+          productTitle: remnant.productTitle,
+        },
+        texts: text.texts,
+        textSource: text.source,
+        textNote: text.note,
+        aiMs: text.ms,
+        liveAt: live < now ? now : live,
+        approvedAt: status === "approved" ? sql`now()` : null,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(automationRuns.id, run.id))
+      .returning();
+    await tx
+      .insert(campaigns)
+      .values({ tenantId, runId: run.id, template: config.bannerTemplate })
+      .onConflictDoNothing();
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automation.id,
+      `Vorschlag Restbestand (keine passende MHD-Charge): ${remnant.productTitle}, ${remnant.stock} Stück, Preis dauerhaft ${formatPrice(remnant.newPrice)} statt ${formatPrice(remnant.reference)} (−${remnant.percent} % vom Tiefstpreis der letzten 30 Tage). ${
+        text.source === "ai"
+          ? "Texte von der KI."
+          : `Standardtext${text.note ? ` (${text.note})` : ""}.`
+      } ${status === "prepared" ? "Nur Vorschau." : status === "awaiting_approval" ? "Wartet auf Freigabe." : "Vollautomatisch freigegeben."}`,
+      { runId: run.id, detail: { rank: remnant.rank } },
+    );
+    return done!;
+  });
+}
+
 /**
  * „Andere Charge“ (Sprint 6): ein Vorschlag, der noch nicht live ist, nimmt die nächstbeste
  * Charge, die in diesem Lauf noch nicht vorgeschlagen war – mit neuen Texten und neuem Banner
@@ -484,6 +591,10 @@ export async function otherBatch(
   const today = berlinParts(now).date;
   const picked = await withTenant(db, tenantId, async (tx) => {
     const [run] = await tx.select().from(automationRuns).where(eq(automationRuns.id, runId));
+    if (run?.kind === "remnant")
+      throw new AutomationError(
+        "Restbestand: Es gibt keine andere Charge – du kannst diese Woche aussetzen oder den Haken am Artikel entfernen.",
+      );
     if (!run || !["prepared", "awaiting_approval"].includes(run.status) || !run.batchId)
       throw new AutomationError("Für diesen Lauf lässt sich keine andere Charge mehr wählen.");
     const automation = await getAutomation(tx, tenantId);
@@ -518,6 +629,7 @@ export async function otherBatch(
       offerPrice: best.offerPrice,
       listPrice: best.listPrice,
       bestBefore: best.bestBefore,
+      kind: "mhd",
     },
     picked.allowAi,
   );
@@ -657,6 +769,10 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     )
     .for("update", { skipLocked: true });
   for (const run of due) {
+    if (run.kind === "remnant") {
+      changed += await goLiveRemnant(tx, tenantId, automation.id, run, config, now);
+      continue;
+    }
     try {
       // Sicherungspunkt: scheitert der Start, bleibt der Rest der Transaktion
       // Wochenangebot (Sprint 6): endet spätestens am Tag vor dem nächsten Live-Tag
@@ -707,10 +823,36 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
   }
   // Angebot vorbei (abgelaufen, ausverkauft, von Hand beendet): Lauf beendet
   const live = await tx
-    .select({ id: automationRuns.id, offerId: automationRuns.batchOfferId })
+    .select({
+      id: automationRuns.id,
+      offerId: automationRuns.batchOfferId,
+      kind: automationRuns.kind,
+      decision: automationRuns.decision,
+      variantId: automationRuns.variantId,
+    })
     .from(automationRuns)
     .where(and(eq(automationRuns.automationId, automation.id), eq(automationRuns.status, "live")));
   for (const run of live) {
+    if (run.kind === "remnant") {
+      // Restbestand: der Preis bleibt gesenkt, nur die Werbewoche endet (oder der Rest ist weg)
+      const rest = run.variantId ? await productStockOf(tx, run.variantId) : 0;
+      const over = !run.decision || today > run.decision.lastSaleDay;
+      if (!over && rest > 0) continue;
+      const result = await runResult(tx, run.id);
+      await tx
+        .update(automationRuns)
+        .set({ status: "ended", result, updatedAt: sql`now()` })
+        .where(eq(automationRuns.id, run.id));
+      await automationLogEntry(
+        tx,
+        tenantId,
+        automation.id,
+        `Werbewoche für den Restbestand beendet (${rest > 0 ? "Woche vorbei" : "ausverkauft"}), der Preis bleibt gesenkt. Ergebnis: ${formatRunResult(result)}`,
+        { runId: run.id, detail: { ...result } },
+      );
+      changed++;
+      continue;
+    }
     const offer = run.offerId ? await getOffer(tx, run.offerId, today) : null;
     if (offer?.active) continue;
     const result = await runResult(tx, run.id);
@@ -736,6 +878,71 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
   return changed;
 }
 
+/** Bestand aller Varianten des Artikels dieser Variante */
+async function productStockOf(tx: Tx, variantId: string): Promise<number> {
+  const [row] = await tx.execute<{ stock: number }>(sql`
+    select coalesce(sum(greatest(s.on_hand, 0)), 0)::int as stock
+    from stock_levels s join variants v on v.id = s.variant_id
+    where v.product_id = (select product_id from variants where id = ${variantId})`);
+  return Number(row?.stock ?? 0);
+}
+
+/** Restbestand live: Preis senken, Lauf live, Mail-Zeit setzen – scheitert es, Lauf fehlgeschlagen */
+async function goLiveRemnant(
+  tx: Tx,
+  tenantId: string,
+  automationId: string,
+  run: AutomationRun,
+  config: MhdWeeklyConfig,
+  now: Date,
+): Promise<number> {
+  try {
+    const [variant] = run.variantId
+      ? await tx
+          .select({ productId: variants.productId })
+          .from(variants)
+          .where(eq(variants.id, run.variantId))
+      : [];
+    if (!variant || !run.decision) throw new RemnantError("Artikel nicht gefunden.");
+    const previousPrices = await tx.transaction((inner) =>
+      applyRemnant(inner, variant.productId, run.decision!.percent, now),
+    );
+    const prices = await variantPrices(tx, variant.productId);
+    const week = berlinParts(run.liveAt ?? now).date;
+    const mailAt = mailTime(week, config);
+    await tx
+      .update(automationRuns)
+      .set({
+        status: "live",
+        decision: {
+          ...run.decision,
+          offerPrice: prices[run.variantId!] ?? run.decision.offerPrice,
+          previousPrices,
+        },
+        mailAt: mailAt < now ? now : mailAt,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(automationRuns.id, run.id));
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automationId,
+      `Live: Preis von ${run.decision.productTitle} dauerhaft gesenkt auf ${formatPrice(prices[run.variantId!] ?? run.decision.offerPrice)} (−${run.decision.percent} % vom Tiefstpreis der letzten 30 Tage), Banner bis ${formatBestBefore(run.decision.lastSaleDay)}`,
+      { runId: run.id },
+    );
+  } catch (error) {
+    if (!(error instanceof RemnantError)) throw error;
+    await tx
+      .update(automationRuns)
+      .set({ status: "failed", error: error.message, updatedAt: sql`now()` })
+      .where(eq(automationRuns.id, run.id));
+    await automationLogEntry(tx, tenantId, automationId, `Fehlgeschlagen: ${error.message}`, {
+      runId: run.id,
+    });
+  }
+  return 1;
+}
+
 /**
  * Ergebnis eines Laufs (Sprint 6): verkaufte Angebotsstücke und Umsatz (ohne Stornos), Rest der
  * Charge, Abmeldungen vom Newsletter seit dem Start der Angebotsmail.
@@ -749,16 +956,27 @@ export async function runResult(tx: Tx, runId: string): Promise<RunResult> {
   }>(sql`
     select
       coalesce((select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
-        where oi.batch_offer_id = r.batch_offer_id and o.status <> 'cancelled'), 0)::int as sold,
+        where o.status <> 'cancelled' and (
+          (r.kind = 'mhd' and oi.batch_offer_id = r.batch_offer_id)
+          or (r.kind = 'remnant' and o.created_at >= r.live_at and oi.variant_id in (
+            select v.id from variants v where v.product_id = rv.product_id)))), 0)::int as sold,
       coalesce((select sum(oi.quantity * oi.unit_price) from order_items oi
         join orders o on o.id = oi.order_id
-        where oi.batch_offer_id = r.batch_offer_id and o.status <> 'cancelled'), 0)::int as revenue,
-      coalesce((select greatest(b.on_hand, 0) from stock_batches b where b.id = r.batch_id), 0)::int
-        as rest,
+        where o.status <> 'cancelled' and (
+          (r.kind = 'mhd' and oi.batch_offer_id = r.batch_offer_id)
+          or (r.kind = 'remnant' and o.created_at >= r.live_at and oi.variant_id in (
+            select v.id from variants v where v.product_id = rv.product_id)))), 0)::int as revenue,
+      case when r.kind = 'remnant' then
+        coalesce((select sum(greatest(s.on_hand, 0)) from stock_levels s
+          join variants v on v.id = s.variant_id where v.product_id = rv.product_id), 0)::int
+      else
+        coalesce((select greatest(b.on_hand, 0) from stock_batches b where b.id = r.batch_id), 0)::int
+      end as rest,
       case when nc.started_at is null then null else
         (select count(*)::int from newsletter_subscribers s where s.unsubscribed_at >= nc.started_at)
       end as unsubscribes
     from automation_runs r
+    left join variants rv on rv.id = r.variant_id
     left join campaigns c on c.run_id = r.id
     left join newsletter_campaigns nc on nc.automation_campaign_id = c.id
     where r.id = ${runId}`);

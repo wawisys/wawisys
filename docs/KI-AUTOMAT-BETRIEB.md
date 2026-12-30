@@ -17,6 +17,25 @@ Das Angebot endet früher, wenn die Charge ausverkauft ist oder das Ende vor dem
 Tage) früher liegt. Noch offene Mails gehen dann nicht mehr raus. Gibt es keine passende Charge,
 passiert nichts außer einem Eintrag im Protokoll.
 
+## Restbestand (Haken am Artikel)
+
+Gibt es in einer Woche keine passende MHD-Charge, nimmt der Automat einen Restbestand: einen
+aktiven Artikel mit Haken „Restbestand für KI Automat“ (Artikel → KI Automat), mit Bild und Bestand,
+dessen Preis er noch nicht gesenkt hat. Von mehreren gewinnt der mit dem höchsten Warenwert. MHD hat
+immer Vorrang (Len, 30.12.).
+
+- Der Preis aller Varianten sinkt zur Live-Zeit **dauerhaft** um den eingetragenen Rabatt
+  (Vorschlag 30 %). Gerechnet wird vom niedrigsten Preis der letzten 30 Tage, nicht vom aktuellen
+  Preis – für Restbestände gilt die MHD-Ausnahme der Preisangabenverordnung nicht (§ 11 PAngV).
+- Shop, Banner und Mail nennen den Grund: „Restposten: 30 % günstiger als der niedrigste Preis der
+  letzten 30 Tage (9,00 €)“. Auf der Artikelseite steht das 30 Tage lang, danach nur „Restposten“.
+- Banner und Mail laufen eine Woche (bis zum Tag vor dem nächsten Live-Tag). Danach endet der Lauf,
+  der gesenkte Preis bleibt. Je Artikel senkt der Automat nur einmal.
+- Freigabe wie beim MHD je nach Modus. „Andere Charge“ gibt es beim Restbestand nicht.
+- Scheitert die Prüfung der Shopseite dreimal, nimmt der Automat die Senkung zurück – außer bei
+  Varianten, deren Preis inzwischen jemand geändert hat. Der Artikel kommt später wieder infrage.
+- Preisvorschläge (KI Automat → Preise) lassen Artikel mit Haken aus.
+
 Der Worker schaut alle 5 Minuten nach. Ein Schritt kommt darum bis zu 5 Minuten nach der
 eingestellten Zeit. Jeder Schritt lässt sich gefahrlos wiederholen: Eine Woche hat genau einen Lauf,
 eine Kampagne hat genau eine Angebotsmail.

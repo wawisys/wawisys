@@ -332,6 +332,8 @@ export async function getStorefrontProduct(
       seoDescription: products.seoDescription,
       /** GEO: häufige Fragen, sichtbar und als FAQPage */
       seoFaq: products.seoFaq,
+      /** Restbestand: vom KI Automat gesenkt (Hinweis mit Tiefstpreis) */
+      remnantReducedAt: products.remnantReducedAt,
       options: products.options,
       categoryName: categories.name,
       categorySlug: categories.slug,

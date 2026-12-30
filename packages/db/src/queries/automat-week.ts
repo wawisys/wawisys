@@ -27,6 +27,7 @@ import {
 } from "./automations.js";
 import { campaignForRun } from "./campaigns.js";
 import { endBatchOffer, getOffer } from "./offers.js";
+import { restoreRemnant, variantPrices } from "./remnants.js";
 import { offerContentFor, startOfferMail } from "./offer-mail.js";
 
 /*
@@ -43,7 +44,8 @@ export interface ShopCheckTarget {
   productTitle: string;
   offerPrice: number;
   percent: number;
-  bestBefore: string;
+  /** null = Restbestand */
+  bestBefore: string | null;
   attempts: number;
 }
 
@@ -64,6 +66,7 @@ export async function runsToCheck(tx: Tx, now = new Date()): Promise<ShopCheckTa
       runId: automationRuns.id,
       offerId: automationRuns.batchOfferId,
       attempts: automationRuns.checkAttempts,
+      kind: automationRuns.kind,
       slug: products.slug,
       title: products.title,
     })
@@ -71,12 +74,26 @@ export async function runsToCheck(tx: Tx, now = new Date()): Promise<ShopCheckTa
     .innerJoin(campaigns, eq(campaigns.runId, automationRuns.id))
     .leftJoin(
       variants,
-      sql`${variants.id} = (select variant_id from batch_offers where id = ${automationRuns.batchOfferId})`,
+      sql`${variants.id} = coalesce((select variant_id from batch_offers where id = ${automationRuns.batchOfferId}), ${automationRuns.variantId})`,
     )
     .leftJoin(products, eq(products.id, variants.productId))
     .where(and(eq(automationRuns.status, "live"), isNull(automationRuns.checkStatus)));
   const targets: ShopCheckTarget[] = [];
   for (const r of rows) {
+    if (r.kind === "remnant") {
+      const view = await campaignForRun(tx, r.runId, today);
+      if (!view?.live || !r.slug) continue;
+      targets.push({
+        runId: r.runId,
+        productSlug: r.slug,
+        productTitle: r.title ?? view.content.productTitle,
+        offerPrice: view.content.offerPrice,
+        percent: view.content.percent,
+        bestBefore: null,
+        attempts: r.attempts,
+      });
+      continue;
+    }
     const offer = r.offerId ? await getOffer(tx, r.offerId, today) : null;
     if (!offer?.active || !r.slug) continue;
     const view = await campaignForRun(tx, r.runId, today);
@@ -149,6 +166,17 @@ export async function recordShopCheck(
     return null;
   }
   if (run.batchOfferId) await endBatchOffer(tx, run.batchOfferId);
+  // Restbestand: Senkung zurücknehmen, der Artikel kommt in einer späteren Woche wieder infrage
+  if (run.kind === "remnant" && run.variantId && run.decision?.previousPrices) {
+    const [variant] = await tx
+      .select({ productId: variants.productId })
+      .from(variants)
+      .where(eq(variants.id, run.variantId));
+    if (variant) {
+      const reduced = await variantPrices(tx, variant.productId);
+      await restoreRemnant(tx, variant.productId, run.decision.previousPrices, reduced);
+    }
+  }
   await tx
     .update(automationRuns)
     .set({
@@ -166,7 +194,9 @@ export async function recordShopCheck(
     tx,
     tenantId,
     run.automationId,
-    `Prüfung der Shopseite nicht bestanden – Angebot und Banner zurückgenommen, keine Mail. ${why}`,
+    run.kind === "remnant"
+      ? `Prüfung der Shopseite nicht bestanden – Preissenkung und Banner zurückgenommen, keine Mail. ${why}`
+      : `Prüfung der Shopseite nicht bestanden – Angebot und Banner zurückgenommen, keine Mail. ${why}`,
     { runId },
   );
   return {
@@ -176,7 +206,7 @@ export async function recordShopCheck(
       .map((i) => `- ${SHOP_CHECK_LABELS[i.key]}: ${i.message}`)
       .join(
         "\n",
-      )}\n\nDas Angebot ist beendet, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
+      )}\n\n${run.kind === "remnant" ? "Der alte Preis gilt wieder" : "Das Angebot ist beendet"}, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
   };
 }
 
