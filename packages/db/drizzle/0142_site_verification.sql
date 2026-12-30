@@ -1,0 +1,1 @@
+ALTER TABLE "shops" ADD COLUMN "site_verification" jsonb DEFAULT '{}'::jsonb NOT NULL;

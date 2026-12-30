@@ -2,7 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { SEO_LIMITS, setAiCrawlers, setSeoFields, withTenant } from "@wawisys/db";
+import {
+  parseVerificationCode,
+  SEO_LIMITS,
+  setAiCrawlers,
+  setSeoFields,
+  setSiteVerification,
+  SITE_VERIFICATIONS,
+  type SiteVerification,
+  withTenant,
+} from "@wawisys/db";
 import { db } from "@/lib/db";
 import { seoFaqSchema } from "@/lib/seo-faq";
 import { requirePermission } from "@/lib/session";
@@ -74,4 +83,29 @@ export async function setAiCrawlersAction(_prev: SeoState, form: FormData): Prom
       ? "KI-Suchmaschinen dürfen den Shop jetzt lesen."
       : "KI-Crawler sind jetzt im robots.txt gesperrt.",
   };
+}
+
+/** Bestätigungs-Tags: Code (oder ganzer Meta-Tag) je Plattform; leer = Tag entfernen */
+export async function saveSiteVerificationAction(
+  _prev: SeoState,
+  form: FormData,
+): Promise<SeoState> {
+  const { tenant } = await requirePermission("shop:design");
+  const codes: SiteVerification = {};
+  for (const { key, label } of SITE_VERIFICATIONS) {
+    const input = z
+      .string()
+      .max(500, `${label}: Eingabe zu lang.`)
+      .safeParse(String(form.get(key) ?? ""));
+    if (!input.success) return { error: input.error.issues[0]!.message };
+    const code = parseVerificationCode(key, input.data);
+    if (code === null)
+      return {
+        error: `${label}: Bitte nur den Code oder den Meta-Tag dieser Plattform eintragen (Buchstaben, Ziffern, - und _).`,
+      };
+    if (code) codes[key] = code;
+  }
+  await withTenant(db, tenant.tenantId, (tx) => setSiteVerification(tx, codes));
+  revalidatePath("/seo");
+  return { message: "Gespeichert – die Tags stehen ab sofort auf jeder Seite des Shops." };
 }

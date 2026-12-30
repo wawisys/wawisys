@@ -729,12 +729,13 @@ const SHOP: HelpSection = {
         "Viele Artikel auf einmal: Über die REST-API (seo_title, seo_description, seo_keyword) oder die Verbindung mit Claude lassen sich Titel, Beschreibung und Hauptkeyword je Artikelnummer setzen.",
         "Claude kann mit einem API-Schlüssel mit dem Recht „shop:design“ für jede Seite Titel, Beschreibung, Hauptkeyword und häufige Fragen lesen und eintragen (Werkzeuge wawisys_seo_read und wawisys_seo_update) – z. B. „Schreib für alle Artikel ohne FAQ drei häufige Fragen“.",
         "KI-Suchmaschinen: Unten unter „KI-Suchmaschinen (GEO)“ sperrst oder erlaubst du Crawler wie GPTBot, ClaudeBot und PerplexityBot im robots.txt. Google und Bing bleiben davon unberührt. Die Datei /llms.txt mit den wichtigsten Seiten erstellt der Shop selbst.",
+        "Bestätigungs-Tags: Unter „Bestätigungs-Tags“ den Code von Google Search Console, Meta, Bing oder Pinterest eintragen – oder den ganzen Meta-Tag einfügen. Der Shop schreibt ihn in jede Seite, auch vor dem Livegang; danach bei der Plattform „Bestätigen“ klicken.",
         "Gute Fragen sind echte Kundenfragen: aus E-Mails, Bewertungen, Fragen zum Artikel oder aus „Ähnliche Fragen“ bei Google. Antworten nur mit Aussagen, die stimmen.",
         "Die Grenzen (Titel ca. 580 px, Beschreibung ca. 1000 px, mindestens 20 bzw. 70 Zeichen) sind Richtwerte, wie Google abschneidet.",
       ],
       href: "/seo",
       keywords:
-        "seo geo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking faq häufige fragen ki chatgpt perplexity llms.txt crawler robots",
+        "seo geo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking faq häufige fragen ki chatgpt perplexity llms.txt crawler robots search console bestätigung verifizierung domain meta tag bing pinterest facebook",
     },
     {
       title: "Restbestand im KI Automat",
@@ -1113,6 +1114,7 @@ const APP_HELP: Record<string, HowTo> = {
       "Unter „Apps“ „Cookie-Banner“ öffnen, „Installieren“ und „Erlauben und installieren“ tippen.",
       "Unter „Dienste“ die Kennungen eintragen, z. B. „Google-Tag-IDs (Analytics G-…, Ads AW-…)“, „Meta-Pixel-ID“ oder „TikTok-Pixel-ID“.",
       "Für Google-Ads-Conversions „Google-Ads-Conversion beim Kauf (AW-…/Label)“ ausfüllen: der Wert von „send_to“ aus Google Ads → Conversion-Aktion → Tag einrichten.",
+      "Für den Google Tag Manager die Container-ID bei „Google-Tag-Manager-Container (GTM-…)“ eintragen und unter „Tag Manager gehört zu“ die Kategorie wählen (Standard: Werbe-Cookies).",
       "„Texte“ und „Aussehen“ anpassen; die „Vorschau“ zeigt das Ergebnis.",
       "„Banner im Shop zeigen“ anhaken und „Speichern“ tippen.",
       "Den Text unter „Für deine Datenschutzerklärung“ in deine Datenschutzerklärung unter Rechtstexte übernehmen.",
@@ -1121,6 +1123,8 @@ const APP_HELP: Record<string, HowTo> = {
       "Der Banner erscheint erst, wenn ein Dienst eingetragen ist; die Dienste laden erst nach Einwilligung.",
       "Jede Entscheidung wird mit gekürzter IP protokolliert, „Protokoll als CSV“ lädt den Nachweis.",
       "„Erneut fragen“ zeigt allen Besuchern den Banner noch einmal, z. B. nach einer Änderung der Datenschutzerklärung.",
+      "Der Tag Manager bekommt Artikelansicht, Warenkorb, Kassenbeginn und Kauf im GA4-Format im dataLayer. Tags im Container dürfen nur Google-Server ansprechen – Meta, TikTok und Pinterest trägst du hier direkt ein.",
+      "Google Tag und Tag Manager nicht für dieselbe Analytics-Property doppelt nutzen, sonst zählt Google jeden Besuch zweimal.",
     ],
   },
   "chatgpt-ads": {

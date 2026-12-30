@@ -61,6 +61,49 @@ describe("Feste Dienste (K1)", () => {
     );
   });
 
+  it("ohne Container-ID ist die Tag-Manager-Kategorie egal (alte Konfigurationen bleiben gültig)", () => {
+    const categories = [{ key: "necessary", title: "Notwendig", required: true }];
+    expect(
+      ConsentConfigSchema.safeParse({
+        categories,
+        integrations: { gtagCategory: "necessary", metaCategory: "necessary" },
+      }).success,
+    ).toBe(true);
+    expect(
+      ConsentConfigSchema.safeParse({
+        categories,
+        integrations: {
+          gtagCategory: "necessary",
+          metaCategory: "necessary",
+          gtmId: "GTM-AB12CD3",
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("Google Tag Manager: nur die Container-ID, lädt erst nach Einwilligung", () => {
+    const c = cfg({ gtmId: "GTM-AB12CD3" });
+    const [gtm] = activeServices(c);
+    expect(gtm!.id).toBe("gtm");
+    expect(gtm!.category).toBe("marketing");
+    expect(needsBanner(c)).toBe(true);
+    const tag = buildConsentTags(c).find((t) => t.id === "wws-gtm")!;
+    expect(tag.category).toBe("marketing");
+    expect(tag.inline).toContain("'dataLayer',\"GTM-AB12CD3\"");
+    expect(serviceHosts(c).script).toContain("https://www.googletagmanager.com");
+    // Im Präferenz-Center der gewählten Kategorie
+    const marketing = withServices(c).categories.find((k) => k.key === "marketing")!;
+    expect(marketing.services.map((s) => s.name)).toContain("Google Tag Manager");
+    // Andere Kategorie wählbar, unbekannte abgewiesen
+    expect(
+      activeServices(cfg({ gtmId: "GTM-AB12CD3", gtmCategory: "statistics" }))[0]!.category,
+    ).toBe("statistics");
+    expect(
+      ConsentConfigSchema.safeParse({ integrations: { gtmId: "GTM-AB12CD3", gtmCategory: "x" } })
+        .success,
+    ).toBe(false);
+  });
+
   it("Google im Modus „advanced“ lädt ohne Kategorie – den Banner braucht es trotzdem", () => {
     const c = cfg({ gtagIds: ["G-ABC"], gtagMode: "advanced" });
     expect(buildConsentTags(c).map((t) => t.category)).toEqual([null, null]);
@@ -82,6 +125,8 @@ describe("Feste Dienste (K1)", () => {
     for (const integrations of [
       { tiktokPixelId: "</script><script>alert(1)" },
       { pinterestTagId: "1;alert(1)" },
+      { gtmId: "GTM-1');alert(1)//" },
+      { gtmId: "G-ABC123" },
       { matomoSiteId: "1')" },
       { matomoUrl: "javascript:alert(1)" },
       { matomoUrl: "https://a.de/x?y=1" },

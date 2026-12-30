@@ -80,6 +80,8 @@ test("Statistik gewählt: genau Matomo und Google laden, Meta nicht; Warenkorb g
     .poll(() => tracking(seen).some((u) => u.includes("googletagmanager.com/gtag/js")))
     .toBe(true);
   expect(tracking(seen).some((u) => /facebook/.test(u))).toBe(false);
+  // Tag Manager gehört zu den Werbe-Cookies – mit Statistik allein lädt er nicht
+  expect(tracking(seen).some((u) => u.includes("googletagmanager.com/gtm.js"))).toBe(false);
 
   // Artikel in den Warenkorb: Matomo bekommt das Ereignis
   await page.goto(`${SHOP}/produkt/leinenschal-dyne`);
@@ -123,6 +125,29 @@ test("Ads-Conversion nicht ohne Einwilligung in Werbe-Cookies", async ({ page, c
   expect(statsOnly.some((c) => c[0] === "event" && c[1] === "purchase")).toBe(true);
   expect(statsOnly.some((c) => c[0] === "event" && c[1] === "conversion")).toBe(false);
   expect(statsOnly).toContainEqual(["config", "AW-123456789"]);
+});
+
+test("Tag Manager lädt mit „Alle zulassen“ und bekommt Ereignisse im dataLayer", async ({
+  page,
+  context,
+}) => {
+  const seen = await intercept(context);
+  await page.goto(`${SHOP}/`);
+  await banner(page).getByRole("button", { name: "Alle Cookies akzeptieren" }).click();
+  await expect
+    .poll(() => seen.some((u) => u.includes("googletagmanager.com/gtm.js?id=GTM-E2ETEST")))
+    .toBe(true);
+  await page.goto(`${SHOP}/produkt/leinenschal-dyne`);
+  await page.getByRole("button", { name: "In den Warenkorb" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer ?? []).some(
+          (e) => e.event === "add_to_cart",
+        ),
+      ),
+    )
+    .toBe(true);
 });
 
 test("Ads-Conversion beim Kauf mit „Alle zulassen“", async ({ page, context }) => {

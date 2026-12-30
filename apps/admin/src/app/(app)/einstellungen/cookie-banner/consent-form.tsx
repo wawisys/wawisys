@@ -141,6 +141,19 @@ export function ConsentForm({
             onChange={(e) => integrations({ gtagAdsConversion: e.target.value.trim() })}
           />
         </Field>
+        <Field
+          label="Google-Tag-Manager-Container (GTM-…)"
+          htmlFor="gtmId"
+          hint="In Google Tag Manager oben neben dem Containernamen. Der Container lädt erst nach Einwilligung in die gewählte Kategorie; Käufe und Warenkorb landen im GA4-Format im dataLayer. Tags im Container dürfen nur Google-Server ansprechen – andere Dienste (Meta, TikTok …) hier eintragen, sonst blockiert sie der Shop."
+          error={errors["integrations.gtmId"]}
+        >
+          <Input
+            id="gtmId"
+            value={config.integrations.gtmId}
+            placeholder="GTM-ABC1234"
+            onChange={(e) => integrations({ gtmId: e.target.value.trim().toUpperCase() })}
+          />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Google-Tag gehört zu" htmlFor="gtagCategory">
             <select
@@ -225,6 +238,7 @@ export function ConsentForm({
         <div className="grid gap-4 sm:grid-cols-2">
           {(
             [
+              ["gtmCategory", "Tag Manager gehört zu"],
               ["metaCategory", "Meta Pixel gehört zu"],
               ["matomoCategory", "Matomo gehört zu"],
               ["tiktokCategory", "TikTok gehört zu"],

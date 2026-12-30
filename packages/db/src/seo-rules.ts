@@ -516,3 +516,65 @@ export function groupFindings(findings: SeoFinding[]): [SeoCheckKey, SeoFinding[
     ([a], [b]) => LEVEL_ORDER[SEO_CHECKS[a].level] - LEVEL_ORDER[SEO_CHECKS[b].level],
   );
 }
+
+/*
+ * Bestätigungs-Tags (Inhaberschaft der Domain): Google Search Console, Meta (Facebook),
+ * Bing Webmaster Tools und Pinterest geben je Konto einen Code aus, den der Shop als
+ * <meta name="…" content="Code"> in jede Seite schreibt. Händler tragen nur den Code ein – oder
+ * fügen den ganzen Tag ein, den die Plattform anzeigt; der Code wird herausgelöst.
+ */
+export const SITE_VERIFICATIONS = [
+  { key: "google", label: "Google Search Console", meta: "google-site-verification" },
+  { key: "meta", label: "Meta (Facebook, Instagram)", meta: "facebook-domain-verification" },
+  { key: "bing", label: "Bing Webmaster Tools", meta: "msvalidate.01" },
+  { key: "pinterest", label: "Pinterest", meta: "p:domain_verify" },
+] as const;
+export type SiteVerificationKey = (typeof SITE_VERIFICATIONS)[number]["key"];
+export type SiteVerification = Partial<Record<SiteVerificationKey, string>>;
+
+const VERIFICATION_CODE = /^[A-Za-z0-9_-]{6,100}$/;
+
+/**
+ * Eingabe → Code. Leer → "". Ganzer Tag → dessen content, aber nur, wenn der Name zur Plattform
+ * passt. null = ungültig (falscher Tag oder Zeichen außer Buchstaben, Ziffern, - und _).
+ */
+export function parseVerificationCode(key: SiteVerificationKey, input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return "";
+  let code = raw;
+  if (raw.startsWith("<")) {
+    const name = /\bname\s*=\s*["']([^"']+)["']/i.exec(raw)?.[1];
+    const content = /\bcontent\s*=\s*["']([^"']*)["']/i.exec(raw)?.[1];
+    const meta = SITE_VERIFICATIONS.find((v) => v.key === key)!.meta;
+    if (!name || name.toLowerCase() !== meta.toLowerCase() || content === undefined) return null;
+    code = content.trim();
+  }
+  return VERIFICATION_CODE.test(code) ? code : null;
+}
+
+/** Gespeicherten Wert robust lesen: nur bekannte Plattformen mit gültigem Code */
+export function cleanSiteVerification(raw: unknown): SiteVerification {
+  const out: SiteVerification = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const { key } of SITE_VERIFICATIONS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === "string" && VERIFICATION_CODE.test(value)) out[key] = value;
+  }
+  return out;
+}
+
+/** Für generateMetadata: Google über `verification.google`, die übrigen über `other` */
+export function verificationMetadata(raw: unknown): {
+  google?: string;
+  other?: Record<string, string>;
+} {
+  const v = cleanSiteVerification(raw);
+  const other: Record<string, string> = {};
+  for (const { key, meta } of SITE_VERIFICATIONS) {
+    if (key !== "google" && v[key]) other[meta] = v[key];
+  }
+  return {
+    ...(v.google ? { google: v.google } : {}),
+    ...(Object.keys(other).length > 0 ? { other } : {}),
+  };
+}
