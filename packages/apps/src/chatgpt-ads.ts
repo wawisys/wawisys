@@ -134,7 +134,7 @@ export function plainText(text: string, max = 5000): string {
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;
 }
 
-function imageUrl(origin: string, image: { basePath: string; widths: number[] }): string {
+export function imageUrl(origin: string, image: { basePath: string; widths: number[] }): string {
   const sorted = [...image.widths].sort((a, b) => a - b);
   const width = sorted.filter((w) => w <= 1600).pop() ?? sorted[0];
   return `${origin}/media/${image.basePath}-${width}.webp`;

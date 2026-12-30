@@ -1463,6 +1463,15 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Abschnitt „Suche“ für die Startseite; Nummern und Modelle auf der Produktseite; strukturierte Daten als `additionalProperty`, nicht als `mpn`
   **Done:** Nummer vom alten Teil auf der Startseite eintippen und beim richtigen Artikel landen.
 
+### Sprint Q6 – App „Google Shopping“ ☑ (Len, 30.12.: „Eigene App, offene URL“, „Versand im Merchant Center“)
+
+- ☑ App „Google Shopping“ im Katalog (Recht `products:read`); installiert = Feed an, keine Tabelle
+- ☑ Produktfeed `/google-shopping.xml` (RSS 2.0, g:-Attribute) für Google Merchant Center, auch für Meta-, Pinterest- und Microsoft-Kataloge: je Variante ein Eintrag mit `item_group_id`, eigenem Link `?variante=SKU` (die Produktseite wählt sie vor), Farbe/Größe/Material/Muster aus den Optionen, EAN als `gtin` (sonst `identifier_exists` no), Marke nur aus dem Artikel, Grundpreis (`unit_pricing_measure`), Versandgewicht, Kategorie als `product_type`
+- ☑ Ohne Versandkosten im Feed – die stellt der Händler im Merchant Center ein; Hinweis auf den Bewertungsfeed für Sterne
+- ☑ Admin-Seite mit Feed-URL, Zählung (ohne Marke, ohne EAN, ausgeschlossen, übersprungen) und Vorschau
+- ☑ Tests: Feed ohne Datenbank, DB, Browsertest `e2e/google-shopping.spec.ts`
+  **Done:** ☐ Feed-URL im Merchant Center von Roboteile ohne Fehler abgerufen (Len)
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich

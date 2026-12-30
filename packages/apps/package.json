@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.tsx",
     "./detail": "./src/detail.tsx",
-    "./chatgpt-ads": "./src/chatgpt-ads.ts"
+    "./chatgpt-ads": "./src/chatgpt-ads.ts",
+    "./google-shopping": "./src/google-shopping.ts"
   },
   "scripts": {
     "lint": "eslint .",
