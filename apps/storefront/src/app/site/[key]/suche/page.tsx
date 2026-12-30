@@ -6,6 +6,7 @@ import { Listing, type ListingParams } from "@/components/listing";
 import { SearchForm } from "@/components/search";
 import { db } from "@/lib/db";
 import { getFront, shopBase } from "@/lib/front";
+import { countSearch } from "@/lib/popular";
 import { shopMember } from "@/lib/portal";
 
 type SearchParams = ListingParams & { q?: string | string[] };
@@ -34,6 +35,7 @@ export default async function SearchPage({
           : null,
       )
     : null;
+  if (q && !query.seite) await countSearch(front, corrected ?? q);
   return (
     <>
       <div className="mx-auto max-w-6xl px-4 pt-8">

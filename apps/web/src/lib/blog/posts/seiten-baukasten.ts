@@ -69,6 +69,7 @@ export default {
     },
   ],
   related: [
+    "laufschrift-im-online-shop",
     "medienverwaltung",
     "inhaltsseiten-und-weiterleitungen",
     "ausverkaufte-artikel-ausblenden",

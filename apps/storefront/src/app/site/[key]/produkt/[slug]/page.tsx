@@ -27,6 +27,7 @@ import { MembersOnly } from "@/components/members-only";
 import { planLabel } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { alternates, deliveryTime, getFront, shopBase, shopOrigin } from "@/lib/front";
+import { countProductClick } from "@/lib/popular";
 import { memberSession } from "@/lib/portal";
 import { groupUnitPrice } from "@wawisys/db/groups";
 import { productBrand, productOffers, productPartNumbers, summary } from "@/lib/product-seo";
@@ -219,6 +220,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         signedIn={data.signedIn}
       />
     );
+  await countProductClick(front, product.id);
   const origin = await shopOrigin();
   const delivery = deliveryTime(front);
   // Bewertungen (Phase R1); null = im Shop aus

@@ -123,11 +123,21 @@ export const searchSection = defineSection({
       max: 60,
       default: "Herstellernummer, Modell oder Artikel",
     }),
+    examples: select({
+      label: "Links unter dem Suchfeld",
+      default: "beliebt",
+      options: {
+        beliebt: "Beliebtes aus dem Shop, dann eigene",
+        eigene: "Nur eigene Beispiele",
+      },
+      help: "Beliebt = was Besucher in den letzten 60 Tagen am meisten suchen, anklicken und kaufen",
+    }),
+    examplesLabel: text({ label: "Text vor den Links", max: 30, default: "Beliebt:" }),
     background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
   },
   blocks: {
     example: defineBlock({
-      label: "Beispiel",
+      label: "Eigenes Beispiel",
       settings: { term: text({ label: "Suchwort", max: 60, help: "Ein Tipp startet die Suche" }) },
     }),
   },

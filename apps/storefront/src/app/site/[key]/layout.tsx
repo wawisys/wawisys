@@ -18,6 +18,7 @@ import {
   listStorefrontCategories,
   menuContent,
   getReviewSettings,
+  getShopFrame,
   needsCancelButton,
   resolveMenu,
   shopMenuItems,
@@ -26,6 +27,9 @@ import {
 import type { MenuLink } from "@wawisys/db/menu";
 import { WARRANTY_LABEL, WARRANTY_PATH } from "@wawisys/db/warranty-notice";
 import { CartButton, CartProvider } from "@/components/cart";
+import { MobileMenu } from "@/components/mobile-menu";
+import { FOOTER_LINK, ShopFooter } from "@/components/shop-footer";
+import { Topbar } from "@/components/topbar";
 import { WishlistLink, WishlistProvider } from "@/components/wishlist";
 import { SearchForm, SearchLink } from "@/components/search";
 import { EditorBridge } from "@/components/editor-bridge";
@@ -83,28 +87,37 @@ export default async function SiteLayout({ children, params }: Params & { childr
   const base = await shopBase();
   // Mitglied (S8): sieht auch die Kategorien „nur für Mitglieder“ und bekommt seinen Rabatt
   const member = await shopMember(front);
-  const { header, footer, footer2 } = await withTenant(db, front.shop.tenantId, async (tx) => {
-    // Menüs (Phase N): vom Händler zusammengestellt oder Standard; nur, was gerade sichtbar ist.
-    // Fußzeile 1 enthält immer die Rechtsseiten, Fußzeile 2 die Widerrufsfunktion (§ 356a BGB)
-    // und – sobald der Shop Abos hat – den Kündigungsbutton (§ 312k BGB).
-    const sources = {
-      categories: await listStorefrontCategories(tx, Boolean(member)),
-      ...(await menuContent(tx)),
-      subscriptions: await needsCancelButton(tx),
-      reviews: (await getReviewSettings(tx)).enabled,
-    };
-    const menus = await shopMenuItems(tx, sources);
-    return {
-      header: resolveMenu(menus.header.items, sources),
-      footer: resolveMenu(menus.footer.items, sources),
-      footer2: resolveMenu(menus.footer2.items, sources),
-    };
-  });
+  const { header, footer, footer2, frame } = await withTenant(
+    db,
+    front.shop.tenantId,
+    async (tx) => {
+      // Menüs (Phase N): vom Händler zusammengestellt oder Standard; nur, was gerade sichtbar ist.
+      // Fußzeile 1 enthält immer die Rechtsseiten, Fußzeile 2 die Widerrufsfunktion (§ 356a BGB)
+      // und – sobald der Shop Abos hat – den Kündigungsbutton (§ 312k BGB).
+      const sources = {
+        categories: await listStorefrontCategories(tx, Boolean(member)),
+        ...(await menuContent(tx)),
+        subscriptions: await needsCancelButton(tx),
+        reviews: (await getReviewSettings(tx)).enabled,
+      };
+      const menus = await shopMenuItems(tx, sources);
+      return {
+        header: resolveMenu(menus.header.items, sources),
+        footer: resolveMenu(menus.footer.items, sources),
+        footer2: resolveMenu(menus.footer2.items, sources),
+        frame: await getShopFrame(tx),
+      };
+    },
+  );
   const href = (l: MenuLink) => (l.external ? l.href : `${base}${l.href}`);
   const ext = (l: MenuLink) => (l.external ? { target: "_blank", rel: "noopener noreferrer" } : {});
-  // Handy: Chips in einer Zeile, Untermenüs flach dahinter
   const menu = headerMenu(header);
-  const mobileLinks = header.flatMap((l) => [l, ...l.children]);
+  /** Mit Shop-Präfix, für Menüleiste am Handy und Fußzeile */
+  const linked = (l: MenuLink): MenuLink => ({
+    ...l,
+    href: href(l),
+    children: l.children.map(linked),
+  });
   const cart = await loadCartView(front, member, await shopGroup(front));
   // Merkliste (C13): gemerkte Artikel für die Herzen; im Seiten-Editor keine
   const saved = front.editor ? null : await savedProductIds(front);
@@ -188,6 +201,7 @@ export default async function SiteLayout({ children, params }: Params & { childr
               Testbestellungen.
             </p>
           ) : null}
+          <Topbar topbar={frame.topbar} base={base} />
           {/* Kopfbereich (Phase W): Abschnitte über der Kopfzeile, auf allen Seiten */}
           <SectionList
             sections={front.theme.templates.header}
@@ -203,7 +217,12 @@ export default async function SiteLayout({ children, params }: Params & { childr
                 : "shop-header sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur"
             }
           >
-            <div className="shop-header-row mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+            <div className="shop-header-row mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 md:gap-4">
+              <MobileMenu
+                links={menu.links.map(linked)}
+                accountHref={`${base}/konto`}
+                shopName={front.shop.name}
+              />
               <Link
                 href={base || "/"}
                 data-wws="logo"
@@ -276,11 +295,11 @@ export default async function SiteLayout({ children, params }: Params & { childr
                   href={`${base}/suche`}
                   className={menu.searchField ? "lg:hidden" : ""}
                 />
-                {/* Kundenkonto (C11) */}
+                {/* Kundenkonto (C11); am Handy im Menü */}
                 <Link
                   href={`${base}/konto`}
                   aria-label="Mein Konto"
-                  className="inline-flex size-11 items-center justify-center"
+                  className="hidden size-11 items-center justify-center md:inline-flex"
                 >
                   <UserRound aria-hidden className="size-5" />
                 </Link>
@@ -288,27 +307,6 @@ export default async function SiteLayout({ children, params }: Params & { childr
                 <CartButton count={cart.count} />
               </div>
             </div>
-            {mobileLinks.length > 0 ? (
-              <nav
-                aria-label="Kategorien"
-                className="snap-gallery overflow-x-auto border-t border-border md:hidden"
-              >
-                <ul className="flex gap-2 px-4 py-2 text-sm">
-                  {mobileLinks.map((l) => (
-                    <li key={`${l.href}-${l.label}`} className="shrink-0">
-                      <Link
-                        href={href(l)}
-                        prefetch={false}
-                        className="block rounded-full border border-border px-3 py-1.5"
-                        {...ext(l)}
-                      >
-                        {l.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ) : null}
           </header>
 
           <main className="flex-1">{children}</main>
@@ -320,89 +318,51 @@ export default async function SiteLayout({ children, params }: Params & { childr
             member={Boolean(member)}
           />
 
-          <footer className="shop-footer mt-16 border-t border-border bg-surface-2">
-            <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm sm:grid-cols-2">
-              <div className="space-y-1">
-                <p className="font-display text-base font-semibold">
-                  {front.company?.legalName ?? front.shop.name}
-                </p>
-                {address ? <p className="text-muted">{address}</p> : null}
-                {front.company?.email ? (
-                  <p>
-                    <a href={`mailto:${front.company.email}`} className="hover:text-brand">
-                      {front.company.email}
-                    </a>
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-3 sm:text-right">
-                {(
-                  [
-                    ["Fußzeile", footer],
-                    ["Verträge", footer2],
-                  ] as const
-                ).map(([label, links]) =>
-                  links.length > 0 ? (
-                    <nav key={label} aria-label={label}>
-                      <ul className="flex flex-wrap gap-x-4 gap-y-1 sm:justify-end">
-                        {links.map((l) => (
-                          <li key={`${l.href}-${l.label}`}>
-                            <Link
-                              href={href(l)}
-                              prefetch={false}
-                              className="inline-flex min-h-11 items-center hover:text-brand"
-                              {...ext(l)}
-                            >
-                              {l.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </nav>
-                  ) : null,
-                )}
+          <ShopFooter
+            footer={frame.footer}
+            shopName={front.shop.name}
+            logo={logo ? `/media/${logo}` : null}
+            company={{
+              legalName: front.company?.legalName ?? null,
+              email: front.company?.email ?? null,
+            }}
+            address={address}
+            columns={[footer.map(linked), footer2.map(linked)]}
+            extra={
+              <>
                 {/* EU-Mitteilung zur Gewährleistung: fest, nicht über die Menüs abwählbar */}
-                <p>
-                  <Link
-                    href={`${base}/${WARRANTY_PATH}`}
-                    prefetch={false}
-                    className="inline-flex min-h-11 items-center hover:text-brand"
-                  >
+                <li>
+                  <Link href={`${base}/${WARRANTY_PATH}`} prefetch={false} className={FOOTER_LINK}>
                     {WARRANTY_LABEL}
                   </Link>
-                </p>
+                </li>
                 {consent ? (
-                  <p>
-                    <ConsentSettingsLink className="inline-flex min-h-11 items-center hover:text-brand">
+                  <li>
+                    <ConsentSettingsLink className={FOOTER_LINK}>
                       {consent.texts.floatingLabel}
                     </ConsentSettingsLink>
-                  </p>
+                  </li>
                 ) : null}
-              </div>
-            </div>
-            {/* AGPL-3.0 § 13: Link „Quellcode“ (ausgeblendet bei leerem SOURCE_URL), „Shop mit wawisys“ nur mit Badge */}
-            {front.badge || SOURCE_CODE_URL ? (
-              <p className="flex justify-center gap-x-4 border-t border-border py-3 text-xs text-muted">
-                {front.badge ? (
-                  <a
-                    href="https://wawisys.com"
-                    className="inline-flex min-h-11 items-center hover:text-brand"
-                  >
-                    Shop mit wawisys
-                  </a>
-                ) : null}
-                {SOURCE_CODE_URL ? (
-                  <a
-                    href={SOURCE_CODE_URL}
-                    className="inline-flex min-h-11 items-center hover:text-brand"
-                    rel="noopener"
-                  >
-                    Quellcode
-                  </a>
-                ) : null}
-              </p>
-            ) : null}
-          </footer>
+              </>
+            }
+            legal={
+              // AGPL-3.0 § 13: Link „Quellcode“ (ausgeblendet bei leerem SOURCE_URL), „Shop mit wawisys“ nur mit Badge
+              front.badge || SOURCE_CODE_URL ? (
+                <p className="flex gap-x-4">
+                  {front.badge ? (
+                    <a href="https://wawisys.com" className={FOOTER_LINK}>
+                      Shop mit wawisys
+                    </a>
+                  ) : null}
+                  {SOURCE_CODE_URL ? (
+                    <a href={SOURCE_CODE_URL} className={FOOTER_LINK} rel="noopener">
+                      Quellcode
+                    </a>
+                  ) : null}
+                </p>
+              ) : null
+            }
+          />
           {front.theme.reviewBadge !== "aus" ? (
             <ReviewBadge
               tenantId={front.shop.tenantId}

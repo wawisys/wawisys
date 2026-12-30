@@ -21,6 +21,7 @@ export * from "./consent.js";
 export * from "./subscription-contracts.js";
 export * from "./chatgpt-ads.js";
 export * from "./content.js";
+export * from "./frame.js";
 export * from "./mail.js";
 export * from "./shipping.js";
 export * from "./operator.js";

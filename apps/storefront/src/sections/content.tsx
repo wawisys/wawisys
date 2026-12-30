@@ -11,7 +11,13 @@ import {
   testimonialsSection,
   wordRotatorSection,
 } from "@wawisys/db/sections";
-import { defaultNewsletterConsent } from "@wawisys/db";
+import {
+  defaultNewsletterConsent,
+  normalizeSearch,
+  popularLinks,
+  searchHref,
+  withTenant,
+} from "@wawisys/db";
 import { parseContent, type Inline } from "@wawisys/db/content";
 import { ContentBody } from "@/components/content-body";
 import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
@@ -20,6 +26,7 @@ import { Picture } from "@/components/picture";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { SearchForm } from "@/components/search-form";
 import { WordRotator } from "@/components/word-rotator";
+import { db } from "@/lib/db";
 import { shopHref } from "./data";
 import type { Renderer } from "./types";
 
@@ -324,11 +331,27 @@ export const renderWordRotator: Renderer<"word-rotator"> = async (section, { bas
   );
 };
 
-export const renderSearch: Renderer<"search"> = async (section, { base }) => {
+/** So viele Links unter dem Suchfeld; am Handy höchstens vier in zwei Zeilen */
+const MAX_EXAMPLES = 6;
+const MAX_EXAMPLES_MOBILE = 4;
+
+export const renderSearch: Renderer<"search"> = async (section, { front, base }) => {
   const s = settingsOf(searchSection, section);
-  const examples = blocksOf(searchSection, section, "example")
+  const own = blocksOf(searchSection, section, "example")
     .map((b) => b.settings.term.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((label) => ({ label, href: searchHref(label) }));
+  const popular =
+    s.examples === "beliebt"
+      ? await withTenant(db, front.shop.tenantId, (tx) => popularLinks(tx, MAX_EXAMPLES))
+      : [];
+  const seen = new Set<string>();
+  const examples = [...popular, ...own]
+    .filter((l) => {
+      const key = normalizeSearch(l.label);
+      return seen.has(key) ? false : seen.add(key);
+    })
+    .slice(0, MAX_EXAMPLES);
   return (
     <section
       data-wws="suche-abschnitt"
@@ -345,16 +368,20 @@ export const renderSearch: Renderer<"search"> = async (section, { base }) => {
           className="flex"
         />
         {examples.length > 0 ? (
-          <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span>Zum Beispiel:</span>
-            {examples.map((term) => (
+          // Höchstens zwei Zeilen (2 × 2 rem); -my hält die Trefferfläche bei 44 px
+          <p
+            data-wws="suche-beispiele"
+            className="flex max-h-16 flex-wrap items-center gap-x-4 overflow-hidden text-sm leading-8"
+          >
+            {s.examplesLabel ? <span className="opacity-75">{s.examplesLabel}</span> : null}
+            {examples.map((l, i) => (
               <a
-                key={term}
-                href={`${base}/suche?q=${encodeURIComponent(term)}`}
+                key={l.href}
+                href={`${base}${l.href}`}
                 rel="nofollow"
-                className="inline-flex min-h-11 items-center rounded-full border border-current/30 px-4 hover:underline"
+                className={`-my-1.5 min-h-11 max-w-full items-center font-medium underline-offset-4 hover:underline ${s.background ? "underline" : "text-brand"} ${i < MAX_EXAMPLES_MOBILE ? "inline-flex" : "hidden sm:inline-flex"}`}
               >
-                {term}
+                <span className="truncate">{l.label}</span>
               </a>
             ))}
           </p>
