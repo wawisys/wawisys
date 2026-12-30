@@ -136,6 +136,8 @@ export interface StorefrontFilter {
   offset?: number;
   /** Besucher ist Mitglied (S8): auch Artikel „nur für Mitglieder“ */
   member?: boolean;
+  /** Nur Artikel, die zu diesem Gerätemodell passen (genauer Wert aus fits_models) */
+  model?: string | undefined;
   /** Nur diese Artikel, in dieser Reihenfolge (Abschnitt „Artikel-Auswahl“, Phase W) */
   ids?: string[];
 }
@@ -260,6 +262,7 @@ function productConditions(filter: StorefrontFilter): SQL[] {
 
   const conditions: SQL[] = [eq(products.active, true), matching, ...searchConditions(filter.q)];
   if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
+  if (filter.model) conditions.push(sql`${filter.model} = any(${PRODUCT.fitsModels})`);
   if (filter.ids) conditions.push(inArray(products.id, filter.ids));
   if (!filter.member) conditions.push(sql`not ${membersOnlyProduct}`);
   return conditions;
@@ -451,6 +454,29 @@ export async function storefrontFacets(
     }
   }
   return { options, maxPrice };
+}
+
+/** Kategorie und Gerätemodelle eines Artikels – daraus entstehen die Filter der Artikelliste */
+export interface ListingTrait {
+  category: { slug: string; name: string } | null;
+  models: string[];
+}
+
+/** Merkmale aller Artikel zu einem Filter, in der Reihenfolge der Kategorien */
+export async function listingTraits(
+  tx: Tx,
+  filter: StorefrontFilter = {},
+): Promise<ListingTrait[]> {
+  const rows = await tx
+    .select({ slug: categories.slug, name: categories.name, models: products.fitsModels })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(...productConditions(filter)))
+    .orderBy(asc(categories.position), asc(categories.name), asc(products.id));
+  return rows.map((r) => ({
+    category: r.slug !== null && r.name !== null ? { slug: r.slug, name: r.name } : null,
+    models: r.models,
+  }));
 }
 
 export interface StorefrontVariant {

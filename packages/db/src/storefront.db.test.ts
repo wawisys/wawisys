@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
@@ -15,13 +15,14 @@ import {
   correctStorefrontSearch,
   countStorefrontProducts,
   getStorefrontProduct,
+  listingTraits,
   listStorefrontCategories,
   listStorefrontProducts,
   storefrontFacets,
   suggestStorefrontProducts,
 } from "./queries/storefront.js";
 import { createTenant } from "./queries/tenants.js";
-import { tenants, user } from "./schema/index.js";
+import { products, tenants, user } from "./schema/index.js";
 
 /* Storefront-Abfragen gegen wawisys_test, als App-Rolle. */
 const owner = createDb(
@@ -225,6 +226,35 @@ describe("Storefront", () => {
     } finally {
       await owner.delete(tenants).where(sql`${tenants.id} = ${shop}`);
     }
+  });
+
+  it("Artikelliste: Merkmale und genaues Gerätemodell, auch mit Option", async () => {
+    await withTenant(app, tenant, async (tx) => {
+      const id = await saveProduct(tx, tenant, {
+        title: "Messer für Robo 310",
+        description: "",
+        categoryId,
+        active: true,
+        options: [{ name: "Marke", values: ["Robo"] }],
+        fitsModels: ["Robo 310", "967"],
+        variants: [
+          {
+            optionValues: { Marke: "Robo" },
+            sku: `RB-${run}`,
+            ean: null,
+            priceGross: 500,
+            taxRate: 19,
+          },
+        ],
+      });
+      const options = { Marke: ["Robo"] };
+      expect(await listingTraits(tx, { options })).toEqual([
+        { category: { slug: "shirts", name: "Shirts" }, models: ["Robo 310", "967"] },
+      ]);
+      expect(await countStorefrontProducts(tx, { options, model: "Robo 310" })).toBe(1);
+      expect(await countStorefrontProducts(tx, { options, model: "Robo 31" })).toBe(0);
+      await tx.delete(products).where(eq(products.id, id));
+    });
   });
 
   it("Blättern: Anzahl zählt alle Treffer, Seiten überschneiden sich nicht", async () => {

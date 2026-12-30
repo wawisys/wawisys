@@ -101,6 +101,42 @@ export const boxTilesSection = defineSection({
   presetBlocks: [{ type: "box" }, { type: "box" }, { type: "box" }],
 });
 
+/** Artikelliste (Sprint W7): alle passenden Artikel mit Filtern darüber, z. B. für Markenseiten */
+export const productListSection = defineSection({
+  type: "product-list",
+  label: "Artikelliste mit Filtern",
+  group: "produkte",
+  description:
+    "Alle Artikel einer Marke oder Kategorie, darüber Filter nach Gerätemodell und Kategorie.",
+  wide: false,
+  media: true,
+  places: ["main"],
+  settings: {
+    title: text({ label: "Überschrift", max: THEME_LIMITS.textTitle, default: "Alle Artikel" }),
+    option: text({
+      label: "Nur Artikel mit Option",
+      max: 40,
+      default: "Marke",
+      help: "Name der Option am Artikel, z. B. „Marke“",
+    }),
+    optionValue: text({
+      label: "Wert der Option",
+      max: 60,
+      help: "Z. B. „Bosch“ – leer = alle Artikel",
+    }),
+    category: category({ label: "Kategorie", help: "Leer = alle Kategorien" }),
+    models: toggle({
+      label: "Filter nach Gerätemodell",
+      default: true,
+      help: "Aus dem Feld „Passt zu Modellen“; mit Wert der Option nur Modelle, die damit beginnen",
+    }),
+    modelsLabel: text({ label: "Name des Modell-Filters", max: 30, default: "Modell" }),
+    categories: toggle({ label: "Filter nach Kategorie", default: true }),
+    categoriesLabel: text({ label: "Name des Kategorie-Filters", max: 30, default: "Kategorie" }),
+    count: range({ label: "Artikel je Seite", min: 12, max: 96, step: 12, default: 48 }),
+  },
+});
+
 /** Produkt-Showcase (W4): ein bis drei Artikel groß mit Text, abwechselnd links und rechts */
 export const showcaseSection = defineSection({
   type: "product-showcase",

@@ -651,11 +651,12 @@ const SHOP: HelpSection = {
         "Rückgängig und Wiederholen gehen auch mit Strg/Cmd+Z und Strg/Cmd+Umschalt+Z.",
         "Kundenstimmen nur mit echten Zitaten und einem Hinweis, woher sie stammen.",
         "In der „Artikel-Auswahl“ blendet „Nur lieferbare Artikel“ Ausverkauftes aus – bei „Neueste“ und „Aus einer Kategorie“ rücken die nächsten lieferbaren nach, bei der eigenen Auswahl bleibt die Reihenfolge.",
+        "Für Marken- und Themenseiten: „Artikelliste mit Filtern“ zeigt alle Artikel mit einer Option (z. B. Marke) oder aus einer Kategorie. Kunden filtern darüber nach Gerätemodell – aus dem Feld „Passt zu Modellen“ am Artikel – und Kategorie.",
         "Claude kann Seiten im Entwurf bauen („Bau mir eine Landingpage für den Adventskalender“); veröffentlichen kannst nur du.",
       ],
       href: "/einstellungen/shop/seiten",
       keywords:
-        "seiten editor shop-editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage ausverkauft lieferbar bestand",
+        "seiten editor shop-editor landingpage startseite abschnitt block banner faq laufband boxen slider vorlage ausverkauft lieferbar bestand filter modell marke markenseite artikelliste",
     },
     {
       title: "Medien",

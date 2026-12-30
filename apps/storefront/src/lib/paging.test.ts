@@ -9,7 +9,7 @@ describe("Blättern", () => {
   });
 
   it("zählt Seiten und bleibt im Bereich", () => {
-    expect([0, 48, 49, 511].map(pageCount)).toEqual([1, 1, 2, 11]);
+    expect([0, 48, 49, 511].map((n) => pageCount(n))).toEqual([1, 1, 2, 11]);
     expect(clampPage(99, 511)).toBe(11);
     expect(clampPage(5, 0)).toBe(1);
   });

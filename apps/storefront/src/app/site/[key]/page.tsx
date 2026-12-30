@@ -20,7 +20,13 @@ export async function generateMetadata({
   return { ...(title ? { title: { absolute: title } } : {}), alternates: await alternates("/") };
 }
 
-export default async function ShopHome({ params }: { params: Promise<{ key: string }> }) {
+export default async function ShopHome({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const front = await getFront((await params).key);
   if (!front) notFound();
   const base = await shopBase();
@@ -67,6 +73,7 @@ export default async function ShopHome({ params }: { params: Promise<{ key: stri
         front={front}
         base={base}
         member={member}
+        listing={{ path: base || "/", params: await searchParams }}
         leadBanner={campaign ? <OfferBanner campaign={campaign} base={base} priority /> : undefined}
       />
       <SeoFaq faq={front.seo.faq} className="px-4 py-10" />

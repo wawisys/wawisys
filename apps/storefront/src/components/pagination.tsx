@@ -10,15 +10,21 @@ export function Pagination({
   params,
   page,
   total,
+  size,
+  anchor = "",
 }: {
   path: string;
   params: Record<string, string | string[] | undefined>;
   page: number;
   total: number;
+  /** Artikel je Seite (Standard PAGE_SIZE) */
+  size?: number;
+  /** Sprungmarke der Liste, z. B. #artikel – wenn über ihr noch anderes steht */
+  anchor?: string;
 }) {
-  const pages = pageCount(total);
+  const pages = pageCount(total, size);
   if (pages === 1) return null;
-  const href = (n: number) => pageHref(path, params, n);
+  const href = (n: number) => pageHref(path, params, n) + anchor;
   return (
     <nav aria-label="Seiten" className="flex flex-wrap items-center justify-center pt-4 sm:gap-1">
       {page > 1 ? (
