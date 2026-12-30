@@ -8,9 +8,14 @@ import { blockForeignHosts } from "./helpers";
 test("Video „Online-Shop eröffnen“ startet erst nach Klick", async ({ page, context }) => {
   const foreign = await blockForeignHosts(context);
   await page.goto("/hilfe");
-  // Drei Videos: Online-Shop eröffnen, Artikel anlegen, selbst hosten
-  await expect(page.locator("[data-hilfe-video]")).toHaveCount(3);
-  for (const poster of ["/videos/-1SPYZmnGjY.jpg", "/videos/lz6SO40V7nE.jpg"])
+  // Fünf Videos: Shop eröffnen, Artikel anlegen, Shop-Design, Bestellung abwickeln, selbst hosten
+  await expect(page.locator("[data-hilfe-video]")).toHaveCount(5);
+  for (const poster of [
+    "/videos/-1SPYZmnGjY.jpg",
+    "/videos/lz6SO40V7nE.jpg",
+    "/videos/bU2ldhPTTjY.jpg",
+    "/videos/zNVJNhlYUfU.jpg",
+  ])
     await expect(page.locator(`[data-hilfe-video] img[src="${poster}"]`)).toBeVisible();
   const video = page.locator("[data-hilfe-video]").filter({ hasText: "Online-Shop eröffnen" });
   await expect(video.getByRole("heading", { name: /Online-Shop eröffnen/ })).toBeVisible();
