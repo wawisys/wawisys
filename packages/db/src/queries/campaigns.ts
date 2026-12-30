@@ -9,8 +9,9 @@ import {
   type BannerTemplate,
   type OfferTexts,
   type RunStatus,
-  STANDARD_TEXTS,
+  standardTexts,
 } from "../automation-rules.js";
+import { remnantPercentOf } from "../remnant-rules.js";
 import { formatUnitPrice, variantContent } from "../catalog-rules.js";
 import { offerPrice } from "../offer-rules.js";
 import { resolveTheme } from "../theme.js";
@@ -21,6 +22,7 @@ import {
   products,
   shops,
   stockBatches,
+  stockLevels,
   variants,
 } from "../schema/index.js";
 import { automationLogEntry, AutomationError } from "./automations.js";
@@ -82,6 +84,10 @@ const select = {
   decision: automationRuns.decision,
   texts: automationRuns.texts,
   batchOfferId: automationRuns.batchOfferId,
+  kind: automationRuns.kind,
+  /** Restbestand: Bestand aller Varianten des Artikels */
+  productStock: sql<number>`coalesce((select sum(greatest(s.on_hand, 0)) from ${stockLevels} s
+    join ${variants} v2 on v2.id = s.variant_id where v2.product_id = ${products.id}), 0)::int`,
   productId: products.id,
   productTitle: products.title,
   productSlug: products.slug,
@@ -92,13 +98,19 @@ const select = {
 };
 
 function query(tx: Tx) {
-  return tx
-    .select(select)
-    .from(campaigns)
-    .innerJoin(automationRuns, eq(automationRuns.id, campaigns.runId))
-    .innerJoin(stockBatches, eq(stockBatches.id, automationRuns.batchId))
-    .innerJoin(variants, eq(variants.id, stockBatches.variantId))
-    .innerJoin(products, eq(products.id, variants.productId));
+  return (
+    tx
+      .select(select)
+      .from(campaigns)
+      .innerJoin(automationRuns, eq(automationRuns.id, campaigns.runId))
+      .leftJoin(stockBatches, eq(stockBatches.id, automationRuns.batchId))
+      // MHD: Variante der Charge; Restbestand: die Variante des Laufs
+      .innerJoin(
+        variants,
+        eq(variants.id, sql`coalesce(${stockBatches.variantId}, ${automationRuns.variantId})`),
+      )
+      .innerJoin(products, eq(products.id, variants.productId))
+  );
 }
 
 async function toViews(
@@ -127,13 +139,25 @@ async function toViews(
   for (const r of rows) {
     const d = r.decision;
     if (!d) continue;
+    const remnant = r.kind === "remnant";
     const offer = r.batchOfferId ? await getOffer(tx, r.batchOfferId, today) : null;
-    const live = r.runStatus === "live" && !!offer?.active;
-    // Live: Rabatt von heute zum Preis von heute; vorher wie vorgeschlagen
-    const percent = live ? offer!.percent : d.percent;
-    const listPrice = live ? r.listPrice : d.listPrice;
+    const live =
+      r.runStatus === "live" &&
+      (remnant ? today <= d.lastSaleDay && r.productStock > 0 : !!offer?.active);
+    // MHD live: Rabatt von heute zum Preis von heute; vorher wie vorgeschlagen.
+    // Restbestand: Bezugspreis bleibt der Tiefstpreis vor der Senkung, Preis ist der von heute.
+    const listPrice = remnant ? d.listPrice : live ? r.listPrice : d.listPrice;
+    const price = remnant
+      ? live
+        ? r.listPrice
+        : d.offerPrice
+      : offerPrice(listPrice, live ? offer!.percent : d.percent);
+    const percent = remnant
+      ? remnantPercentOf(listPrice, price)
+      : live
+        ? offer!.percent
+        : d.percent;
     const picture = pictures.find((p) => p.productId === r.productId);
-    const price = offerPrice(listPrice, percent);
     views.push({
       id: r.id,
       runId: r.runId,
@@ -160,12 +184,12 @@ async function toViews(
         percent,
         listPrice,
         offerPrice: price,
-        bestBefore: d.bestBefore,
+        bestBefore: remnant ? null : d.bestBefore,
       },
-      endsOn: live ? offer!.endsOn : d.lastSaleDay,
+      endsOn: live && offer ? offer.endsOn : d.lastSaleDay,
       unitPrice: formatUnitPrice(price, variantContent(r.contentAmount, r.contentUnit)),
       automationId: r.automationId,
-      texts: r.texts ?? STANDARD_TEXTS,
+      texts: r.texts ?? standardTexts(r.kind),
       live,
     });
   }

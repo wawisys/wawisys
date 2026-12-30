@@ -51,6 +51,7 @@ import { BoxForm } from "./box-form";
 import { SetForm } from "./set-form";
 import { CheckoutLink } from "./checkout-link";
 import { DeliveryForm } from "./delivery-form";
+import { RemnantForm } from "./remnant-form";
 import { removePriceTierAction } from "./price-tier-actions";
 import { PriceTierForm } from "./price-tier-form";
 import { FilesSection } from "./files-section";
@@ -317,6 +318,27 @@ export default async function EditProductPage({
             membersOnly={product.membersOnly}
             categoryMembersOnly={
               categories.find((c) => c.id === product.categoryId)?.membersOnly ?? false
+            }
+          />
+        </Card>
+      ) : null}
+
+      {mayWrite && !product.isSet ? (
+        <Card className="mt-6 space-y-3">
+          <h2 className="font-medium">KI Automat</h2>
+          <RemnantForm
+            productId={product.id}
+            remnant={product.remnant}
+            percent={product.remnantPercent}
+            reducedAt={
+              product.remnantReducedAt
+                ? product.remnantReducedAt.toLocaleDateString("de-DE", {
+                    timeZone: "Europe/Berlin",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })
+                : null
             }
           />
         </Card>

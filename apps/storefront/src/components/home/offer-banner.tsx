@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { bannerLines } from "@wawisys/db/automat";
+import { bannerLines, offerHref } from "@wawisys/db/automat";
 import type { CampaignView } from "@wawisys/db";
 import { Picture } from "@/components/picture";
 
@@ -22,7 +22,7 @@ export function OfferBanner({
 }) {
   const lines = bannerLines(campaign.content);
   const picture = campaign.customImage ?? campaign.productImage;
-  const href = `${base}/produkt/${campaign.productSlug}?angebot=1`;
+  const href = `${base}${offerHref(campaign.content, campaign.productSlug)}`;
   const background = campaign.template === "background" && picture;
 
   const text = (

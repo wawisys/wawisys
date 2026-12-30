@@ -736,6 +736,25 @@ const SHOP: HelpSection = {
         "seo geo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking faq häufige fragen ki chatgpt perplexity llms.txt crawler robots",
     },
     {
+      title: "Restbestand im KI Automat",
+      text: "Artikel als Restbestand markieren: Gibt es in einer Woche keine passende MHD-Charge, senkt der KI Automat den Preis dauerhaft und bewirbt den Artikel eine Woche mit Banner und Angebotsmail.",
+      steps: [
+        "Den Artikel öffnen und unten bei „KI Automat“ den Haken „Restbestand für KI Automat“ setzen.",
+        "Den Rabatt in % eintragen (Vorschlag 30 %) und „Speichern“ tippen.",
+        "Der KI Automat nimmt den Artikel in der nächsten Woche ohne passende MHD-Charge. Je nach Modus siehst du den Vorschlag erst unter „KI Automat“ und gibst ihn frei.",
+        "Zur Live-Zeit sinkt der Preis aller Varianten dauerhaft. Banner auf der Startseite und Angebotsmail laufen eine Woche, danach bleibt der neue Preis.",
+      ],
+      tips: [
+        "MHD-Ware hat Vorrang: Restbestände kommen nur in Wochen ohne passende Charge dran. Von mehreren Restbeständen gewinnt der mit dem höchsten Warenwert.",
+        "Der Rabatt rechnet sich vom niedrigsten Preis der letzten 30 Tage, und der Shop nennt diesen Preis dazu – so verlangt es die Preisangabenverordnung für Preissenkungen.",
+        "Der Automat senkt je Artikel nur einmal. Er braucht ein Artikelbild und Bestand.",
+        "Artikel mit Haken bekommen keine Preisvorschläge unter „KI Automat → Preise“.",
+      ],
+      href: "/automat",
+      keywords:
+        "restbestand restposten abverkauf preissenkung rabatt ki automat angebot banner angebotsmail ladenhüter",
+    },
+    {
       title: "Rechtstexte",
       text: "Impressum, AGB, Widerrufsbelehrung und Datenschutzerklärung für den Shop.",
       steps: [

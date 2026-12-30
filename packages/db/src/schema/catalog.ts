@@ -11,6 +11,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  smallint,
   timestamp,
   unique,
   uniqueIndex,
@@ -102,6 +103,11 @@ export const products = pgTable(
     showBestBefore: boolean().notNull().default(false),
     /** Art des Datums auf der Packung (KI Automat Sprint 1): MHD oder Verbrauchsdatum */
     expiryType: text().$type<ExpiryType>().notNull().default("best_before"),
+    /** Restbestand für den KI Automat: dauerhafte Preissenkung um remnantPercent, Banner, Mail */
+    remnant: boolean().notNull().default(false),
+    remnantPercent: smallint().notNull().default(30),
+    /** Wann der Automat den Preis gesenkt hat; null = noch nicht (kommt dann infrage) */
+    remnantReducedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -111,6 +117,7 @@ export const products = pgTable(
     index().on(t.tenantId, t.categoryId),
     check("products_delivery", sql`${t.delivery} in ('ship', 'none')`),
     check("products_expiry_type", sql`${t.expiryType} in ('best_before', 'use_by')`),
+    check("products_remnant_percent", sql`${t.remnantPercent} between 1 and 90`),
     check("products_set_or_assembled", sql`not (${t.isSet} and ${t.assembled})`),
   ],
 );

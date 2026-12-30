@@ -8,6 +8,8 @@ import {
   boxOptions,
   describeMonth,
   activeOffers,
+  REMNANT_NOTE_DAYS,
+  remnantNotes,
   getStorefrontProduct,
   nextBestBefore,
   packBox,
@@ -63,6 +65,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         tiers: [],
         bestBefore: new Map<string, string>(),
         offers: {} as Record<string, ProductOffer>,
+        remnant: null,
         locked: true,
         signedIn: !!session,
       };
@@ -113,6 +116,18 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         : new Map<string, string>(),
       // Angebot je Charge (KI Automat Sprint 2): nicht bei Abo-Boxen und Sets
       offers: box || product.isSet ? {} : await offersFor(tx, product.variants),
+      // Restbestand (KI Automat): Tiefstpreis vor der Senkung, die ersten 30 Tage danach
+      remnant: product.remnantReducedAt
+        ? Date.now() - product.remnantReducedAt.getTime() < REMNANT_NOTE_DAYS * 86_400_000
+          ? Object.fromEntries(
+              await remnantNotes(
+                tx,
+                product.remnantReducedAt,
+                product.variants.map((v) => ({ id: v.id, price: v.priceGross })),
+              ),
+            )
+          : {}
+        : null,
       locked: false,
       signedIn: !!session,
     };
@@ -181,7 +196,19 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const { key, slug } = await params;
     return redirectOrNotFound(key, `/produkt/${decodeURIComponent(slug)}`);
   }
-  const { front, product, plans, box, setItems, member, group, tiers, bestBefore, offers } = data;
+  const {
+    front,
+    product,
+    plans,
+    box,
+    setItems,
+    member,
+    group,
+    tiers,
+    bestBefore,
+    offers,
+    remnant,
+  } = data;
   const base = await shopBase();
   if (data.locked)
     return (
@@ -324,6 +351,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           }))}
           expiryType={product.expiryType}
           offers={offers}
+          remnant={remnant}
           // Link aus dem Newsletter (Sprint 3): Angebot vorgewählt
           preferOffer={query.angebot === "1"}
           netTaxNote={netTaxNote}

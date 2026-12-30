@@ -149,6 +149,8 @@ export async function priceSuggestions(tx: Tx, now = new Date()): Promise<PriceS
       priceGross: variants.priceGross,
       taxRate: variants.taxRate,
       categoryId: products.categoryId,
+      /** Restbestand für den KI Automat: Preis sinkt dort, keine Vorschläge (wie bei MHD-Angebot) */
+      remnant: products.remnant,
       category: categories.name,
       onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
@@ -211,7 +213,7 @@ export async function priceSuggestions(tx: Tx, now = new Date()): Promise<PriceS
       ageDays: days(sale?.first),
       leadTimeDays: item?.leadTimeDays ?? null,
       daysSinceChange: days(lastChange.get(r.variantId)),
-      hasOffer: offers.has(r.variantId),
+      hasOffer: offers.has(r.variantId) || r.remnant,
       rule: (r.categoryId && ruleOf.get(r.categoryId)) || rules.standard,
     });
     if (verdict.kind === "skip") {

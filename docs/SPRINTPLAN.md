@@ -1329,6 +1329,16 @@ gesondert.
 - Abweichung: kein Streichpreis im Shop (Len) – der 30-Tage-Preis steht nur in der Freigabe. Keine Sammel-Rückgängig-Funktion
   **Done:** Jeder Vorschlag zeigt seine Rechnung, kein Preis fällt unter die Mindestmarge.
 
+### Sprint M13 – KI Automat: Restbestand ☑ (Len, 29./30.12.: „Prozent je Artikel“, „Dauerhafte Preissenkung“, „MHD zuerst“)
+
+- ☑ Artikel → KI Automat: Haken „Restbestand für KI Automat“ und Rabatt in % (Vorschlag 30, 1–90) (Migration 0140: `products.remnant`, `remnant_percent`, `remnant_reduced_at`)
+- ☑ Wochenlauf: ohne passende MHD-Charge der Restbestand mit dem höchsten Warenwert (aktiv, mit Bild, Bestand, noch nicht gesenkt) – Lauf mit `kind = remnant` und Variante (Migration 0140), Freigabe je Modus, Texte ohne MHD (KI-Prompt und Standardtext)
+- ☑ Livegang: Preis aller Varianten dauerhaft −N % vom niedrigsten Preis der letzten 30 Tage (PAngV § 11), Banner und Mail eine Woche mit „Restposten: N % günstiger als der niedrigste Preis der letzten 30 Tage (…)“; danach endet der Lauf, der Preis bleibt
+- ☑ Prüfung der Shopseite: Preis, Prozent, Tiefstpreis-Hinweis; dreimal gescheitert → Senkung zurück (nur unveränderte Varianten)
+- ☑ Artikelseite: Hinweis 30 Tage lang, danach „Restposten“; Preisvorschläge lassen Restbestände aus
+- ☑ Tests: `remnant-rules.test.ts`, `remnants.db.test.ts`, KI-Texte, Browsertest `e2e/restbestand.spec.ts`
+  **Done:** Artikel als Restbestand markieren, Testlauf ohne MHD-Charge, freigeben – Preis sinkt, Banner zeigt den Grund.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

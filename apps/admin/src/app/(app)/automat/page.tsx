@@ -16,6 +16,7 @@ import {
   mhdWeeklyConfig,
   MODE_LABELS,
   offerReason,
+  remnantReason,
   TEXT_FIELDS,
   WEEKDAYS,
   withTenant,
@@ -195,7 +196,7 @@ function RunCard({
           prozent: String(d.percent),
           preis: formatPrice(d.offerPrice),
           normalpreis: formatPrice(d.listPrice),
-          mhd: formatBestBefore(d.bestBefore),
+          mhd: d.bestBefore ? formatBestBefore(d.bestBefore) : "",
         })
       : null;
   return (
@@ -214,7 +215,17 @@ function RunCard({
               {formatPrice(d.offerPrice)} statt {formatPrice(d.listPrice)}
             </span>
           </p>
-          <p className="text-sm text-brand">{offerReason(d.percent, d.bestBefore)}</p>
+          <p className="text-sm text-brand">
+            {d.bestBefore
+              ? offerReason(d.percent, d.bestBefore)
+              : `${remnantReason(d.percent, d.listPrice)} – Preis sinkt dauerhaft für alle Varianten`}
+          </p>
+          {run.kind === "remnant" ? (
+            <p className="text-sm" data-auswahlgrund="">
+              Warum dieser Artikel: als Restbestand markiert, diese Woche keine passende MHD-Charge
+              – der Restbestand mit dem höchsten Warenwert.
+            </p>
+          ) : null}
           {chosen ? (
             <p className="text-sm" data-auswahlgrund="">
               Warum diese Charge: ohne Angebot blieben voraussichtlich {chosen.expectedRest} von{" "}
@@ -224,7 +235,10 @@ function RunCard({
             </p>
           ) : null}
           <p className="text-sm text-muted">
-            {d.quantity} Stück · letzter Verkaufstag {formatBestBefore(d.lastSaleDay)}
+            {d.quantity} Stück ·{" "}
+            {run.kind === "remnant"
+              ? `Banner und Mail bis ${formatBestBefore(d.lastSaleDay)}`
+              : `letzter Verkaufstag ${formatBestBefore(d.lastSaleDay)}`}
             {run.batchId ? (
               <>
                 {" · "}
@@ -316,7 +330,7 @@ function RunCard({
           }
         />
       ) : null}
-      {open ? <OtherBatchForm runId={run.id} /> : null}
+      {open && run.kind !== "remnant" ? <OtherBatchForm runId={run.id} /> : null}
       {run.status === "approved" && run.liveAt ? (
         <p className="text-sm">Geht am {dateTime(run.liveAt)} live.</p>
       ) : null}

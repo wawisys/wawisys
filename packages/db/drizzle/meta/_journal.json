@@ -981,6 +981,13 @@
       "when": 1798572997681,
       "tag": "0139_geo_faq",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798619845365,
+      "tag": "0140_restbestand",
+      "breakpoints": true
     }
   ]
 }

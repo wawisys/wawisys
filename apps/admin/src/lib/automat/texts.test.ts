@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STANDARD_TEXTS } from "@wawisys/db";
+import { STANDARD_REMNANT_TEXTS, STANDARD_TEXTS } from "@wawisys/db";
 import { aiTextWriter, framedDescription, parseAnswer, userPrompt } from "./texts";
 
 const input = {
@@ -9,6 +9,7 @@ const input = {
   offerPrice: 279,
   listPrice: 349,
   bestBefore: "2027-02-05",
+  kind: "mhd" as const,
 };
 
 const good = {
@@ -106,5 +107,22 @@ describe("Texte des KI Automaten", () => {
       "Tarif ohne KI-Läufe",
     );
     expect(none.calls).toHaveLength(0);
+  });
+
+  it("Restbestand: Prompt ohne MHD, Text mit Haltbarkeit verworfen, Standardtext ohne MHD", async () => {
+    const rest = {
+      ...input,
+      bestBefore: null,
+      kind: "remnant" as const,
+      listPrice: 900,
+      offerPrice: 630,
+    };
+    expect(userPrompt(rest)).toContain("niedrigster Preis der letzten 30 Tage {normalpreis}: 9,00");
+    expect(userPrompt(rest)).not.toContain("MHD");
+    expect(parseAnswer(JSON.stringify(good), "remnant")).toMatchObject({
+      problem: expect.stringMatching(/kein MHD/),
+    });
+    const writer = aiTextWriter("t1", { task: "german" });
+    expect((await writer(rest, true)).texts).toEqual(STANDARD_REMNANT_TEXTS);
   });
 });
