@@ -72,6 +72,6 @@ export default {
     "shop-design-anpassen",
     "medienverwaltung",
     "inhaltsseiten-und-weiterleitungen",
-    "newsletter-double-opt-in",
+    "ausverkaufte-artikel-ausblenden",
   ],
 } satisfies BlogPost;
