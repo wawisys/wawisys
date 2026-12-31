@@ -1428,6 +1428,19 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Tests:** `e2e/automat.spec.ts` (Link in der Kachel, Sprung zum Angebot), **Hilfe** (wo und warum es fehlen kann), Blog `rabattaktion-planen` ergänzt
   **Done:** In der Übersicht auf „Banner hochladen“ tippen und sofort beim Feld zum Hochladen sein.
 
+### Sprint M18 – KI Automat: Angebot selbst anlegen, Status-Leiste ☑ (Len, 31.12.: Automat aus, Lauf „Keine passende Charge“ – „ich sehe nichts, es ist immer noch etwas unübersichtlich“; gewählt: „Angebot selbst anlegen“, „Status-Leiste mit nächstem Schritt“, „Erst Charge + Restposten“)
+
+- ☑ **Angebot selbst anlegen** (`/automat/neu`, `createManualRun`): MHD-Charge (aus den freien Chargen, nach MHD) mit festem Rabatt ohne Rabattstufen oder Restposten (Artikelsuche, Preis sinkt zum Start dauerhaft vom Tiefstpreis der 30 Tage); Rabatt 5–90 %, Start mit Uhrzeit und Ende wie beim Termin (M16). Gleich freigegeben, Standardtexte, geht auch bei ausgeschaltetem Automaten live; nicht doppelt für eine Charge oder einen Artikel in einem offenen Angebot. Danach Sprung zum Banner-Reiter mit Hinweis „fertiges Banner hochladen“
+- ☑ **Datenbank:** `automation_runs.origin` (`auto`/`manual`, Migration 0148); „ein Lauf je Woche und Art“ gilt nur noch für Läufe des Automaten (Teilindex), der Wochenlauf nimmt keine Charge und keinen Artikel aus einem selbst angelegten Angebot
+- ☑ **Status-Leiste** oben in der Übersicht: eine Zeile mit dem Zustand (angehalten, wartet auf Freigabe, live, geplant, „Diese Woche kein Angebot – keine passende Charge gefunden“) und genau einem passenden Knopf; „Alles anhalten“ nur, wenn etwas live oder geplant ist; Wochenplan und Testlauf (oder warum keiner geht) klappen unter „So arbeitet der Automat“ ein. Kacheln und Lauf zeigen „selbst angelegt“, „Andere Charge“ gibt es dort nicht
+- ☑ **Tests:** `automat-week.db.test.ts` (MHD fest bei ausgeschaltetem Automaten, Fehler, keine Doppelung, Wochenlauf lässt die Charge aus, Livegang; Restposten mit Preis), Browsertest `e2e/automat.spec.ts` (Status-Leiste, Angebot anlegen mit Fehler und Hinweis), **Hilfe**, Blog
+  **Done:** Automat aus, keine passende Charge – trotzdem in einer Minute ein eigenes Angebot mit Banner planen.
+
+### Sprint M19 – Befristeter Rabatt für jeden Artikel (geplant, Len 31.12.: „Erst Charge + Restposten“, das hier danach)
+
+- ☐ Rabatt auf einen beliebigen Artikel mit Start und Ende, danach automatisch wieder der alte Preis; Hinweis mit dem niedrigsten Preis der letzten 30 Tage (PAngV § 11) im Shop
+- ☐ Banner und Angebotsmail wie bei den anderen Angeboten
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

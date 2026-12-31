@@ -33,15 +33,18 @@ test("KI Automat im Menü (Handy: über Einstellungen)", async ({ page, isMobile
     await page.goto("/");
     await page.getByRole("link", { name: "KI Automat" }).first().click();
   }
-  await expect(page.getByRole("heading", { name: "Wochenangebote" })).toBeVisible();
+  await expect(page.locator("[data-status-leiste]")).toBeVisible();
 });
 
 test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, info) => {
   // Ein Lauf je Woche und Shop – zwei Projekte gleichzeitig kämen sich in die Quere
   test.skip(info.project.name !== "desktop", "Ein Lauf je Woche – einmal reicht");
   await page.goto("/automat");
-  await expect(page.getByRole("heading", { name: "Wochenangebote" })).toBeVisible();
-  await expect(page.getByText("Aus", { exact: true })).toBeVisible();
+  // Status-Leiste (Sprint M18): Zustand, ein passender Knopf, „Alles anhalten“ nur wenn etwas läuft
+  await expect(page.getByText("Automat aus", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-zustand]")).toHaveText(/^Diese Woche kein Angebot/);
+  await expect(page.getByRole("link", { name: "Angebot selbst anlegen" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Alles anhalten" })).toHaveCount(0);
   // Ohne laufendes Angebot kein Angebotsbanner im Shop
   await page.goto(`${SHOP}/`);
   await expect(page.locator("[data-angebotsbanner]")).toHaveCount(0);
@@ -66,13 +69,15 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
 
   // Testlauf: die teure Charge gewinnt; ohne Gateway der Standardtext. Die Übersicht zeigt den
   // Vorschlag unter „Geplant“ (Sprint M16), ein Klick öffnet den Lauf
+  await page.getByText("So arbeitet der Automat").click();
   await page.getByRole("button", { name: "Testlauf jetzt" }).click();
   const tile = page
     .locator('[data-spalte="geplant"] [data-lauf]')
     .filter({ hasText: PRODUCT.title });
   await expect(tile.getByText("Wartet auf Freigabe")).toBeVisible();
   await expect(tile.getByText(/799,20\s€ statt 999,00\s€/)).toBeVisible();
-  await expect(page.getByText("Ein Angebot wartet auf deine Freigabe.")).toBeVisible();
+  await expect(page.locator("[data-zustand]")).toHaveText("Ein Angebot wartet auf deine Freigabe.");
+  await expect(page.getByRole("link", { name: "Ansehen und freigeben" })).toBeVisible();
   // Kein zweiter Testlauf in derselben Woche
   await expect(page.getByRole("button", { name: "Testlauf jetzt" })).toHaveCount(0);
   await expect(tile.locator("[data-banner-link]")).toHaveText("Banner hochladen");
@@ -131,6 +136,8 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(page.locator("[data-pruefung]")).toContainText("Prüfung der Shopseite");
   await expect(page.locator("[data-ergebnis]")).toContainText(/^Bisher: 0 Stück verkauft/);
   await page.goto("/automat");
+  await expect(page.locator("[data-zustand]")).toHaveText("Ein Angebot ist live.");
+  await page.getByText("So arbeitet der Automat").click();
   await expect(
     page.getByText(/Die Angebotsmail sendest du selbst|Mail von Hand/).first(),
   ).toBeVisible();
@@ -306,5 +313,49 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
   acceptNextDialog(page);
   await page.getByRole("button", { name: "Fortsetzen" }).click();
-  await expect(page.getByText(/^An · Vollautomatisch|^Aus$/).first()).toBeVisible();
+  await expect(page.getByText(/^An · Vollautomatisch|^Automat aus$/).first()).toBeVisible();
+});
+
+/*
+ * Sprint M18: Angebot selbst anlegen – ohne Vorschlag des Automaten eine MHD-Charge mit festem
+ * Rabatt und eigenem Termin. Danach steht der Hinweis zum fertigen Banner da, die Übersicht zeigt
+ * das Angebot unter „Geplant“ als „selbst angelegt“. Termin nächste Woche, damit der Testlauf
+ * dieser Woche unberührt bleibt; am Ende wird das Angebot gestoppt.
+ */
+test("Angebot selbst anlegen: Charge, Rabatt, Termin", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Ein Angebot je Charge – einmal reicht");
+  const start = addDays(berlinToday(), 7);
+  try {
+    await page.goto("/automat");
+    await page.getByRole("link", { name: "Angebot selbst anlegen" }).first().click();
+    await expect(page).toHaveURL(/\/automat\/neu$/);
+    const form = page.locator('[data-eigenes-angebot="mhd"]');
+    const option = form
+      .locator("option")
+      .filter({ hasText: `Charge ${E2E_AUTOMAT_BATCHES[0].number}` });
+    await form.getByLabel("Charge").selectOption((await option.getAttribute("value"))!);
+    await form.getByLabel("Rabatt in %").fill("25");
+    // Ende vor dem Start geht nicht – die Eingaben bleiben stehen
+    await form.getByLabel("Live ab").fill(start);
+    await form.getByLabel("Endet am").fill(addDays(start, -1));
+    await form.getByRole("button", { name: "Angebot anlegen" }).click();
+    await expect(form.getByText("Das Ende liegt vor dem Start.")).toBeVisible();
+    await form.getByLabel("Endet am").fill(addDays(start, 3));
+    await form.getByRole("button", { name: "Angebot anlegen" }).click();
+    await expect(page).toHaveURL(/\/automat\/banner\?neu=1#banner-[0-9a-f-]{36}$/);
+    await expect(page.getByText(/^Angebot angelegt und freigegeben/)).toBeVisible();
+
+    await page.goto("/automat");
+    const tile = page
+      .locator('[data-spalte="geplant"] [data-lauf]')
+      .filter({ hasText: PRODUCT.title });
+    await expect(tile.getByText(/selbst angelegt/)).toBeVisible();
+    await expect(tile.getByText(/statt 999,00\s€ \(−25 %\)/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Alles anhalten" })).toBeVisible();
+  } finally {
+    await withOwner(
+      (sql) => sql`update automation_runs set status = 'stopped' where origin = 'manual'
+        and status in ('approved', 'live')`,
+    );
+  }
 });

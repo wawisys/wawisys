@@ -21,7 +21,7 @@ import {
   type RunResult,
 } from "@wawisys/db";
 import { pickWidth } from "@wawisys/media/srcset";
-import { Badge, Card } from "@wawisys/ui";
+import { Badge, Card, buttonClass } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
@@ -86,54 +86,79 @@ export default async function AutomatPage() {
   const nextPrepare = berlinAt(nextWeekDay, config.prepareDay, config.prepareHour);
   const nextLive = berlinAt(nextWeekDay, config.liveDay, config.liveHour);
   const waiting = overview.planned.filter((r) => r.run.status === "awaiting_approval").length;
+  const firstWaiting = overview.planned.find((r) => r.run.status === "awaiting_approval");
+  const busy = overview.live.length + overview.planned.length > 0;
+  // Status-Leiste (Sprint M18): eine Zeile mit dem Zustand, darunter genau ein passender Knopf
+  const skippedNow = overview.recent.find(
+    (r) => r.run.periodKey === week && r.run.status === "skipped" && !r.run.decision,
+  );
+  const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+  const state = automation.pausedAt
+    ? "Angehalten – es geht kein Angebot live und keine Mail raus."
+    : waiting > 0
+      ? count(
+          waiting,
+          "Ein Angebot wartet auf deine Freigabe.",
+          "Angebote warten auf deine Freigabe.",
+        )
+      : overview.live.length > 0
+        ? `${count(overview.live.length, "Ein Angebot ist live", "Angebote sind live")}${
+            overview.planned.length > 0 ? `, ${overview.planned.length} geplant` : ""
+          }.`
+        : overview.planned.length > 0
+          ? `${count(overview.planned.length, "Ein Angebot ist geplant", "Angebote sind geplant")} – live ${short(
+              overview.planned[0]!.run.liveAt ?? nextLive,
+            )}.`
+          : automation.enabled
+            ? `Gerade kein Angebot · nächster Vorschlag ${short(nextPrepare)}.`
+            : `Diese Woche kein Angebot${skippedNow ? " – keine passende Charge gefunden" : ""}.`;
 
   return (
     <>
       <PageHeader title="KI Automat" />
       <AutomatTabs context={context} current="uebersicht" />
       <div className="space-y-4">
-        <Card className="space-y-3">
+        <Card className="space-y-3" data-status-leiste="">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Wochenangebote</h2>
+            <h2 className="font-semibold" data-zustand="">
+              {state}
+            </h2>
             {automation.pausedAt ? (
               <Badge tone="danger">Angehalten seit {formatDate(automation.pausedAt)}</Badge>
             ) : automation.enabled ? (
               <Badge tone="brand">An · {MODE_LABELS[automation.mode]}</Badge>
             ) : (
-              <Badge tone="neutral">Aus</Badge>
+              <Badge tone="neutral">Automat aus</Badge>
             )}
           </div>
-          <p className="text-sm text-muted">
-            Jede Woche ein MHD-Angebot für die Charge mit dem meisten Warenwert, der sonst liegen
-            bliebe, und ein Restposten. Wochenplan: vorbereiten {WEEKDAYS[config.prepareDay - 1]}{" "}
-            {config.prepareHour} Uhr · live {WEEKDAYS[config.liveDay - 1]} {config.liveHour} Uhr ·{" "}
-            {config.autoMail
-              ? `Mail ${WEEKDAYS[config.mailDay - 1]} ${config.mailHour} Uhr nach bestandener Prüfung`
-              : "Mail von Hand im Reiter „E-Mail“"}
-            . Start und Ende lassen sich je Angebot ändern. Texte:{" "}
-            {aiLeft > 0
-              ? `von der KI – noch ${aiLeft} ${aiLeft === 1 ? "Lauf" : "Läufe"} in diesem Monat`
-              : "fester Standardtext"}
-            ; Preis, Menge und Artikel bestimmen feste Regeln, nie die KI.
-          </p>
-          {waiting > 0 ? (
-            <p className="text-sm font-medium text-warning-text" data-wartet="">
-              {waiting === 1
-                ? "Ein Angebot wartet auf deine Freigabe."
-                : `${waiting} Angebote warten auf deine Freigabe.`}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {automation.pausedAt ? (
               write ? (
                 <form action={pauseAction}>
                   <input type="hidden" name="resume" value="1" />
-                  <ConfirmButton variant="secondary" question="Automat fortsetzen?">
+                  <ConfirmButton variant="primary" question="Automat fortsetzen?">
                     Fortsetzen
                   </ConfirmButton>
                 </form>
               ) : null
-            ) : (
+            ) : firstWaiting ? (
+              <Link
+                href={`/automat/lauf/${firstWaiting.run.id}`}
+                className={buttonClass("primary")}
+              >
+                Ansehen und freigeben
+              </Link>
+            ) : write ? (
+              <Link href="/automat/neu" className={buttonClass("primary")} data-selbst-anlegen="">
+                Angebot selbst anlegen
+              </Link>
+            ) : null}
+            {write && !automation.pausedAt && firstWaiting ? (
+              <Link href="/automat/neu" className={buttonClass("secondary")} data-selbst-anlegen="">
+                Angebot selbst anlegen
+              </Link>
+            ) : null}
+            {busy && !automation.pausedAt ? (
               <form action={pauseAction}>
                 <ConfirmButton
                   variant="danger"
@@ -142,18 +167,54 @@ export default async function AutomatPage() {
                   Alles anhalten
                 </ConfirmButton>
               </form>
-            )}
-            {write && !thisWeek && !automation.pausedAt ? <TestRunForm /> : null}
-          </div>
-          {!automation.enabled && write ? (
-            <p className="text-sm text-muted">
-              Der Automat ist aus. Einschalten und den Modus wählen unter{" "}
-              <Link href="/automat/einstellungen" className="underline">
-                Einstellungen
+            ) : null}
+            {!automation.enabled && write ? (
+              <Link
+                href="/automat/einstellungen"
+                className="inline-flex min-h-11 items-center px-2 text-sm underline"
+              >
+                Automat einschalten
               </Link>
-              ; ein Testlauf geht auch so.
-            </p>
-          ) : null}
+            ) : null}
+          </div>
+          <details className="text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center text-muted">
+              So arbeitet der Automat
+            </summary>
+            <div className="space-y-3 pt-1">
+              <p className="text-muted">
+                Jede Woche ein MHD-Angebot für die Charge mit dem meisten Warenwert, der sonst
+                liegen bliebe, und ein Restposten. Wochenplan: vorbereiten{" "}
+                {WEEKDAYS[config.prepareDay - 1]} {config.prepareHour} Uhr · live{" "}
+                {WEEKDAYS[config.liveDay - 1]} {config.liveHour} Uhr ·{" "}
+                {config.autoMail
+                  ? `Mail ${WEEKDAYS[config.mailDay - 1]} ${config.mailHour} Uhr nach bestandener Prüfung`
+                  : "Mail von Hand im Reiter „E-Mail“"}
+                . Start und Ende lassen sich je Angebot ändern. Texte:{" "}
+                {aiLeft > 0
+                  ? `von der KI – noch ${aiLeft} ${aiLeft === 1 ? "Lauf" : "Läufe"} in diesem Monat`
+                  : "fester Standardtext"}
+                ; Preis, Menge und Artikel bestimmen feste Regeln, nie die KI. Ein selbst angelegtes
+                Angebot läuft genauso, auch wenn der Automat aus ist.
+              </p>
+              {write && !automation.pausedAt ? (
+                thisWeek ? (
+                  <p className="text-muted">
+                    Testlauf: diese Woche gab es schon einen Lauf – der nächste Testlauf geht ab
+                    Montag.
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    <p className="text-muted">
+                      Testlauf: der Automat sucht jetzt eine Charge und einen Restposten und legt
+                      die Vorschläge zur Freigabe an.
+                    </p>
+                    <TestRunForm />
+                  </div>
+                )
+              ) : null}
+            </div>
+          </details>
         </Card>
 
         <div className="grid gap-4 lg:grid-cols-3">
@@ -317,6 +378,7 @@ function RunTile({ item, detail }: { item: OverviewRun; detail: string | null })
           </span>
           <span className="block text-muted">
             {remnant ? "Restposten" : "MHD-Angebot"}
+            {run.origin === "manual" ? " · selbst angelegt" : ""}
             {d ? (
               <>
                 {" · "}

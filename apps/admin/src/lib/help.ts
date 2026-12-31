@@ -798,7 +798,8 @@ const SHOP: HelpSection = {
         "Unter „KI Automat“ → „Übersicht“ tippst du ein Angebot an. Es öffnet sich mit Vorschlag, Texten, Freigabe und Ergebnis.",
         "Termin ändern: beim Angebot unter „Termin“ „Live ab“ (Datum und Uhrzeit) und „Endet am“ wählen und „Termin speichern“ tippen. Das geht, solange es noch nicht live ist – höchstens 6 Wochen im Voraus und höchstens 4 Wochen lang.",
         "Fertiges Banner: unter „KI Automat“ → „Banner“ beim Angebot unter „Fertiges Banner“ ein Bild hochladen oder aus den Medien wählen, den Alternativtext eintragen (was auf dem Banner steht) und „Fertiges Banner verwenden“ tippen. Das geht auch, bevor das Angebot live ist. Am schnellsten: in der Übersicht in der Kachel des Angebots „Banner hochladen“ tippen – das springt direkt dorthin.",
-        "Fehlt „Fertiges Banner“, gibt es für diese Woche noch kein Angebot (erst „Testlauf jetzt“ oder den nächsten Lauf abwarten) – oder deine Rolle darf den KI Automat nur freigeben, nicht einrichten.",
+        "Fehlt „Fertiges Banner“, gibt es noch kein Angebot – leg eins mit „Angebot selbst anlegen“ an, starte einen Testlauf oder warte auf den nächsten Lauf. Oder deine Rolle darf den KI Automat nur freigeben, nicht einrichten.",
+        "Oben in der Übersicht steht in einer Zeile, was gerade los ist, mit genau einem passenden Knopf: freigeben, fortsetzen oder ein Angebot selbst anlegen. „Alles anhalten“ steht nur da, wenn ein Angebot live oder geplant ist. Wochenplan und Testlauf findest du unter „So arbeitet der Automat“.",
         "„Wieder das erzeugte Banner“ nimmt das fertige Banner zurück; das Bild bleibt in den Medien.",
       ],
       tips: [
@@ -810,6 +811,25 @@ const SHOP: HelpSection = {
       href: "/automat",
       keywords:
         "ki automat übersicht kampagne angebot geplant live termin datum start ende verschieben planen eigenes banner fertiges banner hochladen canva medien alternativtext",
+    },
+    {
+      title: "KI Automat: Angebot selbst anlegen",
+      text: "Ohne Vorschlag des Automaten legst du ein Angebot selbst an: eine MHD-Charge mit festem Rabatt oder einen Restposten, dazu Start und Ende. Es ist gleich freigegeben, geht zur Startzeit live und klappt auch, wenn der Automat aus ist.",
+      steps: [
+        "Unter „KI Automat“ → „Übersicht“ oben „Angebot selbst anlegen“ tippen.",
+        "MHD-Charge: die Charge wählen (sortiert nach MHD), den Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Angebot anlegen“ tippen.",
+        "Restposten: den Artikel über Titel, SKU oder EAN suchen, wählen und genauso Rabatt und Termin eintragen.",
+        "Danach öffnet sich der Reiter „Banner“ beim neuen Angebot – dort lädst du gleich ein fertiges Banner hoch, sonst nimmt der Shop die Vorlage.",
+      ],
+      tips: [
+        "Beim MHD-Angebot gilt der Rabatt fest bis zum Ende, ohne Rabattstufen, und das Ende reicht höchstens bis zum letzten Verkaufstag der Charge.",
+        "Beim Restposten sinkt der Preis zum Start dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage; Banner und Angebotsmail laufen bis zum Ende.",
+        "Die Texte sind die Standardtexte. Eine Charge oder ein Artikel, der schon in einem offenen Angebot steckt, geht nicht doppelt; der Wochenlauf lässt ihn ebenfalls aus.",
+        "Ist der Automat angehalten, geht kein Angebot – erst „Fortsetzen“.",
+      ],
+      href: "/automat/neu",
+      keywords:
+        "ki automat angebot selbst anlegen eigenes angebot manuell von hand rabatt prozent charge mhd restposten start ende termin aktion",
     },
     {
       title: "Restposten im KI Automat",

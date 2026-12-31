@@ -21,6 +21,7 @@ export const ROUTES = [
   "/automat/einstellungen",
   "/automat/lauf/[id]",
   "/automat/mail",
+  "/automat/neu",
   "/automat/preise",
   "/automat/protokoll",
   "/automat/restposten",

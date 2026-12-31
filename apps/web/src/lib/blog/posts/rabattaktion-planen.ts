@@ -49,5 +49,10 @@ export default {
       a: "Nein, nur vorher. Ein laufendes MHD-Angebot beendest du im Lager bei der Charge mit „Angebot beenden“, alle Angebote des Automaten mit „Alles anhalten“.",
     },
   ],
-  related: ["angebotsbanner-auf-der-startseite", "mhd-wochenangebot", "ladenhueter-verkaufen"],
+  related: [
+    "sonderangebot-anlegen",
+    "angebotsbanner-auf-der-startseite",
+    "mhd-wochenangebot",
+    "ladenhueter-verkaufen",
+  ],
 } satisfies BlogPost;
