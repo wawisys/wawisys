@@ -27,6 +27,7 @@ import {
 } from "../schema/index.js";
 import { automationLogEntry, AutomationError } from "./automations.js";
 import { getOffer } from "./offers.js";
+import type { CampaignBanner } from "../schema/automations.js";
 
 /*
  * Angebotsbanner (KI Automat Sprint 4): eine Kampagne je Lauf. Im Shop sichtbar, solange der Lauf
@@ -54,6 +55,10 @@ export interface CampaignView {
   customImage: StoredPicture | null;
   /** Erstes Produktbild (Vorgabe, wenn kein eigenes Bild) */
   productImage: StoredPicture | null;
+  /** Fertiges Banner aus den Medien (Sprint M16): ersetzt das erzeugte, so wie es ist */
+  ownBanner: CampaignBanner | null;
+  /** Live ab (Wochenplan oder von Hand) */
+  liveAt: Date | null;
   images: Partial<Record<BannerFormat, { webp: string; jpg: string }>> | null;
   renderKey: string | null;
   renderedAt: Date | null;
@@ -79,6 +84,8 @@ const select = {
   runId: campaigns.runId,
   template: campaigns.template,
   customImage: campaigns.customImage,
+  ownBanner: campaigns.ownBanner,
+  liveAt: automationRuns.liveAt,
   images: campaigns.images,
   renderKey: campaigns.renderKey,
   renderedAt: campaigns.renderedAt,
@@ -171,6 +178,8 @@ async function toViews(
       reason: d.reason ?? null,
       template: r.template,
       customImage: r.customImage ?? null,
+      ownBanner: r.ownBanner ?? null,
+      liveAt: r.liveAt ?? null,
       productImage: picture
         ? {
             basePath: picture.basePath,
@@ -192,7 +201,7 @@ async function toViews(
         offerPrice: price,
         bestBefore: remnant ? null : d.bestBefore,
       },
-      endsOn: live && offer ? offer.endsOn : d.lastSaleDay,
+      endsOn: live && offer ? offer.endsOn : (d.endsOn ?? d.lastSaleDay),
       unitPrice: formatUnitPrice(price, variantContent(r.contentAmount, r.contentUnit)),
       automationId: r.automationId,
       texts: r.texts ?? standardTexts(r.kind),
@@ -203,8 +212,8 @@ async function toViews(
 }
 
 /**
- * Banner für die Startseite: die laufenden Angebote der jüngsten Woche, MHD vor Restposten
- * (Sprint M15: bis zu zwei je Woche)
+ * Banner für die Startseite: die laufenden Angebote, MHD vor Restposten (Sprint M15: bis zu zwei
+ * je Woche; Sprint M16: mit eigenem Termin auch aus einer anderen Woche)
  */
 export async function activeCampaigns(tx: Tx, today = berlinToday()): Promise<CampaignView[]> {
   // Nur sichtbare Artikel (aktiv, nicht nur für Mitglieder – das Banner sieht jeder)
@@ -218,9 +227,7 @@ export async function activeCampaigns(tx: Tx, today = berlinToday()): Promise<Ca
     )
     .orderBy(desc(automationRuns.createdAt))
     .limit(4);
-  const live = (await toViews(tx, rows, today)).filter((v) => v.live);
-  const week = live[0]?.periodKey;
-  return mhdFirst(live.filter((v) => v.periodKey === week));
+  return mhdFirst((await toViews(tx, rows, today)).filter((v) => v.live));
 }
 
 /** Das erste Banner für die Startseite (MHD vor Restposten) */
@@ -228,8 +235,25 @@ export async function activeCampaign(tx: Tx, today = berlinToday()): Promise<Cam
   return (await activeCampaigns(tx, today))[0] ?? null;
 }
 
-/** Kampagnen der jüngsten Woche, MHD zuerst (Reiter „Banner“ und „E-Mail“) */
+/**
+ * Kampagnen für die Reiter „Banner“ und „E-Mail“: alle offenen (geplant, wartend, live), sonst die
+ * der jüngsten Woche – MHD zuerst
+ */
 export async function weekCampaigns(tx: Tx, today = berlinToday()): Promise<CampaignView[]> {
+  const open = await query(tx)
+    .where(inArray(automationRuns.status, OPEN))
+    .orderBy(asc(automationRuns.liveAt))
+    .limit(8);
+  if (open.length > 0) {
+    const views = await toViews(tx, open, today);
+    // Live zuerst, dann nach Start; innerhalb gleicher Zeit MHD vor Restposten
+    return [...views].sort(
+      (a, b) =>
+        Number(b.live) - Number(a.live) ||
+        (a.liveAt?.getTime() ?? 0) - (b.liveAt?.getTime() ?? 0) ||
+        Number(a.kind === "remnant") - Number(b.kind === "remnant"),
+    );
+  }
   const rows = await query(tx).orderBy(desc(automationRuns.createdAt)).limit(2);
   const views = await toViews(tx, rows, today);
   const week = views[0]?.periodKey;
@@ -372,6 +396,47 @@ export async function setCampaignImage(
   return before?.customImage ?? null;
 }
 
+/**
+ * Fertiges Banner aus den Medien (Sprint M16; null = wieder das erzeugte Banner). Geht, solange
+ * das Angebot offen ist – auch vor dem Start. Die Datei gehört der Medienbibliothek und bleibt.
+ */
+export async function setCampaignBanner(
+  tx: Tx,
+  tenantId: string,
+  campaignId: string,
+  banner: CampaignBanner | null,
+  userId: string | null,
+): Promise<void> {
+  const [row] = await tx
+    .select({
+      automationId: automationRuns.automationId,
+      runId: automationRuns.id,
+      status: automationRuns.status,
+    })
+    .from(campaigns)
+    .innerJoin(automationRuns, eq(automationRuns.id, campaigns.runId))
+    .where(eq(campaigns.id, campaignId));
+  if (!row) throw new AutomationError("Banner nicht gefunden.");
+  if (!OPEN.includes(row.status))
+    throw new AutomationError("Das Angebot ist vorbei – das Banner lässt sich nicht mehr ändern.");
+  if (banner && !banner.alt.trim())
+    throw new AutomationError("Bitte einen Alternativtext angeben: Was steht auf dem Banner?");
+  await tx
+    .update(campaigns)
+    .set({
+      ownBanner: banner ? { ...banner, alt: banner.alt.trim().slice(0, 300) } : null,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(campaigns.id, campaignId));
+  await automationLogEntry(
+    tx,
+    tenantId,
+    row.automationId,
+    banner ? "Banner: fertiges Banner aus den Medien" : "Banner: wieder das erzeugte Banner",
+    { runId: row.runId, userId },
+  );
+}
+
 /** Farben des veröffentlichten Shops für die Bilder (nie der Entwurf) */
 export async function bannerColors(
   tx: Tx,
@@ -379,4 +444,88 @@ export async function bannerColors(
   const [shop] = await tx.select({ name: shops.name, theme: shops.themeSettings }).from(shops);
   const theme = resolveTheme(shop?.theme ?? null);
   return { brand: theme.brandColor, surface: theme.surfaceColor, shopName: shop?.name ?? "" };
+}
+
+/* Übersicht des KI Automat (Sprint M16): jetzt live, geplant, zuletzt */
+
+export interface OverviewRun {
+  run: typeof automationRuns.$inferSelect;
+  /** Fertiges Banner, eigenes Bild oder erstes Produktbild */
+  picture: StoredPicture | null;
+  campaignId: string | null;
+}
+
+export interface AutomatOverview {
+  live: OverviewRun[];
+  planned: OverviewRun[];
+  recent: OverviewRun[];
+}
+
+const PLANNED: RunStatus[] = ["prepared", "awaiting_approval", "approved"];
+const DONE: RunStatus[] = ["ended", "skipped", "stopped", "failed"];
+
+export async function automatOverview(tx: Tx, recentLimit = 4): Promise<AutomatOverview> {
+  const pick = (statuses: RunStatus[], order: "liveAt" | "updatedAt", limit: number) =>
+    tx
+      .select({
+        run: automationRuns,
+        campaignId: campaigns.id,
+        ownBanner: campaigns.ownBanner,
+        customImage: campaigns.customImage,
+        productId: variants.productId,
+      })
+      .from(automationRuns)
+      .leftJoin(campaigns, eq(campaigns.runId, automationRuns.id))
+      .leftJoin(stockBatches, eq(stockBatches.id, automationRuns.batchId))
+      .leftJoin(
+        variants,
+        eq(variants.id, sql`coalesce(${stockBatches.variantId}, ${automationRuns.variantId})`),
+      )
+      .where(inArray(automationRuns.status, statuses))
+      .orderBy(
+        order === "liveAt" ? asc(automationRuns.liveAt) : desc(automationRuns.updatedAt),
+        asc(automationRuns.kind),
+      )
+      .limit(limit);
+  const [live, planned, recent] = [
+    await pick(["live"], "liveAt", 8),
+    await pick(PLANNED, "liveAt", 8),
+    await pick(DONE, "updatedAt", recentLimit),
+  ];
+  const productIds = [
+    ...new Set([...live, ...planned, ...recent].flatMap((r) => (r.productId ? [r.productId] : []))),
+  ];
+  const pictures =
+    productIds.length > 0
+      ? await tx
+          .select({
+            productId: productImages.productId,
+            basePath: productImages.basePath,
+            widths: productImages.widths,
+            width: productImages.width,
+            height: productImages.height,
+          })
+          .from(productImages)
+          .where(inArray(productImages.productId, productIds))
+          .orderBy(asc(productImages.position), asc(productImages.createdAt))
+      : [];
+  const view = (r: (typeof live)[number]): OverviewRun => {
+    const product = pictures.find((p) => p.productId === r.productId);
+    const own = r.ownBanner ?? r.customImage ?? null;
+    return {
+      run: r.run,
+      campaignId: r.campaignId,
+      picture: own
+        ? { basePath: own.basePath, widths: own.widths, width: own.width, height: own.height }
+        : product
+          ? {
+              basePath: product.basePath,
+              widths: product.widths,
+              width: product.width,
+              height: product.height,
+            }
+          : null,
+    };
+  };
+  return { live: live.map(view), planned: planned.map(view), recent: recent.map(view) };
 }

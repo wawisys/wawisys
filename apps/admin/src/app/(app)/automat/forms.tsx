@@ -8,6 +8,8 @@ import {
   bannerTemplateAction,
   decideRunAction,
   otherBatchAction,
+  ownBannerAction,
+  scheduleRunAction,
   offerTestMailAction,
   startOfferMailAction,
   stopOfferMailAction,
@@ -121,11 +123,11 @@ export function BannerImageForm({ campaignId, custom }: { campaignId: string; cu
     <form action={action} className="space-y-3">
       <input type="hidden" name="campaignId" value={campaignId} />
       <Message state={state} />
-      <label className="block text-sm font-medium" htmlFor="banner-image">
-        Eigenes Bild (JPG, PNG, WebP oder AVIF, bis 10 MB)
+      <label className="block text-sm font-medium" htmlFor={`banner-image-${campaignId}`}>
+        Eigenes Foto statt des Produktfotos (JPG, PNG, WebP oder AVIF, bis 10 MB)
       </label>
       <input
-        id="banner-image"
+        id={`banner-image-${campaignId}`}
         name="image"
         type="file"
         accept="image/jpeg,image/png,image/webp,image/avif"
@@ -138,6 +140,170 @@ export function BannerImageForm({ campaignId, custom }: { campaignId: string; cu
         {custom ? (
           <Button type="submit" name="remove" value="1" variant="secondary" disabled={pending}>
             Wieder das Produktfoto
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** Termin von Hand (Sprint M16): Start mit Uhrzeit und letzter Angebotstag */
+export function ScheduleForm({
+  runId,
+  liveDay,
+  liveHour,
+  endsOn,
+  minDay,
+  maxDay,
+}: {
+  runId: string;
+  liveDay: string;
+  liveHour: number;
+  endsOn: string;
+  minDay: string;
+  maxDay: string;
+}) {
+  const [state, action, pending] = useActionState(scheduleRunAction, {});
+  const id = (name: string) => `${name}-${runId}`;
+  return (
+    <form action={action} className="space-y-3" data-termin="">
+      <input type="hidden" name="runId" value={runId} />
+      <Message state={state} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="space-y-1 text-sm" htmlFor={id("liveDay")}>
+          <span className="block font-medium">Live ab</span>
+          <input
+            id={id("liveDay")}
+            name="liveDay"
+            type="date"
+            required
+            defaultValue={liveDay}
+            min={minDay}
+            max={maxDay}
+            className="block min-h-11 w-full rounded-control border border-border bg-surface px-3"
+          />
+        </label>
+        <label className="space-y-1 text-sm" htmlFor={id("liveHour")}>
+          <span className="block font-medium">Uhrzeit</span>
+          <select
+            id={id("liveHour")}
+            name="liveHour"
+            defaultValue={String(liveHour)}
+            className="block min-h-11 w-full rounded-control border border-border bg-surface px-3"
+          >
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {h} Uhr
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm" htmlFor={id("endsOn")}>
+          <span className="block font-medium">Endet am (bis 23:59 Uhr)</span>
+          <input
+            id={id("endsOn")}
+            name="endsOn"
+            type="date"
+            required
+            defaultValue={endsOn}
+            min={minDay}
+            className="block min-h-11 w-full rounded-control border border-border bg-surface px-3"
+          />
+        </label>
+      </div>
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Speichert …" : "Termin speichern"}
+      </Button>
+    </form>
+  );
+}
+
+export interface MediaChoice {
+  basePath: string;
+  url: string;
+  name: string;
+}
+
+/** Fertiges Banner (Sprint M16): hochladen oder aus den Medien wählen, mit Alternativtext */
+export function OwnBannerForm({
+  campaignId,
+  current,
+  media,
+}: {
+  campaignId: string;
+  current: { alt: string } | null;
+  media: MediaChoice[];
+}) {
+  const [state, action, pending] = useActionState(ownBannerAction, {});
+  const id = (name: string) => `${name}-${campaignId}`;
+  return (
+    <form action={action} className="space-y-3" data-fertiges-banner-form="">
+      <input type="hidden" name="campaignId" value={campaignId} />
+      <h3 className="font-medium">Fertiges Banner</h3>
+      <p className="text-sm text-muted">
+        Ein Banner, das du selbst gestaltet hast (z. B. mit Canva). Es ersetzt das erzeugte Banner
+        im Shop, in der Mail und bei Social – so wie es ist. Breite Bilder (etwa 1920 × 800) passen
+        am besten. Preis und Rabatt im Bild musst du selbst aktuell halten.
+      </p>
+      <Message state={state} />
+      <label className="block text-sm font-medium" htmlFor={id("own-banner")}>
+        Hochladen (JPG, PNG, WebP oder AVIF, bis 10 MB) – landet auch in den Medien
+      </label>
+      <input
+        id={id("own-banner")}
+        name="image"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        className="block min-h-11 w-full text-sm"
+      />
+      {media.length > 0 ? (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Oder aus den Medien wählen</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {media.map((m) => (
+              <label
+                key={m.basePath}
+                className="flex cursor-pointer flex-col gap-1 rounded-control border border-border p-2 text-xs has-[:checked]:border-brand"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- Vorschau aus dem eigenen Speicher */}
+                <img
+                  src={m.url}
+                  alt=""
+                  className="aspect-video w-full rounded-control object-cover"
+                />
+                <span className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="pick"
+                    value={m.basePath}
+                    className="size-5 accent-brand"
+                  />
+                  <span className="truncate">{m.name || "ohne Namen"}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+      <label className="block space-y-1 text-sm" htmlFor={id("own-banner-alt")}>
+        <span className="block font-medium">Alternativtext – was steht auf dem Banner?</span>
+        <input
+          id={id("own-banner-alt")}
+          name="alt"
+          type="text"
+          maxLength={300}
+          defaultValue={current?.alt ?? ""}
+          placeholder="z. B. Bio-Müsli 30 % günstiger – nur bis Mittwoch"
+          className="block min-h-11 w-full rounded-control border border-border bg-surface px-3"
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Speichert …" : "Fertiges Banner verwenden"}
+        </Button>
+        {current ? (
+          <Button type="submit" name="remove" value="1" variant="secondary" disabled={pending}>
+            Wieder das erzeugte Banner
           </Button>
         ) : null}
       </div>

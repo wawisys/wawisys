@@ -1,6 +1,8 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
+  automationRuns,
+  campaigns as offerCampaigns,
   contentPages,
   mediaAssets,
   newsletterCampaigns,
@@ -59,6 +61,16 @@ async function sources(tx: Tx, shopId: string): Promise<Source[]> {
       ctaHref: newsletterCampaigns.ctaHref,
     })
     .from(newsletterCampaigns);
+  // Fertige Angebotsbanner des KI Automat (Sprint M16)
+  const banners = await tx
+    .select({
+      banner: offerCampaigns.ownBanner,
+      periodKey: automationRuns.periodKey,
+      title: sql<string | null>`${automationRuns.decision}->>'productTitle'`,
+    })
+    .from(offerCampaigns)
+    .innerJoin(automationRuns, eq(automationRuns.id, offerCampaigns.runId))
+    .where(sql`${offerCampaigns.ownBanner} is not null`);
 
   const design = "/einstellungen/shop";
   const result: Source[] = [];
@@ -95,6 +107,15 @@ async function sources(tx: Tx, shopId: string): Promise<Source[]> {
       use: {
         label: `Newsletter „${c.subject || "ohne Betreff"}“`,
         href: `/kunden/newsletter/versand/${c.id}`,
+      },
+    });
+  }
+  for (const b of banners) {
+    result.push({
+      text: JSON.stringify(b.banner),
+      use: {
+        label: `Angebotsbanner „${b.title ?? "KI Automat"}“ (${b.periodKey})`,
+        href: "/automat/banner",
       },
     });
   }

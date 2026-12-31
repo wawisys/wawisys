@@ -46,5 +46,10 @@ export default {
       a: "Nur im Modus „Vollautomatisch“. Mit „Mit Freigabe“ siehst du jeden Vorschlag vorher, mit „Nur Vorschau“ ändert sich gar nichts.",
     },
   ],
-  related: ["restposten-verkaufen", "mhd-wochenangebot", "automatisches-wochenangebot"],
+  related: [
+    "restposten-verkaufen",
+    "mhd-wochenangebot",
+    "automatisches-wochenangebot",
+    "rabattaktion-planen",
+  ],
 } satisfies BlogPost;

@@ -8,7 +8,7 @@ import {
   SHOP,
 } from "./constants";
 import { withOwner } from "./db";
-import { acceptNextDialog, blockForeignHosts, waitForMail } from "./helpers";
+import { acceptNextDialog, blockForeignHosts, testPng, waitForMail } from "./helpers";
 
 /*
  * Abnahme KI Automat Sprint 3: Testlauf → Vorschlag (feste Regeln, Standardtext ohne Gateway) →
@@ -33,14 +33,14 @@ test("KI Automat im Menü (Handy: über Einstellungen)", async ({ page, isMobile
     await page.goto("/");
     await page.getByRole("link", { name: "KI Automat" }).first().click();
   }
-  await expect(page.getByRole("heading", { name: "MHD-Wochenangebot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wochenangebote" })).toBeVisible();
 });
 
 test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, info) => {
   // Ein Lauf je Woche und Shop – zwei Projekte gleichzeitig kämen sich in die Quere
   test.skip(info.project.name !== "desktop", "Ein Lauf je Woche – einmal reicht");
   await page.goto("/automat");
-  await expect(page.getByRole("heading", { name: "MHD-Wochenangebot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wochenangebote" })).toBeVisible();
   await expect(page.getByText("Aus", { exact: true })).toBeVisible();
   // Ohne laufendes Angebot kein Angebotsbanner im Shop
   await page.goto(`${SHOP}/`);
@@ -64,10 +64,22 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(page.getByText("Gespeichert.")).toBeVisible();
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
 
-  // Testlauf: die teure Charge gewinnt; ohne Gateway der Standardtext
+  // Testlauf: die teure Charge gewinnt; ohne Gateway der Standardtext. Die Übersicht zeigt den
+  // Vorschlag unter „Geplant“ (Sprint M16), ein Klick öffnet den Lauf
   await page.getByRole("button", { name: "Testlauf jetzt" }).click();
+  const tile = page
+    .locator('[data-spalte="geplant"] [data-lauf]')
+    .filter({ hasText: PRODUCT.title });
+  await expect(tile.getByText("Wartet auf Freigabe")).toBeVisible();
+  await expect(tile.getByText(/799,20\s€ statt 999,00\s€/)).toBeVisible();
+  await expect(page.getByText("Ein Angebot wartet auf deine Freigabe.")).toBeVisible();
+  // Kein zweiter Testlauf in derselben Woche
+  await expect(page.getByRole("button", { name: "Testlauf jetzt" })).toHaveCount(0);
+  await tile.click();
+  await expect(page).toHaveURL(/\/automat\/lauf\/[0-9a-f-]{36}$/);
+  const runUrl = page.url();
   const run = page.locator("section, div").filter({
-    has: page.getByRole("heading", { name: /^Lauf dieser Woche/ }),
+    has: page.getByRole("heading", { name: /^MHD-Angebot · Lauf/ }),
   });
   await expect(run.getByText("Wartet auf Freigabe").first()).toBeVisible();
   await expect(run.getByText(new RegExp(`^${PRODUCT.title}:`)).first()).toBeVisible();
@@ -75,8 +87,22 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(run.getByText(/^20 % günstiger, weil das MHD am/).first()).toBeVisible();
   await expect(run.getByText(`Diese Woche günstiger: ${PRODUCT.title}`).first()).toBeVisible();
   await expect(run.getByText(/Fester Standardtext – KI nicht eingerichtet/).first()).toBeVisible();
-  // Kein zweiter Testlauf in derselben Woche
-  await expect(page.getByRole("button", { name: "Testlauf jetzt" })).toHaveCount(0);
+  // Termin von Hand (Sprint M16): Ende vor dem Start geht nicht, ein kürzeres Angebot schon
+  const termin = page.locator("[data-termin]");
+  await termin.getByLabel("Live ab").fill(addDays(berlinToday(), 5));
+  await termin.getByLabel(/^Endet am/).fill(addDays(berlinToday(), 2));
+  await termin.getByRole("button", { name: "Termin speichern" }).click();
+  await expect(termin.getByText("Das Ende liegt vor dem Start.")).toBeVisible();
+  const until = addDays(berlinToday(), 3);
+  await termin.getByLabel("Live ab").fill(berlinToday());
+  await termin.getByLabel(/^Endet am/).fill(until);
+  await termin.getByRole("button", { name: "Termin speichern" }).click();
+  await expect(termin.getByText("Termin gespeichert.")).toBeVisible();
+  const [y, m, d] = until.split("-");
+  const untilText = `${d}.${m}.${y}`;
+  await expect(
+    run.getByText(new RegExp(`Angebot bis ${untilText.replace(/\./g, "\\.")}`)).first(),
+  ).toBeVisible();
 
   // Banner-Reiter: drei Bilder, noch nicht live; Vorlage wechseln rendert neu
   await page.locator('nav[aria-label="KI Automat"] a[href="/automat/banner"]').click();
@@ -89,7 +115,7 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await page.getByRole("button", { name: "Vorlage speichern" }).click();
   await expect(page.getByText(/Vorlage „Foto als Hintergrund“/)).toBeVisible();
 
-  await page.locator('nav[aria-label="KI Automat"] a[href="/automat"]').click();
+  await page.goto(runUrl);
   // Vorschau mit Auswahlgrund in Zahlen, Empfängerzahl, „Andere Charge“ und „Aussetzen“
   await expect(run.locator("[data-auswahlgrund]").first()).toContainText(
     /blieben voraussichtlich \d+ von \d+ Stück liegen/,
@@ -103,7 +129,13 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   // Nach dem Livegang prüft der Worker die Shopseite; bis dahin „läuft“
   await expect(page.locator("[data-pruefung]")).toContainText("Prüfung der Shopseite");
   await expect(page.locator("[data-ergebnis]")).toContainText(/^Bisher: 0 Stück verkauft/);
-  await expect(page.getByText(/Die Angebotsmail sendest du selbst/)).toBeVisible();
+  await page.goto("/automat");
+  await expect(
+    page.getByText(/Die Angebotsmail sendest du selbst|Mail von Hand/).first(),
+  ).toBeVisible();
+  const live = page.locator('[data-spalte="live"] [data-lauf]').filter({ hasText: PRODUCT.title });
+  await expect(live.getByText(`bis ${untilText}`)).toBeVisible();
+  await expect(live.getByText(/^Bisher: 0 Stück verkauft/)).toBeVisible();
 
   // Startseite: Angebotsbanner statt des ersten Banners, Preis von heute, Link mit ?angebot=1
   await page.goto(`${SHOP}/`);
@@ -139,6 +171,40 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(page).toHaveURL(new RegExp(`/produkt/${PRODUCT.slug}\\?angebot=1$`));
   await page.goto("/automat/banner");
   await expect(page.getByText("Im Shop sichtbar")).toBeVisible();
+
+  // Fertiges Banner (Sprint M16): hochladen mit Alternativtext – der Shop zeigt es so, wie es ist
+  const own = page.locator("[data-fertiges-banner-form]");
+  await own.getByLabel(/^Hochladen/).setInputFiles({
+    name: "e2e-fertiges-banner.png",
+    mimeType: "image/png",
+    buffer: testPng(400),
+  });
+  await own.getByRole("button", { name: "Fertiges Banner verwenden" }).click();
+  await expect(own.getByText(/Bitte einen Alternativtext/)).toBeVisible();
+  await own.getByLabel(/^Hochladen/).setInputFiles({
+    name: "e2e-fertiges-banner.png",
+    mimeType: "image/png",
+    buffer: testPng(400),
+  });
+  await own.getByLabel(/^Alternativtext/).fill("E2E fertiges Banner – 20 % günstiger");
+  await own.getByRole("button", { name: "Fertiges Banner verwenden" }).click();
+  await expect(own.getByText(/^Fertiges Banner gespeichert/)).toBeVisible();
+  await page.goto(`${SHOP}/`);
+  await expect(
+    page
+      .locator("[data-fertiges-banner]")
+      .getByRole("img", { name: "E2E fertiges Banner – 20 % günstiger" }),
+  ).toBeVisible();
+  // In den Medien steht, wo es verwendet wird; dann wieder das erzeugte Banner
+  await page.goto("/automat/banner");
+  await page
+    .locator("[data-fertiges-banner-form]")
+    .getByRole("button", { name: "Wieder das erzeugte Banner" })
+    .click();
+  await expect(page.getByText("Wieder das erzeugte Banner.")).toBeVisible();
+  await page.goto(`${SHOP}/`);
+  await expect(page.locator("[data-fertiges-banner]")).toHaveCount(0);
+  await expect(page.locator("[data-angebotsbanner]")).toBeVisible();
 
   // Eigener Mailserver: speichern, prüfen (Anmeldung + Testmail klappen über Mailpit)
   await page.goto("/einstellungen/e-mail");
@@ -199,7 +265,13 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   acceptNextDialog(page);
   await page.getByRole("button", { name: "Alles anhalten" }).click();
   await expect(page.getByText(/^Angehalten seit/)).toBeVisible();
-  await expect(run.getByText("Gestoppt").first()).toBeVisible();
+  await expect(
+    page
+      .locator('[data-spalte="zuletzt"] [data-lauf]')
+      .filter({ hasText: PRODUCT.title })
+      .getByText("Gestoppt")
+      .first(),
+  ).toBeVisible();
   await page.goto(`${SHOP}/`);
   await expect(page.locator("[data-angebotsbanner]")).toHaveCount(0);
   await page.goto("/automat");
@@ -215,8 +287,11 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
     "Testlauf gestartet",
     /^Vorschlag: E2E Automatenkekse, Charge E2E-AUTO-1/,
     "Banner: Vorlage „Foto als Hintergrund“",
+    /^Termin geändert: live ab/,
+    "Banner: fertiges Banner aus den Medien",
     "Freigegeben",
-    /^Live: Angebot läuft bis/,
+    // Endet zum eigenen Termin
+    new RegExp(`^Live: Angebot läuft bis ${untilText.replace(/\./g, "\\.")}`),
     /^Angebotsmail gestartet: \d+ Empfänger/,
     /^Alles angehalten/,
     "MHD-Wochenangebot: Modus auf „Vollautomatisch“",

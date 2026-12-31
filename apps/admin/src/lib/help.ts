@@ -772,6 +772,25 @@ const SHOP: HelpSection = {
         "seo geo google suchmaschine titel meta description beschreibung snippet alt text onpage ranking faq häufige fragen ki chatgpt perplexity llms.txt crawler robots search console bestätigung verifizierung domain meta tag bing pinterest facebook",
     },
     {
+      title: "KI Automat: Übersicht, Termin und eigenes Banner",
+      text: "Die Übersicht des KI Automat zeigt in drei Spalten, was jetzt live ist, was geplant ist und was zuletzt lief – jeweils mit Artikelbild, Preis und Termin. Start und Ende legst du je Angebot selbst fest, und statt des erzeugten Banners kannst du ein fertiges hochladen.",
+      steps: [
+        "Unter „KI Automat“ → „Übersicht“ tippst du ein Angebot an. Es öffnet sich mit Vorschlag, Texten, Freigabe und Ergebnis.",
+        "Termin ändern: beim Angebot unter „Termin“ „Live ab“ (Datum und Uhrzeit) und „Endet am“ wählen und „Termin speichern“ tippen. Das geht, solange es noch nicht live ist – höchstens 6 Wochen im Voraus und höchstens 4 Wochen lang.",
+        "Fertiges Banner: unter „KI Automat“ → „Banner“ beim Angebot unter „Fertiges Banner“ ein Bild hochladen oder aus den Medien wählen, den Alternativtext eintragen (was auf dem Banner steht) und „Fertiges Banner verwenden“ tippen. Das geht auch, bevor das Angebot live ist.",
+        "„Wieder das erzeugte Banner“ nimmt das fertige Banner zurück; das Bild bleibt in den Medien.",
+      ],
+      tips: [
+        "Ohne eigenen Termin gilt der Wochenplan aus den Einstellungen. Ein verschobenes Angebot verfällt nicht am Wochenwechsel, sondern erst nach seinem Ende.",
+        "Beim MHD-Angebot reicht das Ende höchstens bis zum letzten Verkaufstag der Charge. Die Angebotsmail geht im selben Abstand zum Start raus wie im Wochenplan (Vorgabe zwei Stunden).",
+        "Der Wochenlauf nimmt keine Charge und keinen Artikel, die schon in einem verschobenen Angebot stecken.",
+        "Ein fertiges Banner zeigt der Shop so, wie es ist – Preis und Rabatt im Bild hältst du selbst aktuell. Für Mail und Social setzt wawisys es ohne Beschnitt in die drei Formate. Breite Bilder (etwa 1920 × 800) passen am besten.",
+      ],
+      href: "/automat",
+      keywords:
+        "ki automat übersicht kampagne angebot geplant live termin datum start ende verschieben planen eigenes banner fertiges banner hochladen canva medien alternativtext",
+    },
+    {
       title: "Restposten im KI Automat",
       text: "Jede Woche bewirbt der KI Automat neben dem MHD-Angebot einen Restposten: einen Artikel mit Haken oder einen Ladenhüter, den er selbst findet. Der Preis sinkt dauerhaft, Banner und Angebotsmail laufen eine Woche.",
       steps: [

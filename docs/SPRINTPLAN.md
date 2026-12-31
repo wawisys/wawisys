@@ -1401,6 +1401,18 @@ Ziel: Der Automat findet Ladenhüter selbst und bewirbt jede Woche neben dem MHD
 - ☑ **Hilfe** „Restposten im KI Automat“, **Blogbeitrag** `/blog/ladenhueter-verkaufen`; `restposten-verkaufen` angepasst
   **Done:** Ein Artikel liegt seit 200 Tagen unverkauft im Lager – er steht unter „Restposten“ mit Grund. Der Testlauf schlägt in derselben Woche MHD-Angebot und Restposten vor; live zeigt die Startseite beide Banner, und es geht eine Mail mit beiden.
 
+### Sprint M16 – KI Automat: Termin je Angebot, fertiges Banner, Übersicht ☑ (Len, 31.12.: „für das Starten der Kampagnen auch immer manuell ein Datum vergeben“, „manuell ein Banner hochladen“, „Übersicht der Kampagnen und Artikel, die gerade aktiv sind und die geplant sind“; „Je Kampagne verschieben“, „Fertiges Banner, auch vorab“, „Drei Spalten Jetzt/Geplant/Zuletzt“)
+
+Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eigenen Banner bewerben; die Übersicht zeigt auf einen Blick, was läuft und was kommt.
+
+- ☑ **Termin je Lauf** (`rescheduleRun`, `scheduleProblem`, Vitest): „Live ab“ (Datum, volle Stunde) und „Endet am“, solange der Lauf noch nicht live ist; höchstens 6 Wochen im Voraus und 4 Wochen lang, MHD höchstens bis zum letzten Verkaufstag der Charge. Steht in `decision` (`endsOn`, `scheduled`) – ohne neue Spalte. Ein verschobener Lauf verfällt erst nach seinem Ende; MHD-Angebot endet zum eigenen Ende; Mail im Abstand des Wochenplans (`scheduledMailAt`). Der Wochenlauf nimmt Charge und Artikel offener Läufe anderer Wochen nicht noch einmal. Steht im Protokoll
+- ☑ **Fertiges Banner** (`campaigns.own_banner`, Migration 0146): Bild hochladen (landet in den Medien) oder aus den Medien wählen, Alternativtext Pflicht, auch vor dem Start. Shop zeigt es so, wie es ist (Überschrift nur für Vorleser); Mail und Social bekommen es unbeschnitten in den drei Formaten (`fitImagePng`). Medien zeigen die Verwendung; „Wieder das erzeugte Banner“ lässt die Datei in den Medien
+- ☑ **Übersicht** in drei Spalten „Jetzt live“, „Geplant“, „Zuletzt“ mit Artikelbild, Preis, Termin und bisherigem Ergebnis (`automatOverview`); unter „Geplant“ der nächste Wochenlauf und die nächsten Restposten; Hinweis, wenn etwas auf Freigabe wartet. Jeder Lauf hat eine eigene Seite `/automat/lauf/[id]` mit Vorschlag, Termin, Freigabe, Prüfung und Ergebnis
+- ☑ **Banner-Reiter** zeigt alle offenen Kampagnen (auch geplante anderer Wochen), Startseite alle laufenden
+- ☑ **Tests:** `automation-rules.test.ts` (Termin, Mail-Zeit, Berliner Stunde), `automat-week.db.test.ts` (verschoben, kein Verfall, keine doppelte Charge, Start und Ende, Übersicht, fertiges Banner, Medien-Verwendung), Browsertest `e2e/automat.spec.ts` (Übersicht, Termin, fertiges Banner im Shop)
+- ☑ **Hilfe** „KI Automat: Übersicht, Termin und eigenes Banner“, **Blogbeitrag** `/blog/rabattaktion-planen`
+  **Done:** Ein Vorschlag wird auf Freitag 10 Uhr bis Montag gelegt, mit fertigem Banner aus den Medien – er steht unter „Geplant“, geht Freitag live und zeigt im Shop das eigene Banner.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

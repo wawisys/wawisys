@@ -8,7 +8,8 @@ const SURFACE = { background: "var(--shop-surface)", color: "var(--shop-on-surfa
 /**
  * Angebotsbanner des KI Automat (Sprint 4) – statt des ersten Banners, solange das Wochenangebot
  * läuft. HTML mit dem Preis der Rabattstufe von heute; das ganze Banner führt zur Artikelseite mit
- * vorgewähltem Angebot. Zwei Vorlagen: Foto rechts (Handy: oben) oder Foto als Hintergrund.
+ * vorgewähltem Angebot. Zwei Vorlagen: Foto rechts (Handy: oben) oder Foto als Hintergrund –
+ * oder ein fertiges Banner aus den Medien (Sprint M16).
  * Bewusst ohne data-wws-Ankerpunkt: Zusatz-CSS der Händler soll Preise nicht verändern.
  */
 export function OfferBanner({
@@ -26,6 +27,26 @@ export function OfferBanner({
   const background = campaign.template === "background" && picture;
   // Zwei Angebote je Woche (Sprint M15): nur das erste ist die Hauptüberschrift der Seite
   const Title = priority ? "h1" : "h2";
+
+  // Fertiges Banner aus den Medien (Sprint M16): so wie es ist, die Überschrift nur für Vorleser
+  if (campaign.ownBanner) {
+    return (
+      <section data-angebotsbanner="" data-fertiges-banner="" style={SURFACE}>
+        <Link href={href} className="mx-auto block max-w-6xl">
+          <Title className="sr-only">
+            {lines.title} – {lines.price} statt {lines.listPrice}
+          </Title>
+          <Picture
+            image={campaign.ownBanner}
+            alt={campaign.ownBanner.alt}
+            sizes="(min-width: 1152px) 1152px, 100vw"
+            priority={priority}
+            className="h-auto w-full"
+          />
+        </Link>
+      </section>
+    );
+  }
 
   const text = (
     <div className="flex flex-col gap-3">

@@ -1,6 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { bannerColors, schema, weekCampaigns, withTenant, type CampaignView } from "@wawisys/db";
+import {
+  bannerColors,
+  formatBestBefore,
+  listMediaAssets,
+  schema,
+  weekCampaigns,
+  withTenant,
+  type CampaignView,
+} from "@wawisys/db";
+import { pickWidth } from "@wawisys/media/srcset";
 import {
   BANNER_FORMATS,
   BANNER_TEMPLATE_LABELS,
@@ -13,17 +22,29 @@ import { campaignKey } from "@/lib/automat/banner-image";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { shopUrl } from "@/lib/urls";
-import { BannerImageForm, BannerTemplateForm } from "../forms";
+import { isOwnMediaPath } from "@/lib/media-library";
+import { BannerImageForm, BannerTemplateForm, OwnBannerForm, type MediaChoice } from "../forms";
 import { AutomatTabs } from "../tabs";
 
 /*
- * KI Automat (Sprint 4) – Banner: Vorlage, eigenes Bild, Vorschau der drei Bilder. Im Shop steht
+ * KI Automat (Sprint 4) – Banner: Vorlage, eigenes Bild, fertiges Banner aus den Medien (Sprint
+ * M16, auch vor dem Start), Vorschau der drei Bilder. Im Shop steht
  * das Banner als HTML mit dem Preis von heute statt des ersten Banners, solange das Angebot läuft.
  */
 
 export const metadata: Metadata = { title: "Banner – KI Automat" };
 
 const FORMATS = Object.keys(BANNER_FORMATS) as BannerFormat[];
+
+const dateTime = (d: Date) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
 
 export default async function AutomatBannerPage() {
   const context = await requirePermission("automations:approve");
@@ -33,8 +54,24 @@ export default async function AutomatBannerPage() {
     campaigns: await weekCampaigns(tx),
     colors: await bannerColors(tx),
     shop: (await tx.select({ slug: schema.shops.slug }).from(schema.shops))[0] ?? null,
+    assets: write ? await listMediaAssets(tx) : [],
   }));
   const { campaigns, colors, shop } = data;
+  // Medien für „Fertiges Banner“: die neuesten mit bekannten Maßen
+  const media: MediaChoice[] = data.assets
+    .filter(
+      (a) =>
+        a.width &&
+        a.height &&
+        a.widths.length > 0 &&
+        isOwnMediaPath(context.tenant.tenantId, a.basePath),
+    )
+    .slice(0, 12)
+    .map((a) => ({
+      basePath: a.basePath,
+      name: a.name,
+      url: `/media/${a.basePath}-${pickWidth(a, 320)}.webp`,
+    }));
 
   return (
     <>
@@ -71,6 +108,7 @@ export default async function AutomatBannerPage() {
               fresh={campaignKey(campaign, colors) === campaign.renderKey}
               shopSlug={shop?.slug ?? null}
               write={write}
+              media={media}
             />
           ))
         )}
@@ -84,11 +122,13 @@ function CampaignBlock({
   fresh,
   shopSlug,
   write,
+  media,
 }: {
   campaign: CampaignView;
   fresh: boolean;
   shopSlug: string | null;
   write: boolean;
+  media: MediaChoice[];
 }) {
   const lines = bannerLines(campaign.content);
   return (
@@ -96,7 +136,8 @@ function CampaignBlock({
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">
-            {campaign.kind === "remnant" ? "Restposten" : "MHD-Angebot"} · Lauf {campaign.periodKey}
+            {campaign.kind === "remnant" ? "Restposten" : "MHD-Angebot"}:{" "}
+            {campaign.content.productTitle}
           </h2>
           {campaign.live ? (
             <Badge tone="brand">Im Shop sichtbar</Badge>
@@ -110,10 +151,15 @@ function CampaignBlock({
           <span className="font-medium">{lines.title}</span> · {lines.price} statt {lines.listPrice}{" "}
           · {lines.note}
         </p>
+        <p className="text-sm text-muted" data-banner-termin="">
+          Lauf {campaign.periodKey}
+          {campaign.liveAt ? ` · live ab ${dateTime(campaign.liveAt)}` : ""} · bis{" "}
+          {formatBestBefore(campaign.endsOn)}
+        </p>
         <p className="text-sm text-muted">
-          Vorlage „{BANNER_TEMPLATE_LABELS[campaign.template]}“, Foto:{" "}
-          {campaign.customImage ? "eigenes Bild" : "erstes Produktbild"}. Alternativtext: „
-          {lines.alt}“
+          {campaign.ownBanner
+            ? `Fertiges Banner aus den Medien. Alternativtext: „${campaign.ownBanner.alt}“`
+            : `Vorlage „${BANNER_TEMPLATE_LABELS[campaign.template]}“, Foto: ${campaign.customImage ? "eigenes Bild" : "erstes Produktbild"}. Alternativtext: „${lines.alt}“`}
         </p>
         {campaign.live && shopSlug ? (
           <a
@@ -181,10 +227,21 @@ function CampaignBlock({
       </Card>
 
       {write ? (
-        <Card className="grid gap-6 md:grid-cols-2">
-          <BannerTemplateForm campaignId={campaign.id} template={campaign.template} />
-          <BannerImageForm campaignId={campaign.id} custom={!!campaign.customImage} />
-        </Card>
+        <>
+          <Card>
+            <OwnBannerForm
+              campaignId={campaign.id}
+              current={campaign.ownBanner ? { alt: campaign.ownBanner.alt } : null}
+              media={media}
+            />
+          </Card>
+          {campaign.ownBanner ? null : (
+            <Card className="grid gap-6 md:grid-cols-2">
+              <BannerTemplateForm campaignId={campaign.id} template={campaign.template} />
+              <BannerImageForm campaignId={campaign.id} custom={!!campaign.customImage} />
+            </Card>
+          )}
+        </>
       ) : (
         <p className="text-sm text-muted">Vorlage und Bild ändert der Inhaber.</p>
       )}

@@ -11,6 +11,9 @@ import {
   berlinParts,
   configProblem,
   DEFAULT_MHD_WEEKLY,
+  berlinHour,
+  scheduledMailAt,
+  scheduleProblem,
   dayInWeek,
   fillTexts,
   isoWeek,
@@ -306,5 +309,55 @@ describe("Wochenlauf (Sprint 6)", () => {
     expect(formatRunResult({ sold: 0, revenue: 0, rest: 5, unsubscribes: null })).toContain(
       "keine Angebotsmail",
     );
+  });
+});
+
+describe("Termin von Hand (Sprint M16)", () => {
+  // Mittwoch, 6. Januar 2027, 9 Uhr in Berlin (Winterzeit)
+  const now = new Date("2027-01-06T08:00:00Z");
+  const ok = {
+    liveDay: "2027-01-08",
+    liveHour: 10,
+    endsOn: "2027-01-12",
+    now,
+    batchLastSaleDay: null,
+  };
+
+  it("Berliner Stunde in Sommer- und Winterzeit", () => {
+    expect(berlinHour("2027-01-08", 10).toISOString()).toBe("2027-01-08T09:00:00.000Z");
+    expect(berlinHour("2027-07-08", 10).toISOString()).toBe("2027-07-08T08:00:00.000Z");
+  });
+
+  it("prüft Start, Ende, Länge und den letzten Verkaufstag der Charge", () => {
+    expect(scheduleProblem(ok)).toBeNull();
+    // Heute in der laufenden Stunde geht noch
+    expect(scheduleProblem({ ...ok, liveDay: "2027-01-06", liveHour: 9 })).toBeNull();
+    expect(scheduleProblem({ ...ok, liveDay: "2027-01-06", liveHour: 7 })).toBe(
+      "Der Start liegt in der Vergangenheit.",
+    );
+    expect(scheduleProblem({ ...ok, liveDay: "2027-03-01", endsOn: "2027-03-02" })).toBe(
+      "Höchstens 6 Wochen im Voraus.",
+    );
+    expect(scheduleProblem({ ...ok, endsOn: "2027-01-07" })).toBe("Das Ende liegt vor dem Start.");
+    expect(scheduleProblem({ ...ok, endsOn: "2027-02-05" })).toBe(
+      "Ein Angebot läuft höchstens 4 Wochen.",
+    );
+    expect(scheduleProblem({ ...ok, batchLastSaleDay: "2027-01-10" })).toBe(
+      "Länger geht es nicht: Der letzte Verkaufstag der Charge ist der 10.01.2027.",
+    );
+    expect(scheduleProblem({ ...ok, liveHour: 24 })).toBe("Uhrzeit: volle Stunde von 0 bis 23.");
+    expect(scheduleProblem({ ...ok, endsOn: "12.01.2027" })).toBe(
+      "Bitte Start und Ende als Datum angeben.",
+    );
+  });
+
+  it("Mail im selben Abstand zum Start wie im Wochenplan, nie davor", () => {
+    const liveAt = berlinHour("2027-01-08", 10);
+    expect(scheduledMailAt(liveAt, DEFAULT_MHD_WEEKLY).toISOString()).toBe(
+      "2027-01-08T11:00:00.000Z",
+    );
+    expect(
+      scheduledMailAt(liveAt, { ...DEFAULT_MHD_WEEKLY, mailDay: 4, mailHour: 8 }).toISOString(),
+    ).toBe(liveAt.toISOString());
   });
 });

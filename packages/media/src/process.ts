@@ -170,6 +170,31 @@ export async function imageAsJpeg(
 }
 
 /**
+ * Gespeichertes Bild unbeschnitten in ein Format setzen (PNG): fertige Angebotsbanner (Sprint M16)
+ * behalten ihren Text, der Rand bekommt die Hintergrundfarbe. null, wenn das Bild fehlt.
+ */
+export async function fitImagePng(
+  root: string,
+  image: StoredImage,
+  size: { width: number; height: number },
+  background: string,
+): Promise<Buffer | null> {
+  const sorted = [...image.widths].sort((a, b) => a - b);
+  const width = sorted.find((w) => w >= size.width) ?? sorted.at(-1);
+  if (!width) return null;
+  const file = resolveInside(root, `${image.basePath}-${width}.webp`);
+  if (!file) return null;
+  try {
+    return await sharp(file, { limitInputPixels: MAX_PIXELS })
+      .resize({ width: size.width, height: size.height, fit: "contain", background })
+      .png()
+      .toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * JPG zu einem gespeicherten Produktbild (`…-<Breite>.jpg`) aus dem WebP derselben Breite – für
  * Marktplätze, die kein WebP nehmen (OTTO). Einmal erzeugt, liegt es neben dem WebP; removeImage
  * räumt es mit ab. null, wenn es kein passendes WebP gibt.

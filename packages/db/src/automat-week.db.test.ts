@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, berlinToday } from "./batch-rules.js";
+import { addDays, berlinToday, formatBestBefore } from "./batch-rules.js";
 import {
   berlinAt,
   dayInWeek,
@@ -19,9 +19,12 @@ import {
   listAutomationLog,
   otherBatch,
   prepareRun,
+  rescheduleRun,
   saveAutomation,
   type WriteTexts,
 } from "./queries/automations.js";
+import { activeCampaigns, automatOverview, setCampaignBanner } from "./queries/campaigns.js";
+import { mediaUsage } from "./queries/media.js";
 import { addOfferToCart, createCart } from "./queries/cart.js";
 import { getProduct, saveProduct } from "./queries/catalog.js";
 import { saveMailServer, saveMailServerChecks } from "./queries/mail-servers.js";
@@ -478,5 +481,117 @@ describe("MHD-Angebot und Restposten in einer Woche (Sprint M15)", () => {
     expect(mails[0]!.body).toContain("## Butterkekse");
     expect(mails[0]!.body).toContain("Mähroboter-Messer");
     expect(mails[0]!.body).toMatch(/\[Zum Restposten\]\(\/produkt\//);
+  });
+});
+
+describe("Termin von Hand und fertiges Banner (Sprint M16)", () => {
+  it("verschobener Lauf verfällt nicht, startet zum eigenen Termin, endet zum eigenen Ende", async () => {
+    const s = await setup({ mode: "approval" });
+    await tick(s, at(1, 3, 8));
+    const [first] = await runs(s);
+    expect(first!.status).toBe("awaiting_approval");
+    // Ende vor dem Start und zu lang gehen nicht
+    await expect(
+      s.inTenant((tx) =>
+        rescheduleRun(
+          tx,
+          s.tenant,
+          first!.id,
+          { liveDay: addDays(base, 9), liveHour: 10, endsOn: addDays(base, 8) },
+          s.userId,
+          at(1, 3, 9),
+        ),
+      ),
+    ).rejects.toThrow("Das Ende liegt vor dem Start.");
+    await expect(
+      s.inTenant((tx) =>
+        rescheduleRun(
+          tx,
+          s.tenant,
+          first!.id,
+          { liveDay: addDays(base, 9), liveHour: 10, endsOn: addDays(base, 39) },
+          s.userId,
+          at(1, 3, 9),
+        ),
+      ),
+    ).rejects.toThrow("höchstens 4 Wochen");
+    // Freitag der nächsten Woche, 10 Uhr, bis Montag danach
+    const moved = await s.inTenant((tx) =>
+      rescheduleRun(
+        tx,
+        s.tenant,
+        first!.id,
+        { liveDay: addDays(base, 9), liveHour: 10, endsOn: addDays(base, 12) },
+        s.userId,
+        at(1, 3, 9),
+      ),
+    );
+    expect(moved.liveAt?.getTime()).toBe(at(2, 5, 10).getTime());
+    expect(moved.decision?.endsOn).toBe(addDays(base, 12));
+    await s.inTenant((tx) => approveRun(tx, s.tenant, first!.id, s.userId));
+
+    // Donnerstag der Woche 1: der Wochenplan startet ihn nicht
+    await tick(s, at(1, 4, 9));
+    // Woche 2: kein Verfall am Wochenwechsel; der neue Wochenlauf nimmt die Charge nicht noch einmal
+    await tick(s, at(2, 3, 9));
+    const week2 = await runs(s);
+    expect(week2.find((r) => r.id === first!.id)!.status).toBe("approved");
+    const second = week2.find((r) => r.id !== first!.id && r.kind === "mhd");
+    expect(second?.batchId ?? null).not.toBe(first!.batchId);
+    expect(second?.candidates.some((c) => c.batchId === first!.batchId)).toBe(false);
+
+    // Freitag 10 Uhr: live, Angebot bis zum eigenen Ende, Mail im Abstand des Wochenplans (2 Std.)
+    await tick(s, at(2, 5, 10, 1));
+    const live = (await runs(s)).find((r) => r.id === first!.id)!;
+    expect(live.status).toBe("live");
+    expect(live.mailAt?.getTime()).toBe(at(2, 5, 12).getTime());
+    const offer = await s.inTenant((tx) => getOffer(tx, live.batchOfferId!, addDays(base, 9)));
+    expect(offer?.endsOn).toBe(addDays(base, 12));
+    expect(await logOf(s)).toContain(
+      `Termin geändert: live ab ${formatBestBefore(addDays(base, 9))} um 10 Uhr, Ende ${formatBestBefore(addDays(base, 12))}`,
+    );
+
+    // Übersicht: live, nichts geplant
+    const overview = await s.inTenant((tx) => automatOverview(tx));
+    expect(overview.live.map((r) => r.run.id)).toEqual([first!.id]);
+    expect(overview.live[0]!.picture?.basePath).toBe(`test/${run}`);
+    expect(overview.planned).toEqual([]);
+
+    // Fertiges Banner: ohne Alternativtext nicht, sonst im Shop statt des erzeugten
+    const [c] = await s.inTenant((tx) =>
+      tx.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.runId, first!.id)),
+    );
+    const image = { basePath: `tenants/x/theme/${run}`, widths: [640], width: 1920, height: 800 };
+    await expect(
+      s.inTenant((tx) => setCampaignBanner(tx, s.tenant, c!.id, { ...image, alt: "  " }, s.userId)),
+    ).rejects.toThrow("Alternativtext");
+    await s.inTenant((tx) =>
+      setCampaignBanner(tx, s.tenant, c!.id, { ...image, alt: "Kekse 20 % günstiger" }, s.userId),
+    );
+    const shown = await s.inTenant((tx) => activeCampaigns(tx, addDays(base, 9)));
+    expect(shown.map((v) => v.ownBanner?.alt)).toEqual(["Kekse 20 % günstiger"]);
+    // Die Medien zeigen die Verwendung (Löschen fragt dann nach)
+    const usage = await s.inTenant((tx) => mediaUsage(tx, s.shopId, [image.basePath]));
+    expect(usage.get(image.basePath)?.[0]?.label).toMatch(/^Angebotsbanner „Butterkekse“/);
+  });
+
+  it("Lauf, der schon live ist, behält seinen Termin", async () => {
+    const s = await setup();
+    await tick(s, at(1, 3, 8));
+    await tick(s, at(1, 4, 8, 1));
+    const [live] = await runs(s);
+    expect(live!.status).toBe("live");
+    await expect(
+      s.inTenant((tx) =>
+        rescheduleRun(
+          tx,
+          s.tenant,
+          live!.id,
+          { liveDay: addDays(base, 2), liveHour: 8, endsOn: addDays(base, 5) },
+          s.userId,
+          at(1, 4, 9),
+        ),
+      ),
+    ).rejects.toThrow("schon live oder vorbei");
   });
 });
