@@ -6,7 +6,7 @@ import {
   type CampaignView,
 } from "@wawisys/db";
 import { BANNER_FORMATS, type BannerFormat } from "@wawisys/db/automat";
-import { imageAsJpeg, removeRendered, storeRendered } from "@wawisys/media";
+import { fitImagePng, imageAsJpeg, removeRendered, storeRendered } from "@wawisys/media";
 import { db } from "../db";
 import { STORAGE_ROOT, tenantDir } from "../storage";
 import { campaignKey, renderBannerPng, renderBasePath, type BannerColors } from "./banner-image";
@@ -20,6 +20,25 @@ import { campaignKey, renderBannerPng, renderBasePath, type BannerColors } from 
 const FORMATS = Object.keys(BANNER_FORMATS) as BannerFormat[];
 
 async function render(tenantId: string, campaign: CampaignView, colors: BannerColors, key: string) {
+  // Fertiges Banner (Sprint M16): so wie es ist, ohne Beschnitt in jedes Format gesetzt
+  if (campaign.ownBanner) {
+    const images: Partial<Record<BannerFormat, { webp: string; jpg: string }>> = {};
+    for (const format of FORMATS) {
+      const png = await fitImagePng(
+        STORAGE_ROOT,
+        campaign.ownBanner,
+        BANNER_FORMATS[format],
+        colors.surface,
+      );
+      if (!png) throw new Error("Das fertige Banner fehlt in den Medien.");
+      images[format] = await storeRendered(
+        STORAGE_ROOT,
+        renderBasePath(tenantDir(tenantId), campaign.id, key, format),
+        png,
+      );
+    }
+    return images;
+  }
   const picture = campaign.customImage ?? campaign.productImage;
   // Fotobreite: so groß wie das breiteste Format, das es braucht
   const photo = picture ? await imageAsJpeg(STORAGE_ROOT, picture, 1280) : null;

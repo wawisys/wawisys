@@ -267,6 +267,7 @@ export async function renderBannerPng(
 
 /** Stand der Bilder einer Kampagne (wie in der Datenbank) */
 export function campaignKey(campaign: CampaignView, colors: BannerColors): string {
+  if (campaign.ownBanner) return `own:${campaign.ownBanner.basePath}:${colors.surface}`;
   const picture = campaign.customImage ?? campaign.productImage;
   return bannerKey(campaign.content, campaign.template, picture?.basePath ?? null, colors);
 }

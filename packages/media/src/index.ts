@@ -1,5 +1,6 @@
 export {
   copyImage,
+  fitImagePng,
   imageAsJpeg,
   removeRendered,
   storeRendered,

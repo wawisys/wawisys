@@ -17,8 +17,10 @@ import {
   saveAutomation,
   withTenant,
   advanceRuns,
-  latestCampaign,
   weekCompanions,
+  listMediaAssets,
+  rescheduleRun,
+  setCampaignBanner,
   setCampaignImage,
   setCampaignTemplate,
   campaignById,
@@ -34,6 +36,8 @@ import { offerContent, offerMailPreview } from "@/lib/automat/offer-mail";
 import { sendViaServer } from "@/lib/mail-server";
 import { textWriter } from "@/lib/automat/run";
 import { STORAGE_ROOT, tenantDir } from "@/lib/storage";
+import { themeImageDir } from "@/lib/design";
+import { isOwnMediaPath, rememberUpload } from "@/lib/media-library";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 
@@ -54,6 +58,15 @@ async function renderImages(tenantId: string) {
     console.error("[automat] Banner-Bilder:", error instanceof Error ? error.message : error);
   }
 }
+
+/** Kampagne eines offenen Laufs nach ID (Sprint M16: auch die zweite oder eine geplante) */
+async function openCampaign(tenantId: string, id: FormDataEntryValue | null) {
+  if (typeof id !== "string" || !z.uuid().safeParse(id).success) return null;
+  const campaign = await withTenant(db, tenantId, (tx) => campaignById(tx, id));
+  return campaign && OPEN_STATUSES.includes(campaign.runStatus) ? campaign : null;
+}
+
+const OPEN_STATUSES = ["prepared", "awaiting_approval", "approved", "live"];
 
 /** „Testlauf jetzt“: den Lauf dieser Woche sofort vorbereiten */
 export async function testRunAction(_prev: AutomatState, _form: FormData): Promise<AutomatState> {
@@ -236,9 +249,8 @@ export async function bannerImageAction(
   form: FormData,
 ): Promise<AutomatState> {
   const { session, tenant } = await requirePermission("automations:write");
-  const campaign = await withTenant(db, tenant.tenantId, (tx) => latestCampaign(tx));
-  if (!campaign || campaign.id !== form.get("campaignId"))
-    return { error: "Banner nicht gefunden." };
+  const campaign = await openCampaign(tenant.tenantId, form.get("campaignId"));
+  if (!campaign) return { error: "Banner nicht gefunden." };
   const remove = form.get("remove") === "1";
   const file = form.get("image");
   if (!remove && (!(file instanceof File) || file.size === 0))
@@ -267,6 +279,127 @@ export async function bannerImageAction(
     saved: remove
       ? "Wieder mit dem Produktfoto."
       : "Eigenes Bild gespeichert – die Bilder sind neu erzeugt.",
+  };
+}
+
+const scheduleSchema = z.object({
+  runId: z.uuid({ message: "Lauf nicht gefunden." }),
+  liveDay: z.iso.date({ message: "Bitte ein Startdatum wählen." }),
+  liveHour: z.coerce
+    .number({ message: "Bitte eine Uhrzeit wählen." })
+    .int({ message: "Uhrzeit: volle Stunde von 0 bis 23." })
+    .min(0, { message: "Uhrzeit: volle Stunde von 0 bis 23." })
+    .max(23, { message: "Uhrzeit: volle Stunde von 0 bis 23." }),
+  endsOn: z.iso.date({ message: "Bitte ein Enddatum wählen." }),
+});
+
+/** Termin von Hand (Sprint M16): Start und Ende eines Laufs, der noch nicht live ist */
+export async function scheduleRunAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = scheduleSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const { runId, ...input } = parsed.data;
+  try {
+    await withTenant(db, tenant.tenantId, async (tx) => {
+      await rescheduleRun(tx, tenant.tenantId, runId, input, session.user.id);
+      // Schon freigegeben und Start jetzt: gleich live
+      await advanceRuns(tx, tenant.tenantId);
+    });
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
+  await renderImages(tenant.tenantId);
+  done();
+  return { saved: "Termin gespeichert." };
+}
+
+const ownBannerSchema = z.object({
+  alt: z
+    .string()
+    .trim()
+    .min(1, { message: "Bitte einen Alternativtext angeben: Was steht auf dem Banner?" })
+    .max(300, { message: "Alternativtext: höchstens 300 Zeichen." }),
+  pick: z.string().max(200).optional(),
+});
+
+/**
+ * Fertiges Banner (Sprint M16, Inhaber): hochladen (landet in den Medien) oder aus den Medien
+ * wählen; „remove“ = wieder das erzeugte Banner. Die Datei bleibt in der Medienbibliothek.
+ */
+export async function ownBannerAction(_prev: AutomatState, form: FormData): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:write");
+  const campaign = await openCampaign(tenant.tenantId, form.get("campaignId"));
+  if (!campaign) return { error: "Banner nicht gefunden." };
+  try {
+    if (form.get("remove") === "1") {
+      await withTenant(db, tenant.tenantId, (tx) =>
+        setCampaignBanner(tx, tenant.tenantId, campaign.id, null, session.user.id),
+      );
+    } else {
+      const parsed = ownBannerSchema.safeParse({
+        alt: form.get("alt") ?? "",
+        pick: (form.get("pick") as string | null) || undefined,
+      });
+      if (!parsed.success)
+        return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+      const file = form.get("image");
+      let banner: { basePath: string; widths: number[]; width: number; height: number } | null =
+        null;
+      if (file instanceof File && file.size > 0) {
+        const image = await storeImage(
+          STORAGE_ROOT,
+          themeImageDir(tenant.tenantId),
+          Buffer.from(await file.arrayBuffer()),
+        );
+        await rememberUpload(tenant.tenantId, image, file.name);
+        banner = image;
+      } else if (parsed.data.pick) {
+        if (!isOwnMediaPath(tenant.tenantId, parsed.data.pick))
+          return { error: "Bild nicht in den Medien gefunden." };
+        const asset = (await withTenant(db, tenant.tenantId, (tx) => listMediaAssets(tx))).find(
+          (a) => a.basePath === parsed.data.pick,
+        );
+        if (!asset?.width || !asset.height || asset.widths.length === 0)
+          return { error: "Von diesem Bild kennt wawisys die Maße nicht – bitte neu hochladen." };
+        banner = {
+          basePath: asset.basePath,
+          widths: asset.widths,
+          width: asset.width,
+          height: asset.height,
+        };
+      } else if (campaign.ownBanner) {
+        // Nur den Alternativtext ändern
+        const { basePath, widths, width, height } = campaign.ownBanner;
+        banner = { basePath, widths, width, height };
+      } else return { error: "Bitte ein Bild hochladen oder aus den Medien wählen." };
+      const chosen = banner;
+      await withTenant(db, tenant.tenantId, (tx) =>
+        setCampaignBanner(
+          tx,
+          tenant.tenantId,
+          campaign.id,
+          { ...chosen, alt: parsed.data.alt },
+          session.user.id,
+        ),
+      );
+    }
+  } catch (error) {
+    if (error instanceof ImageError || error instanceof AutomationError)
+      return { error: error.message };
+    throw error;
+  }
+  await renderImages(tenant.tenantId);
+  done();
+  revalidatePath("/medien");
+  return {
+    saved:
+      form.get("remove") === "1"
+        ? "Wieder das erzeugte Banner."
+        : "Fertiges Banner gespeichert – Shop, Mail und Social zeigen es.",
   };
 }
 

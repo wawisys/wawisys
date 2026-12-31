@@ -227,6 +227,62 @@ export function berlinAt(date: string, weekday: number, hour: number): Date {
   return new Date(guess.getTime() - ((shift + 24) % 24) * 3_600_000);
 }
 
+/** Zeitpunkt „Datum, volle Stunde in Berlin“ (Sommer- und Winterzeit) */
+export function berlinHour(day: string, hour: number): Date {
+  const guess = new Date(`${day}T${String(hour).padStart(2, "0")}:00:00Z`);
+  const shift = berlinParts(guess).hour - hour;
+  return new Date(guess.getTime() - ((shift + 24) % 24) * 3_600_000);
+}
+
+/* Termin je Lauf von Hand (Sprint M16) */
+
+/** So weit im Voraus lässt sich ein Lauf legen, so lange darf er höchstens laufen */
+export const SCHEDULE_AHEAD_DAYS = 42;
+export const SCHEDULE_MAX_DAYS = 28;
+
+export interface ScheduleInput {
+  /** Start (Berlin): Datum und volle Stunde */
+  liveDay: string;
+  liveHour: number;
+  /** Letzter Angebotstag, bis 23:59 Uhr */
+  endsOn: string;
+  now: Date;
+  /** MHD: letzter Verkaufstag der Charge – länger geht das Angebot nicht */
+  batchLastSaleDay: string | null;
+}
+
+/** Was am Termin nicht stimmt – null, wenn er passt (rein, getestet) */
+export function scheduleProblem(input: ScheduleInput): string | null {
+  const { liveDay, liveHour, endsOn, now, batchLastSaleDay } = input;
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!day.test(liveDay) || !day.test(endsOn)) return "Bitte Start und Ende als Datum angeben.";
+  if (!Number.isInteger(liveHour) || liveHour < 0 || liveHour > 23)
+    return "Uhrzeit: volle Stunde von 0 bis 23.";
+  const today = berlinParts(now).date;
+  if (liveDay < today || berlinHour(liveDay, liveHour).getTime() < now.getTime() - 3_600_000)
+    return "Der Start liegt in der Vergangenheit.";
+  if (liveDay > addDays(today, SCHEDULE_AHEAD_DAYS))
+    return `Höchstens ${SCHEDULE_AHEAD_DAYS / 7} Wochen im Voraus.`;
+  if (endsOn < liveDay) return "Das Ende liegt vor dem Start.";
+  if (endsOn > addDays(liveDay, SCHEDULE_MAX_DAYS - 1))
+    return `Ein Angebot läuft höchstens ${SCHEDULE_MAX_DAYS / 7} Wochen.`;
+  if (batchLastSaleDay && endsOn > batchLastSaleDay)
+    return `Länger geht es nicht: Der letzte Verkaufstag der Charge ist der ${formatBestBefore(batchLastSaleDay)}.`;
+  return null;
+}
+
+/**
+ * Mail-Zeit eines Laufs mit eigenem Termin: im selben Abstand zum Start wie im Wochenplan
+ * (Vorgabe zwei Stunden), nie vor dem Start.
+ */
+export function scheduledMailAt(liveAt: Date, config: MhdWeeklyConfig): Date {
+  const day = berlinParts(liveAt).date;
+  const gap =
+    berlinAt(day, config.mailDay, config.mailHour).getTime() -
+    berlinAt(day, config.liveDay, config.liveHour).getTime();
+  return new Date(liveAt.getTime() + Math.max(0, gap));
+}
+
 /**
  * Letzter Angebotstag des Wochenangebots (Sprint 6, Konzept Abschnitt 3): der Tag vor dem
  * Live-Tag der nächsten Woche, z. B. Mittwoch bei Live am Donnerstag – bis 23:59 Uhr.

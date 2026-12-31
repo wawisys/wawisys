@@ -1,51 +1,49 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  addDays,
   aiRunsLeft,
+  automatOverview,
+  berlinAt,
   berlinParts,
-  fillTexts,
   formatBestBefore,
   formatPrice,
   formatRunResult,
   getAutomation,
   isoWeek,
-  offerMailRecipients,
-  runResult,
-  SHOP_CHECK_LABELS,
-  listRuns,
   mhdWeeklyConfig,
   MODE_LABELS,
-  offerReason,
-  remnantReason,
-  TEXT_FIELDS,
+  remnantCandidates,
+  runResult,
   WEEKDAYS,
   withTenant,
-  type AutomationRun,
+  type OverviewRun,
   type RunResult,
-  type TextField,
 } from "@wawisys/db";
-import { Alert, Badge, Card } from "@wawisys/ui";
+import { pickWidth } from "@wawisys/media/srcset";
+import { Badge, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { pauseAction } from "./actions";
-import { DecisionForm, OtherBatchForm, TestRunForm } from "./forms";
+import { TestRunForm } from "./forms";
 import { RunBadge } from "./run-badge";
 import { AutomatTabs } from "./tabs";
 
 /*
- * KI Automat (Sprint 3) – Übersicht: Zustand, Lauf dieser Woche mit Vorschlag und Freigabe,
- * „Alles anhalten“. Feste Regeln wählen Charge und Preis, die KI schreibt nur die Texte.
+ * KI Automat – Übersicht (seit Sprint M16 in drei Spalten): was jetzt live ist, was geplant ist
+ * und was zuletzt lief, jeweils mit Artikelbild. Ein Klick öffnet den Lauf mit Vorschlag, Termin
+ * und Freigabe. Feste Regeln wählen Charge, Artikel und Preis, die KI schreibt nur die Texte.
  */
 
 export const metadata: Metadata = { title: "KI Automat" };
 
-const dateTime = (d: Date) =>
+const short = (d: Date) =>
   new Intl.DateTimeFormat("de-DE", {
     timeZone: "Europe/Berlin",
-    weekday: "long",
+    weekday: "short",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -55,23 +53,40 @@ const dateTime = (d: Date) =>
 export default async function AutomatPage() {
   const context = await requirePermission("automations:approve");
   const write = allowed(context, "automations:write");
-  const data = await withTenant(db, context.tenant.tenantId, async (tx) => ({
-    automation: await getAutomation(tx, context.tenant.tenantId),
-    runs: await listRuns(tx, 1),
-    aiLeft: await aiRunsLeft(tx),
-    recipients: await offerMailRecipients(tx),
-  }));
-  const { automation, aiLeft } = data;
-  const config = mhdWeeklyConfig(automation.config);
-  const week = isoWeek(berlinParts(new Date()).date);
-  const run = data.runs[0] ?? null;
-  const thisWeek = run?.periodKey === week ? run : null;
-  // Ergebnis: am Ende gespeichert, solange live aktuell gerechnet
-  const result =
-    run?.result ??
-    (run?.status === "live"
-      ? await withTenant(db, context.tenant.tenantId, (tx) => runResult(tx, run.id))
-      : null);
+  const tenantId = context.tenant.tenantId;
+  const now = new Date();
+  const data = await withTenant(db, tenantId, async (tx) => {
+    const automation = await getAutomation(tx, tenantId);
+    const config = mhdWeeklyConfig(automation.config);
+    const overview = await automatOverview(tx);
+    const results = new Map<string, RunResult>();
+    for (const item of overview.live) results.set(item.run.id, await runResult(tx, item.run.id));
+    const next = await remnantCandidates(tx, now, {
+      auto: config.remnantAuto
+        ? { days: config.remnantDays, months: config.remnantMonths, percent: config.remnantPercent }
+        : null,
+    });
+    return {
+      automation,
+      config,
+      overview,
+      results,
+      aiLeft: await aiRunsLeft(tx),
+      next: next.slice(0, 3),
+    };
+  });
+  const { automation, config, overview, results, aiLeft } = data;
+  const today = berlinParts(now).date;
+  const week = isoWeek(today);
+  const all = [...overview.live, ...overview.planned, ...overview.recent];
+  const thisWeek = all.some((r) => r.run.periodKey === week);
+  // Nächster Wochenlauf: diese Woche, solange er noch nicht lief, sonst die nächste
+  const prepareThisWeek = berlinAt(today, config.prepareDay, config.prepareHour);
+  const nextWeekDay = !thisWeek && prepareThisWeek > now ? today : addDays(today, 7);
+  const nextPrepare = berlinAt(nextWeekDay, config.prepareDay, config.prepareHour);
+  const nextLive = berlinAt(nextWeekDay, config.liveDay, config.liveHour);
+  const waiting = overview.planned.filter((r) => r.run.status === "awaiting_approval").length;
+
   return (
     <>
       <PageHeader title="KI Automat" />
@@ -79,7 +94,7 @@ export default async function AutomatPage() {
       <div className="space-y-4">
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">MHD-Wochenangebot</h2>
+            <h2 className="font-semibold">Wochenangebote</h2>
             {automation.pausedAt ? (
               <Badge tone="danger">Angehalten seit {formatDate(automation.pausedAt)}</Badge>
             ) : automation.enabled ? (
@@ -89,23 +104,25 @@ export default async function AutomatPage() {
             )}
           </div>
           <p className="text-sm text-muted">
-            Jede Woche sucht der Automat die Charge mit dem meisten Warenwert, der sonst vor dem MHD
-            liegen bliebe, und schlägt ein Angebot nur für diese Charge vor. Vorbereiten am{" "}
-            {WEEKDAYS[config.prepareDay - 1]} um {config.prepareHour} Uhr, live am{" "}
-            {WEEKDAYS[config.liveDay - 1]} um {config.liveHour} Uhr, danach prüft wawisys die
-            Shopseite.{" "}
+            Jede Woche ein MHD-Angebot für die Charge mit dem meisten Warenwert, der sonst liegen
+            bliebe, und ein Restposten. Wochenplan: vorbereiten {WEEKDAYS[config.prepareDay - 1]}{" "}
+            {config.prepareHour} Uhr · live {WEEKDAYS[config.liveDay - 1]} {config.liveHour} Uhr ·{" "}
             {config.autoMail
-              ? `Die Angebotsmail geht am ${WEEKDAYS[config.mailDay - 1]} um ${config.mailHour} Uhr raus, wenn die Prüfung bestanden ist.`
-              : "Die Angebotsmail sendest du selbst im Reiter „E-Mail“."}{" "}
-            Das Angebot endet spätestens am Tag vor dem nächsten Live-Tag um 23:59 Uhr.
-          </p>
-          <p className="text-sm">
-            Texte:{" "}
+              ? `Mail ${WEEKDAYS[config.mailDay - 1]} ${config.mailHour} Uhr nach bestandener Prüfung`
+              : "Mail von Hand im Reiter „E-Mail“"}
+            . Start und Ende lassen sich je Angebot ändern. Texte:{" "}
             {aiLeft > 0
               ? `von der KI – noch ${aiLeft} ${aiLeft === 1 ? "Lauf" : "Läufe"} in diesem Monat`
-              : "fester Standardtext (Tarif ohne KI-Läufe)"}
-            . Preis, Menge und Charge bestimmen feste Regeln, nie die KI.
+              : "fester Standardtext"}
+            ; Preis, Menge und Artikel bestimmen feste Regeln, nie die KI.
           </p>
+          {waiting > 0 ? (
+            <p className="text-sm font-medium text-warning-text" data-wartet="">
+              {waiting === 1
+                ? "Ein Angebot wartet auf deine Freigabe."
+                : `${waiting} Angebote warten auf deine Freigabe.`}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {automation.pausedAt ? (
               write ? (
@@ -139,14 +156,79 @@ export default async function AutomatPage() {
           ) : null}
         </Card>
 
-        {run ? (
-          <RunCard
-            run={run}
-            current={run === thisWeek}
-            result={result}
-            recipients={recipients(data.recipients, config.autoMail)}
-          />
-        ) : null}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Column title="Jetzt live" count={overview.live.length} data="live">
+            {overview.live.length === 0 ? (
+              <Empty>Gerade läuft kein Angebot des Automaten.</Empty>
+            ) : (
+              overview.live.map((item) => (
+                <RunTile
+                  key={item.run.id}
+                  item={item}
+                  detail={(() => {
+                    const r = results.get(item.run.id);
+                    return r ? `Bisher: ${formatRunResult(r)}` : null;
+                  })()}
+                />
+              ))
+            )}
+          </Column>
+
+          <Column title="Geplant" count={overview.planned.length} data="geplant">
+            {overview.planned.map((item) => (
+              <RunTile key={item.run.id} item={item} detail={null} />
+            ))}
+            <div className="space-y-1 rounded-control border border-dashed border-border p-3 text-sm">
+              <p className="font-medium">Nächster Wochenlauf</p>
+              <p className="text-muted">
+                {automation.enabled && !automation.pausedAt
+                  ? `Vorschlag ${short(nextPrepare)}, live ${short(nextLive)}`
+                  : "Automat ist aus – kein Wochenlauf geplant."}
+              </p>
+              {data.next.length > 0 ? (
+                <p>
+                  Restposten als Nächstes:{" "}
+                  {data.next.map((c, i) => (
+                    <span key={c.productId}>
+                      {i > 0 ? " · " : ""}
+                      {c.productTitle}
+                    </span>
+                  ))}{" "}
+                  ·{" "}
+                  <Link href="/automat/restposten" className="underline">
+                    alle
+                  </Link>
+                </p>
+              ) : null}
+            </div>
+          </Column>
+
+          <Column title="Zuletzt" count={null} data="zuletzt">
+            {overview.recent.length === 0 ? (
+              <Empty>Noch kein Lauf beendet.</Empty>
+            ) : (
+              overview.recent.map((item) => (
+                <RunTile
+                  key={item.run.id}
+                  item={item}
+                  detail={
+                    item.run.result
+                      ? formatRunResult(item.run.result)
+                      : item.run.status === "skipped" && !item.run.decision
+                        ? "Keine passende Charge – kein Angebot."
+                        : (item.run.error ?? null)
+                  }
+                />
+              ))
+            )}
+            <Link
+              href="/automat/protokoll"
+              className="inline-flex min-h-11 items-center text-sm underline"
+            >
+              Protokoll aller Läufe
+            </Link>
+          </Column>
+        </div>
 
         <Card className="space-y-2 text-sm">
           <h2 className="font-semibold">Dazu im Lager und Einkauf</h2>
@@ -166,201 +248,84 @@ export default async function AutomatPage() {
   );
 }
 
-const recipients = (n: number, auto: boolean) =>
-  `${auto ? "Angebotsmail automatisch" : "Angebotsmail von Hand"} an ${n} ${n === 1 ? "Abonnent" : "Abonnenten"}`;
-
-const MAIL_STATES = {
-  started: "Angebotsmail gestartet",
-  skipped: "Keine Angebotsmail (Grund im Protokoll)",
-  manual: "Angebotsmail von Hand – im Reiter „E-Mail“",
-} as const;
-
-function RunCard({
-  run,
-  current,
-  result,
-  recipients,
+function Column({
+  title,
+  count,
+  data,
+  children,
 }: {
-  run: AutomationRun;
-  current: boolean;
-  result: RunResult | null;
-  recipients: string;
+  title: string;
+  count: number | null;
+  data: string;
+  children: React.ReactNode;
 }) {
-  const d = run.decision;
-  const chosen = run.candidates.find((c) => c.batchId === run.batchId) ?? null;
-  const open = run.status === "awaiting_approval" || run.status === "prepared";
-  const texts =
-    run.texts && d
-      ? fillTexts(run.texts, {
-          artikel: d.productTitle,
-          prozent: String(d.percent),
-          preis: formatPrice(d.offerPrice),
-          normalpreis: formatPrice(d.listPrice),
-          mhd: d.bestBefore ? formatBestBefore(d.bestBefore) : "",
-        })
-      : null;
   return (
-    <Card className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">
-          {current ? "Lauf dieser Woche" : "Letzter Lauf"} ({run.periodKey})
-        </h2>
-        <RunBadge status={run.status} />
-      </div>
-      {d ? (
-        <div className="space-y-1">
-          <p className="font-medium">
-            {d.productTitle}:{" "}
-            <span className="tabular-nums">
-              {formatPrice(d.offerPrice)} statt {formatPrice(d.listPrice)}
-            </span>
-          </p>
-          <p className="text-sm text-brand">
-            {d.bestBefore
-              ? offerReason(d.percent, d.bestBefore)
-              : `${remnantReason(d.percent, d.listPrice)} – Preis sinkt dauerhaft für alle Varianten`}
-          </p>
-          {run.kind === "remnant" ? (
-            <p className="text-sm" data-auswahlgrund="">
-              Warum dieser Artikel:{" "}
-              {d.source === "auto"
-                ? `vom Automaten gefunden – ${d.reason ?? "Ladenhüter"}; unter den Ladenhütern der mit dem meisten gebundenen Geld.`
-                : "als Restbestand markiert (Haken am Artikel) – unter den markierten der mit dem höchsten Warenwert."}
-            </p>
-          ) : null}
-          {chosen ? (
-            <p className="text-sm" data-auswahlgrund="">
-              Warum diese Charge: ohne Angebot blieben voraussichtlich {chosen.expectedRest} von{" "}
-              {chosen.onHand} Stück liegen (Absatz{" "}
-              {chosen.dailySales.toLocaleString("de-DE", { maximumFractionDigits: 1 })} pro Tag),
-              Warenwert {formatPrice(chosen.rank)} – der höchste unter den geprüften Chargen.
-            </p>
-          ) : null}
-          <p className="text-sm text-muted">
-            {d.quantity} Stück ·{" "}
-            {run.kind === "remnant"
-              ? `Banner und Mail bis ${formatBestBefore(d.lastSaleDay)}`
-              : `letzter Verkaufstag ${formatBestBefore(d.lastSaleDay)}`}
-            {run.batchId ? (
-              <>
-                {" · "}
-                <Link href={`/lager/chargen/${run.batchId}`} className="underline">
-                  Zur Charge
-                </Link>
-              </>
-            ) : null}
-          </p>
-        </div>
-      ) : run.status === "skipped" ? (
-        <p className="text-sm">Keine passende Charge – diese Woche kein Angebot.</p>
-      ) : null}
-      {run.error ? <Alert tone="danger">{run.error}</Alert> : null}
-      {texts ? (
-        <dl className="space-y-2 rounded-control border border-border p-3 text-sm">
-          {(Object.keys(TEXT_FIELDS) as TextField[]).map((field) => (
-            <div key={field}>
-              <dt className="text-muted">{TEXT_FIELDS[field].label}</dt>
-              <dd>{texts[field]}</dd>
-            </div>
-          ))}
-          <p className="text-xs text-muted">
-            {run.textSource === "ai"
-              ? `Von der KI geschrieben, geprüft (${Math.round((run.aiMs ?? 0) / 100) / 10} s).`
-              : `Fester Standardtext${run.textNote ? ` – ${run.textNote}` : ""}.`}
-          </p>
-        </dl>
-      ) : null}
-      {open && d ? (
-        <p className="text-sm">
-          Vorschau:{" "}
-          <Link href="/automat/banner" className="underline">
-            Banner und Bilder
-          </Link>{" "}
-          ·{" "}
-          <Link href="/automat/mail" className="underline">
-            Angebotsmail
-          </Link>{" "}
-          · {recipients}
-        </p>
-      ) : null}
-      {run.status === "live" || run.checkStatus ? (
-        <div
-          className="space-y-1 rounded-control border border-border p-3 text-sm"
-          data-pruefung=""
-        >
-          <p className="font-medium">
-            Prüfung der Shopseite:{" "}
-            {run.checkStatus === "passed"
-              ? "bestanden"
-              : run.checkStatus === "failed"
-                ? "nicht bestanden – Angebot zurückgenommen"
-                : run.checkAttempts > 0
-                  ? `läuft (Versuch ${run.checkAttempts} nicht bestanden)`
-                  : "läuft"}
-          </p>
-          {run.checkResult ? (
-            <ul>
-              {run.checkResult.map((item) => (
-                <li key={item.key} className={item.ok ? "text-muted" : "text-danger"}>
-                  {item.ok ? "✓" : "✗"} {SHOP_CHECK_LABELS[item.key]}: {item.message}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <p>
-            {run.mailStatus
-              ? MAIL_STATES[run.mailStatus]
-              : run.mailAt && run.checkStatus !== "failed"
-                ? `Angebotsmail ab ${dateTime(run.mailAt)}, nach bestandener Prüfung`
-                : null}
-          </p>
-        </div>
-      ) : null}
-      {result ? (
-        <p className="text-sm" data-ergebnis="">
-          <span className="font-medium">{run.status === "live" ? "Bisher:" : "Ergebnis:"}</span>{" "}
-          {formatRunResult(result)}
-        </p>
-      ) : null}
-      {run.status === "awaiting_approval" ? (
-        <DecisionForm
-          runId={run.id}
-          liveText={
-            run.liveAt && run.liveAt > new Date()
-              ? `Nach der Freigabe geht das Angebot am ${dateTime(run.liveAt)} live.`
-              : "Nach der Freigabe geht das Angebot sofort live."
-          }
-        />
-      ) : null}
-      {open && run.kind !== "remnant" ? <OtherBatchForm runId={run.id} /> : null}
-      {run.status === "approved" && run.liveAt ? (
-        <p className="text-sm">Geht am {dateTime(run.liveAt)} live.</p>
-      ) : null}
-      {run.candidates.length > 0 ? (
-        <details className="text-sm">
-          <summary className="min-h-11 cursor-pointer py-2">
-            Geprüfte Chargen ({run.candidates.length})
-          </summary>
-          <ul className="divide-y divide-border">
-            {run.candidates.map((c) => (
-              <li key={c.batchId} className="py-2">
-                {c.productTitle}
-                {c.label ? ` (${c.label})` : ""} · Charge {c.batchNumber} · MHD{" "}
-                {formatBestBefore(c.bestBefore)} · {c.onHand} Stück
-                <span className="block text-muted">
-                  {c.excluded ??
-                    `voraussichtlicher Rest ${c.expectedRest} Stück, Warenwert ${formatPrice(c.rank)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      <p className="text-sm">
-        <Link href={`/automat/protokoll?lauf=${run.id}`} className="underline">
-          Protokoll dieses Laufs
-        </Link>
-      </p>
+    <Card className="space-y-3" data-spalte={data}>
+      <h2 className="font-semibold">
+        {title}
+        {count !== null ? <span className="ml-1 text-muted">({count})</span> : null}
+      </h2>
+      {children}
     </Card>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-muted">{children}</p>;
+}
+
+/** Ein Lauf als Karte: Bild, Artikel, Preis, Termin – führt zum Lauf */
+function RunTile({ item, detail }: { item: OverviewRun; detail: string | null }) {
+  const { run, picture } = item;
+  const d = run.decision;
+  const remnant = run.kind === "remnant";
+  const end = d ? (d.endsOn ?? (remnant ? d.lastSaleDay : null)) : null;
+  const when =
+    run.status === "live"
+      ? end
+        ? `bis ${formatBestBefore(end)}`
+        : null
+      : run.liveAt && ["prepared", "awaiting_approval", "approved"].includes(run.status)
+        ? `live ${short(run.liveAt)}${end ? ` bis ${formatBestBefore(end)}` : ""}`
+        : run.periodKey;
+  return (
+    <Link
+      href={`/automat/lauf/${run.id}`}
+      className="flex gap-3 rounded-control border border-border p-3 text-sm hover:border-brand"
+      data-lauf={d?.productTitle ?? run.periodKey}
+    >
+      {picture ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Vorschau aus dem eigenen Speicher
+        <img
+          src={`/media/${picture.basePath}-${pickWidth(picture, 160)}.webp`}
+          alt=""
+          loading="lazy"
+          className="size-16 shrink-0 rounded-control object-cover"
+        />
+      ) : (
+        <span className="grid size-16 shrink-0 place-items-center rounded-control bg-surface-2 text-xs text-muted">
+          {remnant ? "Rest" : "MHD"}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 space-y-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{d?.productTitle ?? "Kein Angebot"}</span>
+          <RunBadge status={run.status} />
+        </span>
+        <span className="block text-muted">
+          {remnant ? "Restposten" : "MHD-Angebot"}
+          {d ? (
+            <>
+              {" · "}
+              <span className="tabular-nums">
+                {formatPrice(d.offerPrice)} statt {formatPrice(d.listPrice)} (−{d.percent} %)
+              </span>
+            </>
+          ) : null}
+        </span>
+        {when ? <span className="block">{when}</span> : null}
+        {detail ? <span className="block text-muted">{detail}</span> : null}
+      </span>
+    </Link>
   );
 }

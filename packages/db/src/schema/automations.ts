@@ -93,6 +93,10 @@ export const automationRuns = pgTable(
       source?: "flag" | "auto";
       /** Restposten: Grund, z. B. „seit 143 Tagen kein Verkauf“ */
       reason?: string;
+      /** Termin von Hand (Sprint M16): letzter Angebotstag statt Wochenplan */
+      endsOn?: string;
+      /** Termin von Hand gesetzt: Mail im selben Abstand zum Start, verfällt nicht am Wochenwechsel */
+      scheduled?: boolean;
     }>(),
     /** Texte mit Platzhaltern, wie geprüft */
     texts: jsonb().$type<OfferTexts>(),
@@ -195,6 +199,9 @@ export const automationLog = pgTable(
 /** Gespeichertes Bild (wie in @wawisys/media): Basis-Pfad und Breiten */
 export type CampaignImage = { basePath: string; widths: number[]; width: number; height: number };
 
+/** Fertiges Banner (Sprint M16): Bild aus der Medienbibliothek mit Alternativtext */
+export type CampaignBanner = CampaignImage & { alt: string };
+
 /**
  * Kampagne eines Laufs (Sprint 4): das Angebotsbanner auf der Startseite. Sichtbar, solange der
  * Lauf live ist und sein Angebot läuft – keine eigene Zeitsteuerung, nichts am Theme. Die drei
@@ -209,6 +216,8 @@ export const campaigns = pgTable(
     template: text().$type<BannerTemplate>().notNull().default("side"),
     /** Eigenes Bild statt des Produktfotos; null = erstes Produktbild */
     customImage: jsonb().$type<CampaignImage>(),
+    /** Fertiges Banner aus den Medien (Sprint M16): ersetzt das erzeugte Banner, so wie es ist */
+    ownBanner: jsonb().$type<CampaignBanner>(),
     /** Gerenderte Bilder je Format: Pfade im Speicher */
     images: jsonb().$type<Partial<Record<BannerFormat, { webp: string; jpg: string }>>>(),
     /** Stand der Bilder (bannerKey); weicht er ab, rendert der Worker neu */

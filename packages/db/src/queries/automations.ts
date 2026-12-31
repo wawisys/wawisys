@@ -1,9 +1,10 @@
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { withTenant, type Database, type Executor, type Tx } from "../client.js";
 import { addDays, berlinToday, formatBestBefore } from "../batch-rules.js";
 import { formatPrice, variantLabel } from "../catalog-rules.js";
 import {
   berlinAt,
+  berlinHour,
   berlinParts,
   configProblem,
   formatRunResult,
@@ -15,6 +16,8 @@ import {
   OPEN_RUN_STATUSES,
   rankCandidates,
   reached,
+  scheduledMailAt,
+  scheduleProblem,
   type AutomationMode,
   type BatchCandidate,
   type CandidateVerdict,
@@ -397,6 +400,7 @@ export async function prepareRuns(
     // MHD zuerst – bei nur einem freien KI-Lauf bekommt das MHD-Angebot den KI-Text
     let mhd: Claimed["mhd"] = null;
     let blocked: string | null = null;
+    let planned: Awaited<ReturnType<typeof plannedTargets>> | null = null;
     if (!has.has("mhd")) {
       const run = await claim("mhd");
       if (run) {
@@ -407,7 +411,12 @@ export async function prepareRuns(
           force ? "Testlauf gestartet" : "Lauf gestartet",
           { runId: run.id, userId },
         );
-        const candidates = await automationCandidates(tx, today, from);
+        // Charge oder Artikel schon in einem verschobenen Lauf einer anderen Woche: nicht doppelt
+        planned ??= await plannedTargets(tx, automation.id, period);
+        const taken = planned;
+        const candidates = (await automationCandidates(tx, today, from)).filter(
+          (c) => !taken.batchIds.has(c.batchId),
+        );
         const verdicts = rankCandidates(
           candidates.map(({ description: _d, ...c }) => c),
           config,
@@ -437,6 +446,7 @@ export async function prepareRuns(
     }
     let remnant: Claimed["remnant"] = null;
     if (!has.has("remnant")) {
+      planned ??= await plannedTargets(tx, automation.id, period);
       const candidate =
         (
           await remnantCandidates(tx, now, {
@@ -448,7 +458,7 @@ export async function prepareRuns(
                 }
               : null,
           })
-        ).find((c) => c.productId !== blocked) ?? null;
+        ).find((c) => c.productId !== blocked && !planned!.productIds.has(c.productId)) ?? null;
       if (candidate) {
         const run = await claim("remnant");
         if (run) {
@@ -829,6 +839,84 @@ export async function rejectRun(tx: Tx, tenantId: string, runId: string, userId:
 }
 
 /**
+ * Termin von Hand (Sprint M16): Start und letzter Angebotstag eines Laufs, der noch nicht live
+ * ist. Der Wochenplan bleibt die Vorgabe; ein verschobener Lauf verfällt erst nach seinem Ende.
+ */
+export async function rescheduleRun(
+  tx: Tx,
+  tenantId: string,
+  runId: string,
+  input: { liveDay: string; liveHour: number; endsOn: string },
+  userId: string | null,
+  now = new Date(),
+): Promise<AutomationRun> {
+  const [run] = await tx
+    .select()
+    .from(automationRuns)
+    .where(eq(automationRuns.id, runId))
+    .for("update");
+  if (!run) throw new AutomationError("Lauf nicht gefunden.");
+  if (!["prepared", "awaiting_approval", "approved"].includes(run.status) || !run.decision)
+    throw new AutomationError(
+      "Dieser Lauf ist schon live oder vorbei – der Termin lässt sich nicht mehr ändern.",
+    );
+  const problem = scheduleProblem({
+    ...input,
+    now,
+    batchLastSaleDay: run.kind === "mhd" ? run.decision.lastSaleDay : null,
+  });
+  if (problem) throw new AutomationError(problem);
+  const liveAt = berlinHour(input.liveDay, input.liveHour);
+  const decision = {
+    ...run.decision,
+    endsOn: input.endsOn,
+    scheduled: true,
+    // Restposten: Banner und Mail bis zum Ende
+    ...(run.kind === "remnant" ? { lastSaleDay: input.endsOn } : {}),
+  };
+  const [updated] = await tx
+    .update(automationRuns)
+    .set({ liveAt: liveAt < now ? now : liveAt, decision, updatedAt: sql`now()` })
+    .where(eq(automationRuns.id, run.id))
+    .returning();
+  await automationLogEntry(
+    tx,
+    tenantId,
+    run.automationId,
+    `Termin geändert: live ab ${formatBestBefore(input.liveDay)} um ${input.liveHour} Uhr, Ende ${formatBestBefore(input.endsOn)}`,
+    { runId: run.id, userId },
+  );
+  return updated!;
+}
+
+/** Ziele offener Läufe anderer Wochen: Charge und Artikel sind schon verplant (Sprint M16) */
+async function plannedTargets(
+  tx: Tx,
+  automationId: string,
+  period: string,
+): Promise<{ batchIds: Set<string>; productIds: Set<string> }> {
+  const rows = await tx
+    .select({ batchId: automationRuns.batchId, productId: variants.productId })
+    .from(automationRuns)
+    .leftJoin(stockBatches, eq(stockBatches.id, automationRuns.batchId))
+    .leftJoin(
+      variants,
+      eq(variants.id, sql`coalesce(${stockBatches.variantId}, ${automationRuns.variantId})`),
+    )
+    .where(
+      and(
+        eq(automationRuns.automationId, automationId),
+        inArray(automationRuns.status, ["prepared", "awaiting_approval", "approved"]),
+        sql`${automationRuns.periodKey} <> ${period}`,
+      ),
+    );
+  return {
+    batchIds: new Set(rows.flatMap((r) => (r.batchId ? [r.batchId] : []))),
+    productIds: new Set(rows.flatMap((r) => (r.productId ? [r.productId] : []))),
+  };
+}
+
+/**
  * Freigegebene Läufe zur Live-Zeit starten, liegengebliebene Freigaben verfallen lassen und
  * beendete Angebote abschließen. Gibt die Zahl der Änderungen zurück.
  */
@@ -844,7 +932,7 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
   const today = berlinParts(now).date;
   const period = isoWeek(today);
   let changed = 0;
-  // Nicht rechtzeitig freigegeben: Woche vorbei
+  // Nicht rechtzeitig freigegeben: Woche vorbei – mit eigenem Termin erst nach dessen Ende
   const stale = await tx
     .update(automationRuns)
     .set({ status: "skipped", updatedAt: sql`now()` })
@@ -852,7 +940,9 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
       and(
         eq(automationRuns.automationId, automation.id),
         inArray(automationRuns.status, ["awaiting_approval", "approved"]),
-        lt(automationRuns.periodKey, period),
+        sql`case when (${automationRuns.decision}->>'scheduled')::boolean is true
+          then ${automationRuns.decision}->>'endsOn' < ${today}
+          else ${automationRuns.periodKey} < ${period} end`,
       ),
     )
     .returning({ id: automationRuns.id });
@@ -896,13 +986,15 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
             batchId: run.batchId!,
             steps: config.steps,
             endDays: config.endDays,
-            until: weekOfferEnd(week, config),
+            until: run.decision?.endsOn ?? weekOfferEnd(week, config),
             userId: run.approvedBy,
           },
           today,
         ),
       );
-      const mailAt = mailTime(week, config);
+      const mailAt = run.decision?.scheduled
+        ? scheduledMailAt(run.liveAt ?? now, config)
+        : mailTime(week, config);
       await tx
         .update(automationRuns)
         .set({
@@ -1020,7 +1112,9 @@ async function goLiveRemnant(
     );
     const prices = await variantPrices(tx, variant.productId);
     const week = berlinParts(run.liveAt ?? now).date;
-    const mailAt = mailTime(week, config);
+    const mailAt = run.decision.scheduled
+      ? scheduledMailAt(run.liveAt ?? now, config)
+      : mailTime(week, config);
     await tx
       .update(automationRuns)
       .set({
