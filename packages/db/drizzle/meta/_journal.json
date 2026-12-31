@@ -1037,6 +1037,13 @@
       "when": 1798711061647,
       "tag": "0147_artikel_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798721401696,
+      "tag": "0148_eigenes_angebot",
+      "breakpoints": true
     }
   ]
 }

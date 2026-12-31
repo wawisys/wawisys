@@ -2,6 +2,8 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle
 import { withTenant, type Database, type Executor, type Tx } from "../client.js";
 import { addDays, berlinToday, formatBestBefore } from "../batch-rules.js";
 import { formatPrice, variantLabel } from "../catalog-rules.js";
+import { lastSaleDay as batchLastSale, MAX_OFFER_PERCENT, offerPrice } from "../offer-rules.js";
+import { remnantPrice, remnantReference } from "../remnant-rules.js";
 import {
   berlinAt,
   berlinHour,
@@ -42,6 +44,7 @@ import {
 import type { CampaignImage } from "../schema/automations.js";
 import { activeOffers, endBatchOffer, getOffer, OfferError, startBatchOffer } from "./offers.js";
 import { tenantLimits } from "./limits.js";
+import { lowestPrices } from "./prices.js";
 import {
   applyRemnant,
   remnantCandidates,
@@ -371,7 +374,12 @@ export async function prepareRuns(
       .select({ kind: automationRuns.kind })
       .from(automationRuns)
       .where(
-        and(eq(automationRuns.automationId, automation.id), eq(automationRuns.periodKey, period)),
+        and(
+          eq(automationRuns.automationId, automation.id),
+          eq(automationRuns.periodKey, period),
+          // Selbst angelegte Angebote (M18) belegen keinen Wochenlauf
+          eq(automationRuns.origin, "auto"),
+        ),
       )
       .for("update");
     if (!force && existing.length > 0) return null;
@@ -390,6 +398,7 @@ export async function prepareRuns(
         })
         .onConflictDoNothing({
           target: [automationRuns.automationId, automationRuns.periodKey, automationRuns.kind],
+          where: sql`${automationRuns.origin} = 'auto'`,
         })
         .returning();
       return run ?? null;
@@ -889,6 +898,220 @@ export async function rescheduleRun(
   return updated!;
 }
 
+// ---------------------------------------------------------------- Angebot selbst anlegen (M18)
+
+export const MANUAL_MIN_PERCENT = 5;
+
+export type ManualTarget =
+  { kind: "mhd"; batchId: string } | { kind: "remnant"; productId: string };
+
+export interface ManualOfferInput {
+  target: ManualTarget;
+  percent: number;
+  liveDay: string;
+  liveHour: number;
+  endsOn: string;
+}
+
+/** Charge oder Artikel steckt schon in einem offenen oder laufenden Angebot des Automaten? */
+async function alreadyOffered(
+  tx: Tx,
+  automationId: string,
+  target: { batchId: string | null; productId: string },
+): Promise<boolean> {
+  const rows = await tx
+    .select({ batchId: automationRuns.batchId, productId: variants.productId })
+    .from(automationRuns)
+    .leftJoin(stockBatches, eq(stockBatches.id, automationRuns.batchId))
+    .leftJoin(
+      variants,
+      eq(variants.id, sql`coalesce(${stockBatches.variantId}, ${automationRuns.variantId})`),
+    )
+    .where(
+      and(
+        eq(automationRuns.automationId, automationId),
+        inArray(automationRuns.status, ["prepared", "awaiting_approval", "approved", "live"]),
+      ),
+    );
+  return rows.some(
+    (r) =>
+      (target.batchId !== null && r.batchId === target.batchId) || r.productId === target.productId,
+  );
+}
+
+/**
+ * Angebot selbst anlegen (Sprint M18): eine MHD-Charge mit festem Rabatt oder ein Restposten
+ * (Preis sinkt dauerhaft), mit Start und Ende. Der Lauf ist gleich freigegeben und geht wie ein
+ * Wochenlauf zur Startzeit live – mit Banner, Prüfung der Shopseite und Angebotsmail. Texte sind
+ * die Standardtexte (keine KI). Geht auch, wenn der Automat aus ist; nicht, wenn er angehalten ist.
+ */
+export async function createManualRun(
+  db: Database,
+  tenantId: string,
+  writeTexts: WriteTexts,
+  input: ManualOfferInput,
+  userId: string,
+  now = new Date(),
+): Promise<AutomationRun> {
+  const { percent, liveDay, liveHour, endsOn } = input;
+  if (!Number.isInteger(percent) || percent < MANUAL_MIN_PERCENT || percent > MAX_OFFER_PERCENT)
+    throw new AutomationError(
+      `Rabatt: ganze Zahl von ${MANUAL_MIN_PERCENT} bis ${MAX_OFFER_PERCENT} %.`,
+    );
+  const today = berlinParts(now).date;
+  // 1. Prüfen und Werte sammeln
+  const plan = await withTenant(db, tenantId, async (tx) => {
+    const automation = await getAutomation(tx, tenantId);
+    if (automation.pausedAt)
+      throw new AutomationError("Der Automat ist angehalten – erst fortsetzen.");
+    const config = mhdWeeklyConfig(automation.config);
+    if (input.target.kind === "mhd") {
+      const { batchId } = input.target;
+      const batch = (await automationCandidates(tx, today, liveDay)).find(
+        (c) => c.batchId === batchId,
+      );
+      if (!batch)
+        throw new AutomationError(
+          "Diese Charge ist nicht frei für ein Angebot (kein MHD, kein Bestand, gesperrt oder schon im Angebot).",
+        );
+      const last = batchLastSale(batch.bestBefore, config.endDays);
+      const problem = scheduleProblem({ liveDay, liveHour, endsOn, now, batchLastSaleDay: last });
+      if (problem) throw new AutomationError(problem);
+      const [variant] = await tx
+        .select({ productId: variants.productId })
+        .from(variants)
+        .where(eq(variants.id, batch.variantId));
+      if (await alreadyOffered(tx, automation.id, { batchId, productId: variant!.productId }))
+        throw new AutomationError("Für diesen Artikel gibt es schon ein offenes Angebot.");
+      return {
+        automation,
+        kind: "mhd" as const,
+        batchId,
+        variantId: null,
+        text: {
+          productTitle: batch.productTitle,
+          description: batch.description,
+          percent,
+          offerPrice: offerPrice(batch.listPrice, percent),
+          listPrice: batch.listPrice,
+          bestBefore: batch.bestBefore,
+          kind: "mhd" as const,
+        },
+        decision: {
+          percent,
+          offerPrice: offerPrice(batch.listPrice, percent),
+          listPrice: batch.listPrice,
+          bestBefore: batch.bestBefore,
+          lastSaleDay: last,
+          quantity: batch.onHand,
+          productTitle: batch.productTitle,
+        },
+        note: `Charge ${batch.batchNumber} (MHD ${formatBestBefore(batch.bestBefore)}), ${batch.onHand} Stück`,
+      };
+    }
+    const { productId } = input.target;
+    const problem = scheduleProblem({ liveDay, liveHour, endsOn, now, batchLastSaleDay: null });
+    if (problem) throw new AutomationError(problem);
+    const [product] = await tx
+      .select({
+        title: products.title,
+        description: products.description,
+        active: products.active,
+        reducedAt: products.remnantReducedAt,
+        excluded: products.remnantExcluded,
+        remnant: products.remnant,
+      })
+      .from(products)
+      .where(eq(products.id, productId));
+    if (!product) throw new AutomationError("Artikel nicht gefunden.");
+    if (!product.active) throw new AutomationError("Der Artikel ist nicht aktiv.");
+    if (product.reducedAt)
+      throw new AutomationError("Der Preis dieses Artikels wurde schon gesenkt.");
+    if (product.excluded && !product.remnant)
+      throw new AutomationError("Der Artikel steht auf „Nie als Restposten“.");
+    const [variant] = await tx
+      .select({ id: variants.id, price: variants.priceGross })
+      .from(variants)
+      .where(eq(variants.productId, productId))
+      .orderBy(variants.position)
+      .limit(1);
+    if (!variant) throw new AutomationError("Der Artikel hat keine Variante.");
+    const stock = await productStockOf(tx, variant.id);
+    if (stock <= 0) throw new AutomationError("Der Artikel hat keinen Bestand.");
+    if (await alreadyOffered(tx, automation.id, { batchId: null, productId }))
+      throw new AutomationError("Für diesen Artikel gibt es schon ein offenes Angebot.");
+    const lowest = (await lowestPrices(tx, [variant.id], { at: now })).get(variant.id);
+    const reference = remnantReference(variant.price, lowest);
+    const price = remnantPrice(variant.price, lowest, percent);
+    return {
+      automation,
+      kind: "remnant" as const,
+      batchId: null,
+      variantId: variant.id,
+      text: {
+        productTitle: product.title,
+        description: product.description,
+        percent,
+        offerPrice: price,
+        listPrice: reference,
+        bestBefore: null,
+        kind: "remnant" as const,
+      },
+      decision: {
+        percent,
+        offerPrice: price,
+        listPrice: reference,
+        bestBefore: null,
+        lastSaleDay: endsOn,
+        quantity: stock,
+        productTitle: product.title,
+      },
+      note: `${stock} Stück, Preis dauerhaft`,
+    };
+  });
+  // 2. Standardtexte (ohne KI)
+  const text = await writeTexts(plan.text, false);
+  // 3. Lauf anlegen – gleich freigegeben
+  return withTenant(db, tenantId, async (tx) => {
+    const config = mhdWeeklyConfig((await getAutomation(tx, tenantId)).config);
+    const liveAt = berlinHour(liveDay, liveHour);
+    const [run] = await tx
+      .insert(automationRuns)
+      .values({
+        tenantId,
+        automationId: plan.automation.id,
+        periodKey: isoWeek(liveDay),
+        status: "approved",
+        mode: plan.automation.mode,
+        kind: plan.kind,
+        origin: "manual",
+        batchId: plan.batchId,
+        variantId: plan.variantId,
+        decision: { ...plan.decision, source: "manual", endsOn, scheduled: true },
+        texts: text.texts,
+        textSource: text.source,
+        textNote: "Selbst angelegt – Standardtext",
+        aiMs: text.ms,
+        liveAt: liveAt < now ? now : liveAt,
+        approvedBy: userId,
+        approvedAt: sql`now()`,
+      })
+      .returning();
+    await tx
+      .insert(campaigns)
+      .values({ tenantId, runId: run!.id, template: config.bannerTemplate })
+      .onConflictDoNothing();
+    await automationLogEntry(
+      tx,
+      tenantId,
+      plan.automation.id,
+      `Angebot selbst angelegt (${plan.kind === "remnant" ? "Restposten" : "MHD"}): ${plan.decision.productTitle}, ${plan.note}, ${formatPrice(plan.decision.offerPrice)} statt ${formatPrice(plan.decision.listPrice)} (−${percent} %), live ab ${formatBestBefore(liveDay)} um ${liveHour} Uhr bis ${formatBestBefore(endsOn)}`,
+      { runId: run!.id, userId },
+    );
+    return run!;
+  });
+}
+
 /** Ziele offener Läufe anderer Wochen: Charge und Artikel sind schon verplant (Sprint M16) */
 async function plannedTargets(
   tx: Tx,
@@ -907,7 +1130,8 @@ async function plannedTargets(
       and(
         eq(automationRuns.automationId, automationId),
         inArray(automationRuns.status, ["prepared", "awaiting_approval", "approved"]),
-        sql`${automationRuns.periodKey} <> ${period}`,
+        // Andere Wochen – und selbst angelegte Angebote (M18) auch in dieser Woche
+        sql`(${automationRuns.periodKey} <> ${period} or ${automationRuns.origin} = 'manual')`,
       ),
     );
   return {
@@ -984,7 +1208,11 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
           tenantId,
           {
             batchId: run.batchId!,
-            steps: config.steps,
+            // Selbst angelegt (M18): fester Rabatt statt der Stufen nach Restlaufzeit
+            steps:
+              run.origin === "manual" && run.decision
+                ? [{ percent: run.decision.percent, daysLeft: null }]
+                : config.steps,
             endDays: config.endDays,
             until: run.decision?.endsOn ?? weekOfferEnd(week, config),
             userId: run.approvedBy,

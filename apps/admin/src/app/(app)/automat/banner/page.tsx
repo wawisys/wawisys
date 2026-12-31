@@ -46,8 +46,14 @@ const dateTime = (d: Date) =>
     minute: "2-digit",
   }).format(d);
 
-export default async function AutomatBannerPage() {
+export default async function AutomatBannerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ neu?: string }>;
+}) {
   const context = await requirePermission("automations:approve");
+  // Nach „Angebot selbst anlegen“ (Sprint M18) geht es hierher – mit Hinweis zum fertigen Banner
+  const created = (await searchParams).neu === "1";
   const write = allowed(context, "automations:write");
   const data = await withTenant(db, context.tenant.tenantId, async (tx) => ({
     // Seit Sprint M15 bis zu zwei je Woche: MHD-Angebot und Restposten
@@ -78,6 +84,12 @@ export default async function AutomatBannerPage() {
       <PageHeader title="KI Automat" />
       <AutomatTabs context={context} current="banner" />
       <div className="space-y-4">
+        {created ? (
+          <Alert tone="success">
+            Angebot angelegt und freigegeben. Lade jetzt unten ein fertiges Banner hoch – sonst
+            zeigt die Startseite das Banner aus der Vorlage.
+          </Alert>
+        ) : null}
         <Card className="space-y-2">
           <h2 className="font-semibold">Angebotsbanner</h2>
           <p className="text-sm text-muted">

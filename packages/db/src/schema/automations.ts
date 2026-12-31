@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
@@ -75,6 +76,8 @@ export const automationRuns = pgTable(
     batchId: uuid(),
     /** „mhd“ = Charge mit MHD, „remnant“ = Restbestand eines Artikels (Preissenkung) */
     kind: text().$type<"mhd" | "remnant">().notNull().default("mhd"),
+    /** „auto“ = Wochenlauf des Automaten, „manual“ = selbst angelegtes Angebot (Sprint M18) */
+    origin: text().$type<"auto" | "manual">().notNull().default("auto"),
     /** Restbestand: Variante für Banner und Prüfung (der Preis sinkt für alle Varianten) */
     variantId: uuid(),
     /** Auswahl: Rabatt heute, Angebotspreis, Normalpreis, MHD, letzter Verkaufstag */
@@ -89,8 +92,11 @@ export const automationRuns = pgTable(
       productTitle: string;
       /** Restbestand: Preise vor der Senkung je Variante (zum Zurücknehmen) */
       previousPrices?: Record<string, number>;
-      /** Restposten (Sprint M15): „flag“ = Haken am Artikel, „auto“ = vom Automaten gefunden */
-      source?: "flag" | "auto";
+      /**
+       * Restposten (Sprint M15): „flag“ = Haken am Artikel, „auto“ = vom Automaten gefunden;
+       * „manual“ = selbst angelegt (Sprint M18, auch bei MHD: fester Rabatt statt Stufen)
+       */
+      source?: "flag" | "auto" | "manual";
       /** Restposten: Grund, z. B. „seit 143 Tagen kein Verkauf“ */
       reason?: string;
       /** Termin von Hand (Sprint M16): letzter Angebotstag statt Wochenplan */
@@ -131,7 +137,11 @@ export const automationRuns = pgTable(
   },
   (t) => [
     unique("automation_runs_id_tenant").on(t.id, t.tenantId),
-    unique("automation_runs_period").on(t.automationId, t.periodKey, t.kind),
+    // Ein Wochenlauf je Art; selbst angelegte Angebote (M18) zählen nicht mit
+    uniqueIndex("automation_runs_period")
+      .on(t.automationId, t.periodKey, t.kind)
+      .where(sql`${t.origin} = 'auto'`),
+    check("automation_runs_origin_value", sql`${t.origin} in ('auto', 'manual')`),
     foreignKey({
       columns: [t.automationId, t.tenantId],
       foreignColumns: [automations.id, automations.tenantId],

@@ -94,9 +94,16 @@ export function RunCard({
           {run.kind === "remnant" ? (
             <p className="text-sm" data-auswahlgrund="">
               Warum dieser Artikel:{" "}
-              {d.source === "auto"
-                ? `vom Automaten gefunden – ${d.reason ?? "Ladenhüter"}; unter den Ladenhütern der mit dem meisten gebundenen Geld.`
-                : "als Restbestand markiert (Haken am Artikel) – unter den markierten der mit dem höchsten Warenwert."}
+              {d.source === "manual"
+                ? "selbst angelegt."
+                : d.source === "auto"
+                  ? `vom Automaten gefunden – ${d.reason ?? "Ladenhüter"}; unter den Ladenhütern der mit dem meisten gebundenen Geld.`
+                  : "als Restbestand markiert (Haken am Artikel) – unter den markierten der mit dem höchsten Warenwert."}
+            </p>
+          ) : null}
+          {run.origin === "manual" && run.kind !== "remnant" ? (
+            <p className="text-sm" data-auswahlgrund="">
+              Warum diese Charge: selbst angelegt – fester Rabatt bis zum Ende, ohne Rabattstufen.
             </p>
           ) : null}
           {chosen ? (
@@ -209,7 +216,9 @@ export function RunCard({
           }
         />
       ) : null}
-      {open && run.kind !== "remnant" ? <OtherBatchForm runId={run.id} /> : null}
+      {open && run.kind !== "remnant" && run.origin !== "manual" ? (
+        <OtherBatchForm runId={run.id} />
+      ) : null}
       {run.status === "approved" && run.liveAt ? (
         <p className="text-sm">Geht am {dateTime(run.liveAt)} live.</p>
       ) : null}

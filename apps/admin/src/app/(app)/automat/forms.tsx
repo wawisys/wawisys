@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { BANNER_TEMPLATE_LABELS, BANNER_TEMPLATES, type BannerTemplate } from "@wawisys/db/automat";
 import { Alert, Button } from "@wawisys/ui";
 import {
   bannerImageAction,
   bannerTemplateAction,
+  createManualAction,
   decideRunAction,
   otherBatchAction,
   ownBannerAction,
@@ -361,6 +362,129 @@ export function StopOfferMailForm({ newsletterId }: { newsletterId: string }) {
       <Message state={state} />
       <Button type="submit" variant="danger" disabled={pending}>
         {pending ? "Stoppt …" : "Versand stoppen"}
+      </Button>
+    </form>
+  );
+}
+
+export interface ManualChoice {
+  id: string;
+  label: string;
+}
+
+const field = "block min-h-11 w-full rounded-control border border-border bg-surface px-3";
+
+/**
+ * Angebot selbst anlegen (Sprint M18): MHD-Charge oder Restposten, Rabatt, Start und Ende.
+ * Eine Charge bzw. einen Artikel wählen; die Liste kommt von der Seite.
+ */
+export function ManualOfferForm({
+  kind,
+  choices,
+  percent,
+  liveDay,
+  liveHour,
+  endsOn,
+  minDay,
+  maxDay,
+}: {
+  kind: "mhd" | "remnant";
+  choices: ManualChoice[];
+  percent: number;
+  liveDay: string;
+  liveHour: number;
+  endsOn: string;
+  minDay: string;
+  maxDay: string;
+}) {
+  const [state, action, pending] = useActionState(createManualAction, {});
+  const id = (name: string) => `${name}-${kind}`;
+  return (
+    <form
+      action={action}
+      // Ohne Zurücksetzen nach einem Fehler: Charge, Rabatt und Termin bleiben stehen
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-3"
+      data-eigenes-angebot={kind}
+    >
+      <input type="hidden" name="kind" value={kind} />
+      <Message state={state} />
+      <label className="block space-y-1 text-sm" htmlFor={id("target")}>
+        <span className="block font-medium">{kind === "mhd" ? "Charge" : "Artikel"}</span>
+        <select id={id("target")} name="target" required className={field} defaultValue="">
+          <option value="" disabled>
+            {kind === "mhd" ? "Charge wählen …" : "Artikel wählen …"}
+          </option>
+          {choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <label className="space-y-1 text-sm" htmlFor={id("percent")}>
+          <span className="block font-medium">Rabatt in %</span>
+          <input
+            id={id("percent")}
+            name="percent"
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={90}
+            step={1}
+            required
+            defaultValue={percent}
+            className={field}
+          />
+        </label>
+        <label className="space-y-1 text-sm" htmlFor={id("liveDay")}>
+          <span className="block font-medium">Live ab</span>
+          <input
+            id={id("liveDay")}
+            name="liveDay"
+            type="date"
+            required
+            defaultValue={liveDay}
+            min={minDay}
+            max={maxDay}
+            className={field}
+          />
+        </label>
+        <label className="space-y-1 text-sm" htmlFor={id("liveHour")}>
+          <span className="block font-medium">Uhrzeit</span>
+          <select
+            id={id("liveHour")}
+            name="liveHour"
+            defaultValue={String(liveHour)}
+            className={field}
+          >
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {h} Uhr
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm" htmlFor={id("endsOn")}>
+          <span className="block font-medium">Endet am</span>
+          <input
+            id={id("endsOn")}
+            name="endsOn"
+            type="date"
+            required
+            defaultValue={endsOn}
+            min={minDay}
+            className={field}
+          />
+        </label>
+      </div>
+      <Button type="submit" disabled={pending || choices.length === 0}>
+        {pending ? "Legt an …" : "Angebot anlegen"}
       </Button>
     </form>
   );

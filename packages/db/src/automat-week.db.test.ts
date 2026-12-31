@@ -16,6 +16,7 @@ import { automationTick, type CheckShop } from "./queries/automat-week.js";
 import {
   approveRun,
   AutomationError,
+  createManualRun,
   listAutomationLog,
   otherBatch,
   prepareRun,
@@ -42,8 +43,10 @@ import {
   productImages,
   products,
   shops,
+  stockBatches,
   tenants,
   user,
+  variants,
 } from "./schema/index.js";
 
 /*
@@ -593,5 +596,126 @@ describe("Termin von Hand und fertiges Banner (Sprint M16)", () => {
         ),
       ),
     ).rejects.toThrow("schon live oder vorbei");
+  });
+});
+
+describe("Angebot selbst anlegen (Sprint M18)", () => {
+  it("MHD-Charge mit festem Rabatt: auch bei ausgeschaltetem Automaten, kein Doppel", async () => {
+    const s = await setup();
+    await s.inTenant((tx) =>
+      saveAutomation(
+        tx,
+        s.tenant,
+        { enabled: false, mode: "auto", config: DEFAULT_MHD_WEEKLY },
+        s.userId,
+      ),
+    );
+    const [batch] = await s.inTenant((tx) =>
+      tx
+        .select({ id: stockBatches.id })
+        .from(stockBatches)
+        .where(eq(stockBatches.number, "W-KURZ")),
+    );
+    const input = {
+      target: { kind: "mhd" as const, batchId: batch!.id },
+      percent: 25,
+      liveDay: addDays(base, 1),
+      liveHour: 9,
+      endsOn: addDays(base, 4),
+    };
+    // Zu wenig Rabatt und Ende vor dem Start gehen nicht
+    await expect(
+      createManualRun(app, s.tenant, standard, { ...input, percent: 2 }, s.userId, at(1, 3, 8)),
+    ).rejects.toThrow("Rabatt");
+    await expect(
+      createManualRun(
+        app,
+        s.tenant,
+        standard,
+        { ...input, endsOn: addDays(base, 0) },
+        s.userId,
+        at(1, 3, 8),
+      ),
+    ).rejects.toThrow("Das Ende liegt vor dem Start.");
+    const manual = await createManualRun(app, s.tenant, standard, input, s.userId, at(1, 3, 8));
+    expect(manual).toMatchObject({ status: "approved", origin: "manual", kind: "mhd" });
+    expect(manual.decision).toMatchObject({ percent: 25, source: "manual", scheduled: true });
+    await expect(
+      createManualRun(app, s.tenant, standard, input, s.userId, at(1, 3, 8)),
+    ).rejects.toThrow("schon ein offenes Angebot");
+
+    // Automat an: der Wochenlauf läuft trotzdem, nimmt aber nicht dieselbe Charge
+    await s.inTenant((tx) =>
+      saveAutomation(
+        tx,
+        s.tenant,
+        { enabled: true, mode: "auto", config: DEFAULT_MHD_WEEKLY },
+        s.userId,
+      ),
+    );
+    await tick(s, at(1, 3, 9));
+    const week = await runs(s);
+    const auto = week.filter((r) => r.origin === "auto");
+    expect(auto.length).toBeGreaterThan(0);
+    expect(auto.some((r) => r.batchId === batch!.id)).toBe(false);
+
+    // Donnerstag 9 Uhr: live mit 25 % bis zum eigenen Ende
+    await tick(s, at(1, 4, 9, 1));
+    const live = (await runs(s)).find((r) => r.id === manual.id)!;
+    expect(live.status).toBe("live");
+    const offer = await s.inTenant((tx) => getOffer(tx, live.batchOfferId!, addDays(base, 1)));
+    expect(offer).toMatchObject({ percent: 25, endsOn: addDays(base, 4) });
+    const log = await logOf(s);
+    expect(log.some((l) => l.startsWith("Angebot selbst angelegt (MHD): Butterkekse"))).toBe(true);
+  });
+
+  it("Restposten: Preis sinkt zum Start, Banner bis zum Ende", async () => {
+    const s = await setup({ batches: [] });
+    const { productId, variantId } = await s.inTenant(async (tx) => {
+      const id = await saveProduct(tx, s.tenant, {
+        title: "Kantenschneider",
+        description: "",
+        categoryId: null,
+        active: true,
+        options: [],
+        variants: [
+          {
+            optionValues: {},
+            sku: `M-${s.tenant.slice(0, 8)}`,
+            ean: null,
+            priceGross: 2000,
+            taxRate: 19,
+          },
+        ],
+      });
+      const v = (await getProduct(tx, id))!.variants[0]!.id;
+      await bookStock(tx, s.tenant, { variantId: v, quantity: 3, reason: "receipt" });
+      return { productId: id, variantId: v };
+    });
+    const manual = await createManualRun(
+      app,
+      s.tenant,
+      standard,
+      {
+        target: { kind: "remnant", productId },
+        percent: 30,
+        liveDay: addDays(base, 1),
+        liveHour: 8,
+        endsOn: addDays(base, 6),
+      },
+      s.userId,
+      at(1, 3, 8),
+    );
+    expect(manual.decision).toMatchObject({
+      offerPrice: 1400,
+      listPrice: 2000,
+      lastSaleDay: addDays(base, 6),
+    });
+    await tick(s, at(1, 4, 8, 1));
+    expect((await runs(s)).find((r) => r.id === manual.id)!.status).toBe("live");
+    const [price] = await s.inTenant((tx) =>
+      tx.select({ p: variants.priceGross }).from(variants).where(eq(variants.id, variantId)),
+    );
+    expect(price!.p).toBe(1400);
   });
 });

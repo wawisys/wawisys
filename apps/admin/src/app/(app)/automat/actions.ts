@@ -2,10 +2,12 @@
 
 import path from "node:path";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   approveRun,
   AutomationError,
+  createManualRun,
   AUTOMATION_MODES,
   getAutomation,
   mhdWeeklyConfig,
@@ -519,4 +521,62 @@ export async function stopOfferMailAction(
   );
   mailDone();
   return stopped ? { saved: "Angebotsmail gestoppt." } : { error: "Die Mail läuft nicht mehr." };
+}
+
+// ---------------------------------------------------------------- Angebot selbst anlegen (M18)
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wählen.");
+const manualSchema = z.object({
+  kind: z.enum(["mhd", "remnant"], "Bitte MHD-Charge oder Restposten wählen."),
+  target: z.uuid("Bitte eine Charge bzw. einen Artikel wählen."),
+  percent: z.coerce.number("Bitte einen Rabatt in Prozent eingeben.").int("Rabatt: ganze Prozent."),
+  liveDay: day,
+  liveHour: z.coerce.number().int().min(0).max(23),
+  endsOn: day,
+});
+
+/**
+ * Angebot selbst anlegen: Lauf gleich freigegeben, Banner wird erzeugt. Danach weiter zum
+ * Banner-Reiter, damit ein fertiges Banner gleich hochgeladen werden kann.
+ */
+export async function createManualAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:write");
+  const parsed = manualSchema.safeParse({
+    kind: form.get("kind"),
+    target: form.get("target"),
+    percent: form.get("percent"),
+    liveDay: form.get("liveDay"),
+    liveHour: form.get("liveHour"),
+    endsOn: form.get("endsOn"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const { kind, target, percent, liveDay, liveHour, endsOn } = parsed.data;
+  let runId: string;
+  try {
+    const run = await createManualRun(
+      db,
+      tenant.tenantId,
+      textWriter(tenant.tenantId),
+      {
+        target: kind === "mhd" ? { kind, batchId: target } : { kind, productId: target },
+        percent,
+        liveDay,
+        liveHour,
+        endsOn,
+      },
+      session.user.id,
+    );
+    runId = run.id;
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
+  // Startzeit schon da: gleich live gehen
+  await withTenant(db, tenant.tenantId, (tx) => advanceRuns(tx, tenant.tenantId));
+  await renderImages(tenant.tenantId);
+  done();
+  redirect(`/automat/banner?neu=1#banner-${runId}`);
 }
