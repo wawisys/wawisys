@@ -24,3 +24,13 @@ export {
   type StoredImage,
 } from "./srcset.js";
 export { resolveInside } from "./paths.js";
+export {
+  posterResponse,
+  renameWithExt,
+  sniffVideo,
+  VIDEO_MIME,
+  videoMimeFor,
+  videoPoster,
+  videoResponse,
+  type VideoExt,
+} from "./video.js";

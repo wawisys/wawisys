@@ -68,6 +68,50 @@ export const imageTextSection = defineSection({
   },
 });
 
+/**
+ * Video (Sprint Q10, Len 31.12.): YouTube- oder Vimeo-Link mit Überschrift, Text und Knopf.
+ * Zwei-Klick: Bis zum Tipp zeigt der Shop nur das Vorschaubild vom eigenen Server.
+ */
+export const VIDEO_LINK_MAX = 300;
+export const videoSection = defineSection({
+  type: "video",
+  label: "Video",
+  group: "inhalt",
+  description:
+    "YouTube- oder Vimeo-Video mit Überschrift, Text und Knopf – lädt erst, wenn jemand auf Abspielen tippt.",
+  wide: false,
+  media: true,
+  settings: {
+    video: text({
+      label: "Video-Link",
+      max: VIDEO_LINK_MAX,
+      help: "Link zu YouTube oder Vimeo, z. B. https://youtu.be/… oder https://vimeo.com/…",
+    }),
+    title: title(),
+    text: richtext({
+      label: "Text",
+      max: 2000,
+      help: "**fett**, [Linktext](/ueber-uns), „- “ für Listen",
+    }),
+    cta: text({ label: "Knopf", max: CTA_MAX }),
+    ctaLink: link({ label: "Ziel des Knopfs", help: "Leer = kein Knopf" }),
+    layout: select({
+      label: "Aufbau",
+      options: { gross: "Video groß, Text darüber", neben: "Video neben dem Text" },
+      default: "gross",
+    }),
+    videoSide: select({
+      label: "Video steht (bei „neben dem Text“)",
+      options: { links: "Links", rechts: "Rechts" },
+      default: "links",
+    }),
+    poster: image({
+      label: "Eigenes Vorschaubild",
+      help: "Leer = Vorschaubild des Videos (vom eigenen Server geladen)",
+    }),
+  },
+});
+
 export const ACCORDION_QUESTION_MAX = 160;
 export const ACCORDION_ANSWER_MAX = 1500;
 

@@ -15,6 +15,10 @@
     "./srcset": {
       "types": "./dist/srcset.d.ts",
       "default": "./dist/srcset.js"
+    },
+    "./video": {
+      "types": "./dist/video.d.ts",
+      "default": "./dist/video.js"
     }
   },
   "files": [

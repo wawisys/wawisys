@@ -251,3 +251,28 @@ export type ExpiryType = keyof typeof EXPIRY_TYPES;
 export function expiryLabel(type: ExpiryType): string {
   return type === "use_by" ? "Zu verbrauchen bis" : "Mindestens haltbar bis";
 }
+
+/** Videos in der Artikelgalerie (Sprint Q10): YouTube, Vimeo oder eine eigene Datei */
+export type ProductVideoKind = "youtube" | "vimeo" | "file";
+export const MAX_VIDEOS_PER_PRODUCT = 5;
+/** Eigene Videodatei: höchstens 50 MB, MP4 oder WebM */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+export const VIDEO_FILE_TYPES = { mp4: "video/mp4", webm: "video/webm" } as const;
+export type VideoFileExt = keyof typeof VIDEO_FILE_TYPES;
+
+/**
+ * Bilder und Videos zu einer Galerie mischen (beide nach `position`). Das Titelbild bleibt ein
+ * Bild: Steht vorn ein Video, rückt das erste Bild davor (wie `reorderProductMedia`).
+ */
+export function mergeGallery<I extends { position: number }, V extends { position: number }>(
+  images: I[],
+  videos: V[],
+): ({ type: "image"; item: I } | { type: "video"; item: V })[] {
+  const all = [
+    ...images.map((item) => ({ type: "image" as const, item })),
+    ...videos.map((item) => ({ type: "video" as const, item })),
+  ].sort((a, b) => a.item.position - b.item.position || (a.type === "image" ? -1 : 1));
+  const first = all.findIndex((e) => e.type === "image");
+  if (first > 0) all.unshift(...all.splice(first, 1));
+  return all;
+}

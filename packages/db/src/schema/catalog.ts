@@ -22,7 +22,13 @@ import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 import type { BoxConfig } from "../box-rules.js";
 import type { OfferStep } from "../offer-rules.js";
-import type { ContentUnit, ExpiryType, ProductDelivery, ProductOption } from "../catalog-rules.js";
+import type {
+  ContentUnit,
+  ExpiryType,
+  ProductDelivery,
+  ProductOption,
+  ProductVideoKind,
+} from "../catalog-rules.js";
 import type { SeoFaqItem } from "../seo-rules.js";
 
 /**
@@ -212,6 +218,45 @@ export const productImages = pgTable(
       name: "product_images_product_same_tenant",
     }).onDelete("cascade"),
     index().on(t.productId, t.position),
+  ],
+);
+
+/**
+ * Videos der Artikelgalerie (Sprint Q10, Len 31.12.). Eigene Tabelle, damit Feeds und Marktplätze,
+ * die `product_images` lesen, nie ein Video als Bild bekommen. `position` teilt sich die Reihe mit
+ * den Bildern (eine Galerie, frei sortierbar; das Titelbild bleibt ein Bild).
+ * YouTube/Vimeo: nur die ID, geladen wird erst nach dem Tipp (Zwei-Klick). Eigene Datei: `path`
+ * mit Endung .mp4/.webm im Speicher. RLS in Migration 0147.
+ */
+export const productVideos = pgTable(
+  "product_videos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    productId: uuid().notNull(),
+    kind: text().$type<ProductVideoKind>().notNull(),
+    /** YouTube- bzw. Vimeo-ID */
+    externalId: text(),
+    /** Eigene Datei, relativ im Speicher */
+    path: text(),
+    size: integer(),
+    /** Beschreibung für Screenreader und Suchmaschinen */
+    title: text().notNull().default(""),
+    position: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.productId, t.tenantId],
+      foreignColumns: [products.id, products.tenantId],
+      name: "product_videos_product_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.productId, t.position),
+    check(
+      "product_videos_source",
+      sql`(${t.kind} in ('youtube', 'vimeo') and ${t.externalId} is not null and ${t.path} is null)
+        or (${t.kind} = 'file' and ${t.path} is not null and ${t.externalId} is null)`,
+    ),
   ],
 );
 

@@ -4,11 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
+  addProductVideo,
+  countProductVideos,
   deleteProduct,
   deleteProductImage,
+  deleteProductVideo,
   findTakenSkus,
+  getProduct,
   listProductImages,
-  reorderProductImages,
+  listProductVideos,
+  MAX_VIDEOS_PER_PRODUCT,
+  parseVideoLink,
+  reorderProductMedia,
+  updateProductVideo,
   saveProduct,
   schema,
   setProductActive,
@@ -19,7 +27,7 @@ import {
   SetError,
   SlugTakenError,
 } from "@wawisys/db";
-import { removeImage } from "@wawisys/media";
+import { removeFile, removeImage } from "@wawisys/media";
 import type { BulkState } from "@/components/bulk-bar";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
@@ -116,19 +124,24 @@ export async function deleteProductAction(form: FormData): Promise<void> {
   const id = idSchema.safeParse(form.get("id"));
   if (!id.success) return;
   let images: Awaited<ReturnType<typeof listProductImages>>;
+  let videoFiles: string[];
   try {
-    images = await withTenant(db, tenant.tenantId, async (tx) => {
+    ({ images, videoFiles } = await withTenant(db, tenant.tenantId, async (tx) => {
       const list = await listProductImages(tx, id.data);
+      const videos = await listProductVideos(tx, id.data);
       await deleteProduct(tx, id.data);
-      return list;
-    });
+      return { images: list, videoFiles: videos.flatMap((v) => (v.path ? [v.path] : [])) };
+    }));
   } catch (error) {
     // Steckt in einem Set (J): die Seite erklärt es
     if (error instanceof SetError) redirect(`/artikel/${id.data}?loeschen=set`);
     throw error;
   }
   // Dateien erst nach erfolgreichem Löschen in der DB entfernen
-  await Promise.all(images.map((image) => removeImage(STORAGE_ROOT, image)));
+  await Promise.all([
+    ...images.map((image) => removeImage(STORAGE_ROOT, image)),
+    ...videoFiles.map((file) => removeFile(STORAGE_ROOT, file)),
+  ]);
   revalidatePath("/artikel");
   redirect("/artikel");
 }
@@ -160,15 +173,78 @@ export async function updateImageAction(
   return true;
 }
 
-export async function reorderImagesAction(productId: string, ids: string[]): Promise<void> {
+/** Reihenfolge der Galerie – Bilder und Videos gemischt (Q10); das Titelbild bleibt ein Bild. */
+export async function reorderMediaAction(productId: string, ids: string[]): Promise<void> {
   const { tenant } = await requirePermission("products:write");
   const parsed = z
     .object({ productId: z.uuid(), ids: z.array(z.uuid()).max(50) })
     .safeParse({ productId, ids });
   if (!parsed.success) return;
   await withTenant(db, tenant.tenantId, (tx) =>
-    reorderProductImages(tx, parsed.data.productId, parsed.data.ids),
+    reorderProductMedia(tx, parsed.data.productId, parsed.data.ids),
   );
+  revalidatePath(`/artikel/${parsed.data.productId}`);
+}
+
+// ---------------------------------------------------------------- Videos (Sprint Q10)
+
+const videoLinkSchema = z.object({
+  productId: z.uuid(),
+  link: z
+    .string()
+    .trim()
+    .min(1, "Bitte einen YouTube- oder Vimeo-Link eintragen.")
+    .max(500, "Der Link ist zu lang."),
+});
+
+/** YouTube- oder Vimeo-Link an die Galerie hängen. Gibt eine Fehlermeldung zurück oder null. */
+export async function addVideoLinkAction(productId: string, link: string): Promise<string | null> {
+  const { tenant } = await requirePermission("products:write");
+  const parsed = videoLinkSchema.safeParse({ productId, link });
+  if (!parsed.success) return parsed.error.issues[0]!.message;
+  const video = parseVideoLink(parsed.data.link);
+  if (!video) return "Das ist kein Link zu einem YouTube- oder Vimeo-Video.";
+  const error = await withTenant(db, tenant.tenantId, async (tx) => {
+    if (!(await getProduct(tx, parsed.data.productId))) return "Artikel nicht gefunden.";
+    if ((await countProductVideos(tx, parsed.data.productId)) >= MAX_VIDEOS_PER_PRODUCT)
+      return `Höchstens ${MAX_VIDEOS_PER_PRODUCT} Videos pro Artikel.`;
+    await addProductVideo(tx, tenant.tenantId, {
+      productId: parsed.data.productId,
+      kind: video.kind,
+      externalId: video.id,
+    });
+    return null;
+  });
+  revalidatePath(`/artikel/${parsed.data.productId}`);
+  return error;
+}
+
+/** Beschreibung eines Videos (für Screenreader und Suchmaschinen) */
+export async function updateVideoAction(
+  productId: string,
+  id: string,
+  title: string,
+): Promise<boolean> {
+  const { tenant } = await requirePermission("products:write");
+  const parsed = z
+    .object({ productId: z.uuid(), id: z.uuid(), title: z.string().trim().max(200) })
+    .safeParse({ productId, id, title });
+  if (!parsed.success) return false;
+  const ok = await withTenant(db, tenant.tenantId, (tx) =>
+    updateProductVideo(tx, parsed.data.productId, parsed.data.id, { title: parsed.data.title }),
+  );
+  revalidatePath(`/artikel/${parsed.data.productId}`);
+  return ok;
+}
+
+export async function deleteVideoAction(productId: string, id: string): Promise<void> {
+  const { tenant } = await requirePermission("products:write");
+  const parsed = z.object({ productId: z.uuid(), id: z.uuid() }).safeParse({ productId, id });
+  if (!parsed.success) return;
+  const removed = await withTenant(db, tenant.tenantId, (tx) =>
+    deleteProductVideo(tx, parsed.data.productId, parsed.data.id),
+  );
+  if (removed?.path) await removeFile(STORAGE_ROOT, removed.path);
   revalidatePath(`/artikel/${parsed.data.productId}`);
 }
 

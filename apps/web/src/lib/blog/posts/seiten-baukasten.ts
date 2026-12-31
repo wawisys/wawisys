@@ -69,6 +69,7 @@ export default {
     },
   ],
   related: [
+    "produktvideo-im-online-shop",
     "laufschrift-im-online-shop",
     "markenseite-im-online-shop",
     "shop-design-anpassen",

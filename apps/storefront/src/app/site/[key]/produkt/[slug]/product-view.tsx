@@ -7,6 +7,7 @@ import {
   formatContent,
   formatPrice,
   formatUnitPrice,
+  mergeGallery,
   type ExpiryType,
   type OptionValues,
   type ProductOption,
@@ -28,6 +29,8 @@ import { offerReason } from "@wawisys/db/offers";
 import { remnantReason } from "@wawisys/db/remnant";
 import { cx } from "@/lib/cx";
 import { galleryRatio } from "@/lib/gallery";
+import { ConsentEmbed } from "@/components/consent-embed";
+import { videoPosterUrl } from "@wawisys/db/content";
 import { Stars } from "@/components/reviews/stars";
 import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
@@ -57,6 +60,17 @@ interface Image {
   width: number;
   height: number;
   variantId: string | null;
+  position: number;
+}
+
+/** Video der Galerie (Sprint Q10) */
+interface Video {
+  id: string;
+  kind: "youtube" | "vimeo" | "file";
+  externalId: string | null;
+  path: string | null;
+  title: string;
+  position: number;
 }
 
 /** Abo-Plan für das Widget (Sprint S2) */
@@ -89,6 +103,8 @@ interface Props {
   options: ProductOption[];
   variants: Variant[];
   images: Image[];
+  /** Videos, frei zwischen die Bilder sortiert (Q10) */
+  videos?: Video[];
   taxNote: string;
   /** EU-Mitteilung zur gesetzlichen Gewährleistung zeigen (nur bei Waren) */
   warranty?: boolean;
@@ -152,6 +168,7 @@ export function ProductView({
   options,
   variants,
   images,
+  videos = [],
   taxNote,
   warranty = false,
   layout = "seite",
@@ -189,6 +206,7 @@ export function ProductView({
   const [selected, setSelected] = useState<OptionValues>(initial.optionValues);
   const gallery = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
+  const slides = useMemo(() => mergeGallery(images, videos), [images, videos]);
 
   const variant = useMemo(
     () =>
@@ -214,7 +232,9 @@ export function ProductView({
     );
     const target = exact ?? variants.find((v) => v.optionValues[name] === value);
     setSelected(target ? target.optionValues : next);
-    const index = images.findIndex((i) => i.variantId && i.variantId === target?.id);
+    const index = slides.findIndex(
+      (e) => e.type === "image" && e.item.variantId && e.item.variantId === target?.id,
+    );
     if (index >= 0) scrollTo(index);
   }
 
@@ -307,56 +327,78 @@ export function ProductView({
             "snap-gallery flex overflow-x-auto rounded-card bg-surface-2",
             // Galerie: am Rechner zwei Bilder nebeneinander über die volle Breite – erst ab zwei
             // Bildern, sonst mittig in normaler Größe (ein Bild quer zu beschneiden wirkt leer)
-            wide && images.length > 1
+            wide && slides.length > 1
               ? "aspect-[var(--gallery)] md:aspect-[calc(var(--gallery)*2)] md:[&>*]:w-1/2"
               : wide
                 ? "aspect-[var(--gallery)] md:mx-auto md:max-w-xl"
                 : "aspect-[var(--gallery)]",
           )}
-          style={{ "--gallery": galleryRatio(images) } as CSSProperties}
+          style={
+            {
+              "--gallery": images.length === 0 && videos.length > 0 ? 16 / 9 : galleryRatio(images),
+            } as CSSProperties
+          }
           onScroll={(e) =>
             setSlide(Math.round(e.currentTarget.scrollLeft / slideWidth(e.currentTarget)))
           }
           aria-label={`Bilder von ${title}`}
         >
-          {images.length === 0 ? <div className="w-full shrink-0" /> : null}
-          {images.map((image, i) => (
-            <picture key={image.id} className="w-full shrink-0">
-              <source
-                type="image/avif"
-                srcSet={srcSet(image, "avif")}
-                sizes="(min-width: 768px) 50vw, 100vw"
-              />
-              {}
-              <img
-                src={`/media/${image.basePath}-${pickWidth(image, 960)}.webp`}
-                srcSet={srcSet(image, "webp")}
-                sizes="(min-width: 768px) 50vw, 100vw"
-                alt={image.alt || title}
-                width={image.width}
-                height={image.height}
-                loading={i === 0 ? "eager" : "lazy"}
-                fetchPriority={i === 0 ? "high" : "auto"}
-                className="size-full object-contain"
-              />
-            </picture>
-          ))}
+          {slides.length === 0 ? <div className="w-full shrink-0" /> : null}
+          {slides.map((entry, i) =>
+            entry.type === "image" ? (
+              <picture key={entry.item.id} className="w-full shrink-0">
+                <source
+                  type="image/avif"
+                  srcSet={srcSet(entry.item, "avif")}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                />
+                <img
+                  src={`/media/${entry.item.basePath}-${pickWidth(entry.item, 960)}.webp`}
+                  srcSet={srcSet(entry.item, "webp")}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  alt={entry.item.alt || title}
+                  width={entry.item.width}
+                  height={entry.item.height}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  fetchPriority={i === 0 ? "high" : "auto"}
+                  className="size-full object-contain"
+                />
+              </picture>
+            ) : (
+              <div key={entry.item.id} data-galerie-video className="w-full shrink-0">
+                <GalleryVideo video={entry.item} title={title} />
+              </div>
+            ),
+          )}
         </div>
-        {images.length > 1 ? (
+        {slides.length > 1 ? (
           <div className="flex justify-center gap-2" role="tablist" aria-label="Bild wählen">
-            {images.map((image, i) => (
+            {slides.map((entry, i) => (
               <button
-                key={image.id}
+                key={entry.item.id}
                 type="button"
                 role="tab"
                 aria-selected={slide === i}
-                aria-label={`Bild ${i + 1}`}
+                aria-label={entry.type === "video" ? `Video (${i + 1})` : `Bild ${i + 1}`}
                 onClick={() => scrollTo(i)}
                 className="flex size-6 items-center justify-center"
               >
-                <span
-                  className={cx("block size-2 rounded-full", slide === i ? "bg-text" : "bg-border")}
-                />
+                {entry.type === "video" ? (
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className={cx("size-3", slide === i ? "fill-text" : "fill-border")}
+                  >
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                ) : (
+                  <span
+                    className={cx(
+                      "block size-2 rounded-full",
+                      slide === i ? "bg-text" : "bg-border",
+                    )}
+                  />
+                )}
               </button>
             ))}
           </div>
@@ -820,4 +862,34 @@ export function ProductView({
       </div>
     </div>
   );
+}
+
+/**
+ * Video in der Galerie (Sprint Q10): eigene Datei direkt aus /media, YouTube/Vimeo als
+ * Zwei-Klick-Einbettung mit Vorschaubild vom eigenen Server – bis zum Tipp lädt nichts von außen.
+ */
+function GalleryVideo({ video, title }: { video: Video; title: string }) {
+  const label = video.title || `Video zu ${title}`;
+  if (video.kind === "file" && video.path)
+    return (
+      <video
+        src={`/media/${video.path}#t=0.1`}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={label}
+        className="size-full bg-text object-contain"
+      />
+    );
+  if ((video.kind === "youtube" || video.kind === "vimeo") && video.externalId)
+    return (
+      <ConsentEmbed
+        kind={video.kind}
+        id={video.externalId}
+        poster={videoPosterUrl(video.kind, video.externalId)}
+        title={label}
+        fill
+      />
+    );
+  return null;
 }

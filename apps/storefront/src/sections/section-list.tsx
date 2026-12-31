@@ -8,6 +8,7 @@ import { renderBoxTiles, renderProductGrid, renderShowcase } from "./products";
 import {
   renderAccordion,
   renderImageText,
+  renderVideo,
   renderLogos,
   renderPromo,
   renderSearch,
@@ -38,6 +39,7 @@ const RENDERERS: { [K in SectionType]: Renderer<K> } = {
   "word-rotator": renderWordRotator,
   newsletter: renderNewsletter,
   "image-text": renderImageText,
+  video: renderVideo,
   accordion: renderAccordion,
   search: renderSearch,
   steps: renderSteps,

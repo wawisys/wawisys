@@ -22,6 +22,7 @@ import {
   testimonialsSection,
   wordRotatorSection,
   newsletterSection,
+  videoSection,
 } from "./content.js";
 import { reviewsSection } from "./reviews.js";
 
@@ -39,6 +40,7 @@ export const SECTION_TYPES = {
   promo: promoSection,
   "word-rotator": wordRotatorSection,
   "image-text": imageTextSection,
+  video: videoSection,
   accordion: accordionSection,
   search: searchSection,
   steps: stepsSection,

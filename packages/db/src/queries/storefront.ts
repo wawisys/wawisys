@@ -10,6 +10,7 @@ import {
   categories,
   companyProfiles,
   productImages,
+  productVideos,
   products,
   shops,
   stockLevels,
@@ -562,13 +563,27 @@ export async function getStorefrontProduct(
       width: productImages.width,
       height: productImages.height,
       variantId: productImages.variantId,
+      position: productImages.position,
     })
     .from(productImages)
     .where(eq(productImages.productId, product.id))
     .orderBy(asc(productImages.position), asc(productImages.createdAt));
+  // Videos der Galerie (Q10); `position` teilt sich die Reihe mit den Bildern
+  const videos = await tx
+    .select({
+      id: productVideos.id,
+      kind: productVideos.kind,
+      externalId: productVideos.externalId,
+      path: productVideos.path,
+      title: productVideos.title,
+      position: productVideos.position,
+    })
+    .from(productVideos)
+    .where(eq(productVideos.productId, product.id))
+    .orderBy(asc(productVideos.position), asc(productVideos.createdAt));
   // Ohne Versand (S8): kein Lager, immer lieferbar
   if (product.delivery === "none") for (const v of variantRows) v.stock = UNLIMITED_STOCK;
-  return { ...product, variants: variantRows, images };
+  return { ...product, variants: variantRows, images, videos };
 }
 
 export async function listSitemap(tx: Tx) {

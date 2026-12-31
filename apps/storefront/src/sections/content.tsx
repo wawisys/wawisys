@@ -9,6 +9,7 @@ import {
   settingsOf,
   stepsSection,
   testimonialsSection,
+  videoSection,
   wordRotatorSection,
 } from "@wawisys/db/sections";
 import {
@@ -18,7 +19,9 @@ import {
   searchHref,
   withTenant,
 } from "@wawisys/db";
-import { parseContent, type Inline } from "@wawisys/db/content";
+import { parseContent, parseVideoLink, videoPosterUrl, type Inline } from "@wawisys/db/content";
+import { pickWidth } from "@wawisys/media/srcset";
+import { ConsentEmbed } from "@/components/consent-embed";
 import { ContentBody } from "@/components/content-body";
 import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
 import { JsonLd } from "@/components/json-ld";
@@ -105,6 +108,50 @@ export const renderImageText: Renderer<"image-text"> = async (
         ) : null}
         <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
       </div>
+    </section>
+  );
+};
+
+/**
+ * Video (Sprint Q10): Zwei-Klick-Einbettung mit Vorschaubild vom eigenen Server (oder dem eigenen
+ * Vorschaubild aus den Medien). Ohne gültigen Link fällt der Abschnitt weg.
+ */
+export const renderVideo: Renderer<"video"> = async (section, { front, base }) => {
+  const s = settingsOf(videoSection, section);
+  const video = parseVideoLink(s.video);
+  if (!video) return null;
+  const poster = s.poster
+    ? `/media/${s.poster.basePath}-${pickWidth(s.poster, 1280)}.webp`
+    : videoPosterUrl(video.kind, video.id);
+  const label = s.title.trim() || (await altOf(front.shop.tenantId, s.poster)) || "Video";
+  const text =
+    s.title || s.text || s.cta ? (
+      <div className="space-y-4">
+        {s.title ? <SectionTitle center={s.layout === "gross"}>{s.title}</SectionTitle> : null}
+        {s.text ? (
+          <div className="text-lg text-text/90">
+            <ContentBody source={s.text} base={base} />
+          </div>
+        ) : null}
+        <CtaLink href={href(base, s.ctaLink)} label={s.cta} />
+      </div>
+    ) : null;
+  const player = (
+    <div className="shop-card aspect-video overflow-hidden rounded-card">
+      <ConsentEmbed kind={video.kind} id={video.id} poster={poster} title={label} fill />
+    </div>
+  );
+  if (s.layout === "neben")
+    return (
+      <section data-wws="video" className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
+        <div className={s.videoSide === "rechts" ? "md:order-2" : ""}>{player}</div>
+        {text}
+      </section>
+    );
+  return (
+    <section data-wws="video" className="mx-auto max-w-4xl space-y-6">
+      {text ? <div className="mx-auto max-w-2xl text-center">{text}</div> : null}
+      {player}
     </section>
   );
 };

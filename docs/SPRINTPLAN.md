@@ -1571,6 +1571,19 @@ Ziel: Der Kunde fotografiert das Typenschild seines Geräts und findet das passe
 - ☑ **Hilfe** (Artikel → Kamera-Suche), **Blogbeitrag** `/blog/ersatzteil-per-foto-finden`; Video später
   **Done:** Am Handy im Demo-Shop auf „Kamera“ tippen, ein Typenschild fotografieren, die erkannte Nummer antippen und beim passenden Teil landen – im Netzwerk-Tab steht nur die Suchanfrage, kein Bild.
 
+### Sprint Q10 – Videos in der Artikelgalerie, Abschnitt „Video“ ☑ (Len, 31.12.: „Bildergalerie auch mit Video möglich bei Artikeln. Komponente beim Design auch ein YouTube-Video einfügen können“; „YouTube/Vimeo + eigenes MP4“, „Frei sortierbar“, „Video mit Titel/Text, Layout wählbar“)
+
+- ☑ **Datenmodell:** Tabelle `product_videos` (Migration 0147, RLS), Art `youtube`/`vimeo` (nur ID) oder `file` (Pfad mit Endung); Prüfung in der Tabelle, dass genau eine Quelle gesetzt ist. Eigene Tabelle, damit Feeds und Marktplätze, die `product_images` lesen, nie ein Video bekommen. `position` teilt sich die Reihe mit den Bildern (`nextMediaPosition`), `reorderProductMedia` sortiert gemischt, `mergeGallery` mischt für die Anzeige – das Titelbild bleibt ein Bild. Höchstens 5 Videos je Artikel
+- ☑ **Link lesen:** `parseVideoLink` (`content-rules.ts`) für youtu.be, watch?v=, shorts/, embed/, live/, youtube-nocookie.com, vimeo.com/…, player.vimeo.com/video/… und reine IDs; fremde Hosts und falsche IDs fallen weg
+- ☑ **Eigene Datei:** PUT `/api/artikel/[id]/videos`, gestreamt wie die Downloads (S8), höchstens 50 MB, MP4/WebM an den ersten Bytes erkannt (`sniffVideo`), sonst gelöscht. `/media` liefert Videos mit Range-Anfragen (`videoResponse`, nötig für Safari auf dem iPhone) aus Admin und Shop
+- ☑ **Vorschaubilder:** `/media/_video/<anbieter>/<id>` – der Server holt das Bild einmal von `i.ytimg.com` bzw. über Vimeo-oEmbed (nur `i.vimeocdn.com`), höchstens 2 MB, nur JPEG/WebP/PNG, und legt es im Speicher ab; Fehlschläge eine Stunde nicht wiederholen. Der Browser des Kunden spricht bis zum Tipp nicht mit YouTube oder Vimeo
+- ☑ **Admin:** Galerie-Verwaltung mit Bildern und Videos in einer Reihe (Pfeile, Ziehen), „Video verlinken“, „Video hochladen“, Beschreibung je Video; beim Löschen des Artikels gehen eigene Dateien mit
+- ☑ **Shop:** Galerie mit Videos (eigene Datei mit `controls`, YouTube/Vimeo über `ConsentEmbed` mit Vorschaubild, „Video abspielen“ startet sofort), Punkte unter der Galerie zeigen Videos als ▶
+- ☑ **Abschnitt „Video“** (`video`, Gruppe Inhalt): Link, Überschrift, Text, Knopf, Aufbau „Video groß“ oder „Video neben dem Text“, Seite, eigenes Vorschaubild aus den Medien
+- ☑ **Tests:** `content-rules.test.ts`, `catalog-rules.test.ts`, `video.test.ts` (Erkennung, Range, Vorschaubild mit festem Host), `catalog.db.test.ts` (Reihe, Titelbild, Quelle, Tenant), Browsertest `apps/admin/e2e/artikel-video.spec.ts`: Link und MP4 anhängen (falsche Datei, falscher Link abgelehnt), Shop zeigt beide, MP4 mit 206, nichts von YouTube vor dem Tipp, danach youtube-nocookie mit autoplay; Abschnitt unter der Produktseite
+- ☑ **Hilfe** (Artikel, Seiten gestalten), **Blogbeitrag** `/blog/produktvideo-im-online-shop`
+  **Done:** Am Artikel einen YouTube-Link einfügen und ein kurzes MP4 hochladen, beides zwischen die Bilder schieben – im Shop stehen die Videos in der Galerie, YouTube lädt erst nach dem Tipp.
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich
