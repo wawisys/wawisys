@@ -8,6 +8,7 @@ const TABS = [
   { key: "uebersicht", href: "/automat", label: "Übersicht" },
   { key: "banner", href: "/automat/banner", label: "Banner" },
   { key: "mail", href: "/automat/mail", label: "E-Mail" },
+  { key: "restposten", href: "/automat/restposten", label: "Restposten" },
   { key: "preise", href: "/automat/preise", label: "Preise" },
   { key: "protokoll", href: "/automat/protokoll", label: "Protokoll" },
   { key: "einstellungen", href: "/automat/einstellungen", label: "Einstellungen" },

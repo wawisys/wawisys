@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { withTenant, type Database, type Tx } from "../client.js";
 import {
   berlinParts,
@@ -25,7 +25,7 @@ import {
   prepareRun,
   type WriteTexts,
 } from "./automations.js";
-import { campaignForRun } from "./campaigns.js";
+import { campaignForRun, weekCompanions } from "./campaigns.js";
 import { endBatchOffer, getOffer } from "./offers.js";
 import { restoreRemnant, variantPrices } from "./remnants.js";
 import { offerContentFor, startOfferMail } from "./offer-mail.js";
@@ -174,7 +174,9 @@ export async function recordShopCheck(
       .where(eq(variants.id, run.variantId));
     if (variant) {
       const reduced = await variantPrices(tx, variant.productId);
-      await restoreRemnant(tx, variant.productId, run.decision.previousPrices, reduced);
+      await restoreRemnant(tx, variant.productId, run.decision.previousPrices, reduced, {
+        unflag: run.decision.source === "auto",
+      });
     }
   }
   await tx
@@ -236,14 +238,43 @@ export async function sendDueOfferMails(
     )
     .for("update", { skipLocked: true });
   let started = 0;
+  const handled = new Set<string>();
+  // MHD vor Restposten: das MHD-Angebot trägt Betreff und Knopf der gemeinsamen Mail
+  due.sort((a, b) => Number(a.kind === "remnant") - Number(b.kind === "remnant"));
   for (const run of due) {
-    const mark = (mailStatus: "started" | "skipped" | "manual") =>
+    if (handled.has(run.id)) continue;
+    const mark = (ids: string[], mailStatus: "started" | "skipped" | "manual") =>
       tx
         .update(automationRuns)
         .set({ mailStatus, updatedAt: sql`now()` })
-        .where(eq(automationRuns.id, run.id));
+        .where(inArray(automationRuns.id, ids));
+    // Weitere laufende Angebote derselben Woche (Sprint M15): eine gemeinsame Mail. Steht die
+    // Prüfung der Shopseite eines davon noch aus, wartet die Mail – sonst bekämen die Leute nur
+    // eins, denn je Woche geht höchstens eine Angebotsmail raus.
+    const peers = await tx
+      .select({
+        id: automationRuns.id,
+        checkStatus: automationRuns.checkStatus,
+        liveAt: automationRuns.liveAt,
+      })
+      .from(automationRuns)
+      .where(
+        and(
+          eq(automationRuns.automationId, automation.id),
+          eq(automationRuns.periodKey, run.periodKey),
+          eq(automationRuns.status, "live"),
+          isNull(automationRuns.mailStatus),
+          ne(automationRuns.id, run.id),
+        ),
+      );
+    // Höchstens einen Tag nach dessen Livegang – kommt die Prüfung nie zustande, geht die Mail ohne
+    const pending = (p: (typeof peers)[number]) =>
+      p.checkStatus === null && (p.liveAt?.getTime() ?? 0) > now.getTime() - 86_400_000;
+    if (peers.some(pending)) continue;
+    const together = [run.id, ...peers.filter((p) => p.checkStatus === "passed").map((p) => p.id)];
+    for (const id of together) handled.add(id);
     if (!config.autoMail) {
-      await mark("manual");
+      await mark(together, "manual");
       await automationLogEntry(
         tx,
         tenantId,
@@ -253,18 +284,29 @@ export async function sendDueOfferMails(
       );
       continue;
     }
-    const campaign = await campaignForRun(tx, run.id, berlinParts(now).date);
+    const today = berlinParts(now).date;
+    const campaign = await campaignForRun(tx, run.id, today);
     if (!campaign) continue;
+    const companions = (await weekCompanions(tx, campaign, today)).filter((c) =>
+      together.includes(c.runId),
+    );
     try {
       // Sicherungspunkt: scheitert der Start, bleibt der Rest der Transaktion
       await tx.transaction((inner) =>
-        startOfferMail(inner, tenantId, campaign.id, offerContentFor(campaign), null, now),
+        startOfferMail(
+          inner,
+          tenantId,
+          campaign.id,
+          offerContentFor(campaign, companions),
+          null,
+          now,
+        ),
       );
-      await mark("started");
+      await mark(together, "started");
       started++;
     } catch (error) {
       if (!(error instanceof AutomationError)) throw error;
-      await mark("skipped");
+      await mark(together, "skipped");
       await automationLogEntry(
         tx,
         tenantId,

@@ -1,4 +1,4 @@
-import { offerContentFor, schema, type CampaignView, type Tx } from "@wawisys/db";
+import { offerContentFor, schema, weekCompanions, type CampaignView, type Tx } from "@wawisys/db";
 import { renderNewsletterMail, type NewsletterMail } from "../newsletter-render";
 import { shopUrl } from "../urls";
 
@@ -20,7 +20,8 @@ export async function offerMailPreview(
   const mail = renderNewsletterMail({
     shop: { name: shop.name, url: shopUrl(shop.slug) },
     company,
-    campaign: offerContent(campaign),
+    // Alle laufenden Angebote der Woche in einer Mail (Sprint M15)
+    campaign: offerContent(campaign, await weekCompanions(tx, campaign)),
     unsubscribeUrl: null,
   });
   return { ...mail, shopName: shop.name, replyTo: company?.email ?? null };
