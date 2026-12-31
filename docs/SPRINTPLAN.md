@@ -822,6 +822,14 @@ Phase G gelten weiter. Schätzung gesamt 15–19 Arbeitstage.
 - ☑ Tests: `media.db.test.ts` (Bibliothek, RLS), `media-library.test.ts`, Browsertest `e2e/medien.spec.ts`
   **Done:** Headerbilder für Roboteile unter „Medien“ hochladen, Alt-Text eintragen, im Editor bzw. per Claude als Banner setzen (Len)
 
+### Sprint W9 – Kontaktformular ☑ (Len, 31.12.: „Landingpage Showroom und Kontaktformular für Anfragen“, Anlass: Showroom für humanoide Roboter bei Roboteile)
+
+- ☑ Neuer Abschnitt „Kontaktformular“ (`contact-form`): Name, E-Mail, optionale Themenauswahl, Nachricht; Mail an die Adresse im Firmenprofil, „Antworten“ geht an den Kunden
+- ☑ Kein eigener Datensatz und keine Migration: Die Angaben stehen nur im Mail-Job und werden nach dem Versand entfernt
+- ☑ Schutz: verstecktes Feld, höchstens 10 Anfragen je IP und 5 je Adresse und Stunde, keine Mail an den Absender
+- ☑ Tests: `sections.test.ts`, `contact.db.test.ts`
+  **Done:** Testanfrage über eine Showroom-Seite von Roboteile kommt im Postfach an (Len)
+
 ## Phase P – Funktionen nach dem Wechsel (Phase 2 aus dem Konzept)
 
 ### Sprint P1 – Versandetiketten ☑ (Len, 26.10.; Plan freigegeben 03.11.)

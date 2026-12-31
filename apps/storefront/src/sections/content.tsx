@@ -1,6 +1,7 @@
 import {
   accordionSection,
   blocksOf,
+  contactFormSection,
   imageTextSection,
   logosSection,
   newsletterSection,
@@ -26,6 +27,7 @@ import { ContentBody } from "@/components/content-body";
 import { Badge, CtaLink, SectionTitle, surface } from "@/components/home/parts";
 import { JsonLd } from "@/components/json-ld";
 import { Picture } from "@/components/picture";
+import { ContactForm } from "@/components/contact-form";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { SearchForm } from "@/components/search-form";
 import { WordRotator } from "@/components/word-rotator";
@@ -461,6 +463,35 @@ export const renderNewsletter: Renderer<"newsletter"> = async (section, { front,
       <NewsletterForm
         cta={s.cta}
         consent={defaultNewsletterConsent(front.shop.name)}
+        privacyHref={`${base}/datenschutz`}
+      />
+    </section>
+  );
+};
+
+/** Kontaktformular (Sprint W9); die id macht den Abschnitt als Sprungziel (#…) nutzbar */
+export const renderContactForm: Renderer<"contact-form"> = async (section, { base }) => {
+  const s = settingsOf(contactFormSection, section);
+  const topics = blocksOf(contactFormSection, section, "topic")
+    .map((b) => b.settings.text.trim())
+    .filter((t, i, all) => t && all.indexOf(t) === i);
+  return (
+    <section
+      id={section.id}
+      data-wws="kontaktformular"
+      className="shop-card flex scroll-mt-24 flex-col items-center gap-4 rounded-card px-6 py-10 md:px-10"
+      style={surface(s.background, "surface")}
+    >
+      {s.title ? (
+        <h2 className="text-center font-display text-2xl font-semibold tracking-tight wrap-break-word hyphens-auto md:text-3xl">
+          {s.title}
+        </h2>
+      ) : null}
+      {s.text ? <p className="max-w-xl text-center opacity-90">{s.text}</p> : null}
+      <ContactForm
+        cta={s.cta}
+        topicLabel={s.topicLabel}
+        topics={topics}
         privacyHref={`${base}/datenschutz`}
       />
     </section>

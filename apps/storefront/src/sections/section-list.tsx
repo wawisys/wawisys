@@ -16,6 +16,7 @@ import {
   renderTestimonials,
   renderWordRotator,
   renderNewsletter,
+  renderContactForm,
 } from "./content";
 import { renderReviews } from "./reviews";
 import type { ListingPage, Renderer, SectionContext } from "./types";
@@ -38,6 +39,7 @@ const RENDERERS: { [K in SectionType]: Renderer<K> } = {
   promo: renderPromo,
   "word-rotator": renderWordRotator,
   newsletter: renderNewsletter,
+  "contact-form": renderContactForm,
   "image-text": renderImageText,
   video: renderVideo,
   accordion: renderAccordion,

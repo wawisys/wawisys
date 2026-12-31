@@ -48,6 +48,7 @@ export const CSS_ANCHORS = {
   kundenstimmen: "Kundenstimmen",
   "wort-wechsler": "Wort-Wechsler",
   newsletter: "Newsletter",
+  kontaktformular: "Kontaktformular",
   boxen: "Boxen-Kacheln",
   showcase: "Produkt-Showcase",
   artikelliste: "Artikelliste mit Filtern",

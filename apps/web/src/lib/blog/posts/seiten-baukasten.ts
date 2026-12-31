@@ -69,6 +69,7 @@ export default {
     },
   ],
   related: [
+    "kontaktformular-im-online-shop",
     "produktvideo-im-online-shop",
     "laufschrift-im-online-shop",
     "markenseite-im-online-shop",

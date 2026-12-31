@@ -194,6 +194,7 @@ verfeinert.
 | Testimonials      | Kundenstimmen                       | `testimonials`     | Stimme  | ☑ W4                         |
 | Reviews           | Bewertungen (echte aus dem Shop)    | `reviews`          | –       | ☑ R5 (BEWERTUNGEN.md)        |
 | Video             | Video (YouTube/Vimeo, Zwei-Klick)   | `video`            | –       | ☑ Q10                        |
+| Kontaktformular   | Kontaktformular (Mail an Händler)   | `contact-form`     | Thema   | ☑ W9                         |
 
 Abweichungen von der ersten Liste (W4, 09.12.):
 
