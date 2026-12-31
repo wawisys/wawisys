@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Texterkennung und Barcode-Leser der Kamera-Suche (public/ocr, beim Bauen kopiert)
+        source: "/ocr/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
+      },
+      {
         // Im Editor-Modus (Phase W) bettet der Admin den Shop ein – dann gilt nur frame-ancestors
         // der CSP (Proxy), sonst SAMEORIGIN
         source: "/:path*",
@@ -32,7 +37,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Kamera nur für den eigenen Shop: Kamera-Suche nach Herstellernummer (Sprint Q9)
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
           // Ohne includeSubDomains: auf Händler-Domains gälte es sonst für deren ganze Domain
           ...(process.env.NODE_ENV === "production"
             ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]

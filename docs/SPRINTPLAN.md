@@ -1556,29 +1556,19 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Menü → „Fußzeile gestalten“: Text, Adresse, Überschriften, soziale Netzwerke, Copyright-Zeile; Links als Spalten statt in einer Reihe
   **Done:** Laufschrift mit Icon anlegen, am Handy das Menü öffnen, nach einem Teil suchen und es unter dem Suchfeld wiederfinden.
 
-### Sprint Q9 – Herstellernummer per Handy-Kamera suchen ☐ (Len, 30.12.: „beim Suchen-Button auch ein Kamera-Button … Foto vom Handy der Herstellernummer des Geräts … das Bild darf nicht abgespeichert werden, nur die Nummer lesen“; „Text + Barcode“, „Auswahl antippen“, „Abschnitt Suche + Suchseite, Schalter“)
+### Sprint Q9 – Herstellernummer per Handy-Kamera suchen ☑ (Len, 30.12.: „beim Suchen-Button auch ein Kamera-Button … Foto vom Handy der Herstellernummer des Geräts … das Bild darf nicht abgespeichert werden, nur die Nummer lesen“; „Text + Barcode“, „Auswahl antippen“, „Abschnitt Suche + Suchseite, Schalter“)
 
 Ziel: Der Kunde fotografiert das Typenschild seines Geräts und findet das passende Teil, ohne die Nummer abzutippen. Baut auf Q5 (Suche nach Herstellernummer) und dem Lager-Scanner (M14) auf.
 
-- ☐ **Datenschutz zuerst:** Das Bild bleibt im Browser des Kunden. Es wird weder hochgeladen noch gespeichert und landet nicht in der Galerie. Live-Kamera per `getUserMedia` mit Standbild in ein `<canvas>`, kein `<input type=file capture>` (das legt auf manchen Android-Handys eine Datei an). Nach dem Lesen Canvas leeren, Kamera-Track stoppen. Zum Server geht nur die angetippte Nummer, wie beim Tippen (`/suche?q=…`). Kein Tracking des Bildes. Hinweis unter dem Sucher: „Das Foto verlässt dein Handy nicht.“
-- ☐ **Erkennung im Browser:**
-  - Texterkennung mit `tesseract.js` (Apache-2.0, neue Abhängigkeit, freigegeben von Len). Worker, Core-WASM und Sprachdaten (`eng`, nur Ziffern/Großbuchstaben/Trennzeichen per Whitelist) liegen wie beim Lager-Scanner unter `public/` auf dem eigenen Origin, nicht vom CDN; ein Prüfsummen-Test wie `scanner-wasm.test.ts`.
-  - Dazu Barcode/QR über `barcode-detector` (wie M14).
-  - Alles lädt erst beim Tippen auf „Kamera“ (dynamischer Import), damit die Startseite schnell bleibt.
-- ☐ **Kandidaten statt Rohtext:** reine Funktion `partNumberCandidates(text)` (Vitest). Sie macht aus dem OCR-Text Nummern-Kandidaten:
-  - Tokens mit Ziffern, ab 4 Zeichen; Trennzeichen (Leerzeichen, -, /, .) innerhalb einer Nummer zusammenführen, z. B. „967 62 34-01“.
-  - Typische Verwechsler korrigieren (O↔0, I/l↔1, S↔5, B↔8) nur in Ziffernblöcken.
-  - Bekannte Beschriftungen als Vorrang nutzen (`Art.-Nr.`, `Type`, `Typ`, `Model`, `P/N`, `PNC`, `Part No`); Seriennummer (`S/N`, `Serial`) nach hinten.
-  - Doppelte entfernen, höchstens 6.
-- ☐ **Auswahl antippen:** Die erkannten Nummern erscheinen als Knöpfe (≥ 44 px). Ein Tipp sucht danach. Optional prüft `/suche/vorschlaege` vorab, welche Kandidaten Treffer haben, und sortiert diese nach vorn bzw. markiert „x Treffer“; dabei gilt die vorhandene Ratenbegrenzung. Ohne Kandidaten: „Keine Nummer erkannt – näher ran, Licht an, oder Nummer eintippen.“ Knopf „Nochmal“.
-- ☐ **Wo:** Kamera-Knopf neben „Suchen“ in `SearchForm` mit `large` (Abschnitt „Suche“ und Suchseite `/suche`), nicht im Kopf-Suchfeld. Schalter im Abschnitt „Suche“: „Kamera-Knopf zeigen“ (Standard aus), Einstellung in den Abschnitts-Settings. Ohne Kamera (Desktop ohne Webcam, kein `mediaDevices`) und ohne JavaScript wird kein Knopf gezeigt; das Formular bleibt ein normales GET.
-- ☐ **Shop-Header:** `apps/storefront/next.config.ts` `Permissions-Policy` `camera=(self)` (jetzt `camera=()`); `apps/storefront/src/lib/csp.ts` `script-src` + `'wasm-unsafe-eval'`, `worker-src 'self' blob:` falls Tesseract den Worker als Blob startet (prüfen); `csp.test.ts` anpassen. Eigene Händler-Domains gelten als `self`.
-- ☐ **Barrierefreiheit:** Sucher als Dialog mit Fokusfalle, „Schließen“, Ergebnis per `aria-live`; Tastatur/Screenreader können weiter tippen.
-- ☐ **Tests:**
-  - `part-number-candidates.test.ts` mit echten Typenschild-Texten (Husqvarna PNC, Gardena Art.-Nr., Worx-Modell, Seriennummer nicht zuerst).
-  - Prüfsummen-Test der Assets, `csp.test.ts`.
-  - Browsertest mit Fake-Kamera (`--use-fake-device-for-media-stream --use-file-for-fake-video-capture` mit einem erzeugten Typenschild-Bild): Knopf nur mit Schalter, Nummer erkannt, Antippen → Suchseite mit Treffer, kein Request mit Bilddaten (Requests mitschneiden).
-- ☐ **Hilfe** (Abschnitt „Suche“ im Shop gestalten), **Blogbeitrag** (Hauptkeyword z. B. „ersatzteil per foto finden“), Video später.
+- ☑ **Datenschutz zuerst:** Live-Kamera per `getUserMedia`, Standbild nur in einem Canvas außerhalb der Seite (kein `<input capture>`), nach dem Lesen geleert, Kamera-Track sofort gestoppt. Kein Upload, keine Datei, kein Tracking des Bildes; zum Server geht nur die angetippte Nummer (`/suche?q=…`) und die Trefferzahl über `/suche/vorschlaege` (wie beim Tippen, mit Ratenbegrenzung). Hinweis im Sucher: „Das Foto verlässt dein Handy nicht …“
+- ☑ **Erkennung im Browser:** `tesseract.js` 7 (Apache-2.0, LSTM, Sprachdaten `eng` best_int aus `@tesseract.js-data/eng`) und `barcode-detector` (zxing-wasm, wie M14). Alles vom eigenen Origin unter `/ocr/`: `scripts/copy-ocr.mjs` kopiert die Dateien (~15 MB, nicht im Repo, `.gitignore`) vor `next dev`/`next build`, Dockerfile übernimmt `public/`, Proxy lässt `/ocr/` durch, Cache eine Woche. Worker ohne Blob (`workerBlobURL: false`). Lädt erst beim Tipp auf den Kamera-Knopf (dynamischer Import). Test `ocr-assets.test.ts` (Pfade, zxing-Prüfsumme, Hauptversion Kern = tesseract.js)
+- ☑ **Kandidaten statt Rohtext:** `partNumberCandidates(text)` (Vitest): Nummern ab 4 Zeichen mit Ziffern, Trennzeichen innerhalb einer Nummer zusammen, kurze Kürzel davor dazu („LC 140S“), Verwechsler O/I/S/B/… nur zwischen zwei Ziffern, Beschriftungen (`Art.-Nr.`, `Type`, `Model`, `P/N`, `PNC`, auch in der Zeile darüber) vorn, Seriennummern hinten, Jahreszahlen/Einheiten/IP-Schutzarten raus, doppelte weg, höchstens 6; Barcodes ohne Adressen (`barcodeCandidate`)
+- ☑ **Auswahl antippen:** Nummern als Links (≥ 44 px) mit „x Treffer“, Nummern mit Treffern vorn. Ohne Nummer „Keine Nummer erkannt – näher ran, Licht an, oder Nummer eintippen.“, Knopf „Nochmal“
+- ☑ **Wo:** Kamera-Knopf neben „Suchen“ in `SearchForm` mit `large` (Abschnitt „Suche“, Suchseite), nicht im Kopf. Schalter „Kamera-Knopf zeigen“ im Abschnitt „Suche“ (Standard aus); die Suchseite zeigt ihn, wenn ein sichtbarer Such-Abschnitt (Startseite oder Landingpage) ihn eingeschaltet hat. Ohne Kamera/`mediaDevices` und ohne JavaScript kein Knopf
+- ☑ **Shop-Header:** `Permissions-Policy` `camera=(self)`, CSP `script-src` + `'wasm-unsafe-eval'` (`csp.test.ts`)
+- ☑ **Barrierefreiheit:** Sucher als modaler `<dialog>` (Fokus bleibt drin, Esc schließt), „Schließen“, Ergebnis per `aria-live`; Tippen bleibt immer möglich
+- ☑ **Tests:** `part-number-candidates.test.ts` (Husqvarna PNC, Gardena Art.-Nr. darüber, Worx-Modell, Seriennummer hinten), `ocr-assets.test.ts`, `csp.test.ts`, Browsertest `apps/storefront/e2e/kamera-suche.spec.ts` mit Fake-Kamera (Typenschild als Y4M aus `e2e/typenschild.ts`): ohne Schalter kein Knopf, Nummer erkannt mit „1 Treffer“, Antippen → Suchseite mit Treffer, Kamera aus, nur GET ohne Inhalt an den eigenen Server, Texterkennung vom eigenen Server
+- ☑ **Hilfe** (Artikel → Kamera-Suche), **Blogbeitrag** `/blog/ersatzteil-per-foto-finden`; Video später
   **Done:** Am Handy im Demo-Shop auf „Kamera“ tippen, ein Typenschild fotografieren, die erkannte Nummer antippen und beim passenden Teil landen – im Netzwerk-Tab steht nur die Suchanfrage, kein Bild.
 
 ### Später

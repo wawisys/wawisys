@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { cleanSearch, SEARCH_MAX_LENGTH } from "@wawisys/db/storefront-search";
 import type { SuggestResponse } from "@/lib/suggest";
 import { cx } from "@/lib/cx";
+import { CameraSearch } from "./camera-search";
 
 const WAIT_MS = 180;
 const MIN_LENGTH = 2;
@@ -20,6 +21,7 @@ export function SearchForm({
   large = false,
   placeholder = "Suchen",
   className = "flex",
+  camera = false,
 }: {
   action: string;
   q?: string;
@@ -28,6 +30,8 @@ export function SearchForm({
   large?: boolean;
   placeholder?: string;
   className?: string;
+  /** Kamera-Knopf für die Herstellernummer (Sprint Q9, nur mit `large`) */
+  camera?: boolean;
 }) {
   const id = useId();
   const root = useRef<HTMLFormElement>(null);
@@ -131,6 +135,7 @@ export function SearchForm({
           large ? "min-h-14 pl-4" : "min-h-11 pl-3 lg:text-sm",
         )}
       />
+      {large && camera ? <CameraSearch action={action} /> : null}
       <button
         type="submit"
         aria-label="Suche starten"

@@ -32,6 +32,8 @@ ENV GIT_SHA=$GIT_SHA
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /repo/apps/storefront/.next/standalone ./
 COPY --from=builder --chown=node:node /repo/apps/storefront/.next/static ./apps/storefront/.next/static
+# Texterkennung und Barcode-Leser der Kamera-Suche (Sprint Q9), beim Bauen aus node_modules kopiert
+COPY --from=builder --chown=node:node /repo/apps/storefront/public ./apps/storefront/public
 # Lizenzhinweise (THIRD-PARTY-NOTICES.md im Repo): App-Pakete aus der Build-Stufe, dazu npm und
 # corepack des Basis-Images, Node.js selbst und die Alpine-Pakete
 COPY LICENSE /app/LIZENZEN/LICENSE-wawisys.txt

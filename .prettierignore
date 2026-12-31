@@ -3,3 +3,4 @@ pnpm-lock.yaml
 **/.next/**
 **/dist/**
 docs/konzept-v1.pdf
+apps/storefront/public/ocr/

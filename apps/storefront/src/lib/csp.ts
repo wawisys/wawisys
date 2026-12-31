@@ -35,7 +35,8 @@ export function buildCsp(extra: ServiceHosts = EMPTY, frameAncestor: string | nu
   const list = (hosts: string[]) => (hosts.length > 0 ? ` ${[...new Set(hosts)].join(" ")}` : "");
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${list(extra.script)}`,
+    // 'wasm-unsafe-eval': Texterkennung und Barcode-Leser der Kamera-Suche (WebAssembly, Sprint Q9)
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${list(extra.script)}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${list(extra.img)}`,
     "font-src 'self' data:",
