@@ -82,7 +82,7 @@ export function BatchTrackedForm({
           </Field>
         </div>
         {disabled ? null : (
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Speichern
           </Button>
         )}
@@ -111,7 +111,7 @@ export function BestBeforeForm({ batchId, value }: { batchId: string; value: str
             defaultValue={value}
           />
         </Field>
-        <Button type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           MHD speichern
         </Button>
       </div>

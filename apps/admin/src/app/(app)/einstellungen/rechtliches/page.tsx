@@ -76,7 +76,7 @@ export default async function LegalSettingsPage() {
                     href={key === "terms" ? LEGAL_URLS.terms : LEGAL_URLS.dpa}
                     target="_blank"
                     rel="noreferrer"
-                    className={buttonClass("secondary")}
+                    className={buttonClass("primary")}
                   >
                     Lesen
                     <ExternalLink aria-hidden className="size-4" />

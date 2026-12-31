@@ -215,7 +215,7 @@ export function OttoForm({
               ? "Bei OTTO aktualisieren"
               : "Bei OTTO einstellen"}
         </Button>
-        <Button type="submit" name="intent" value="save" variant="secondary" disabled={pending}>
+        <Button type="submit" name="intent" value="save" variant="primary" disabled={pending}>
           Nur speichern
         </Button>
       </div>

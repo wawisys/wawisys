@@ -78,7 +78,7 @@ function LogRow({ entry }: { entry: ConversionLogEntry }) {
       {entry.status === "failed" || entry.status === "skipped" ? (
         <form action={resendConversionAction}>
           <input type="hidden" name="orderId" value={entry.orderId} />
-          <Button type="submit" variant="secondary" className="min-h-9">
+          <Button type="submit" variant="primary" className="min-h-9">
             Erneut senden
           </Button>
         </form>
@@ -174,12 +174,12 @@ export default async function ChatgptAdsPage() {
             className="block min-h-11 w-full rounded-control border border-border bg-bg px-3 font-mono text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <a href={feedUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
+            <a href={feedUrl} target="_blank" rel="noreferrer" className={buttonClass("primary")}>
               CSV öffnen
             </a>
             <form action={newFeedUrlAction}>
               <ConfirmButton
-                variant="secondary"
+                variant="primary"
                 question="Neue Feed-Adresse erzeugen? Die alte funktioniert dann nicht mehr – trage die neue in ChatGPT Ads ein."
               >
                 Neue URL erzeugen

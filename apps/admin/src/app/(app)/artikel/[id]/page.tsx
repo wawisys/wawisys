@@ -527,7 +527,7 @@ export default async function EditProductPage({
               ? " Ein Angebot hat einen Fehler."
               : ""}
           </p>
-          <Link href={`/artikel/${product.id}/ebay`} className={buttonClass("secondary")}>
+          <Link href={`/artikel/${product.id}/ebay`} className={buttonClass("primary")}>
             Bei eBay verkaufen
           </Link>
         </Card>
@@ -544,7 +544,7 @@ export default async function EditProductPage({
               ? " Ein Angebot hat einen Fehler."
               : ""}
           </p>
-          <Link href={`/artikel/${product.id}/amazon`} className={buttonClass("secondary")}>
+          <Link href={`/artikel/${product.id}/amazon`} className={buttonClass("primary")}>
             Bei Amazon verkaufen
           </Link>
         </Card>
@@ -561,7 +561,7 @@ export default async function EditProductPage({
               ? " Ein Angebot hat einen Fehler."
               : ""}
           </p>
-          <Link href={`/artikel/${product.id}/otto`} className={buttonClass("secondary")}>
+          <Link href={`/artikel/${product.id}/otto`} className={buttonClass("primary")}>
             Bei OTTO verkaufen
           </Link>
         </Card>
@@ -694,7 +694,7 @@ export default async function EditProductPage({
           <form action={toggleProductActiveAction}>
             <input type="hidden" name="id" value={product.id} />
             <input type="hidden" name="active" value={String(!product.active)} />
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant={product.active ? "secondary" : "primary"}>
               {product.active ? "Deaktivieren" : "Aktivieren"}
             </Button>
           </form>

@@ -69,7 +69,7 @@ export default async function ArchivePage({
             defaultValue={query}
             placeholder="Nummer, Name oder E-Mail"
           />
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Suchen
           </Button>
         </form>

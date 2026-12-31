@@ -91,14 +91,14 @@ export default async function CalendarPage({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link
           href={`/abos/kalender?${shift(r.mode, r.key, -1)}`}
-          className="inline-flex min-h-11 items-center rounded-button border border-border bg-surface px-4 text-sm"
+          className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
         >
           ← Zurück
         </Link>
         <p className="min-w-40 flex-1 text-center font-medium">{title}</p>
         <Link
           href={`/abos/kalender?${shift(r.mode, r.key, 1)}`}
-          className="inline-flex min-h-11 items-center rounded-button border border-border bg-surface px-4 text-sm"
+          className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
         >
           Weiter →
         </Link>

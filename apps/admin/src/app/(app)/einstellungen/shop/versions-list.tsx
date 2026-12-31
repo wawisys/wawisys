@@ -42,7 +42,7 @@ export function VersionsList({ versions }: { versions: ThemeVersion[] }) {
               <form action={restoreVersionAction}>
                 <input type="hidden" name="versionId" value={version.id} />
                 <ConfirmButton
-                  variant="secondary"
+                  variant="primary"
                   question="Diese Version in den Entwurf laden? Ein offener Entwurf wird ersetzt."
                 >
                   In den Entwurf laden

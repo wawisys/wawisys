@@ -198,12 +198,12 @@ export function MailTemplateEditor({
             <Button type="submit" disabled={saving}>
               {saving ? "Speichert …" : "Speichern"}
             </Button>
-            <Button type="button" variant="secondary" onClick={refresh} disabled={pending}>
+            <Button type="button" variant="primary" onClick={refresh} disabled={pending}>
               {pending ? "Lädt …" : "Vorschau aktualisieren"}
             </Button>
             <Button
               type="button"
-              variant="secondary"
+              variant="primary"
               disabled={pending}
               onClick={() =>
                 startTransition(async () => setTestState(await actions.test(formData())))

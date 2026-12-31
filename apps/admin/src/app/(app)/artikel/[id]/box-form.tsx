@@ -100,7 +100,7 @@ export function BoxForm(props: Props) {
           </div>
         ) : null}
         <Message state={boxState} />
-        <Button type="submit" variant="secondary" disabled={savingBox}>
+        <Button type="submit" variant="primary" disabled={savingBox}>
           Box-Einstellung speichern
         </Button>
       </form>
@@ -170,7 +170,7 @@ export function BoxForm(props: Props) {
           </div>
           <p className="text-xs text-muted">Alle Zeilen leer lassen entfernt den Monat.</p>
           <Message state={monthState} />
-          <Button type="submit" variant="secondary" disabled={savingMonth}>
+          <Button type="submit" variant="primary" disabled={savingMonth}>
             Inhalt speichern
           </Button>
         </form>

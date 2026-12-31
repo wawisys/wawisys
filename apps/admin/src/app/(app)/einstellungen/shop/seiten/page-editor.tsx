@@ -182,7 +182,7 @@ export function PageEditor({
           >
             <Redo2 aria-hidden className="size-4" />
           </Button>
-          <Link href="/einstellungen/shop" className={buttonClass("secondary")}>
+          <Link href="/einstellungen/shop" className={buttonClass("primary")}>
             Design
           </Link>
           <form action={publishDraftAction}>

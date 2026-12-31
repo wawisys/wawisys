@@ -158,7 +158,7 @@ export default async function SeoPage({ searchParams }: Props) {
             </div>
             <Link
               href={seoEditHref(home)}
-              className="inline-flex min-h-11 items-center rounded-control border border-border px-4 font-medium hover:bg-bg"
+              className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast hover:opacity-90"
             >
               Titel und Beschreibung
             </Link>

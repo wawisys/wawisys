@@ -238,7 +238,7 @@ export function SupplierImportForm() {
               </div>
             ) : null}
             <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="secondary" onClick={runPreview} disabled={pending}>
+              <Button type="button" variant="primary" onClick={runPreview} disabled={pending}>
                 {pending && !preview ? "Wird geprüft …" : "Probelauf"}
               </Button>
               {preview ? (

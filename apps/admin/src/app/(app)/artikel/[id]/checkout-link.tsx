@@ -95,7 +95,7 @@ export function CheckoutLink({
         <Input readOnly value={link} aria-label="Direktlink" className="font-mono text-sm" />
         <Button
           type="button"
-          variant="secondary"
+          variant="primary"
           onClick={async () => {
             await navigator.clipboard.writeText(link);
             setCopied(true);

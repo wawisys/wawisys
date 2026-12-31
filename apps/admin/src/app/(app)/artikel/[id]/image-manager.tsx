@@ -284,7 +284,7 @@ export function ImageManager({ productId, images, videos, variants, maxImages, m
         <div className="flex flex-wrap gap-2">
           <label
             className={cn(
-              buttonClass("secondary"),
+              buttonClass("primary"),
               "cursor-pointer",
               (busy || imageCount >= maxImages) && "pointer-events-none opacity-50",
             )}
@@ -304,7 +304,7 @@ export function ImageManager({ productId, images, videos, variants, maxImages, m
           <label
             data-video-upload
             className={cn(
-              buttonClass("secondary"),
+              buttonClass("primary"),
               "cursor-pointer",
               (busy || videoCount >= maxVideos) && "pointer-events-none opacity-50",
             )}
@@ -340,7 +340,7 @@ export function ImageManager({ productId, images, videos, variants, maxImages, m
         />
         <button
           type="submit"
-          className={buttonClass("secondary")}
+          className={buttonClass("primary")}
           disabled={linkBusy || link.trim() === "" || videoCount >= maxVideos}
         >
           <Link2 aria-hidden className="size-4" />

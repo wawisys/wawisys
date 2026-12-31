@@ -101,7 +101,7 @@ export function CreateInvoiceForm({ id }: { id: string }) {
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird erstellt …" : "Rechnung erstellen"}
       </Button>
     </form>
@@ -124,7 +124,7 @@ export function RemindPaymentForm({ id, question }: { id: string; question: stri
       <input type="hidden" name="id" value={id} />
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.message ? <Alert tone="success">{state.message}</Alert> : null}
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird gesendet …" : "Zahlungserinnerung senden"}
       </Button>
     </form>
@@ -236,7 +236,7 @@ export function DunningForm({
       <input type="hidden" name="id" value={id} />
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.message ? <Alert tone="success">{state.message}</Alert> : null}
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird gesendet …" : `${label} senden`}
       </Button>
     </form>

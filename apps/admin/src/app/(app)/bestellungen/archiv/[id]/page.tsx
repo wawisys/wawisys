@@ -54,7 +54,7 @@ export default async function ArchivedDocumentPage({
             href={`/bestellungen/archiv/${d.id}/pdf`}
             target="_blank"
             rel="noreferrer"
-            className={buttonClass("secondary")}
+            className={buttonClass("primary")}
           >
             Original-PDF
           </a>

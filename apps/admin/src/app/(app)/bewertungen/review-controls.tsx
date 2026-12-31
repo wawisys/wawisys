@@ -249,7 +249,7 @@ export function InsertLink({
           {url}
         </code>
         <Button
-          variant="secondary"
+          variant="primary"
           onClick={async () => {
             await navigator.clipboard.writeText(url).catch(() => {});
             setCopied(true);
@@ -271,7 +271,7 @@ export function InsertLink({
           <a
             href={qrSrc}
             download={`bewertung-${slug}.svg`}
-            className="inline-flex min-h-11 items-center rounded-button border border-border px-4 text-sm font-medium"
+            className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
           >
             QR-Code herunterladen (SVG)
           </a>
@@ -350,7 +350,7 @@ export function ReplyForm({ id, reply }: { id: string; reply: string | null }) {
     return (
       <div className="space-y-2">
         {state.notice && openedWith ? <Alert tone="success">{state.notice}</Alert> : null}
-        <Button variant="secondary" onClick={() => setOpenedWith(state)}>
+        <Button variant="primary" onClick={() => setOpenedWith(state)}>
           {reply ? "Antwort bearbeiten" : "Öffentlich antworten"}
         </Button>
       </div>

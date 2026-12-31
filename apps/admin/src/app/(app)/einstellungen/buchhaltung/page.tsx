@@ -76,7 +76,7 @@ export default async function AccountingPage({
                   <Button type="submit" name="art" value="datev">
                     DATEV-Buchungsstapel (CSV)
                   </Button>
-                  <Button type="submit" name="art" value="belege" variant="secondary">
+                  <Button type="submit" name="art" value="belege" variant="primary">
                     Mit Rechnungs-PDFs (ZIP)
                   </Button>
                 </div>
@@ -104,7 +104,7 @@ export default async function AccountingPage({
               Steuerberater aus den Rechnungen der Lieferanten, deshalb steht er nicht im
               DATEV-Stapel.
             </p>
-            <Link href="/einkauf/lagerwert" className={buttonClass("secondary")}>
+            <Link href="/einkauf/lagerwert" className={buttonClass("primary")}>
               Lagerwert öffnen
             </Link>
           </Card>

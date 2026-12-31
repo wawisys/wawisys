@@ -204,7 +204,7 @@ export default async function PaymentPage({
             Aktiv, sobald im Firmenprofil eine IBAN steht. Kunden bekommen die Bankverbindung nach
             der Bestellung.
           </p>
-          <Link href="/einstellungen/firma" className={buttonClass("secondary")}>
+          <Link href="/einstellungen/firma" className={buttonClass("primary")}>
             Firmenprofil öffnen
           </Link>
           <ReminderForm settings={reminders} />

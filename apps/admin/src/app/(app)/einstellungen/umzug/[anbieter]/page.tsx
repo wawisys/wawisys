@@ -128,7 +128,7 @@ export default async function UmzugSourcePage({ params, searchParams }: Params) 
                   <form action={startImportJobAction}>
                     <input type="hidden" name="provider" value={provider} />
                     <input type="hidden" name="mode" value="dryrun" />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Probelauf
                     </Button>
                   </form>

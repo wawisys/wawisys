@@ -137,7 +137,7 @@ export default async function DomainsPage() {
                 {d.sslStatus !== "active" ? (
                   <form action={checkNowAction}>
                     <input type="hidden" name="id" value={d.id} />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Jetzt prüfen
                     </Button>
                   </form>
@@ -145,7 +145,7 @@ export default async function DomainsPage() {
                 {d.sslStatus === "active" && !d.isPrimary ? (
                   <form action={setPrimaryAction}>
                     <input type="hidden" name="id" value={d.id} />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Als Hauptadresse
                     </Button>
                   </form>

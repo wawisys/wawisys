@@ -56,31 +56,31 @@ export default async function OrdersPage({
     <>
       <PageHeader title="Bestellungen">
         {allowed(context, "reports:read") && allowed(context, "purchasing:read") ? (
-          <Link href="/bestellungen/auswertung" className={buttonClass("secondary")}>
+          <Link href="/bestellungen/auswertung" className={buttonClass("primary")}>
             <ChartColumn aria-hidden className="size-4" />
             Auswertung
           </Link>
         ) : null}
         {archive ? (
-          <Link href="/bestellungen/archiv" className={buttonClass("secondary")}>
+          <Link href="/bestellungen/archiv" className={buttonClass("primary")}>
             <Archive aria-hidden className="size-4" />
             Archiv
           </Link>
         ) : null}
         {invoice.enabled ? (
-          <Link href="/bestellungen/offene-posten" className={buttonClass("secondary")}>
+          <Link href="/bestellungen/offene-posten" className={buttonClass("primary")}>
             <ReceiptText aria-hidden className="size-4" />
             Offene Posten
           </Link>
         ) : null}
         {allowed(context, "orders:ship") ? (
-          <Link href="/bestellungen/packen" className={buttonClass("secondary")}>
+          <Link href="/bestellungen/packen" className={buttonClass("primary")}>
             <ClipboardList aria-hidden className="size-4" />
             Packen
           </Link>
         ) : null}
         {allowed(context, "orders:ship") ? (
-          <Link href="/bestellungen/etiketten" className={buttonClass("secondary")}>
+          <Link href="/bestellungen/etiketten" className={buttonClass("primary")}>
             <Printer aria-hidden className="size-4" />
             Etiketten erstellen
           </Link>

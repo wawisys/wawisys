@@ -22,7 +22,7 @@ export default async function PackPage() {
   return (
     <>
       <PageHeader title="Packen">
-        <Link href="/bestellungen?status=paid" className={buttonClass("secondary")}>
+        <Link href="/bestellungen?status=paid" className={buttonClass("primary")}>
           Zu den Bestellungen
         </Link>
       </PageHeader>
@@ -74,7 +74,7 @@ export default async function PackPage() {
               type="submit"
               name="art"
               value="lieferscheine"
-              variant="secondary"
+              variant="primary"
               className="w-full sm:w-auto"
             >
               <FileText aria-hidden className="size-4" />

@@ -128,7 +128,7 @@ export default async function ContentListPage() {
                 variant: "primary",
                 confirm: "{n} Seiten und Beiträge im Shop veröffentlichen?",
               },
-              { intent: "draft", label: "Zurück in den Entwurf" },
+              { intent: "draft", label: "Zurück in den Entwurf", variant: "secondary" },
             ]}
           >
             <p className="text-xs text-muted">
@@ -141,7 +141,7 @@ export default async function ContentListPage() {
           <section key={g.title} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-medium">{g.title}</h2>
-              <Link href={g.href} className={buttonClass("secondary")}>
+              <Link href={g.href} className={buttonClass("primary")}>
                 <Plus aria-hidden className="size-4" />
                 {g.action}
               </Link>

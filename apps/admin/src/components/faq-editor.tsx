@@ -67,7 +67,7 @@ export function FaqEditor({
       {items.length < SEO_LIMITS.faqItems ? (
         <Button
           type="button"
-          variant="secondary"
+          variant="primary"
           onClick={() => onChange([...items, { q: "", a: "" }])}
         >
           <Plus className="size-4" aria-hidden /> Frage hinzufügen

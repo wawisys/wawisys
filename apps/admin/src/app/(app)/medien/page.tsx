@@ -253,7 +253,7 @@ export default async function MediaPage({
               placeholder="Name, Alt-Text oder Artikel"
               className="min-h-11 w-full max-w-md rounded-control border border-border bg-surface px-3"
             />
-            <Button type="submit" variant="secondary" aria-label="Suchen">
+            <Button type="submit" variant="primary" aria-label="Suchen">
               <Search aria-hidden className="size-4" />
             </Button>
           </form>
@@ -429,7 +429,7 @@ function MediaCard({
                 placeholder="Was zeigt das Bild?"
                 className="min-h-11 w-full min-w-0 rounded-control border border-border bg-surface px-3"
               />
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Speichern
               </Button>
             </div>

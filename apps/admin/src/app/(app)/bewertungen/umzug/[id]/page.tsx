@@ -121,7 +121,7 @@ export default async function ReviewImportJobPage({ params }: { params: Promise<
             <Link href="/bewertungen" className={buttonClass("primary")}>
               Zu den Bewertungen
             </Link>
-            <Link href="/bewertungen/umzug" className={buttonClass("secondary")}>
+            <Link href="/bewertungen/umzug" className={buttonClass("primary")}>
               Weitere Datei
             </Link>
           </div>

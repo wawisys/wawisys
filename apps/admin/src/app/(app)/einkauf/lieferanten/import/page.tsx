@@ -12,7 +12,7 @@ export default async function SupplierImportPage() {
   return (
     <>
       <PageHeader title="Lieferanten importieren">
-        <Link href="/einkauf/lieferanten" className={buttonClass("secondary")}>
+        <Link href="/einkauf/lieferanten" className={buttonClass("primary")}>
           Zu den Lieferanten
         </Link>
       </PageHeader>

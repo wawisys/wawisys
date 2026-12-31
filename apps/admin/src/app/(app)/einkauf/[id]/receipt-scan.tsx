@@ -52,7 +52,7 @@ export function ReceiptScan({ lines }: { lines: ReceiptLine[] }) {
 
   if (!active)
     return (
-      <Button type="button" variant="secondary" onClick={begin}>
+      <Button type="button" variant="primary" onClick={begin}>
         <ScanBarcode aria-hidden className="size-4" />
         Mit Scanner zählen
       </Button>

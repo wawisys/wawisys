@@ -41,7 +41,7 @@ export function SiteVerificationCard({ codes }: { codes: SiteVerification }) {
             />
           </Field>
         ))}
-        <Button type="submit" variant="secondary" disabled={saving}>
+        <Button type="submit" variant="primary" disabled={saving}>
           Speichern
         </Button>
       </form>

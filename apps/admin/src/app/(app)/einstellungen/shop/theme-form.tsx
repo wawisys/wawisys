@@ -138,7 +138,7 @@ export function ThemeForm({
             Abschnitte, Texte und Bilder der Startseite gestaltest du im Seiten-Editor – mit
             Vorschau.
           </p>
-          <Link href="/einstellungen/shop/seiten" className={buttonClass("secondary")}>
+          <Link href="/einstellungen/shop/seiten" className={buttonClass("primary")}>
             Seiten gestalten
             <ArrowRight aria-hidden className="size-4" />
           </Link>

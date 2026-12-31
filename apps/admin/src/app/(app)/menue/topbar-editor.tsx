@@ -188,7 +188,7 @@ export function TopbarEditor({ initial }: { initial: Topbar }) {
       )}
       <Button
         type="button"
-        variant="secondary"
+        variant="primary"
         disabled={items.length >= FRAME_LIMITS.topbarItems}
         onClick={() => change({ items: [...items, { icon: "", text: "", href: "" }] })}
       >

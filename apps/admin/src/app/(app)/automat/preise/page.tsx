@@ -211,7 +211,7 @@ function SuggestionList({ rows, selectable }: { rows: PriceSuggestion[]; selecta
               </details>
             </div>
             {selectable ? (
-              <Button type="submit" name="only" value={pick} variant="secondary">
+              <Button type="submit" name="only" value={pick} variant="primary">
                 Übernehmen
               </Button>
             ) : null}

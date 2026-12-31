@@ -98,7 +98,7 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
                   </select>
                 </Field>
               </div>
-              <Button type="submit" variant="secondary" className="w-full sm:w-auto">
+              <Button type="submit" variant="primary" className="w-full sm:w-auto">
                 Vorschau zeigen
               </Button>
             </form>

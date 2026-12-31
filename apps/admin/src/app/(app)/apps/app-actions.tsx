@@ -88,7 +88,7 @@ function ActionButtons({
       </span>
     ) : (
       <>
-        <Button variant="secondary" disabled={pending} onClick={() => run(notifyAppAction)}>
+        <Button variant="primary" disabled={pending} onClick={() => run(notifyAppAction)}>
           Benachrichtigen, wenn verfügbar
         </Button>
         {error ? <ErrorText text={error} /> : null}

@@ -183,7 +183,7 @@ export function MappingForm({ jobId, headers, sample, initial, rowCount }: Props
           </div>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={pending} onClick={runPreview}>
+          <Button variant="primary" disabled={pending} onClick={runPreview}>
             {pending && !preview ? "Prüft …" : "Probelauf"}
           </Button>
           <Button disabled={pending || !preview || preview.groups === 0} onClick={start}>

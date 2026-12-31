@@ -164,7 +164,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             {write && supplier.active ? (
               <StateForm action={createPurchaseOrderAction}>
                 <input type="hidden" name="supplierId" value={supplier.id} />
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Neue Bestellung
                 </Button>
               </StateForm>

@@ -137,7 +137,7 @@ export function CustomerGroupForm({
           </select>
         </Field>
         {disabled ? null : (
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Gruppe speichern
           </Button>
         )}

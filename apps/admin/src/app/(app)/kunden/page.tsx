@@ -65,18 +65,18 @@ export default async function CustomersPage({
       <SectionTabs section="kunden" current="kunden" />
       <PageHeader title="Kunden">
         <div className="flex flex-wrap gap-2">
-          <Link href="/kunden/gruppen" className={buttonClass("secondary")}>
+          <Link href="/kunden/gruppen" className={buttonClass("primary")}>
             <Users aria-hidden className="size-4" />
             Kundengruppen
           </Link>
           {allowed(context, "discounts:write") ? (
-            <Link href="/kunden/rabattcodes" className={buttonClass("secondary")}>
+            <Link href="/kunden/rabattcodes" className={buttonClass("primary")}>
               <Percent aria-hidden className="size-4" />
               Rabattcodes
             </Link>
           ) : null}
           {allowed(context, "customers:export") ? (
-            <a href="/kunden/export" className={buttonClass("secondary")} download>
+            <a href="/kunden/export" className={buttonClass("primary")} download>
               <Download aria-hidden className="size-4" />
               Export
             </a>
@@ -104,7 +104,7 @@ export default async function CustomersPage({
           />
         </div>
         {members ? <input type="hidden" name="mitglieder" value="1" /> : null}
-        <button type="submit" className={buttonClass("secondary")}>
+        <button type="submit" className={buttonClass("primary")}>
           Suchen
         </button>
       </form>

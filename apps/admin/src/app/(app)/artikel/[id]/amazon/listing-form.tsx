@@ -58,7 +58,7 @@ export function ListingForm({
                 ? "Bei Amazon aktualisieren"
                 : "Bei Amazon einstellen"}
           </Button>
-          <Button type="submit" name="intent" value="save" variant="secondary" disabled={pending}>
+          <Button type="submit" name="intent" value="save" variant="primary" disabled={pending}>
             Nur speichern
           </Button>
         </div>

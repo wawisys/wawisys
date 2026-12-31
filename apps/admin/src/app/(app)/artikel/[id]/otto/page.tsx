@@ -144,7 +144,7 @@ export default async function ProductOttoPage({
                         placeholder="z. B. Kaffee"
                       />
                     </Field>
-                    <Button type="submit" variant="secondary" className="self-end">
+                    <Button type="submit" variant="primary" className="self-end">
                       Suchen
                     </Button>
                   </form>
@@ -182,7 +182,7 @@ export default async function ProductOttoPage({
                         placeholder="Name der Marke"
                       />
                     </Field>
-                    <Button type="submit" variant="secondary" className="self-end">
+                    <Button type="submit" variant="primary" className="self-end">
                       Suchen
                     </Button>
                   </form>

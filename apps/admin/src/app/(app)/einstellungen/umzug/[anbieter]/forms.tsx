@@ -325,7 +325,7 @@ export function SettingsForm({
         />
         Kunden übernehmen (vorhandene mit gleicher E-Mail bleiben unverändert)
       </label>
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         Einstellungen speichern
       </Button>
     </form>

@@ -330,7 +330,7 @@ export function ItemForm({
           />
           Hauptlieferant für diesen Artikel
         </label>
-        <Button type="submit" variant={item ? "secondary" : "primary"} disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {item ? "Speichern" : "Zuordnen"}
         </Button>
       </div>

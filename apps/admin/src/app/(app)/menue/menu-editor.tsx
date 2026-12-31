@@ -556,7 +556,7 @@ function AddItem({
         )}
         <Button
           type="button"
-          variant="secondary"
+          variant="primary"
           disabled={disabled || (needsTarget && !selected)}
           onClick={() =>
             onAdd(

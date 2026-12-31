@@ -55,7 +55,7 @@ export default async function OpenItemsPage() {
   return (
     <>
       <PageHeader title="Offene Posten">
-        <Link href="/bestellungen" className={buttonClass("secondary")}>
+        <Link href="/bestellungen" className={buttonClass("primary")}>
           Zu den Bestellungen
         </Link>
       </PageHeader>
