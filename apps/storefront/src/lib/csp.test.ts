@@ -7,6 +7,9 @@ describe("CSP je Shop (K1)", () => {
     const csp = buildCsp();
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("connect-src 'self';");
+    // Kamera-Suche (Sprint Q9): WebAssembly vom eigenen Server, aber kein eval für Skripte
+    expect(csp).toContain("'wasm-unsafe-eval'");
+    expect(csp).not.toContain("'unsafe-eval'");
     // Skripte, Verbindungen, Bilder ohne fremde Hosts; Frames nur für Zwei-Klick-Einbettungen
     for (const directive of ["script-src", "connect-src", "img-src"]) {
       const value = csp.split("; ").find((d) => d.startsWith(directive))!;
@@ -32,7 +35,9 @@ describe("CSP je Shop (K1)", () => {
         }),
       ),
     );
-    expect(csp).toContain("script-src 'self' 'unsafe-inline' https://stats.mein-shop.de;");
+    expect(csp).toContain(
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.mein-shop.de;",
+    );
     expect(csp).toContain("connect-src 'self' https://stats.mein-shop.de;");
     expect(csp).not.toContain("googletagmanager");
     expect(csp).not.toContain("facebook");

@@ -133,6 +133,11 @@ export const searchSection = defineSection({
       help: "Beliebt = was Besucher in den letzten 60 Tagen am meisten suchen, anklicken und kaufen",
     }),
     examplesLabel: text({ label: "Text vor den Links", max: 30, default: "Beliebt:" }),
+    camera: toggle({
+      label: "Kamera-Knopf zeigen",
+      default: false,
+      help: "Kunden lesen die Nummer vom Typenschild mit der Handy-Kamera – das Foto bleibt auf dem Handy. Gilt auch für die Suchseite.",
+    }),
     background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
   },
   blocks: {

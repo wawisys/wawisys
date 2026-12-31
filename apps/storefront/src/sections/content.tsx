@@ -371,6 +371,7 @@ export const renderSearch: Renderer<"search"> = async (section, { front, base })
           large
           placeholder={s.placeholder || undefined}
           className="flex"
+          camera={s.camera}
         />
         {examples.length > 0 ? (
           // Höchstens zwei Zeilen (2 × 2 rem); -my hält die Trefferfläche bei 44 px

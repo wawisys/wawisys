@@ -19,5 +19,6 @@ export default defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // public/ocr: Texterkennung aus node_modules kopiert (scripts/copy-ocr.mjs)
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/ocr/**"]),
 ]);

@@ -45,5 +45,10 @@ export default {
       a: "Ja, als OE-Vergleichsnummer. Sie wird nicht als Nummer deines Artikels ausgegeben, weil das bei Nachbauteilen falsch wäre.",
     },
   ],
-  related: ["suche-im-online-shop", "marke-in-den-produktdaten", "produkt-url-aendern"],
+  related: [
+    "suche-im-online-shop",
+    "marke-in-den-produktdaten",
+    "produkt-url-aendern",
+    "ersatzteil-per-foto-finden",
+  ],
 } satisfies BlogPost;

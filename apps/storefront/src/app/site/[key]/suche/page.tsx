@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { correctStorefrontSearch, countStorefrontProducts, withTenant } from "@wawisys/db";
+import {
+  correctStorefrontSearch,
+  countStorefrontProducts,
+  homeSections,
+  withTenant,
+} from "@wawisys/db";
 import { cleanSearch } from "@wawisys/db/storefront-search";
 import { Listing, type ListingParams } from "@/components/listing";
 import { SearchForm } from "@/components/search";
@@ -36,6 +41,11 @@ export default async function SearchPage({
       )
     : null;
   if (q && !query.seite) await countSearch(front, corrected ?? q);
+  // Kamera-Knopf (Sprint Q9): wenn ein sichtbarer Abschnitt „Suche“ ihn zeigt – Startseite oder Seite
+  const camera = [
+    ...homeSections(front.theme),
+    ...Object.values(front.theme.templates.pages).flat(),
+  ].some((s) => s.type === "search" && s.visible && s.settings.camera === true);
   return (
     <>
       <div className="mx-auto max-w-6xl px-4 pt-8">
@@ -47,6 +57,7 @@ export default async function SearchPage({
           large
           placeholder="Herstellernummer, Modell oder Artikel"
           className="flex max-w-3xl"
+          camera={camera}
         />
         {corrected ? (
           <p role="status" className="pt-4">

@@ -1,4 +1,5 @@
 import { createDb } from "@wawisys/db";
+import { writeTypenschild } from "./typenschild";
 
 /*
  * Demo-Shop für die Tests: App „Cookie-Banner“ installiert, Matomo (Statistik), Google (Statistik,
@@ -23,6 +24,8 @@ const OWNER =
   "postgres://wawisys_owner:wawisys_owner@localhost:5462/wawisys";
 
 export default async function globalSetup() {
+  // Fake-Kamera der Kamera-Suche (Sprint Q9)
+  await writeTypenschild();
   const db = createDb(OWNER, { max: 1 });
   const [tenant] = await db.$client<{ id: string }[]>`select id from tenants where slug = 'demo'`;
   if (!tenant) throw new Error("Demo-Shop fehlt – zuerst pnpm db:seed");

@@ -6,7 +6,7 @@
     "build": {
       "dependsOn": ["^build"],
       "env": ["APP_URL", "SHOPS_BASE_DOMAIN", "MATOMO_URL", "MATOMO_SITE_ID", "GOOGLE_ADS_ID"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/ocr/**"]
     },
     "dev": {
       "dependsOn": ["^build"],

@@ -11,6 +11,7 @@ import medienbibliothek from "./posts/medienbibliothek";
 import barcodescannerImLager from "./posts/barcodescanner-im-lager";
 import ladenhueterVerkaufen from "./posts/ladenhueter-verkaufen";
 import rabattaktionPlanen from "./posts/rabattaktion-planen";
+import ersatzteilPerFotoFinden from "./posts/ersatzteil-per-foto-finden";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
 import markeInProduktdaten from "./posts/marke-in-den-produktdaten";
 import alteRechnungenUebernehmen from "./posts/alte-rechnungen-uebernehmen";
@@ -173,6 +174,7 @@ const ALL: BlogPost[] = [
   barcodescannerImLager,
   ladenhueterVerkaufen,
   rabattaktionPlanen,
+  ersatzteilPerFotoFinden,
   faqAufProduktseiten,
   faqFuerKiSuchmaschinen,
   restpostenVerkaufen,
