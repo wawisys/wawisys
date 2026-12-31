@@ -320,12 +320,29 @@ export function mailTime(date: string, config: MhdWeeklyConfig): Date {
   return berlinAt(date, config.mailDay, config.mailHour);
 }
 
+/** Was der Wochenlauf vorbereitet: MHD-Angebot und Restposten (Sprint M15), je Art ein Lauf */
+interface Claimed {
+  automation: Automation;
+  config: MhdWeeklyConfig;
+  lastSaleDay: string;
+  mhd: {
+    run: AutomationRun;
+    verdicts: CandidateVerdict[];
+    best: CandidateVerdict | null;
+    description: string;
+    allowAi: boolean;
+  } | null;
+  remnant: { run: AutomationRun; candidate: RemnantCandidate; allowAi: boolean } | null;
+}
+
 /**
- * Lauf dieser Woche vorbereiten. `force` = „Testlauf jetzt“ (auch vor der Zeit und wenn der
- * Automat aus ist). Gibt den Lauf zurück oder null, wenn es für die Woche schon einen gibt bzw.
- * noch nichts zu tun ist.
+ * Läufe dieser Woche vorbereiten: ein MHD-Angebot und – seit Sprint M15 – zusätzlich ein
+ * Restposten (Haken am Artikel oder vom Automaten gefundener Ladenhüter). `force` = „Testlauf
+ * jetzt“ (auch vor der Zeit und wenn der Automat aus ist) legt fehlende Arten nach. Der Takt legt
+ * nur an, solange es für die Woche noch gar keinen Lauf gibt – so schiebt ein Update mitten in der
+ * Woche keinen Restposten nach. Gibt die vorbereiteten Läufe zurück (MHD zuerst).
  */
-export async function prepareRun(
+export async function prepareRuns(
   db: Database,
   tenantId: string,
   writeTexts: WriteTexts,
@@ -334,11 +351,11 @@ export async function prepareRun(
     force = false,
     userId = null,
   }: { now?: Date; force?: boolean; userId?: string | null } = {},
-): Promise<AutomationRun | null> {
+): Promise<AutomationRun[]> {
   const today = berlinParts(now).date;
   const period = isoWeek(today);
-  // 1. Lauf anlegen – eindeutig je Woche, ein zweiter Start bekommt nichts
-  const claimed = await withTenant(db, tenantId, async (tx) => {
+  // 1. Läufe anlegen – eindeutig je Woche und Art, ein zweiter Start bekommt nichts
+  const claimed = await withTenant(db, tenantId, async (tx): Promise<Claimed | null> => {
     const automation = await getAutomation(tx, tenantId);
     if (automation.pausedAt) {
       if (force) throw new AutomationError("Der Automat ist angehalten – erst fortsetzen.");
@@ -347,53 +364,168 @@ export async function prepareRun(
     const config = mhdWeeklyConfig(automation.config);
     if (!force && (!automation.enabled || !reached(now, config.prepareDay, config.prepareHour)))
       return null;
-    const [run] = await tx
-      .insert(automationRuns)
-      .values({ tenantId, automationId: automation.id, periodKey: period, mode: automation.mode })
-      .onConflictDoNothing({ target: [automationRuns.automationId, automationRuns.periodKey] })
-      .returning();
-    if (!run) {
-      if (force) throw new AutomationError("Für diese Woche gibt es schon einen Lauf.");
+    const existing = await tx
+      .select({ kind: automationRuns.kind })
+      .from(automationRuns)
+      .where(
+        and(eq(automationRuns.automationId, automation.id), eq(automationRuns.periodKey, period)),
+      )
+      .for("update");
+    if (!force && existing.length > 0) return null;
+    const has = new Set(existing.map((r) => r.kind));
+    if (has.has("mhd") && has.has("remnant"))
+      throw new AutomationError("Für diese Woche gibt es schon beide Läufe.");
+    const claim = async (kind: "mhd" | "remnant") => {
+      const [run] = await tx
+        .insert(automationRuns)
+        .values({
+          tenantId,
+          automationId: automation.id,
+          periodKey: period,
+          mode: automation.mode,
+          kind,
+        })
+        .onConflictDoNothing({
+          target: [automationRuns.automationId, automationRuns.periodKey, automationRuns.kind],
+        })
+        .returning();
+      return run ?? null;
+    };
+    const liveDay = berlinParts(liveTime(today, config)).date;
+    const from = liveDay > today ? liveDay : today;
+    let aiLeft = await aiRunsLeft(tx, now);
+    // MHD zuerst – bei nur einem freien KI-Lauf bekommt das MHD-Angebot den KI-Text
+    let mhd: Claimed["mhd"] = null;
+    let blocked: string | null = null;
+    if (!has.has("mhd")) {
+      const run = await claim("mhd");
+      if (run) {
+        await automationLogEntry(
+          tx,
+          tenantId,
+          automation.id,
+          force ? "Testlauf gestartet" : "Lauf gestartet",
+          { runId: run.id, userId },
+        );
+        const candidates = await automationCandidates(tx, today, from);
+        const verdicts = rankCandidates(
+          candidates.map(({ description: _d, ...c }) => c),
+          config,
+          today,
+        );
+        const best = verdicts.find((v) => !v.excluded) ?? null;
+        const allowAi = best !== null && aiLeft > 0;
+        if (allowAi) aiLeft -= 1;
+        if (best)
+          blocked =
+            (
+              await tx
+                .select({ productId: variants.productId })
+                .from(variants)
+                .where(eq(variants.id, best.variantId))
+            )[0]?.productId ?? null;
+        mhd = {
+          run,
+          verdicts: verdicts.slice(0, 20),
+          best,
+          description: best
+            ? (candidates.find((c) => c.batchId === best.batchId)?.description ?? "")
+            : "",
+          allowAi,
+        };
+      }
+    }
+    let remnant: Claimed["remnant"] = null;
+    if (!has.has("remnant")) {
+      const candidate =
+        (
+          await remnantCandidates(tx, now, {
+            auto: config.remnantAuto
+              ? {
+                  days: config.remnantDays,
+                  months: config.remnantMonths,
+                  percent: config.remnantPercent,
+                }
+              : null,
+          })
+        ).find((c) => c.productId !== blocked) ?? null;
+      if (candidate) {
+        const run = await claim("remnant");
+        if (run) {
+          if (!mhd)
+            await automationLogEntry(
+              tx,
+              tenantId,
+              automation.id,
+              force ? "Testlauf gestartet" : "Lauf gestartet",
+              { runId: run.id, userId },
+            );
+          remnant = { run, candidate, allowAi: aiLeft > 0 };
+        }
+      }
+    }
+    if (!mhd && !remnant) {
+      if (force)
+        throw new AutomationError(
+          "Für diese Woche gibt es schon einen Lauf – und keinen Restposten dazu.",
+        );
       return null;
     }
-    await automationLogEntry(
-      tx,
+    return { automation, config, lastSaleDay: weekOfferEnd(from, config), mhd, remnant };
+  });
+  if (!claimed) return [];
+  const runs: AutomationRun[] = [];
+  if (claimed.mhd) {
+    const run = await prepareMhdRun(db, tenantId, writeTexts, claimed, claimed.mhd, now, today);
+    if (run) runs.push(run);
+  }
+  if (claimed.remnant) {
+    const run = await prepareRemnantRun(
+      db,
       tenantId,
-      automation.id,
-      force ? "Testlauf gestartet" : "Lauf gestartet",
-      {
-        runId: run.id,
-        userId,
-      },
-    );
-    const liveDay = berlinParts(liveTime(today, config)).date;
-    const candidates = await automationCandidates(tx, today, liveDay > today ? liveDay : today);
-    const verdicts = rankCandidates(
-      candidates.map(({ description: _d, ...c }) => c),
-      config,
+      writeTexts,
+      claimed,
+      claimed.remnant,
+      now,
       today,
     );
-    const best = verdicts.find((v) => !v.excluded) ?? null;
-    // MHD hat Vorrang (Len, 30.12.); sonst der Restbestand mit dem höchsten Warenwert
-    const remnant = best ? null : ((await remnantCandidates(tx, now))[0] ?? null);
-    const description = best
-      ? (candidates.find((c) => c.batchId === best.batchId)?.description ?? "")
-      : (remnant?.description ?? "");
-    return {
-      automation,
-      config,
-      run,
-      verdicts: verdicts.slice(0, 20),
-      best,
-      remnant,
-      lastSaleDay: weekOfferEnd(liveDay > today ? liveDay : today, config),
-      description,
-      allowAi: best || remnant ? (await aiRunsLeft(tx, now)) > 0 : false,
-    };
-  });
-  if (!claimed) return null;
-  const { automation, config, run, verdicts, best, remnant } = claimed;
-  if (remnant) return prepareRemnantRun(db, tenantId, writeTexts, claimed, remnant, now, today);
+    if (run) runs.push(run);
+  }
+  return runs;
+}
+
+/** Wie prepareRuns, gibt aber nur den ersten Lauf zurück (MHD vor Restposten) oder null */
+export async function prepareRun(
+  db: Database,
+  tenantId: string,
+  writeTexts: WriteTexts,
+  options: { now?: Date; force?: boolean; userId?: string | null } = {},
+): Promise<AutomationRun | null> {
+  return (await prepareRuns(db, tenantId, writeTexts, options))[0] ?? null;
+}
+
+const preparedNote = (status: RunStatus) =>
+  status === "prepared"
+    ? "Nur Vorschau."
+    : status === "awaiting_approval"
+      ? "Wartet auf Freigabe."
+      : "Vollautomatisch freigegeben.";
+
+const textNote = (text: { source: "ai" | "standard"; note: string | null }) =>
+  text.source === "ai" ? "Texte von der KI." : `Standardtext${text.note ? ` (${text.note})` : ""}.`;
+
+/** MHD-Angebot vorschlagen – oder den Lauf auslassen, wenn keine Charge passt */
+async function prepareMhdRun(
+  db: Database,
+  tenantId: string,
+  writeTexts: WriteTexts,
+  claimed: Claimed,
+  mhd: NonNullable<Claimed["mhd"]>,
+  now: Date,
+  today: string,
+): Promise<AutomationRun | null> {
+  const { automation, config } = claimed;
+  const { run, verdicts, best } = mhd;
   if (!best) {
     return withTenant(db, tenantId, async (tx) => {
       const [done] = await tx
@@ -406,8 +538,8 @@ export async function prepareRun(
         tenantId,
         automation.id,
         verdicts.length === 0
-          ? "Keine Charge mit MHD und kein Restbestand im Shop – kein Angebot diese Woche"
-          : `Keine passende Charge – ${verdicts.length} geprüft, kein Restbestand, kein Angebot diese Woche`,
+          ? "Keine Charge mit MHD im Shop – kein MHD-Angebot diese Woche"
+          : `Keine passende Charge – ${verdicts.length} geprüft, kein MHD-Angebot diese Woche`,
         { runId: run.id },
       );
       return done!;
@@ -417,14 +549,14 @@ export async function prepareRun(
   const text = await writeTexts(
     {
       productTitle: best.productTitle,
-      description: claimed.description,
+      description: mhd.description,
       percent: best.percent,
       offerPrice: best.offerPrice,
       listPrice: best.listPrice,
       bestBefore: best.bestBefore,
       kind: "mhd",
     },
-    claimed.allowAi,
+    mhd.allowAi,
   );
   // 3. Ergebnis – inzwischen angehalten? Dann bleibt der Lauf gestoppt
   return withTenant(db, tenantId, async (tx) => {
@@ -434,12 +566,7 @@ export async function prepareRun(
       .where(eq(automationRuns.id, run.id))
       .for("update");
     if (!current || current.status !== "planned") return current ?? null;
-    const status: RunStatus =
-      automation.mode === "preview"
-        ? "prepared"
-        : automation.mode === "approval"
-          ? "awaiting_approval"
-          : "approved";
+    const status = preparedStatus(automation.mode);
     const live = liveTime(today, config);
     const [done] = await tx
       .update(automationRuns)
@@ -476,11 +603,7 @@ export async function prepareRun(
       tx,
       tenantId,
       automation.id,
-      `Vorschlag: ${best.productTitle}, Charge ${best.batchNumber} (MHD ${formatBestBefore(best.bestBefore)}), ${best.onHand} Stück, ${formatPrice(best.offerPrice)} statt ${formatPrice(best.listPrice)}. ${
-        text.source === "ai"
-          ? "Texte von der KI."
-          : `Standardtext${text.note ? ` (${text.note})` : ""}.`
-      } ${status === "prepared" ? "Nur Vorschau." : status === "awaiting_approval" ? "Wartet auf Freigabe." : "Vollautomatisch freigegeben."}`,
+      `Vorschlag: ${best.productTitle}, Charge ${best.batchNumber} (MHD ${formatBestBefore(best.bestBefore)}), ${best.onHand} Stück, ${formatPrice(best.offerPrice)} statt ${formatPrice(best.listPrice)}. ${textNote(text)} ${preparedNote(status)}`,
       { runId: run.id, detail: { rank: best.rank, expectedRest: best.expectedRest } },
     );
     return done!;
@@ -491,36 +614,28 @@ export async function prepareRun(
 const preparedStatus = (mode: AutomationMode): RunStatus =>
   mode === "preview" ? "prepared" : mode === "approval" ? "awaiting_approval" : "approved";
 
-/** Restbestand vorschlagen: Texte, Entscheidung, Banner – wie bei einer Charge */
+/** Restposten vorschlagen: Texte, Entscheidung, Banner – wie bei einer Charge */
 async function prepareRemnantRun(
   db: Database,
   tenantId: string,
   writeTexts: WriteTexts,
-  claimed: {
-    automation: Automation;
-    config: MhdWeeklyConfig;
-    run: AutomationRun;
-    verdicts: CandidateVerdict[];
-    lastSaleDay: string;
-    description: string;
-    allowAi: boolean;
-  },
-  remnant: RemnantCandidate,
+  claimed: Claimed,
+  { run, candidate: remnant, allowAi }: NonNullable<Claimed["remnant"]>,
   now: Date,
   today: string,
 ): Promise<AutomationRun | null> {
-  const { automation, config, run } = claimed;
+  const { automation, config } = claimed;
   const text = await writeTexts(
     {
       productTitle: remnant.productTitle,
-      description: claimed.description,
+      description: remnant.description,
       percent: remnant.percent,
       offerPrice: remnant.newPrice,
       listPrice: remnant.reference,
       bestBefore: null,
       kind: "remnant",
     },
-    claimed.allowAi,
+    allowAi,
   );
   return withTenant(db, tenantId, async (tx) => {
     const [current] = await tx
@@ -535,8 +650,6 @@ async function prepareRemnantRun(
       .update(automationRuns)
       .set({
         status,
-        kind: "remnant",
-        candidates: claimed.verdicts,
         variantId: remnant.variantId,
         decision: {
           percent: remnant.percent,
@@ -546,6 +659,8 @@ async function prepareRemnantRun(
           lastSaleDay: claimed.lastSaleDay,
           quantity: remnant.stock,
           productTitle: remnant.productTitle,
+          source: remnant.source,
+          reason: remnant.reason,
         },
         texts: text.texts,
         textSource: text.source,
@@ -565,12 +680,8 @@ async function prepareRemnantRun(
       tx,
       tenantId,
       automation.id,
-      `Vorschlag Restbestand (keine passende MHD-Charge): ${remnant.productTitle}, ${remnant.stock} Stück, Preis dauerhaft ${formatPrice(remnant.newPrice)} statt ${formatPrice(remnant.reference)} (−${remnant.percent} % vom Tiefstpreis der letzten 30 Tage). ${
-        text.source === "ai"
-          ? "Texte von der KI."
-          : `Standardtext${text.note ? ` (${text.note})` : ""}.`
-      } ${status === "prepared" ? "Nur Vorschau." : status === "awaiting_approval" ? "Wartet auf Freigabe." : "Vollautomatisch freigegeben."}`,
-      { runId: run.id, detail: { rank: remnant.rank } },
+      `Vorschlag Restposten (${remnant.source === "flag" ? "Haken am Artikel" : `gefunden: ${remnant.reason}`}): ${remnant.productTitle}, ${remnant.stock} Stück, Preis dauerhaft ${formatPrice(remnant.newPrice)} statt ${formatPrice(remnant.reference)} (−${remnant.percent} % vom Tiefstpreis der letzten 30 Tage). ${textNote(text)} ${preparedNote(status)}`,
+      { runId: run.id, detail: { rank: remnant.rank, source: remnant.source } },
     );
     return done!;
   });

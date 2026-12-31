@@ -1,6 +1,13 @@
 import { addDays, formatBestBefore } from "./batch-rules.js";
 import { formatPrice } from "./catalog-rules.js";
-import { remnantReason } from "./remnant-rules.js";
+import {
+  REMNANT_DEFAULT_PERCENT,
+  REMNANT_MAX_PERCENT,
+  remnantReason,
+  SLOW_MOVER_DEFAULT_DAYS,
+  SLOW_MOVER_DEFAULT_MONTHS,
+  slowMoverLimitsProblem,
+} from "./remnant-rules.js";
 import {
   DEFAULT_OFFER_END_DAYS,
   DEFAULT_OFFER_STEPS,
@@ -88,6 +95,14 @@ export interface MhdWeeklyConfig {
   autoMail: boolean;
   mailDay: number;
   mailHour: number;
+  /** Restposten (Sprint M15): Ladenhüter selbst finden; Haken am Artikel gilt immer */
+  remnantAuto: boolean;
+  /** Ladenhüter: so viele Tage ohne Verkauf … */
+  remnantDays: number;
+  /** … oder Bestand für mehr als so viele Monate */
+  remnantMonths: number;
+  /** Rabatt für gefundene Ladenhüter, wenn am Artikel nichts eingetragen ist */
+  remnantPercent: number;
 }
 
 /** Konzept, Abschnitt 3 und 4: Mi 08:00 vorbereiten, Do 08:00 live, 10 Stück, 24–60 Tage */
@@ -105,6 +120,10 @@ export const DEFAULT_MHD_WEEKLY: MhdWeeklyConfig = {
   autoMail: true,
   mailDay: 4,
   mailHour: 10,
+  remnantAuto: true,
+  remnantDays: SLOW_MOVER_DEFAULT_DAYS,
+  remnantMonths: SLOW_MOVER_DEFAULT_MONTHS,
+  remnantPercent: REMNANT_DEFAULT_PERCENT,
 };
 
 /** Gespeicherte Einstellungen mit Vorgaben auffüllen (ältere Zeilen, fehlende Felder) */
@@ -137,6 +156,15 @@ export function configProblem(c: MhdWeeklyConfig): string | null {
     return "Die Angebotsmail muss in derselben Woche nach dem Live gehen liegen.";
   if (c.minDays <= c.endDays)
     return "Die kleinste Restlaufzeit muss über dem Ende vor dem MHD liegen.";
+  if (typeof c.remnantAuto !== "boolean") return "Restposten finden: an oder aus.";
+  const slow = slowMoverLimitsProblem({ days: c.remnantDays, months: c.remnantMonths });
+  if (slow) return slow;
+  if (
+    !Number.isInteger(c.remnantPercent) ||
+    c.remnantPercent < 1 ||
+    c.remnantPercent > REMNANT_MAX_PERCENT
+  )
+    return `Rabatt für Restposten: 1 bis ${REMNANT_MAX_PERCENT} %.`;
   const steps = normalizeSteps(c.steps, c.endDays);
   return typeof steps === "string" ? steps : null;
 }
@@ -560,6 +588,24 @@ export function offerMailContent(
     ctaLabel: "Zum Angebot",
     ctaHref: offerHref(source.content, source.productSlug),
   };
+}
+
+type MailContent = ReturnType<typeof offerMailContent>;
+
+/**
+ * Eine Angebotsmail für die ganze Woche (Sprint M15): das erste Angebot mit Betreff und Knopf,
+ * jedes weitere darunter mit eigenem Link – so bekommt niemand zwei Automat-Mails in einer Woche.
+ */
+export function offerMailBundle(
+  main: MailContent,
+  extras: { content: MailContent; remnant: boolean }[],
+): MailContent {
+  if (extras.length === 0) return main;
+  const more = extras.map(
+    ({ content, remnant }) =>
+      `${content.body}\n\n[${remnant ? "Zum Restposten" : "Zum Angebot"}](${content.ctaHref})`,
+  );
+  return { ...main, body: [main.body, ...more].join("\n\n---\n\n") };
 }
 
 /* ---------- Prüfung der Shopseite (Sprint 6) ---------- */

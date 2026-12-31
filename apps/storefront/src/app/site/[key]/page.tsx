@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { activeCampaign, homeSections, withTenant } from "@wawisys/db";
+import { activeCampaigns, homeSections, withTenant } from "@wawisys/db";
 import { OfferBanner } from "@/components/home/offer-banner";
 import { JsonLd } from "@/components/json-ld";
 import { db } from "@/lib/db";
@@ -63,8 +63,9 @@ export default async function ShopHome({
   // Mitglied (S8): auch Kategorien und Artikel „nur für Mitglieder“
   const member = Boolean(await shopMember(front));
   // Wochenangebot des KI Automat (Sprint 4): bei jedem Aufruf frisch – endet das Angebot oder ist
-  // die Charge leer, steht beim nächsten Aufruf wieder das normale Banner da
-  const campaign = await withTenant(db, front.shop.tenantId, (tx) => activeCampaign(tx));
+  // die Charge leer, steht beim nächsten Aufruf wieder das normale Banner da. Seit Sprint M15 bis zu
+  // zwei je Woche (MHD-Angebot und Restposten), untereinander
+  const offers = await withTenant(db, front.shop.tenantId, (tx) => activeCampaigns(tx));
   return (
     <>
       {/* Abschnitte aus der Vorlage (Phase W); Abstand dazwischen aus „Abstände“ */}
@@ -74,7 +75,15 @@ export default async function ShopHome({
         base={base}
         member={member}
         listing={{ path: base || "/", params: await searchParams }}
-        leadBanner={campaign ? <OfferBanner campaign={campaign} base={base} priority /> : undefined}
+        leadBanner={
+          offers.length > 0 ? (
+            <>
+              {offers.map((campaign, i) => (
+                <OfferBanner key={campaign.id} campaign={campaign} base={base} priority={i === 0} />
+              ))}
+            </>
+          ) : undefined
+        }
       />
       <SeoFaq faq={front.seo.faq} className="px-4 py-10" />
       <JsonLd data={organization} />

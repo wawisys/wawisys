@@ -24,7 +24,7 @@ type ToolName = keyof typeof TOOLS;
 const INSTRUCTIONS =
   "wawisys ist eine Warenwirtschaft mit Online-Shop. Diese Verbindung gehört zu genau einer Firma. " +
   "Preise sind brutto in Cent (zusätzlich lesbar als text). Lesend: wawisys_search_products, " +
-  "wawisys_low_stock, wawisys_list_orders, wawisys_sales_report, wawisys_list_subscriptions, " +
+  "wawisys_low_stock, wawisys_remnant_candidates, wawisys_list_orders, wawisys_sales_report, wawisys_list_subscriptions, " +
   "wawisys_subscription_report, wawisys_list_reviews, wawisys_list_questions, " +
   "wawisys_import (action status, " +
   "mit Stand des Umzugs-Assistenten). " +

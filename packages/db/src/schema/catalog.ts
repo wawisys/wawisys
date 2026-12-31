@@ -120,6 +120,8 @@ export const products = pgTable(
     remnantPercent: smallint().notNull().default(30),
     /** Wann der Automat den Preis gesenkt hat; null = noch nicht (kommt dann infrage) */
     remnantReducedAt: timestamp({ withTimezone: true }),
+    /** Nie als Restposten (Sprint M15): der Automat schlägt den Artikel nicht selbst vor */
+    remnantExcluded: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

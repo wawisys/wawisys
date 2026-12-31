@@ -24,15 +24,17 @@ export function OfferBanner({
   const picture = campaign.customImage ?? campaign.productImage;
   const href = `${base}${offerHref(campaign.content, campaign.productSlug)}`;
   const background = campaign.template === "background" && picture;
+  // Zwei Angebote je Woche (Sprint M15): nur das erste ist die Hauptüberschrift der Seite
+  const Title = priority ? "h1" : "h2";
 
   const text = (
     <div className="flex flex-col gap-3">
       <span className="w-fit rounded-full bg-brand px-4 py-1.5 text-lg font-bold text-brand-contrast">
         {lines.badge}
       </span>
-      <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
+      <Title className="font-display text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
         {lines.title}
-      </h1>
+      </Title>
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-4xl font-bold sm:text-5xl">{lines.price}</span>
         <span className="text-lg line-through opacity-80">statt {lines.listPrice}</span>

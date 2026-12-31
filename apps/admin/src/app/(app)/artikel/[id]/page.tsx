@@ -337,6 +337,7 @@ export default async function EditProductPage({
           <RemnantForm
             productId={product.id}
             remnant={product.remnant}
+            excluded={product.remnantExcluded}
             percent={product.remnantPercent}
             reducedAt={
               product.remnantReducedAt

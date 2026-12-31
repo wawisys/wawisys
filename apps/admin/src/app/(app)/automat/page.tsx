@@ -222,8 +222,10 @@ function RunCard({
           </p>
           {run.kind === "remnant" ? (
             <p className="text-sm" data-auswahlgrund="">
-              Warum dieser Artikel: als Restbestand markiert, diese Woche keine passende MHD-Charge
-              – der Restbestand mit dem höchsten Warenwert.
+              Warum dieser Artikel:{" "}
+              {d.source === "auto"
+                ? `vom Automaten gefunden – ${d.reason ?? "Ladenhüter"}; unter den Ladenhütern der mit dem meisten gebundenen Geld.`
+                : "als Restbestand markiert (Haken am Artikel) – unter den markierten der mit dem höchsten Warenwert."}
             </p>
           ) : null}
           {chosen ? (

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { berlinToday } from "../batch-rules.js";
 import {
@@ -46,6 +46,10 @@ export interface CampaignView {
   runId: string;
   runStatus: RunStatus;
   periodKey: string;
+  /** „mhd“ = Charge mit MHD, „remnant“ = Restposten */
+  kind: "mhd" | "remnant";
+  /** Restposten: Grund, z. B. „seit 143 Tagen kein Verkauf“ (Sprint M15) */
+  reason: string | null;
   template: BannerTemplate;
   customImage: StoredPicture | null;
   /** Erstes Produktbild (Vorgabe, wenn kein eigenes Bild) */
@@ -163,6 +167,8 @@ async function toViews(
       runId: r.runId,
       runStatus: r.runStatus,
       periodKey: r.periodKey,
+      kind: r.kind,
+      reason: d.reason ?? null,
       template: r.template,
       customImage: r.customImage ?? null,
       productImage: picture
@@ -196,8 +202,11 @@ async function toViews(
   return views;
 }
 
-/** Banner für die Startseite: der jüngste Lauf, der live ist und dessen Angebot läuft */
-export async function activeCampaign(tx: Tx, today = berlinToday()): Promise<CampaignView | null> {
+/**
+ * Banner für die Startseite: die laufenden Angebote der jüngsten Woche, MHD vor Restposten
+ * (Sprint M15: bis zu zwei je Woche)
+ */
+export async function activeCampaigns(tx: Tx, today = berlinToday()): Promise<CampaignView[]> {
   // Nur sichtbare Artikel (aktiv, nicht nur für Mitglieder – das Banner sieht jeder)
   const rows = await query(tx)
     .where(
@@ -208,16 +217,49 @@ export async function activeCampaign(tx: Tx, today = berlinToday()): Promise<Cam
       ),
     )
     .orderBy(desc(automationRuns.createdAt))
-    .limit(3);
-  const views = await toViews(tx, rows, today);
-  return views.find((v) => v.live) ?? null;
+    .limit(4);
+  const live = (await toViews(tx, rows, today)).filter((v) => v.live);
+  const week = live[0]?.periodKey;
+  return mhdFirst(live.filter((v) => v.periodKey === week));
 }
 
-/** Kampagne des jüngsten Laufs (Reiter „Banner“) */
-export async function latestCampaign(tx: Tx, today = berlinToday()): Promise<CampaignView | null> {
-  const rows = await query(tx).orderBy(desc(automationRuns.createdAt)).limit(1);
-  return (await toViews(tx, rows, today))[0] ?? null;
+/** Das erste Banner für die Startseite (MHD vor Restposten) */
+export async function activeCampaign(tx: Tx, today = berlinToday()): Promise<CampaignView | null> {
+  return (await activeCampaigns(tx, today))[0] ?? null;
 }
+
+/** Kampagnen der jüngsten Woche, MHD zuerst (Reiter „Banner“ und „E-Mail“) */
+export async function weekCampaigns(tx: Tx, today = berlinToday()): Promise<CampaignView[]> {
+  const rows = await query(tx).orderBy(desc(automationRuns.createdAt)).limit(2);
+  const views = await toViews(tx, rows, today);
+  const week = views[0]?.periodKey;
+  return mhdFirst(views.filter((v) => v.periodKey === week));
+}
+
+/** Kampagne der jüngsten Woche – das MHD-Angebot, sonst der Restposten */
+export async function latestCampaign(tx: Tx, today = berlinToday()): Promise<CampaignView | null> {
+  return (await weekCampaigns(tx, today))[0] ?? null;
+}
+
+/** Weitere laufende Angebote derselben Woche (eine gemeinsame Angebotsmail, Sprint M15) */
+export async function weekCompanions(
+  tx: Tx,
+  campaign: Pick<CampaignView, "id" | "automationId" | "periodKey">,
+  today = berlinToday(),
+): Promise<CampaignView[]> {
+  const rows = await query(tx).where(
+    and(
+      eq(automationRuns.automationId, campaign.automationId),
+      eq(automationRuns.periodKey, campaign.periodKey),
+      ne(campaigns.id, campaign.id),
+      eq(automationRuns.status, "live"),
+    ),
+  );
+  return mhdFirst((await toViews(tx, rows, today)).filter((v) => v.live));
+}
+
+const mhdFirst = (views: CampaignView[]) =>
+  [...views].sort((a, b) => Number(a.kind === "remnant") - Number(b.kind === "remnant"));
 
 /** Kampagne eines Laufs (Vorschau in der Karte des Laufs) */
 export async function campaignForRun(

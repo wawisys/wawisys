@@ -10,7 +10,7 @@ export default {
   kind: "Neu",
   keywords: ["restposten verkaufen", "Restbestand abverkaufen", "Preissenkung 30 Tage"],
   answer:
-    "Restposten verkaufen geht in wawisys mit einem Haken: Am Artikel „Restbestand für KI Automat“ setzen und den Rabatt eintragen, Vorschlag 30 %. In einer Woche ohne passende MHD-Charge senkt der KI Automat den Preis dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage, und bewirbt den Artikel eine Woche mit Banner auf der Startseite und Angebotsmail.",
+    "Restposten verkaufen geht in wawisys mit einem Haken: Am Artikel „Restbestand für KI Automat“ setzen und den Rabatt eintragen, Vorschlag 30 %. Jede Woche senkt der KI Automat neben dem MHD-Angebot den Preis eines Restpostens dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage, und bewirbt den Artikel eine Woche mit Banner auf der Startseite und Angebotsmail.",
   body: `
     Bisher hat der KI Automat nur Ware mit nahem MHD angeboten ([MHD-Wochenangebot](/blog/mhd-wochenangebot)). Restbestände ohne Haltbarkeitsdatum blieben liegen: die letzten Stück einer Farbe, ein Auslaufmodell, Ersatzteile für ein altes Gerät. Jetzt kannst du auch Restposten verkaufen, ohne selbst Banner und Mail zu bauen.
 
@@ -22,7 +22,7 @@ export default {
 
     ## Wann ist der Restbestand dran?
 
-    MHD-Ware hat Vorrang, weil sie abläuft. Gibt es in einer Woche keine passende Charge, nimmt der Automat einen Restbestand: aktiv, mit Bild und Bestand, Preis noch nicht gesenkt. Von mehreren gewinnt der mit dem höchsten Warenwert. Zur Live-Zeit sinkt der Preis aller Varianten, Banner und Mail laufen eine Woche. Danach endet der Lauf, der neue Preis bleibt – je Artikel senkt der Automat nur einmal.
+    Jede Woche, neben dem MHD-Angebot: Der Automat nimmt einen Restbestand – aktiv, mit Bild und Bestand, Preis noch nicht gesenkt. Artikel mit Haken kommen zuerst; ohne Haken findet er [Ladenhüter](/blog/ladenhueter-verkaufen) auch selbst. Zur Live-Zeit sinkt der Preis aller Varianten, Banner und Mail laufen eine Woche. Danach endet der Lauf, der neue Preis bleibt – je Artikel senkt der Automat nur einmal.
 
     ## Warum rechnet der Rabatt vom Tiefstpreis der letzten 30 Tage?
 
@@ -33,7 +33,7 @@ export default {
   faq: [
     {
       q: "Kann ich Restposten verkaufen, wenn der Artikel ein MHD hat?",
-      a: "Ja. Hat der Artikel eine passende Charge mit nahem MHD, läuft aber das MHD-Angebot zuerst. Der Haken für den Restbestand wirkt dann in einer späteren Woche ohne passende Charge.",
+      a: "Ja. Ist der Artikel in derselben Woche schon das MHD-Angebot, nimmt der Automat als Restposten einen anderen Artikel; der Haken wirkt dann in einer späteren Woche.",
     },
     {
       q: "Wird der Preis nach der Woche wieder erhöht?",
@@ -41,6 +41,7 @@ export default {
     },
   ],
   related: [
+    "ladenhueter-verkaufen",
     "mhd-wochenangebot",
     "automatisches-wochenangebot",
     "preisvorschlaege-mit-mindestmarge",

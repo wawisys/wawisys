@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { REMNANT_MAX_PERCENT, setProductRemnant, withTenant } from "@wawisys/db";
+import { REMNANT_MAX_PERCENT, RemnantError, setProductRemnant, withTenant } from "@wawisys/db";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 
-/* Restbestand für den KI Automat: Haken und Rabatt in Prozent (Recht products:write) */
+/* Restbestand für den KI Automat: Haken, Rabatt in Prozent und „Nie als Restposten“ (products:write) */
 
 export interface RemnantState {
   error?: string;
@@ -29,14 +29,24 @@ export async function saveRemnantAction(
   const percent = percentSchema.safeParse(form.get("remnantPercent"));
   if (!percent.success) return { error: percent.error.issues[0]!.message };
   const remnant = form.get("remnant") === "on";
-  const found = await withTenant(db, tenant.tenantId, (tx) =>
-    setProductRemnant(tx, id.data, remnant, percent.data),
-  );
+  const excluded = form.get("remnantExcluded") === "on";
+  let found: boolean;
+  try {
+    found = await withTenant(db, tenant.tenantId, (tx) =>
+      setProductRemnant(tx, id.data, remnant, percent.data, excluded),
+    );
+  } catch (error) {
+    if (error instanceof RemnantError) return { error: error.message };
+    throw error;
+  }
   if (!found) return { error: "Artikel nicht gefunden." };
   revalidatePath(`/artikel/${id.data}`);
+  revalidatePath("/automat/restposten");
   return {
     notice: remnant
-      ? "Gespeichert – der KI Automat nimmt den Artikel in einer Woche ohne passende MHD-Charge."
-      : "Gespeichert.",
+      ? "Gespeichert – der KI Automat nimmt den Artikel als nächsten Restposten."
+      : excluded
+        ? "Gespeichert – der KI Automat schlägt den Artikel nie als Restposten vor."
+        : "Gespeichert.",
   };
 }

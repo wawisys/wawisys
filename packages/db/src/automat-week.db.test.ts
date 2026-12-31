@@ -6,6 +6,7 @@ import {
   berlinAt,
   dayInWeek,
   DEFAULT_MHD_WEEKLY,
+  STANDARD_REMNANT_TEXTS,
   STANDARD_TEXTS,
   type ShopCheckItem,
 } from "./automation-rules.js";
@@ -33,8 +34,10 @@ import {
   automationRuns,
   campaigns,
   mailServers,
+  newsletterCampaigns,
   newsletterSubscribers,
   productImages,
+  products,
   shops,
   tenants,
   user,
@@ -390,5 +393,90 @@ describe("Wochenlauf über drei Wochen (simulierte Uhr)", () => {
     await expect(otherBatch(app, s.tenant, prepared!.id, standard)).rejects.toThrow(
       AutomationError,
     );
+  });
+});
+
+describe("MHD-Angebot und Restposten in einer Woche (Sprint M15)", () => {
+  /** Restposten mit Haken: 8 Stück Mähroboter-Messer zu 10,00 € */
+  async function withRemnant(s: Setup) {
+    await s.inTenant(async (tx) => {
+      const id = await saveProduct(tx, s.tenant, {
+        title: "Mähroboter-Messer",
+        description: "Letzte Stück.",
+        categoryId: null,
+        active: true,
+        options: [],
+        variants: [
+          {
+            optionValues: {},
+            sku: `R-${s.tenant.slice(0, 8)}`,
+            ean: null,
+            priceGross: 1000,
+            taxRate: 19,
+          },
+        ],
+      });
+      await tx.update(products).set({ remnant: true }).where(eq(products.id, id));
+      await tx.insert(productImages).values({
+        tenantId: s.tenant,
+        productId: id,
+        basePath: `test/${run}`,
+        widths: [320],
+        width: 320,
+        height: 320,
+      });
+      const variant = (await getProduct(tx, id))!.variants[0]!.id;
+      await bookStock(tx, s.tenant, { variantId: variant, quantity: 8, reason: "receipt" });
+    });
+  }
+  const texts: WriteTexts = async (input) => ({
+    texts: input.kind === "remnant" ? STANDARD_REMNANT_TEXTS : STANDARD_TEXTS,
+    source: "standard",
+    note: "KI aus",
+    ms: null,
+  });
+
+  it("zwei Läufe, beide live und geprüft, eine gemeinsame Angebotsmail", async () => {
+    const s = await setup();
+    await withRemnant(s);
+    await tick(s, at(1, 3, 8), passing, texts);
+    let all = await runs(s);
+    expect(all.map((r) => [r.kind, r.status]).sort()).toEqual([
+      ["mhd", "approved"],
+      ["remnant", "approved"],
+    ]);
+    // Ein zweiter Takt in derselben Woche legt nichts nach
+    await tick(s, at(1, 3, 9), passing, texts);
+    expect(await runs(s)).toHaveLength(2);
+
+    // Donnerstag: beide live; die Prüfung des Restpostens scheitert zweimal → die Mail wartet
+    const remnantDown: CheckShop = async (target) =>
+      target.productTitle === "Mähroboter-Messer"
+        ? [{ key: "page", ok: false, message: "Seite nicht erreichbar" }]
+        : passing(target);
+    await tick(s, at(1, 4, 8), remnantDown, texts);
+    await tick(s, at(1, 4, 10), remnantDown, texts);
+    all = await runs(s);
+    const mhd = all.find((r) => r.kind === "mhd")!;
+    const remnant = all.find((r) => r.kind === "remnant")!;
+    expect([mhd.checkStatus, remnant.checkStatus]).toEqual(["passed", null]);
+    expect([mhd.mailStatus, remnant.mailStatus]).toEqual([null, null]);
+
+    // Nächster Takt: Restposten geprüft → eine Mail mit beiden Angeboten
+    await tick(s, at(1, 4, 11), passing, texts);
+    all = await runs(s);
+    expect(all.map((r) => r.mailStatus)).toEqual(["started", "started"]);
+    expect(all.map((r) => r.checkStatus)).toEqual(["passed", "passed"]);
+    const mails = await s.inTenant((tx) =>
+      tx
+        .select()
+        .from(newsletterCampaigns)
+        .where(sql`automation_campaign_id is not null`),
+    );
+    expect(mails).toHaveLength(1);
+    expect(await mailOf(s, mhd.id)).toMatchObject({ stats: { queued: 2 } });
+    expect(mails[0]!.body).toContain("## Butterkekse");
+    expect(mails[0]!.body).toContain("Mähroboter-Messer");
+    expect(mails[0]!.body).toMatch(/\[Zum Restposten\]\(\/produkt\//);
   });
 });

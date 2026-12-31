@@ -11,13 +11,14 @@ import {
   mhdWeeklyConfig,
   otherBatch,
   pauseAutomation,
-  prepareRun,
+  prepareRuns,
   rejectRun,
   resumeAutomation,
   saveAutomation,
   withTenant,
   advanceRuns,
   latestCampaign,
+  weekCompanions,
   setCampaignImage,
   setCampaignTemplate,
   campaignById,
@@ -26,6 +27,7 @@ import {
   stopOfferMail,
 } from "@wawisys/db";
 import { BANNER_TEMPLATES } from "@wawisys/db/automat";
+import { REMNANT_MAX_PERCENT, SLOW_MOVER_DAYS, SLOW_MOVER_MONTHS } from "@wawisys/db";
 import { ImageError, removeImage, storeImage } from "@wawisys/media";
 import { syncCampaignImages } from "@/lib/automat/banners";
 import { offerContent, offerMailPreview } from "@/lib/automat/offer-mail";
@@ -57,17 +59,24 @@ async function renderImages(tenantId: string) {
 export async function testRunAction(_prev: AutomatState, _form: FormData): Promise<AutomatState> {
   const { session, tenant } = await requirePermission("automations:write");
   try {
-    const run = await prepareRun(db, tenant.tenantId, textWriter(tenant.tenantId), {
+    const runs = await prepareRuns(db, tenant.tenantId, textWriter(tenant.tenantId), {
       force: true,
       userId: session.user.id,
     });
     await renderImages(tenant.tenantId);
     done();
+    const offered = runs.filter((r) => r.status !== "skipped");
+    const remnant = offered.some((r) => r.kind === "remnant");
+    const mhd = offered.some((r) => r.kind === "mhd");
     return {
       saved:
-        run?.status === "skipped"
-          ? "Testlauf fertig – keine passende Charge, diese Woche kein Angebot."
-          : "Testlauf fertig – der Vorschlag steht unten.",
+        offered.length === 0
+          ? "Testlauf fertig – keine passende Charge und kein Restposten, diese Woche kein Angebot."
+          : mhd && remnant
+            ? "Testlauf fertig – MHD-Angebot und Restposten stehen unten."
+            : remnant
+              ? "Testlauf fertig – der Restposten steht unten."
+              : "Testlauf fertig – der Vorschlag steht unten.",
     };
   } catch (error) {
     if (error instanceof AutomationError) return { error: error.message };
@@ -137,6 +146,11 @@ const settingsSchema = z.object({
   minDays: int("Kleinste Restlaufzeit", 1, 3650),
   maxDays: int("Höchste Restlaufzeit", 1, 3650),
   endDays: int("Ende vor dem MHD", 0, 180),
+  // Restposten (Sprint M15)
+  remnantAuto: z.boolean(),
+  remnantDays: int("Tage ohne Verkauf", SLOW_MOVER_DAYS.min, SLOW_MOVER_DAYS.max),
+  remnantMonths: int("Reichweite in Monaten", SLOW_MOVER_MONTHS.min, SLOW_MOVER_MONTHS.max),
+  remnantPercent: int("Rabatt für Restposten", 1, REMNANT_MAX_PERCENT),
 });
 
 export async function saveSettingsAction(
@@ -148,6 +162,7 @@ export async function saveSettingsAction(
     ...Object.fromEntries(form),
     enabled: form.get("enabled") === "on",
     autoMail: form.get("autoMail") === "on",
+    remnantAuto: form.get("remnantAuto") === "on",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const { enabled, mode, ...limits } = parsed.data;
@@ -338,7 +353,7 @@ export async function startOfferMailAction(
         tx,
         tenant.tenantId,
         campaign.id,
-        offerContent(campaign),
+        offerContent(campaign, await weekCompanions(tx, campaign)),
         session.user.id,
       );
     });

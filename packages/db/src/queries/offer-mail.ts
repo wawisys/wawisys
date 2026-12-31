@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { berlinParts, mondayOf, offerMailContent } from "../automation-rules.js";
+import { berlinParts, mondayOf, offerMailBundle, offerMailContent } from "../automation-rules.js";
 import {
   automations,
   campaigns,
@@ -23,9 +23,16 @@ import { NEWSLETTER_LIMITS, NEWSLETTER_SEND_JOB } from "./newsletter.js";
 
 export const OFFER_MAIL_FAILED_DAYS = 180;
 
-/** Inhalt der Angebotsmail einer Kampagne: Preis von heute, Bild aus dem Social-Format */
-export function offerContentFor(campaign: CampaignView) {
-  return offerMailContent(campaign, campaign.images?.social?.jpg ?? null);
+/**
+ * Inhalt der Angebotsmail einer Kampagne: Preis von heute, Bild aus dem Social-Format. Mit
+ * `companions` (weitere laufende Angebote derselben Woche, Sprint M15) stehen alle in einer Mail.
+ */
+export function offerContentFor(campaign: CampaignView, companions: CampaignView[] = []) {
+  const one = (c: CampaignView) => offerMailContent(c, c.images?.social?.jpg ?? null);
+  return offerMailBundle(
+    one(campaign),
+    companions.map((c) => ({ content: one(c), remnant: c.kind === "remnant" })),
+  );
 }
 /** Ab so vielen Fehlern und mehr als 20 % Fehlerquote stoppt der Versand */
 export const OFFER_MAIL_MAX_FAILURES = 10;

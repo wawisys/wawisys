@@ -10,15 +10,19 @@ import {
   approveRun,
   listAutomationLog,
   prepareRun,
+  prepareRuns,
   type WriteTexts,
 } from "./queries/automations.js";
 import { activeCampaign, latestCampaign } from "./queries/campaigns.js";
 import { getProduct, saveProduct } from "./queries/catalog.js";
 import {
   applyRemnant,
+  excludedRemnants,
   remnantCandidates,
   remnantNotes,
   restoreRemnant,
+  setProductRemnant,
+  setRemnantExcluded,
   variantPrices,
 } from "./queries/remnants.js";
 import { bookStock } from "./queries/stock.js";
@@ -27,6 +31,7 @@ import {
   automationRuns,
   priceHistory,
   productImages,
+  stockMovements,
   products,
   tenants,
   user,
@@ -129,7 +134,7 @@ async function setup({ mhd = false } = {}) {
       }),
     );
   }
-  return { tenant, inTenant, userId, ...rest };
+  return { tenant, inTenant, userId, product, ...rest };
 }
 
 const price = async (s: Awaited<ReturnType<typeof setup>>) =>
@@ -151,7 +156,13 @@ describe("Restbestand im KI Automat", () => {
 
   it("ohne MHD-Charge: Vorschlag, Freigabe, Preis sinkt dauerhaft, Banner eine Woche", async () => {
     const s = await setup();
-    const prepared = await prepareRun(app, s.tenant, standard, { force: true, userId: s.userId });
+    // Je Woche ein MHD-Lauf (hier ohne Charge ausgelassen) und ein Restposten (Sprint M15)
+    const runs = await prepareRuns(app, s.tenant, standard, { force: true, userId: s.userId });
+    expect(runs.map((r) => [r.kind, r.status])).toEqual([
+      ["mhd", "skipped"],
+      ["remnant", "awaiting_approval"],
+    ]);
+    const prepared = runs[1]!;
     expect(prepared).toMatchObject({
       status: "awaiting_approval",
       kind: "remnant",
@@ -212,8 +223,9 @@ describe("Restbestand im KI Automat", () => {
     const log = (await s.inTenant((tx) => listAutomationLog(tx))).map((l) => l.message).reverse();
     expect(log).toEqual([
       "Testlauf gestartet",
+      "Keine Charge mit MHD im Shop – kein MHD-Angebot diese Woche",
       expect.stringMatching(
-        /^Vorschlag Restbestand \(keine passende MHD-Charge\): Mähroboter-Messer, 12 Stück, Preis dauerhaft 6,30\s€ statt 9,00\s€/,
+        /^Vorschlag Restposten \(Haken am Artikel\): Mähroboter-Messer, 12 Stück, Preis dauerhaft 6,30\s€ statt 9,00\s€/,
       ),
       "Freigegeben",
       expect.stringMatching(/^Live: Preis von Mähroboter-Messer dauerhaft gesenkt auf 6,30\s€/),
@@ -223,11 +235,20 @@ describe("Restbestand im KI Automat", () => {
     ]);
   });
 
-  it("MHD hat Vorrang vor dem Restbestand", async () => {
+  it("MHD-Angebot und Restposten in derselben Woche (Sprint M15)", async () => {
     const s = await setup({ mhd: true });
-    const prepared = await prepareRun(app, s.tenant, standard, { force: true });
-    expect(prepared).toMatchObject({ kind: "mhd" });
-    expect(prepared!.batchId).not.toBeNull();
+    const runs = await prepareRuns(app, s.tenant, standard, { force: true });
+    expect(runs.map((r) => [r.kind, r.status])).toEqual([
+      ["mhd", "awaiting_approval"],
+      ["remnant", "awaiting_approval"],
+    ]);
+    expect(runs[0]!.batchId).not.toBeNull();
+    expect(runs[1]).toMatchObject({ variantId: s.variant, batchId: null });
+    expect(runs[1]!.decision).toMatchObject({ source: "flag", reason: "Haken am Artikel" });
+    // prepareRun gibt weiter den ersten Lauf zurück – das MHD-Angebot
+    await expect(prepareRun(app, s.tenant, standard, { force: true })).rejects.toThrow(
+      /schon beide Läufe/,
+    );
   });
 
   it("Zurücknehmen: alter Preis, außer jemand hat ihn inzwischen geändert", async () => {
@@ -257,5 +278,118 @@ describe("Restbestand im KI Automat", () => {
         tx.update(products).set({ remnantPercent: 95 }).where(eq(products.id, s.productId)),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("Restposten automatisch finden (Sprint M15)", () => {
+  const auto = { days: 90, months: 6, percent: 25 };
+  const DAY = 86_400_000;
+
+  /** Lagerbuchungen eines Artikels vordatieren (die App darf das Journal nicht ändern) */
+  const age = (variantId: string, reason: "receipt" | "sale", days: number) =>
+    owner
+      .update(stockMovements)
+      .set({ createdAt: new Date(Date.now() - days * DAY) })
+      .where(
+        sql`${stockMovements.variantId} = ${variantId} and ${stockMovements.reason} = ${reason}`,
+      );
+
+  async function shop() {
+    const s = await setup();
+    // Seit 200 Tagen im Lager, nie verkauft, 30 × 20,00 €
+    const cable = await s.product("Altes Kabel", `KAB-${s.tenant.slice(0, 6)}`, 2000);
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, { variantId: cable.variant, quantity: 30, reason: "receipt" }),
+    );
+    await age(cable.variant, "receipt", 200);
+    // Seit 300 Tagen im Lager, ein Verkauf vor 20 Tagen: 39 Stück reichen über 100 Monate
+    const battery = await s.product("Akku", `AKK-${s.tenant.slice(0, 6)}`, 5000);
+    await s.inTenant(async (tx) => {
+      await bookStock(tx, s.tenant, {
+        variantId: battery.variant,
+        quantity: 40,
+        reason: "receipt",
+      });
+      await bookStock(tx, s.tenant, { variantId: battery.variant, quantity: -1, reason: "sale" });
+    });
+    await age(battery.variant, "receipt", 300);
+    await age(battery.variant, "sale", 20);
+    // Neu im Lager: kein Ladenhüter
+    const fresh = await s.product("Neuheit", `NEU-${s.tenant.slice(0, 6)}`, 1000);
+    await s.inTenant((tx) =>
+      bookStock(tx, s.tenant, { variantId: fresh.variant, quantity: 50, reason: "receipt" }),
+    );
+    return { ...s, cable, battery, fresh };
+  }
+
+  it("Haken zuerst, dann Ladenhüter nach gebundenem Warenwert, mit Grund", async () => {
+    const s = await shop();
+    const list = await s.inTenant((tx) => remnantCandidates(tx, new Date(), { auto }));
+    expect(
+      list.map((c) => [c.productTitle, c.source, c.reason, c.percent, c.stock, c.rank]),
+    ).toEqual([
+      ["Mähroboter-Messer", "flag", "Haken am Artikel", 30, 12, 12_000],
+      ["Akku", "auto", "Bestand reicht über 100 Monate", 25, 39, 195_000],
+      ["Altes Kabel", "auto", "seit 200 Tagen im Lager, noch nie verkauft", 25, 30, 60_000],
+    ]);
+    // Ohne Erkennung nur der Haken
+    expect((await s.inTenant((tx) => remnantCandidates(tx))).map((c) => c.productTitle)).toEqual([
+      "Mähroboter-Messer",
+    ]);
+  });
+
+  it("„Nie als Restposten“ nimmt den Artikel heraus – und schließt den Haken aus", async () => {
+    const s = await shop();
+    await s.inTenant((tx) => setRemnantExcluded(tx, s.cable.productId, true));
+    const list = await s.inTenant((tx) => remnantCandidates(tx, new Date(), { auto }));
+    expect(list.map((c) => c.productTitle)).not.toContain("Altes Kabel");
+    expect(await s.inTenant((tx) => excludedRemnants(tx))).toEqual([
+      { productId: s.cable.productId, title: "Altes Kabel" },
+    ]);
+    await expect(s.inTenant((tx) => applyRemnant(tx, s.cable.productId, 25))).rejects.toThrow(
+      /Nie als Restposten/,
+    );
+    await expect(
+      s.inTenant((tx) => setProductRemnant(tx, s.productId, true, 30, true)),
+    ).rejects.toThrow(/nicht beides/);
+    // Ein Haken am Messer bleibt vom Ausschluss anderer Artikel unberührt
+    expect(list[0]!.productTitle).toBe("Mähroboter-Messer");
+  });
+
+  it("Senkung eines gefundenen Ladenhüters setzt den Haken, Zurücknehmen nimmt ihn wieder", async () => {
+    const s = await shop();
+    const previous = await s.inTenant((tx) => applyRemnant(tx, s.cable.productId, 25));
+    const flagged = async () =>
+      (
+        await s.inTenant((tx) =>
+          tx.select().from(products).where(eq(products.id, s.cable.productId)),
+        )
+      )[0]!.remnant;
+    expect(await flagged()).toBe(true);
+    const reduced = await s.inTenant((tx) => variantPrices(tx, s.cable.productId));
+    await s.inTenant((tx) =>
+      restoreRemnant(tx, s.cable.productId, previous, reduced, { unflag: true }),
+    );
+    expect(await flagged()).toBe(false);
+  });
+
+  it("Wochenlauf nimmt den Ladenhüter, wenn kein Artikel einen Haken hat", async () => {
+    const s = await shop();
+    await s.inTenant((tx) =>
+      tx.update(products).set({ remnant: false }).where(eq(products.id, s.productId)),
+    );
+    const runs = await prepareRuns(app, s.tenant, standard, { force: true });
+    const remnant = runs.find((r) => r.kind === "remnant");
+    expect(remnant!.decision).toMatchObject({
+      source: "auto",
+      reason: "Bestand reicht über 100 Monate",
+      // Vorgabe aus den Einstellungen: 30 %
+      percent: 30,
+      productTitle: "Akku",
+    });
+    const log = (await s.inTenant((tx) => listAutomationLog(tx))).map((l) => l.message);
+    expect(log[0]).toMatch(
+      /^Vorschlag Restposten \(gefunden: Bestand reicht über 100 Monate\): Akku, 39 Stück/,
+    );
   });
 });

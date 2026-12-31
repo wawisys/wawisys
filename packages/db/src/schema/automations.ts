@@ -55,7 +55,10 @@ export const automations = pgTable(
   ],
 );
 
-/** Ein Lauf je Automation und Kalenderwoche (eindeutig, damit nichts doppelt startet) */
+/**
+ * Ein Lauf je Automation, Kalenderwoche und Art (eindeutig, damit nichts doppelt startet): seit
+ * Sprint M15 je Woche ein MHD-Angebot und ein Restposten
+ */
 export const automationRuns = pgTable(
   "automation_runs",
   {
@@ -86,6 +89,10 @@ export const automationRuns = pgTable(
       productTitle: string;
       /** Restbestand: Preise vor der Senkung je Variante (zum Zurücknehmen) */
       previousPrices?: Record<string, number>;
+      /** Restposten (Sprint M15): „flag“ = Haken am Artikel, „auto“ = vom Automaten gefunden */
+      source?: "flag" | "auto";
+      /** Restposten: Grund, z. B. „seit 143 Tagen kein Verkauf“ */
+      reason?: string;
     }>(),
     /** Texte mit Platzhaltern, wie geprüft */
     texts: jsonb().$type<OfferTexts>(),
@@ -120,7 +127,7 @@ export const automationRuns = pgTable(
   },
   (t) => [
     unique("automation_runs_id_tenant").on(t.id, t.tenantId),
-    unique("automation_runs_period").on(t.automationId, t.periodKey),
+    unique("automation_runs_period").on(t.automationId, t.periodKey, t.kind),
     foreignKey({
       columns: [t.automationId, t.tenantId],
       foreignColumns: [automations.id, automations.tenantId],

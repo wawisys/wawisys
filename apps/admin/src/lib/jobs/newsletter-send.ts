@@ -9,6 +9,7 @@ import {
   nextNewsletterDeliveries,
   OFFER_MAIL_MAX_FAILURES,
   offerContentFor,
+  weekCompanions,
   offerMailFor,
   scheduleNewsletterSend,
   schema,
@@ -82,9 +83,11 @@ export async function sendNewsletterBatch(job: ClaimedJob): Promise<void> {
         )[0]?.pausedAt
       : false;
     const used = own ? await marketingSentLastHour(tx) : 0;
-    return { own, offerId, offer, paused, used };
+    // Weitere laufende Angebote derselben Woche stehen mit in der Mail (Sprint M15)
+    const companions = offer ? await weekCompanions(tx, offer) : [];
+    return { own, offerId, offer, paused, used, companions };
   });
-  const { own, offerId, offer } = setup;
+  const { own, offerId, offer, companions } = setup;
 
   if (offerId) {
     if (!own) return stop("Eigener Mailserver nicht (mehr) geprüft");
@@ -115,7 +118,7 @@ export async function sendNewsletterBatch(job: ClaimedJob): Promise<void> {
   const base = shopUrl(shop.slug);
   // Angebotsmail: Inhalt aus dem Angebot von heute (Preis der aktuellen Stufe)
   const content = offer
-    ? offerContentFor(offer)
+    ? offerContentFor(offer, companions)
     : {
         subject: campaign.subject,
         preheader: campaign.preheader,

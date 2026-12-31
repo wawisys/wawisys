@@ -17,6 +17,9 @@ import {
   listOrders,
   listProducts,
   listStockOverview,
+  getAutomation,
+  mhdWeeklyConfig,
+  remnantCandidates,
   markOrderPaid,
   BatchError,
   NegativeStockError,
@@ -297,6 +300,44 @@ export const TOOLS = {
           sku: r.sku,
           stock: r.onHand,
           min_stock: r.minStock,
+        })),
+      };
+    },
+  }),
+
+  wawisys_remnant_candidates: tool({
+    title: "Mögliche Restposten",
+    description:
+      "Artikel, die aus dem Lager müssen (KI Automat, Sprint M15): Haken „Restbestand“ oder Ladenhüter (lange kein Verkauf, Bestand reicht zu lange), mit Grund, Bestand, gebundenem Warenwert und dem Restposten-Preis. Reihenfolge wie im Wochenlauf. Nur lesen.",
+    permission: "products:read",
+    readOnly: true,
+    input: {
+      limit: z.number().int().min(1).max(100).default(20),
+    },
+    async run(actor, args) {
+      const list = await withTenant(db, actor.tenantId, async (tx) => {
+        const config = mhdWeeklyConfig((await getAutomation(tx, actor.tenantId)).config);
+        return remnantCandidates(tx, new Date(), {
+          auto: config.remnantAuto
+            ? {
+                days: config.remnantDays,
+                months: config.remnantMonths,
+                percent: config.remnantPercent,
+              }
+            : null,
+        });
+      });
+      return {
+        count: list.length,
+        candidates: list.slice(0, args.limit).map((c) => ({
+          title: c.productTitle,
+          source: c.source === "flag" ? "Haken am Artikel" : "Ladenhüter",
+          reason: c.reason,
+          stock: c.stock,
+          bound_value: c.rank,
+          price: c.currentPrice,
+          remnant_price: c.newPrice,
+          percent: c.percent,
         })),
       };
     },
