@@ -453,6 +453,8 @@ export interface OverviewRun {
   /** Fertiges Banner, eigenes Bild oder erstes Produktbild */
   picture: StoredPicture | null;
   campaignId: string | null;
+  /** Hat das Angebot ein fertiges Banner (Sprint M17: Hinweis in der Kachel) */
+  ownBanner: boolean;
 }
 
 export interface AutomatOverview {
@@ -515,6 +517,7 @@ export async function automatOverview(tx: Tx, recentLimit = 4): Promise<AutomatO
     return {
       run: r.run,
       campaignId: r.campaignId,
+      ownBanner: Boolean(r.ownBanner),
       picture: own
         ? { basePath: own.basePath, widths: own.widths, width: own.width, height: own.height }
         : product

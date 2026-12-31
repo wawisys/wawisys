@@ -75,7 +75,8 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   await expect(page.getByText("Ein Angebot wartet auf deine Freigabe.")).toBeVisible();
   // Kein zweiter Testlauf in derselben Woche
   await expect(page.getByRole("button", { name: "Testlauf jetzt" })).toHaveCount(0);
-  await tile.click();
+  await expect(tile.locator("[data-banner-link]")).toHaveText("Banner hochladen");
+  await tile.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/automat\/lauf\/[0-9a-f-]{36}$/);
   const runUrl = page.url();
   const run = page.locator("section, div").filter({
@@ -169,7 +170,10 @@ test("Testlauf, Freigabe, Anhalten, Einstellungen, Protokoll", async ({ page }, 
   expect(checked.filter((i) => !i.ok)).toEqual([]);
   await banner.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/produkt/${PRODUCT.slug}\\?angebot=1$`));
-  await page.goto("/automat/banner");
+  // Sprint M17: „Banner hochladen“ in der Kachel springt zum Angebot auf dem Banner-Reiter
+  await page.goto("/automat");
+  await live.locator("[data-banner-link]").click();
+  await expect(page).toHaveURL(/\/automat\/banner#banner-[0-9a-f-]{36}$/);
   await expect(page.getByText("Im Shop sichtbar")).toBeVisible();
 
   // Fertiges Banner (Sprint M16): hochladen mit Alternativtext – der Shop zeigt es so, wie es ist

@@ -781,7 +781,8 @@ const SHOP: HelpSection = {
       steps: [
         "Unter „KI Automat“ → „Übersicht“ tippst du ein Angebot an. Es öffnet sich mit Vorschlag, Texten, Freigabe und Ergebnis.",
         "Termin ändern: beim Angebot unter „Termin“ „Live ab“ (Datum und Uhrzeit) und „Endet am“ wählen und „Termin speichern“ tippen. Das geht, solange es noch nicht live ist – höchstens 6 Wochen im Voraus und höchstens 4 Wochen lang.",
-        "Fertiges Banner: unter „KI Automat“ → „Banner“ beim Angebot unter „Fertiges Banner“ ein Bild hochladen oder aus den Medien wählen, den Alternativtext eintragen (was auf dem Banner steht) und „Fertiges Banner verwenden“ tippen. Das geht auch, bevor das Angebot live ist.",
+        "Fertiges Banner: unter „KI Automat“ → „Banner“ beim Angebot unter „Fertiges Banner“ ein Bild hochladen oder aus den Medien wählen, den Alternativtext eintragen (was auf dem Banner steht) und „Fertiges Banner verwenden“ tippen. Das geht auch, bevor das Angebot live ist. Am schnellsten: in der Übersicht in der Kachel des Angebots „Banner hochladen“ tippen – das springt direkt dorthin.",
+        "Fehlt „Fertiges Banner“, gibt es für diese Woche noch kein Angebot (erst „Testlauf jetzt“ oder den nächsten Lauf abwarten) – oder deine Rolle darf den KI Automat nur freigeben, nicht einrichten.",
         "„Wieder das erzeugte Banner“ nimmt das fertige Banner zurück; das Bild bleibt in den Medien.",
       ],
       tips: [

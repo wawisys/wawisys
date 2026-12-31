@@ -27,7 +27,7 @@ export default {
 
     ## Kann ich ein eigenes Banner hochladen?
 
-    Ja. Unter „KI Automat“ → „Banner“ lädst du beim Angebot ein fertiges Banner hoch, zum Beispiel aus Canva, oder wählst eines aus den Medien. Dazu kommt ein Alternativtext, der sagt, was auf dem Bild steht. Die Startseite zeigt das Banner dann so, wie es ist, verlinkt auf das Angebot. Für Mail und Social setzt wawisys es ohne Beschnitt in die drei Formate. Das geht schon, bevor das Angebot live ist.
+    Ja. Unter „KI Automat“ → „Banner“ lädst du beim Angebot ein fertiges Banner hoch, zum Beispiel aus Canva, oder wählst eines aus den Medien. Dazu kommt ein Alternativtext, der sagt, was auf dem Bild steht. Die Startseite zeigt das Banner dann so, wie es ist, verlinkt auf das Angebot. Für Mail und Social setzt wawisys es ohne Beschnitt in die drei Formate. Das geht schon, bevor das Angebot live ist. Am schnellsten führt der Link „Banner hochladen“ in der Kachel des Angebots dorthin.
 
     Ein fertiges Banner rechnet nicht mit: Preis und Rabatt im Bild hältst du selbst aktuell. Wer das nicht möchte, bleibt beim [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite), das den Preis der Rabattstufe von heute zeigt.
 

@@ -146,8 +146,12 @@ export function RunCard({
       {open && d ? (
         <p className="text-sm">
           Vorschau:{" "}
-          <Link href="/automat/banner" className="underline">
+          <Link href={`/automat/banner#banner-${run.id}`} className="underline">
             Banner und Bilder
+          </Link>{" "}
+          ·{" "}
+          <Link href={`/automat/banner#banner-${run.id}`} className="underline">
+            Fertiges Banner hochladen
           </Link>{" "}
           ·{" "}
           <Link href="/automat/mail" className="underline">
