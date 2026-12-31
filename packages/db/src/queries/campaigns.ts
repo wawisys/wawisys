@@ -27,6 +27,7 @@ import {
 } from "../schema/index.js";
 import { automationLogEntry, AutomationError } from "./automations.js";
 import { getOffer } from "./offers.js";
+import { saleIsActive } from "./sales.js";
 import type { CampaignBanner } from "../schema/automations.js";
 
 /*
@@ -47,8 +48,8 @@ export interface CampaignView {
   runId: string;
   runStatus: RunStatus;
   periodKey: string;
-  /** „mhd“ = Charge mit MHD, „remnant“ = Restposten */
-  kind: "mhd" | "remnant";
+  /** „mhd“ = Charge mit MHD, „remnant“ = Restposten, „sale“ = befristeter Rabatt (M19) */
+  kind: "mhd" | "remnant" | "sale";
   /** Restposten: Grund, z. B. „seit 143 Tagen kein Verkauf“ (Sprint M15) */
   reason: string | null;
   template: BannerTemplate;
@@ -95,6 +96,7 @@ const select = {
   decision: automationRuns.decision,
   texts: automationRuns.texts,
   batchOfferId: automationRuns.batchOfferId,
+  saleId: automationRuns.saleId,
   kind: automationRuns.kind,
   /** Restbestand: Bestand aller Varianten des Artikels */
   productStock: sql<number>`coalesce((select sum(greatest(s.on_hand, 0)) from ${stockLevels} s
@@ -151,23 +153,33 @@ async function toViews(
     const d = r.decision;
     if (!d) continue;
     const remnant = r.kind === "remnant";
+    // Befristeter Rabatt (M19): Preise stehen seit dem Start fest (in der Entscheidung des Laufs)
+    const sale = r.kind === "sale";
     const offer = r.batchOfferId ? await getOffer(tx, r.batchOfferId, today) : null;
     const live =
       r.runStatus === "live" &&
-      (remnant ? today <= d.lastSaleDay && r.productStock > 0 : !!offer?.active);
+      (remnant
+        ? today <= d.lastSaleDay && r.productStock > 0
+        : sale
+          ? !!r.saleId && (await saleIsActive(tx, r.saleId)) && r.productStock > 0
+          : !!offer?.active);
     // MHD live: Rabatt von heute zum Preis von heute; vorher wie vorgeschlagen.
     // Restbestand: Bezugspreis bleibt der Tiefstpreis vor der Senkung, Preis ist der von heute.
-    const listPrice = remnant ? d.listPrice : live ? r.listPrice : d.listPrice;
+    const listPrice = remnant || sale ? d.listPrice : live ? r.listPrice : d.listPrice;
     const price = remnant
       ? live
         ? r.listPrice
         : d.offerPrice
-      : offerPrice(listPrice, live ? offer!.percent : d.percent);
+      : sale
+        ? d.offerPrice
+        : offerPrice(listPrice, live ? offer!.percent : d.percent);
     const percent = remnant
       ? remnantPercentOf(listPrice, price)
-      : live
-        ? offer!.percent
-        : d.percent;
+      : sale
+        ? d.percent
+        : live
+          ? offer!.percent
+          : d.percent;
     const picture = pictures.find((p) => p.productId === r.productId);
     views.push({
       id: r.id,
@@ -199,7 +211,8 @@ async function toViews(
         percent,
         listPrice,
         offerPrice: price,
-        bestBefore: remnant ? null : d.bestBefore,
+        bestBefore: remnant || sale ? null : d.bestBefore,
+        saleEndsOn: sale ? (d.endsOn ?? d.lastSaleDay) : null,
       },
       endsOn: live && offer ? offer.endsOn : (d.endsOn ?? d.lastSaleDay),
       unitPrice: formatUnitPrice(price, variantContent(r.contentAmount, r.contentUnit)),

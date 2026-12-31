@@ -15,6 +15,7 @@ import {
 } from "@wawisys/db";
 import { describeDiscountCode } from "@wawisys/db/discounts";
 import { offerReason } from "@wawisys/db/offers";
+import { saleReason, saleUntil } from "@wawisys/db/sale";
 import { describeDiscount, describeSchedule } from "@wawisys/db/subscriptions";
 import { db } from "./db";
 import type { Front } from "./front";
@@ -120,7 +121,12 @@ export async function loadCartView(
             : l.quantity > l.stock
               ? `Nur noch ${l.stock} verfügbar`
               : l.subscriptionProblem,
-      offerNote: l.offer?.bestBefore ? offerReason(l.offer.percent, l.offer.bestBefore) : null,
+      offerNote: l.offer?.bestBefore
+        ? offerReason(l.offer.percent, l.offer.bestBefore)
+        : // Befristeter Rabatt (Sprint M19)
+          l.sale
+          ? `${saleUntil(l.sale.endsOn)} · ${saleReason(l.sale.percent, l.sale.reference)}`
+          : null,
       subscription: l.plan
         ? l.plan.prepaid
           ? `Im Abo: ${l.plan.prepaid.deliveries} Lieferungen ${describeSchedule(l.plan)}, vorab bezahlt`

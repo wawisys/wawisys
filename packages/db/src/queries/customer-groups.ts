@@ -1,3 +1,4 @@
+import { salePriceSql } from "./sales.js";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { variantLabel } from "../catalog-rules.js";
@@ -216,8 +217,9 @@ export async function groupPriceRanges(
   productIds: string[],
 ): Promise<Map<string, { min: number; max: number }>> {
   if (productIds.length === 0) return new Map();
-  // Nie teurer als der Listenpreis – wie oneTimePrice
-  const unit = sql`least(${variants.priceGross}, coalesce(gp.price_gross, ${variants.priceGross} - round(${variants.priceGross} * ${group.percent} / 100.0)))`;
+  // Nie teurer als der Listenpreis – wie oneTimePrice; ein befristeter Rabatt (M19) gilt, wenn er
+  // niedriger ist
+  const unit = sql`least(${variants.priceGross}, coalesce(gp.price_gross, ${variants.priceGross} - round(${variants.priceGross} * ${group.percent} / 100.0)), coalesce(${salePriceSql('"variants"')}, ${variants.priceGross}))`;
   const shown = group.showNet ? sql`round(${unit} * 100.0 / (100 + ${variants.taxRate}))` : unit;
   const rows = await tx
     .select({

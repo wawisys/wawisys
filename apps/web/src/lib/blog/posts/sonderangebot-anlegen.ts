@@ -44,8 +44,13 @@ export default {
     },
     {
       q: "Kann ich jeden beliebigen Artikel befristet reduzieren?",
-      a: "Noch nicht. Im Moment gehen MHD-Chargen und Restposten. Ein befristeter Rabatt für jeden Artikel, danach wieder zum alten Preis, ist als nächster Schritt geplant.",
+      a: "Ja, seit dem 1. Januar 2027: mit dem befristeten Rabatt, danach gilt wieder der alte Preis. Wie der Shop dabei den Streichpreis zeigt, steht in [Streichpreis im Online-Shop](/blog/streichpreis-im-online-shop).",
     },
   ],
-  related: ["rabattaktion-planen", "mhd-wochenangebot", "ladenhueter-verkaufen"],
+  related: [
+    "streichpreis-im-online-shop",
+    "rabattaktion-planen",
+    "mhd-wochenangebot",
+    "ladenhueter-verkaufen",
+  ],
 } satisfies BlogPost;

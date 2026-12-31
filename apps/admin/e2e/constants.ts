@@ -196,6 +196,15 @@ export const E2E_UNIT_PRICE_PRODUCT = {
   stock: 20,
 } as const satisfies E2eProduct;
 
+/** Befristeter Rabatt (Sprint M19, befristeter-rabatt.spec.ts): eigener Artikel mit Bild */
+export const E2E_SALE_PRODUCT = {
+  slug: "e2e-gartenschere",
+  title: "E2E Gartenschere",
+  sku: "E2E-RABATT-1",
+  price: 2000,
+  stock: 10,
+} as const satisfies E2eProduct;
+
 /** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
 export const EBAY_FAKE = "http://localhost:3197";
 

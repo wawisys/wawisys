@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import {
+  activeSales,
   availableStock,
+  formatBestBefore,
   boxCandidates,
   boxMonth,
   describeMonth,
@@ -95,6 +97,8 @@ export default async function EditProductPage({
   const context = await requirePermission("products:read");
   const { tenant } = context;
   const mayWrite = allowed(context, "products:write");
+  // Befristeter Rabatt (Sprint M19) legt man im KI Automat an
+  const maySale = allowed(context, "automations:write");
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const data = await withTenant(db, tenant.tenantId, async (tx) => {
@@ -153,6 +157,7 @@ export default async function EditProductPage({
       // Staffelpreise (C14)
       tiers: product ? await listPriceTiers(tx, product.id) : [],
       groups: product && mayWrite ? await listCustomerGroups(tx) : [],
+      sale: product ? ((await activeSales(tx, [product.id])).get(product.id) ?? null) : null,
     };
   });
   const {
@@ -343,6 +348,34 @@ export default async function EditProductPage({
               categories.find((c) => c.id === product.categoryId)?.membersOnly ?? false
             }
           />
+        </Card>
+      ) : null}
+
+      {maySale || data.sale ? (
+        <Card className="mt-6 space-y-3" data-befristeter-rabatt="">
+          <h2 className="font-medium">Befristeter Rabatt</h2>
+          {data.sale ? (
+            <p className="text-sm">
+              Läuft: −{data.sale.percent} % bis {formatBestBefore(data.sale.endsOn)}, danach wieder
+              der normale Preis.{" "}
+              <Link href="/automat" className="underline">
+                Im KI Automat ansehen
+              </Link>
+            </p>
+          ) : (
+            <p className="text-sm text-muted">
+              Für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von
+              selbst wieder der normale Preis.
+            </p>
+          )}
+          {maySale && !data.sale && product.active ? (
+            <Link
+              href={`/automat/neu?artikel=${product.id}#rabatt`}
+              className={buttonClass("primary")}
+            >
+              Befristeten Rabatt anlegen
+            </Link>
+          ) : null}
         </Card>
       ) : null}
 

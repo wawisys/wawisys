@@ -834,22 +834,44 @@ const SHOP: HelpSection = {
     },
     {
       title: "KI Automat: Angebot selbst anlegen",
-      text: "Ohne Vorschlag des Automaten legst du ein Angebot selbst an: eine MHD-Charge mit festem Rabatt oder einen Restposten, dazu Start und Ende. Es ist gleich freigegeben, geht zur Startzeit live und klappt auch, wenn der Automat aus ist.",
+      text: "Ohne Vorschlag des Automaten legst du ein Angebot selbst an: einen befristeten Rabatt auf einen beliebigen Artikel, eine MHD-Charge mit festem Rabatt oder einen Restposten, dazu Start und Ende. Es ist gleich freigegeben, geht zur Startzeit live und klappt auch, wenn der Automat aus ist.",
       steps: [
         "Unter „KI Automat“ → „Übersicht“ oben „Angebot selbst anlegen“ tippen.",
         "MHD-Charge: die Charge wählen (sortiert nach MHD), den Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Angebot anlegen“ tippen.",
         "Restposten: den Artikel über Titel, SKU oder EAN suchen, wählen und genauso Rabatt und Termin eintragen.",
+        "Befristeter Rabatt: den Artikel suchen (oder am Artikel „Befristeten Rabatt anlegen“ tippen), Rabatt und Termin eintragen und „Rabatt anlegen“ tippen.",
         "Danach öffnet sich der Reiter „Banner“ beim neuen Angebot – dort lädst du gleich ein fertiges Banner hoch, sonst nimmt der Shop die Vorlage.",
       ],
       tips: [
         "Beim MHD-Angebot gilt der Rabatt fest bis zum Ende, ohne Rabattstufen, und das Ende reicht höchstens bis zum letzten Verkaufstag der Charge.",
         "Beim Restposten sinkt der Preis zum Start dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage; Banner und Angebotsmail laufen bis zum Ende.",
+        "Beim befristeten Rabatt gilt danach von selbst wieder der normale Preis – mehr dazu unter „Befristeter Rabatt für jeden Artikel“.",
         "Die Texte sind die Standardtexte. Eine Charge oder ein Artikel, der schon in einem offenen Angebot steckt, geht nicht doppelt; der Wochenlauf lässt ihn ebenfalls aus.",
         "Ist der Automat angehalten, geht kein Angebot – erst „Fortsetzen“.",
       ],
       href: "/automat/neu",
       keywords:
         "ki automat angebot selbst anlegen eigenes angebot manuell von hand rabatt prozent charge mhd restposten start ende termin aktion",
+    },
+    {
+      title: "Befristeter Rabatt für jeden Artikel",
+      text: "Ein Artikel ist für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von selbst wieder der normale Preis, du musst nichts zurückstellen. Der Rabatt gilt nur im eigenen Shop.",
+      steps: [
+        "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „KI Automat“ → „Angebot selbst anlegen“ den Artikel suchen.",
+        "Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Rabatt anlegen“ tippen. Der letzte Tag zählt ganz mit, um Mitternacht ist der Rabatt vorbei.",
+        "Danach öffnet sich der Reiter „Banner“ – dort lädst du bei Bedarf ein fertiges Banner hoch.",
+        "Vorzeitig aufhören: den Lauf im KI Automat öffnen und „Rabatt jetzt beenden“ tippen. „Alles anhalten“ beendet ihn ebenfalls sofort.",
+      ],
+      tips: [
+        "Der Rabatt gilt für alle Varianten und rechnet sich vom niedrigsten Preis der letzten 30 Tage (Preisangabenverordnung § 11). Der Shop nennt diesen Preis, das Enddatum und zeigt „−20 %“ an Artikelseite und Kachel.",
+        "Frühere Rabatte zählen beim nächsten Mal 30 Tage lang als niedrigster Preis mit – ein zweiter Rabatt kurz danach wird also vom Rabattpreis gerechnet.",
+        "Der normale Preis bleibt dabei stehen. eBay, Amazon und OTTO behalten ihn; Google Shopping bekommt den Rabattpreis mit Zeitraum (sale_price), damit Feed und Shop zusammenpassen.",
+        "Abos, Angebote je Charge und Staffel- oder Gruppenpreise rechnen nicht zusätzlich obendrauf: beim Einmalkauf gilt der niedrigste Preis.",
+        "Läuft ein Rabatt, wird der Artikel nicht gleichzeitig als Restposten dauerhaft gesenkt.",
+      ],
+      href: "/automat/neu",
+      keywords:
+        "befristeter rabatt aktion sale angebot zeitlich begrenzt prozent reduziert sonderangebot preis senken start ende alter preis zurück niedrigster preis 30 tage pangv streichpreis",
     },
     {
       title: "Restposten im KI Automat",

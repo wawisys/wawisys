@@ -1,3 +1,4 @@
+import { saleActiveSql } from "./sales.js";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { productReviewStats } from "./review-api.js";
@@ -326,6 +327,11 @@ export interface FeedVariant {
   /** Inhalt für den Grundpreis (Tausendstel von contentUnit) */
   contentAmount: number | null;
   contentUnit: string | null;
+  /**
+   * Befristeter Rabatt (Sprint M19), der gerade läuft: Preis und Zeitraum – Google Shopping
+   * bekommt ihn als sale_price, damit Feed und Shop denselben Preis zeigen; null = keiner
+   */
+  sale?: { price: number; startsAt: string; endsAt: string } | null;
 }
 
 export interface FeedImage {
@@ -385,6 +391,10 @@ export async function listFeedProducts(tx: Tx): Promise<FeedProduct[]> {
       weight: variants.weight,
       contentAmount: variants.contentAmount,
       contentUnit: variants.contentUnit,
+      sale: sql<{ price: number; startsAt: string; endsAt: string } | null>`(
+        select json_build_object('price', sp.price, 'startsAt', s.starts_at, 'endsAt', s.ends_at)
+        from product_sale_prices sp join product_sales s on s.id = sp.sale_id
+        where sp.variant_id = ${variants.id} and ${saleActiveSql("s")} limit 1)`,
       // Sets (J): so oft, wie die Inhalte reichen
       stock: sql<number>`case when exists (select 1 from ${products} p
           where p.id = ${variants.productId} and p.is_set)

@@ -52,6 +52,8 @@ import {
   variantPrices,
   type RemnantCandidate,
 } from "./remnants.js";
+import { endSale, saleIsActive, SaleError, startSale } from "./sales.js";
+import { salePrice, saleReference } from "../sale-rules.js";
 
 /*
  * KI Automat (Sprint 3): Einstellungen, Läufe, Freigabe, Protokoll. Ein Lauf je Kalenderwoche:
@@ -180,8 +182,16 @@ export async function pauseAutomation(tx: Tx, tenantId: string, userId: string |
         inArray(automationRuns.status, OPEN_RUN_STATUSES),
       ),
     )
-    .returning({ id: automationRuns.id, offerId: automationRuns.batchOfferId });
-  for (const run of open) if (run.offerId) await endBatchOffer(tx, run.offerId);
+    .returning({
+      id: automationRuns.id,
+      offerId: automationRuns.batchOfferId,
+      saleId: automationRuns.saleId,
+    });
+  for (const run of open) {
+    if (run.offerId) await endBatchOffer(tx, run.offerId);
+    // Befristeter Rabatt (M19): sofort wieder der normale Preis
+    if (run.saleId) await endSale(tx, run.saleId, "stopped");
+  }
   // Laufende Angebotsmails (Sprint 5) sofort stoppen; offene Empfänger werden übersprungen
   await tx.execute(sql`
     with stopped as (
@@ -880,8 +890,8 @@ export async function rescheduleRun(
     ...run.decision,
     endsOn: input.endsOn,
     scheduled: true,
-    // Restposten: Banner und Mail bis zum Ende
-    ...(run.kind === "remnant" ? { lastSaleDay: input.endsOn } : {}),
+    // Restposten und befristeter Rabatt (M19): Banner, Mail und Rabatt bis zum Ende
+    ...(run.kind !== "mhd" ? { lastSaleDay: input.endsOn } : {}),
   };
   const [updated] = await tx
     .update(automationRuns)
@@ -903,7 +913,10 @@ export async function rescheduleRun(
 export const MANUAL_MIN_PERCENT = 5;
 
 export type ManualTarget =
-  { kind: "mhd"; batchId: string } | { kind: "remnant"; productId: string };
+  | { kind: "mhd"; batchId: string }
+  | { kind: "remnant"; productId: string }
+  /** Befristeter Rabatt (Sprint M19): danach wieder der alte Preis */
+  | { kind: "sale"; productId: string };
 
 export interface ManualOfferInput {
   target: ManualTarget;
@@ -940,8 +953,9 @@ async function alreadyOffered(
 }
 
 /**
- * Angebot selbst anlegen (Sprint M18): eine MHD-Charge mit festem Rabatt oder ein Restposten
- * (Preis sinkt dauerhaft), mit Start und Ende. Der Lauf ist gleich freigegeben und geht wie ein
+ * Angebot selbst anlegen (Sprint M18): eine MHD-Charge mit festem Rabatt, ein Restposten (Preis
+ * sinkt dauerhaft) oder – seit Sprint M19 – ein befristeter Rabatt auf einen beliebigen Artikel
+ * (danach wieder der alte Preis), mit Start und Ende. Der Lauf ist gleich freigegeben und geht wie ein
  * Wochenlauf zur Startzeit live – mit Banner, Prüfung der Shopseite und Angebotsmail. Texte sind
  * die Standardtexte (keine KI). Geht auch, wenn der Automat aus ist; nicht, wenn er angehalten ist.
  */
@@ -1012,6 +1026,11 @@ export async function createManualRun(
     const { productId } = input.target;
     const problem = scheduleProblem({ liveDay, liveHour, endsOn, now, batchLastSaleDay: null });
     if (problem) throw new AutomationError(problem);
+    if (input.target.kind === "sale")
+      return {
+        automation,
+        ...(await planSale(tx, automation.id, productId, percent, endsOn, now)),
+      };
     const [product] = await tx
       .select({
         title: products.title,
@@ -1087,7 +1106,7 @@ export async function createManualRun(
         origin: "manual",
         batchId: plan.batchId,
         variantId: plan.variantId,
-        decision: { ...plan.decision, source: "manual", endsOn, scheduled: true },
+        decision: { ...plan.decision, source: "manual" as const, endsOn, scheduled: true },
         texts: text.texts,
         textSource: text.source,
         textNote: "Selbst angelegt – Standardtext",
@@ -1105,11 +1124,109 @@ export async function createManualRun(
       tx,
       tenantId,
       plan.automation.id,
-      `Angebot selbst angelegt (${plan.kind === "remnant" ? "Restposten" : "MHD"}): ${plan.decision.productTitle}, ${plan.note}, ${formatPrice(plan.decision.offerPrice)} statt ${formatPrice(plan.decision.listPrice)} (−${percent} %), live ab ${formatBestBefore(liveDay)} um ${liveHour} Uhr bis ${formatBestBefore(endsOn)}`,
+      `Angebot selbst angelegt (${KIND_NAMES[plan.kind]}): ${plan.decision.productTitle}, ${plan.note}, ${formatPrice(plan.decision.offerPrice)} statt ${formatPrice(plan.decision.listPrice)} (−${percent} %), live ab ${formatBestBefore(liveDay)} um ${liveHour} Uhr bis ${formatBestBefore(endsOn)}`,
       { runId: run!.id, userId },
     );
     return run!;
   });
+}
+
+const KIND_NAMES = { mhd: "MHD", remnant: "Restposten", sale: "befristeter Rabatt" } as const;
+
+/** Befristeter Rabatt (Sprint M19) prüfen und vorrechnen – die Preise stehen erst beim Start fest */
+async function planSale(
+  tx: Tx,
+  automationId: string,
+  productId: string,
+  percent: number,
+  endsOn: string,
+  now: Date,
+) {
+  const [product] = await tx
+    .select({
+      title: products.title,
+      description: products.description,
+      active: products.active,
+      membersOnly: products.membersOnly,
+    })
+    .from(products)
+    .where(eq(products.id, productId));
+  if (!product) throw new AutomationError("Artikel nicht gefunden.");
+  if (!product.active) throw new AutomationError("Der Artikel ist nicht aktiv.");
+  if (product.membersOnly)
+    throw new AutomationError("Artikel nur für Mitglieder – das Banner sähe jeder.");
+  const [variant] = await tx
+    .select({ id: variants.id, price: variants.priceGross })
+    .from(variants)
+    .where(eq(variants.productId, productId))
+    .orderBy(variants.position)
+    .limit(1);
+  if (!variant) throw new AutomationError("Der Artikel hat keine Variante.");
+  const stock = await productStockOf(tx, variant.id);
+  if (stock <= 0) throw new AutomationError("Der Artikel hat keinen Bestand.");
+  if (await alreadyOffered(tx, automationId, { batchId: null, productId }))
+    throw new AutomationError("Für diesen Artikel gibt es schon ein offenes Angebot.");
+  const lowest = (await lowestPrices(tx, [variant.id], { at: now })).get(variant.id);
+  const reference = saleReference(variant.price, lowest);
+  const price = salePrice(variant.price, lowest, percent);
+  if (price <= 0) throw new AutomationError("Der Rabatt ist zu hoch – kein Preis über 0 €.");
+  return {
+    kind: "sale" as const,
+    batchId: null,
+    variantId: variant.id,
+    text: {
+      productTitle: product.title,
+      description: product.description,
+      percent,
+      offerPrice: price,
+      listPrice: reference,
+      bestBefore: null,
+      kind: "sale" as const,
+    },
+    decision: {
+      percent,
+      offerPrice: price,
+      listPrice: reference,
+      bestBefore: null,
+      lastSaleDay: endsOn,
+      quantity: stock,
+      productTitle: product.title,
+    },
+    note: `${stock} Stück, danach wieder der alte Preis`,
+  };
+}
+
+/**
+ * Befristeten Rabatt eines Laufs vorzeitig beenden (Knopf „Rabatt beenden“): sofort wieder der
+ * normale Preis, Banner weg, Lauf beendet mit Ergebnis
+ */
+export async function endSaleRun(
+  tx: Tx,
+  tenantId: string,
+  runId: string,
+  userId: string | null,
+): Promise<void> {
+  const [run] = await tx
+    .select()
+    .from(automationRuns)
+    .where(eq(automationRuns.id, runId))
+    .for("update");
+  if (!run || run.kind !== "sale") throw new AutomationError("Lauf nicht gefunden.");
+  if (run.status !== "live" || !run.saleId)
+    throw new AutomationError("Dieser Rabatt läuft nicht (mehr).");
+  await endSale(tx, run.saleId, "manual");
+  const result = await runResult(tx, run.id);
+  await tx
+    .update(automationRuns)
+    .set({ status: "ended", result, updatedAt: sql`now()` })
+    .where(eq(automationRuns.id, run.id));
+  await automationLogEntry(
+    tx,
+    tenantId,
+    run.automationId,
+    `Befristeter Rabatt von Hand beendet – wieder der normale Preis. Ergebnis: ${formatRunResult(result)}`,
+    { runId: run.id, userId, detail: { ...result } },
+  );
 }
 
 /** Ziele offener Läufe anderer Wochen: Charge und Artikel sind schon verplant (Sprint M16) */
@@ -1198,6 +1315,10 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
       changed += await goLiveRemnant(tx, tenantId, automation.id, run, config, now);
       continue;
     }
+    if (run.kind === "sale") {
+      changed += await goLiveSale(tx, tenantId, automation.id, run, config, now);
+      continue;
+    }
     try {
       // Sicherungspunkt: scheitert der Start, bleibt der Rest der Transaktion
       // Wochenangebot (Sprint 6): endet spätestens am Tag vor dem nächsten Live-Tag
@@ -1257,6 +1378,7 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     .select({
       id: automationRuns.id,
       offerId: automationRuns.batchOfferId,
+      saleId: automationRuns.saleId,
       kind: automationRuns.kind,
       decision: automationRuns.decision,
       variantId: automationRuns.variantId,
@@ -1264,6 +1386,25 @@ export async function advanceRuns(tx: Tx, tenantId: string, now = new Date()): P
     .from(automationRuns)
     .where(and(eq(automationRuns.automationId, automation.id), eq(automationRuns.status, "live")));
   for (const run of live) {
+    if (run.kind === "sale") {
+      // Befristeter Rabatt: endet von selbst um Mitternacht nach dem letzten Tag – der normale
+      // Preis gilt dann ohne Zutun wieder; hier nur der Lauf
+      if (run.saleId && (await saleIsActive(tx, run.saleId, now))) continue;
+      const result = await runResult(tx, run.id);
+      await tx
+        .update(automationRuns)
+        .set({ status: "ended", result, updatedAt: sql`now()` })
+        .where(eq(automationRuns.id, run.id));
+      await automationLogEntry(
+        tx,
+        tenantId,
+        automation.id,
+        `Befristeter Rabatt vorbei – wieder der normale Preis. Ergebnis: ${formatRunResult(result)}`,
+        { runId: run.id, detail: { ...result } },
+      );
+      changed++;
+      continue;
+    }
     if (run.kind === "remnant") {
       // Restbestand: der Preis bleibt gesenkt, nur die Werbewoche endet (oder der Rest ist weg)
       const rest = run.variantId ? await productStockOf(tx, run.variantId) : 0;
@@ -1376,6 +1517,69 @@ async function goLiveRemnant(
   return 1;
 }
 
+/** Befristeter Rabatt live (Sprint M19): Rabatt anlegen, Preise festhalten, Lauf live */
+async function goLiveSale(
+  tx: Tx,
+  tenantId: string,
+  automationId: string,
+  run: AutomationRun,
+  config: MhdWeeklyConfig,
+  now: Date,
+): Promise<number> {
+  try {
+    const [variant] = run.variantId
+      ? await tx
+          .select({ productId: variants.productId })
+          .from(variants)
+          .where(eq(variants.id, run.variantId))
+      : [];
+    if (!variant || !run.decision) throw new SaleError("Artikel nicht gefunden.");
+    const decision = run.decision;
+    const sale = await tx.transaction((inner) =>
+      startSale(
+        inner,
+        tenantId,
+        {
+          productId: variant.productId,
+          percent: decision.percent,
+          endsOn: decision.endsOn ?? decision.lastSaleDay,
+          userId: run.approvedBy,
+        },
+        now,
+      ),
+    );
+    const shown = sale.prices.get(run.variantId!) ?? [...sale.prices.values()][0]!;
+    const mailAt = scheduledMailAt(run.liveAt ?? now, config);
+    await tx
+      .update(automationRuns)
+      .set({
+        status: "live",
+        saleId: sale.id,
+        decision: { ...decision, offerPrice: shown.price, listPrice: shown.reference },
+        mailAt: mailAt < now ? now : mailAt,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(automationRuns.id, run.id));
+    await automationLogEntry(
+      tx,
+      tenantId,
+      automationId,
+      `Live: befristeter Rabatt auf ${decision.productTitle} – ${formatPrice(shown.price)} statt ${formatPrice(shown.reference)} (−${decision.percent} % vom Tiefstpreis der letzten 30 Tage) bis ${formatBestBefore(sale.endsOn)}, danach wieder der normale Preis`,
+      { runId: run.id },
+    );
+  } catch (error) {
+    if (!(error instanceof SaleError)) throw error;
+    await tx
+      .update(automationRuns)
+      .set({ status: "failed", error: error.message, updatedAt: sql`now()` })
+      .where(eq(automationRuns.id, run.id));
+    await automationLogEntry(tx, tenantId, automationId, `Fehlgeschlagen: ${error.message}`, {
+      runId: run.id,
+    });
+  }
+  return 1;
+}
+
 /**
  * Ergebnis eines Laufs (Sprint 6): verkaufte Angebotsstücke und Umsatz (ohne Stornos), Rest der
  * Charge, Abmeldungen vom Newsletter seit dem Start der Angebotsmail.
@@ -1392,14 +1596,20 @@ export async function runResult(tx: Tx, runId: string): Promise<RunResult> {
         where o.status <> 'cancelled' and (
           (r.kind = 'mhd' and oi.batch_offer_id = r.batch_offer_id)
           or (r.kind = 'remnant' and o.created_at >= r.live_at and oi.variant_id in (
+            select v.id from variants v where v.product_id = rv.product_id))
+          or (r.kind = 'sale' and o.created_at >= ps.starts_at
+            and o.created_at < coalesce(ps.ended_at, ps.ends_at) and oi.variant_id in (
             select v.id from variants v where v.product_id = rv.product_id)))), 0)::int as sold,
       coalesce((select sum(oi.quantity * oi.unit_price) from order_items oi
         join orders o on o.id = oi.order_id
         where o.status <> 'cancelled' and (
           (r.kind = 'mhd' and oi.batch_offer_id = r.batch_offer_id)
           or (r.kind = 'remnant' and o.created_at >= r.live_at and oi.variant_id in (
+            select v.id from variants v where v.product_id = rv.product_id))
+          or (r.kind = 'sale' and o.created_at >= ps.starts_at
+            and o.created_at < coalesce(ps.ended_at, ps.ends_at) and oi.variant_id in (
             select v.id from variants v where v.product_id = rv.product_id)))), 0)::int as revenue,
-      case when r.kind = 'remnant' then
+      case when r.kind in ('remnant', 'sale') then
         coalesce((select sum(greatest(s.on_hand, 0)) from stock_levels s
           join variants v on v.id = s.variant_id where v.product_id = rv.product_id), 0)::int
       else
@@ -1410,6 +1620,7 @@ export async function runResult(tx: Tx, runId: string): Promise<RunResult> {
       end as unsubscribes
     from automation_runs r
     left join variants rv on rv.id = r.variant_id
+    left join product_sales ps on ps.id = r.sale_id
     left join campaigns c on c.run_id = r.id
     left join newsletter_campaigns nc on nc.automation_campaign_id = c.id
     where r.id = ${runId}`);

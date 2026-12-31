@@ -8,6 +8,7 @@ import {
   SLOW_MOVER_DEFAULT_MONTHS,
   slowMoverLimitsProblem,
 } from "./remnant-rules.js";
+import { saleReason, saleUntil } from "./sale-rules.js";
 import {
   DEFAULT_OFFER_END_DAYS,
   DEFAULT_OFFER_STEPS,
@@ -463,25 +464,40 @@ export const STANDARD_REMNANT_TEXTS: OfferTexts = {
     "Dieser Artikel ist als Restbestand markiert; diese Woche gibt es keine passende MHD-Charge.",
 };
 
-export type OfferKind = "mhd" | "remnant";
+/** Standardtext für den befristeten Rabatt (Sprint M19) – ohne MHD und ohne „Restbestand“ */
+export const STANDARD_SALE_TEXTS: OfferTexts = {
+  subject: "Nur für kurze Zeit günstiger: {artikel}",
+  preheader: "{prozent} % günstiger – nur für kurze Zeit",
+  bannerTitle: "{artikel} jetzt günstiger",
+  mailText:
+    "Nur für kurze Zeit gibt es {artikel} für {preis} statt {normalpreis}. Danach gilt wieder der normale Preis.",
+  reason: "Selbst angelegter befristeter Rabatt.",
+};
+
+export type OfferKind = "mhd" | "remnant" | "sale";
 
 /** Standardtext je Art */
 export const standardTexts = (kind: OfferKind) =>
-  kind === "remnant" ? STANDARD_REMNANT_TEXTS : STANDARD_TEXTS;
+  kind === "remnant"
+    ? STANDARD_REMNANT_TEXTS
+    : kind === "sale"
+      ? STANDARD_SALE_TEXTS
+      : STANDARD_TEXTS;
 
-/** Restbestand: das MHD gibt es nicht – Text mit {mhd} wird verworfen */
+/** Restbestand und befristeter Rabatt: das MHD gibt es nicht – Text mit {mhd} wird verworfen */
 export function kindTextsProblem(kind: OfferKind, texts: OfferTexts): string | null {
   const problem = textsProblem(texts);
   if (problem) return problem;
-  if (kind !== "remnant") return null;
+  if (kind === "mhd") return null;
   // Was Kunden sehen (die Begründung liest nur der Händler)
   const shown = (Object.keys(texts) as TextField[])
     .filter((f) => f !== "reason")
     .map((f) => texts[f]);
+  const what = kind === "sale" ? "Befristeter Rabatt" : "Restbestand";
   if (shown.some((t) => t.includes("{mhd}")))
-    return "Restbestand hat kein MHD – Platzhalter {mhd} passt nicht.";
+    return `${what} hat kein MHD – Platzhalter {mhd} passt nicht.`;
   if (shown.some((t) => /mhd|haltbar/i.test(t)))
-    return "Restbestand hat kein MHD – Text spricht von Haltbarkeit.";
+    return `${what} hat kein MHD – Text spricht von Haltbarkeit.`;
   return null;
 }
 
@@ -522,8 +538,10 @@ export interface BannerContent {
   offerPrice: number;
   /** MHD: Normalpreis; Restbestand: niedrigster Preis der letzten 30 Tage vor der Senkung */
   listPrice: number;
-  /** null = Restbestand (Preissenkung) */
+  /** null = Restbestand (Preissenkung) oder befristeter Rabatt */
   bestBefore: string | null;
+  /** Befristeter Rabatt (Sprint M19): letzter Angebotstag; sonst null bzw. leer */
+  saleEndsOn?: string | null;
 }
 
 /** Link aus Banner und Mail: MHD auf die Angebotsoption, Restbestand auf die Artikelseite */
@@ -555,7 +573,9 @@ export function bannerLines(c: BannerContent): {
   const title = fillTexts({ ...STANDARD_TEXTS, bannerTitle: c.bannerTitle }, values).bannerTitle;
   const note = c.bestBefore
     ? `${c.percent} % günstiger, weil das MHD am ${values.mhd} abläuft – solange der Vorrat reicht`
-    : `${remnantReason(c.percent, c.listPrice)} – solange der Vorrat reicht`;
+    : c.saleEndsOn
+      ? `${saleReason(c.percent, c.listPrice)} – ${saleUntil(c.saleEndsOn)}`
+      : `${remnantReason(c.percent, c.listPrice)} – solange der Vorrat reicht`;
   return {
     title,
     badge: `−${c.percent} %`,
@@ -587,7 +607,7 @@ export function bannerKey(
     c.percent,
     c.offerPrice,
     c.listPrice,
-    c.bestBefore ?? "rest",
+    c.bestBefore ?? (c.saleEndsOn ? `bis-${c.saleEndsOn}` : "rest"),
     c.productTitle,
     c.bannerTitle,
     colors.brand,
@@ -633,7 +653,9 @@ export function offerMailContent(
     }`,
     source.content.bestBefore
       ? `Mindestens haltbar bis ${values.mhd}. Das Angebot gilt bis ${formatBestBefore(source.endsOn)}, solange der Vorrat reicht.`
-      : `${remnantReason(source.content.percent, source.content.listPrice)}. Restposten – nur, solange der Vorrat reicht.`,
+      : source.content.saleEndsOn
+        ? `${saleReason(source.content.percent, source.content.listPrice)}. ${saleUntil(source.content.saleEndsOn)}, danach gilt wieder der normale Preis.`
+        : `${remnantReason(source.content.percent, source.content.listPrice)}. Restposten – nur, solange der Vorrat reicht.`,
   ]
     .filter((l): l is string => l !== null)
     .join("\n\n");
@@ -711,7 +733,7 @@ export function evaluateShopCheck(
     productSlug: string;
     offerPrice: number;
     percent: number;
-    /** null = Restbestand: Hinweis auf den Tiefstpreis der letzten 30 Tage statt MHD */
+    /** null = Restbestand oder befristeter Rabatt: Hinweis auf den Tiefstpreis der letzten 30 Tage statt MHD */
     bestBefore: string | null;
   },
 ): ShopCheckItem[] {
@@ -754,7 +776,7 @@ export function evaluateShopCheck(
         ? `MHD ${date} wird genannt.`
         : `Hinweis auf das MHD ${date} fehlt.`
       : noteShown
-        ? "Restposten mit Tiefstpreis der letzten 30 Tage wird genannt."
+        ? "Tiefstpreis der letzten 30 Tage wird genannt."
         : "Hinweis auf den niedrigsten Preis der letzten 30 Tage fehlt.",
   });
   const button = reachable

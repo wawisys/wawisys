@@ -340,7 +340,7 @@ function RunTile({ item, detail }: { item: OverviewRun; detail: string | null })
   const { run, picture } = item;
   const d = run.decision;
   const remnant = run.kind === "remnant";
-  const end = d ? (d.endsOn ?? (remnant ? d.lastSaleDay : null)) : null;
+  const end = d ? (d.endsOn ?? (run.kind !== "mhd" ? d.lastSaleDay : null)) : null;
   const when =
     run.status === "live"
       ? end
@@ -368,7 +368,7 @@ function RunTile({ item, detail }: { item: OverviewRun; detail: string | null })
           />
         ) : (
           <span className="grid size-16 shrink-0 place-items-center rounded-control bg-surface-2 text-xs text-muted">
-            {remnant ? "Rest" : "MHD"}
+            {remnant ? "Rest" : run.kind === "sale" ? "Rabatt" : "MHD"}
           </span>
         )}
         <span className="min-w-0 flex-1 space-y-1">
@@ -377,7 +377,7 @@ function RunTile({ item, detail }: { item: OverviewRun; detail: string | null })
             <RunBadge status={run.status} />
           </span>
           <span className="block text-muted">
-            {remnant ? "Restposten" : "MHD-Angebot"}
+            {remnant ? "Restposten" : run.kind === "sale" ? "Befristeter Rabatt" : "MHD-Angebot"}
             {run.origin === "manual" ? " · selbst angelegt" : ""}
             {d ? (
               <>

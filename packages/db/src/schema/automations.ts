@@ -26,7 +26,7 @@ import type {
   ShopCheckItem,
 } from "../automation-rules.js";
 import { user } from "./auth.js";
-import { batchOffers, stockBatches, variants } from "./catalog.js";
+import { batchOffers, productSales, stockBatches, variants } from "./catalog.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -74,8 +74,11 @@ export const automationRuns = pgTable(
     /** Geprüfte Chargen mit Grund (die ersten 20) */
     candidates: jsonb().$type<CandidateVerdict[]>().notNull().default([]),
     batchId: uuid(),
-    /** „mhd“ = Charge mit MHD, „remnant“ = Restbestand eines Artikels (Preissenkung) */
-    kind: text().$type<"mhd" | "remnant">().notNull().default("mhd"),
+    /**
+     * „mhd“ = Charge mit MHD, „remnant“ = Restbestand eines Artikels (Preissenkung), „sale“ =
+     * befristeter Rabatt auf einen Artikel (Sprint M19, danach wieder der alte Preis)
+     */
+    kind: text().$type<"mhd" | "remnant" | "sale">().notNull().default("mhd"),
     /** „auto“ = Wochenlauf des Automaten, „manual“ = selbst angelegtes Angebot (Sprint M18) */
     origin: text().$type<"auto" | "manual">().notNull().default("auto"),
     /** Restbestand: Variante für Banner und Prüfung (der Preis sinkt für alle Varianten) */
@@ -116,6 +119,8 @@ export const automationRuns = pgTable(
     approvedBy: text().references(() => user.id, { onDelete: "set null" }),
     approvedAt: timestamp({ withTimezone: true }),
     batchOfferId: uuid(),
+    /** Befristeter Rabatt (Sprint M19), angelegt beim Livegang */
+    saleId: uuid(),
     error: text(),
     /** Sprint 6: Prüfung der Shopseite nach dem Livegang – passed / failed, null = offen */
     checkStatus: text().$type<"passed" | "failed">(),
@@ -162,9 +167,14 @@ export const automationRuns = pgTable(
       foreignColumns: [batchOffers.id, batchOffers.tenantId],
       name: "automation_runs_offer_same_tenant",
     }).onDelete("set null"),
+    foreignKey({
+      columns: [t.saleId, t.tenantId],
+      foreignColumns: [productSales.id, productSales.tenantId],
+      name: "automation_runs_sale_same_tenant",
+    }).onDelete("set null"),
     index().on(t.tenantId, t.createdAt),
     check("automation_runs_check_value", sql`${t.checkStatus} in ('passed', 'failed')`),
-    check("automation_runs_kind_value", sql`${t.kind} in ('mhd', 'remnant')`),
+    check("automation_runs_kind_value", sql`${t.kind} in ('mhd', 'remnant', 'sale')`),
     check("automation_runs_mail_value", sql`${t.mailStatus} in ('started', 'skipped', 'manual')`),
     check(
       "automation_runs_status_value",

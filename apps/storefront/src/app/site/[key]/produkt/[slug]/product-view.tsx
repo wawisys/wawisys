@@ -27,6 +27,7 @@ import { formatRating } from "@wawisys/db/reviews";
 import { formatBestBefore } from "@wawisys/db/batches";
 import { offerReason } from "@wawisys/db/offers";
 import { remnantReason } from "@wawisys/db/remnant";
+import { saleReason, saleUntil } from "@wawisys/db/sale";
 import { cx } from "@/lib/cx";
 import { galleryRatio } from "@/lib/gallery";
 import { ConsentEmbed } from "@/components/consent-embed";
@@ -140,6 +141,15 @@ interface Props {
    * Rabatt (PAngV § 11); leer = nur „Restposten“; null = kein Restbestand
    */
   remnant?: Record<string, { reference: number; percent: number }> | null;
+  /** Befristeter Rabatt (Sprint M19); null = keiner */
+  sale?: ProductSale | null;
+}
+
+/** Befristeter Rabatt (Sprint M19): Preis und Tiefstpreis der 30 Tage je Variante */
+export interface ProductSale {
+  percent: number;
+  endsOn: string;
+  prices: Record<string, { price: number; reference: number }>;
 }
 
 /** Angebot je Charge (KI Automat Sprint 2) für eine Variante */
@@ -186,6 +196,7 @@ export function ProductView({
   preferOffer = false,
   preferSku,
   remnant = null,
+  sale = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -264,11 +275,22 @@ export function ProductView({
   const useOffer = Boolean(offer) && (offerChosen || variant!.stock <= 0);
   const price = useOffer ? offer!.price : regularPrice;
   const stock = useOffer ? offer!.stock : (variant?.stock ?? 0);
+  // Befristeter Rabatt (M19): nur, wenn er beim Einmalkauf den Preis macht – durchgestrichen steht
+  // dann der niedrigste Preis der letzten 30 Tage (PAngV § 11)
+  const saleEntry =
+    sale && variant && !inSubscription && !useOffer ? sale.prices[variant.id] : undefined;
+  const onSale = !!saleEntry && price === saleEntry.price;
+  const strikePrice = onSale ? saleEntry!.reference : (variant?.priceGross ?? null);
   // B2B-Preise (C12): netto nur beim Einmalkauf; Abos zeigen ihre Preise wie bisher brutto
   const showNet = Boolean(netTaxNote) && !inSubscription;
   const shown = (p: number) => (showNet && variant ? netPrice(p, variant.taxRate ?? 19) : p);
   const groupPrice =
-    !inSubscription && !useOffer && variant && price !== null && price < variant.priceGross
+    !inSubscription &&
+    !useOffer &&
+    !onSale &&
+    variant &&
+    price !== null &&
+    price < variant.priceGross
       ? groupName
       : null;
   // Staffelpreise (C14): nur beim Einmalkauf und nur Stufen, die billiger sind als der Preis jetzt
@@ -463,10 +485,15 @@ export function ProductView({
           ) : null}
           <p className="text-2xl font-semibold tabular-nums text-brand">
             {price !== null ? formatPrice(shown(price)) : "–"}
-            {variant && price !== null && price !== variant.priceGross ? (
+            {variant && price !== null && strikePrice !== null && price !== strikePrice ? (
               <s className="ml-2 text-base font-normal text-muted">
-                {formatPrice(shown(variant.priceGross))}
+                {formatPrice(shown(strikePrice))}
               </s>
+            ) : null}
+            {onSale ? (
+              <span className="ml-2 inline-block rounded-full bg-brand px-2 py-0.5 align-middle text-sm font-semibold text-brand-contrast">
+                −{sale!.percent} %
+              </span>
             ) : null}
           </p>
           {groupPrice ? (
@@ -484,6 +511,12 @@ export function ProductView({
             <p className="text-sm font-medium text-brand">
               {offerReason(offer!.percent, offer!.bestBefore)}
             </p>
+          ) : onSale ? (
+            // Befristeter Rabatt: Ende und Tiefstpreis der letzten 30 Tage (§ 11 Abs. 1 PAngV)
+            <div className="text-sm" data-rabatt="">
+              <p className="font-medium text-brand">{saleUntil(sale!.endsOn)}</p>
+              <p className="text-muted">{saleReason(sale!.percent, saleEntry!.reference)}</p>
+            </div>
           ) : remnant && variant ? (
             // Restbestand: Rabatt vom niedrigsten Preis der letzten 30 Tage (§ 11 Abs. 1 PAngV)
             <p className="text-sm font-medium text-brand" data-restposten="">

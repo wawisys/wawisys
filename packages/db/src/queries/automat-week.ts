@@ -28,6 +28,7 @@ import {
 import { campaignForRun, weekCompanions } from "./campaigns.js";
 import { endBatchOffer, getOffer } from "./offers.js";
 import { restoreRemnant, variantPrices } from "./remnants.js";
+import { endSale } from "./sales.js";
 import { offerContentFor, startOfferMail } from "./offer-mail.js";
 
 /*
@@ -80,7 +81,8 @@ export async function runsToCheck(tx: Tx, now = new Date()): Promise<ShopCheckTa
     .where(and(eq(automationRuns.status, "live"), isNull(automationRuns.checkStatus)));
   const targets: ShopCheckTarget[] = [];
   for (const r of rows) {
-    if (r.kind === "remnant") {
+    // Restbestand und befristeter Rabatt (M19): Preis und Hinweis auf den Tiefstpreis, kein MHD
+    if (r.kind !== "mhd") {
       const view = await campaignForRun(tx, r.runId, today);
       if (!view?.live || !r.slug) continue;
       targets.push({
@@ -166,6 +168,8 @@ export async function recordShopCheck(
     return null;
   }
   if (run.batchOfferId) await endBatchOffer(tx, run.batchOfferId);
+  // Befristeter Rabatt (M19): sofort wieder der normale Preis
+  if (run.saleId) await endSale(tx, run.saleId, "check");
   // Restbestand: Senkung zurücknehmen, der Artikel kommt in einer späteren Woche wieder infrage
   if (run.kind === "remnant" && run.variantId && run.decision?.previousPrices) {
     const [variant] = await tx
@@ -198,7 +202,9 @@ export async function recordShopCheck(
     run.automationId,
     run.kind === "remnant"
       ? `Prüfung der Shopseite nicht bestanden – Preissenkung und Banner zurückgenommen, keine Mail. ${why}`
-      : `Prüfung der Shopseite nicht bestanden – Angebot und Banner zurückgenommen, keine Mail. ${why}`,
+      : run.kind === "sale"
+        ? `Prüfung der Shopseite nicht bestanden – Rabatt beendet, Banner zurückgenommen, keine Mail. ${why}`
+        : `Prüfung der Shopseite nicht bestanden – Angebot und Banner zurückgenommen, keine Mail. ${why}`,
     { runId },
   );
   return {
@@ -208,7 +214,7 @@ export async function recordShopCheck(
       .map((i) => `- ${SHOP_CHECK_LABELS[i.key]}: ${i.message}`)
       .join(
         "\n",
-      )}\n\n${run.kind === "remnant" ? "Der alte Preis gilt wieder" : "Das Angebot ist beendet"}, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
+      )}\n\n${run.kind === "mhd" ? "Das Angebot ist beendet" : "Der alte Preis gilt wieder"}, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
   };
 }
 

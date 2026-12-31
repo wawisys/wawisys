@@ -19,7 +19,8 @@ test("Staffelpreis: ab 3 Stück 10 % im Shop und im Warenkorb", async ({ page })
   await expect(page.getByRole("heading", { name: "Staffelpreise" })).toBeVisible();
   await page.getByLabel("Gilt für").selectOption({ label: "Alle Kunden" });
   await page.getByLabel("Ab Stück").fill("3");
-  await page.getByLabel("Rabatt in %").fill("10");
+  // „Rabatt in %“ gibt es seit Sprint M15 auch beim Restposten – das Feld der Staffel nehmen
+  await page.locator("#tier-percent").fill("10");
   await page.getByRole("button", { name: "Stufe speichern" }).click();
   await expect(page.getByText("Ab 3 Stück 10 % gespeichert.")).toBeVisible();
   await expect(

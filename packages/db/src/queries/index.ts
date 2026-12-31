@@ -9,6 +9,7 @@ export * from "./prices.js";
 export * from "./price-suggestions.js";
 export * from "./offers.js";
 export * from "./remnants.js";
+export * from "./sales.js";
 export * from "./marketplace.js";
 export * from "./jobs.js";
 export * from "./customers.js";
