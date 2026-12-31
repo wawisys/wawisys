@@ -1413,6 +1413,13 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Hilfe** „KI Automat: Übersicht, Termin und eigenes Banner“, **Blogbeitrag** `/blog/rabattaktion-planen`
   **Done:** Ein Vorschlag wird auf Freitag 10 Uhr bis Montag gelegt, mit fertigem Banner aus den Medien – er steht unter „Geplant“, geht Freitag live und zeigt im Shop das eigene Banner.
 
+### Sprint M17 – KI Automat: fertiges Banner leichter finden ☑ (Len, 31.12.: „warum kann ich bei KI Automat → Banner keins manuell hochladen, wo mache ich das“; Vorschlag „Karte nach oben, Knopf in der Übersicht“: „Passt“)
+
+- ☑ **Banner-Reiter:** „Fertiges Banner“ steht gleich unter dem Angebot statt unter „Bilder für Mail und Social“; je Angebot ein Sprungziel `#banner-<lauf>`. Ohne Recht zum Einrichten steht dort, wer es darf
+- ☑ **Übersicht:** Jede Kachel eines laufenden oder geplanten Angebots hat „Banner hochladen“ (bzw. „Fertiges Banner ändern“), der Lauf „Fertiges Banner hochladen“ – beide springen direkt zum Angebot
+- ☑ **Tests:** `e2e/automat.spec.ts` (Link in der Kachel, Sprung zum Angebot), **Hilfe** (wo und warum es fehlen kann), Blog `rabattaktion-planen` ergänzt
+  **Done:** In der Übersicht auf „Banner hochladen“ tippen und sofort beim Feld zum Hochladen sein.
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

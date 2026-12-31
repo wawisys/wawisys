@@ -132,7 +132,11 @@ function CampaignBlock({
 }) {
   const lines = bannerLines(campaign.content);
   return (
-    <section className="space-y-4" data-banner-kind={campaign.kind}>
+    <section
+      id={`banner-${campaign.runId}`}
+      className="scroll-mt-20 space-y-4"
+      data-banner-kind={campaign.kind}
+    >
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">
@@ -171,6 +175,22 @@ function CampaignBlock({
             Startseite im Shop ansehen
           </a>
         ) : null}
+      </Card>
+
+      {/* Fertiges Banner gleich unter dem Angebot (Sprint M17) – Ziel der Links aus der Übersicht */}
+      <Card>
+        {write ? (
+          <OwnBannerForm
+            campaignId={campaign.id}
+            current={campaign.ownBanner ? { alt: campaign.ownBanner.alt } : null}
+            media={media}
+          />
+        ) : (
+          <p className="text-sm text-muted">
+            Ein fertiges Banner hochladen sowie Vorlage und Bild ändern kann, wer den KI Automat
+            einrichten darf (z. B. der Inhaber).
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-3">
@@ -226,25 +246,12 @@ function CampaignBlock({
         </div>
       </Card>
 
-      {write ? (
-        <>
-          <Card>
-            <OwnBannerForm
-              campaignId={campaign.id}
-              current={campaign.ownBanner ? { alt: campaign.ownBanner.alt } : null}
-              media={media}
-            />
-          </Card>
-          {campaign.ownBanner ? null : (
-            <Card className="grid gap-6 md:grid-cols-2">
-              <BannerTemplateForm campaignId={campaign.id} template={campaign.template} />
-              <BannerImageForm campaignId={campaign.id} custom={!!campaign.customImage} />
-            </Card>
-          )}
-        </>
-      ) : (
-        <p className="text-sm text-muted">Vorlage und Bild ändert der Inhaber.</p>
-      )}
+      {write && !campaign.ownBanner ? (
+        <Card className="grid gap-6 md:grid-cols-2">
+          <BannerTemplateForm campaignId={campaign.id} template={campaign.template} />
+          <BannerImageForm campaignId={campaign.id} custom={!!campaign.customImage} />
+        </Card>
+      ) : null}
     </section>
   );
 }
