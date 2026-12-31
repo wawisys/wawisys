@@ -29,6 +29,10 @@ export const PART_NUMBER_CHARS = 60;
 /** Weitere Suchwörter je Artikel (Shopsuche, für Kunden unsichtbar) */
 export const SEARCH_KEYWORDS_MAX = 300;
 
+/** Kategorietext (Sprint Q11): kurze Einleitung oben, ausführlicher Text unter den Artikeln */
+export const CATEGORY_INTRO_MAX = 300;
+export const CATEGORY_TEXT_MAX = 20_000;
+
 /** Eingabefeld → Liste: je Zeile, Komma oder Semikolon ein Eintrag, ohne Leere und Doppelte */
 export function splitPartNumbers(input: string): string[] {
   const seen = new Set<string>();

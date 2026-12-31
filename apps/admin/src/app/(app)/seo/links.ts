@@ -8,7 +8,7 @@ export const seoEditHref = (e: Pick<SeoEntry, "kind" | "id">) =>
 export function sourceHref(e: Pick<SeoEntry, "kind" | "id">): { href: string; label: string } {
   const links: Record<SeoKind, { href: string; label: string }> = {
     home: { href: "/einstellungen/shop/seiten", label: "Im Shop-Editor bearbeiten" },
-    category: { href: "/artikel/kategorien", label: "Kategorien öffnen" },
+    category: { href: `/artikel/kategorien/${e.id}`, label: "Kategorie bearbeiten" },
     product: { href: `/artikel/${e.id}`, label: "Artikel bearbeiten" },
     page: { href: `/inhalte/${e.id}`, label: "Seite bearbeiten" },
     post: { href: `/inhalte/${e.id}`, label: "Beitrag bearbeiten" },

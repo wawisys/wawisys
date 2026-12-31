@@ -254,6 +254,26 @@ const WAWI: HelpSection = {
       keywords: "kategorie gruppe mitglieder",
     },
     {
+      title: "Beschreibungstext für Kategorien",
+      text: "Jede Kategorie bekommt auf Wunsch eine kurze Einleitung unter der Überschrift und einen ausführlichen Text unter den Artikeln. Das hilft Kunden bei der Auswahl und Google beim Verstehen der Seite.",
+      steps: [
+        "Unter „Artikel“ → „Kategorien“ bei der Kategorie „Text schreiben“ tippen.",
+        "„Einleitung (oben)“: ein bis zwei Sätze, höchstens 300 Zeichen.",
+        "„Text (unter den Artikeln)“: der ausführliche Text. Leerzeile = neuer Absatz, # Zwischenüberschrift, - Punkt, **fett**, [Linktext](/produkt/…).",
+        "„Speichern“ tippen – der Text steht sofort im Shop. „Im Shop ansehen“ zeigt die Kategorieseite.",
+      ],
+      tips: [
+        "Einleitung und Text stehen nur auf Seite 1 der Kategorie. Beim Blättern siehst du nur die Artikel, damit derselbe Text nicht mehrfach bei Google steht.",
+        "Ohne eigene Meta-Beschreibung im SEO-Bereich nimmt Google die Einleitung (bzw. den Anfang des Textes).",
+        "Der Text zählt für die SEO-Prüfung „Hauptkeyword im Text“. Gute Zwischenüberschriften sind echte Kundenfragen, z. B. „Welcher Tee hilft beim Einschlafen?“.",
+        "SEO-Titel, Meta-Beschreibung, Hauptkeyword und häufige Fragen der Kategorie pflegst du im SEO-Bereich – der Link steht oben auf der Kategorie-Seite.",
+        "Über die REST-API (/api/v1/categories) und die Claude-Verbindung lässt sich der Text ebenfalls setzen.",
+      ],
+      href: "/artikel/kategorien",
+      keywords:
+        "kategorie beschreibung kategorietext einleitung text seo kategorieseite überschrift zwischenüberschrift h2 google",
+    },
+    {
       title: "Artikel importieren",
       text: "Artikel aus einer CSV- oder Excel-Datei übernehmen – Spalten zuordnen, im Probelauf prüfen, importieren.",
       steps: [

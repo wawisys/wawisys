@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { listCategories, withTenant } from "@wawisys/db";
 import { Button, Card, Input } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -54,6 +55,12 @@ export default async function CategoriesPage() {
                       {c.membersOnly ? "Nur für Mitglieder ✓" : "Nur für Mitglieder"}
                     </Button>
                   </form>
+                  <Link
+                    href={`/artikel/kategorien/${c.id}`}
+                    className="inline-flex min-h-11 items-center px-2 text-sm underline"
+                  >
+                    {c.intro || c.description ? "Text bearbeiten" : "Text schreiben"}
+                  </Link>
                   {preview ? (
                     <PreviewButton href={preview(`/kategorie/${c.slug}`)} label="Ansehen" />
                   ) : null}
@@ -73,9 +80,10 @@ export default async function CategoriesPage() {
           </Card>
         ) : null}
         <p className="text-sm text-muted">
-          Gelöschte Kategorien entfernen keine Artikel – diese stehen danach ohne Kategorie da. „Nur
-          für Mitglieder“ sperrt die Kategorie und alle Artikel darin im Shop für Kunden ohne
-          laufende Mitgliedschaft.
+          Gelöschte Kategorien entfernen keine Artikel – diese stehen danach ohne Kategorie da.
+          „Text schreiben“ öffnet die Kategorie mit Einleitung und Text für die Kategorieseite im
+          Shop. „Nur für Mitglieder“ sperrt die Kategorie und alle Artikel darin im Shop für Kunden
+          ohne laufende Mitgliedschaft.
         </p>
       </div>
     </>

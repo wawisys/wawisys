@@ -388,6 +388,61 @@ export function GET() {
           },
         ]),
       ),
+      "/categories": {
+        get: {
+          summary: "Kategorien auflisten (Shop-Reihenfolge)",
+          description:
+            "Mit Einleitung (intro, oben auf der Kategorieseite) und Text (description, unter den Artikeln). Beide stehen nur auf Seite 1 der Kategorie.",
+          "x-scope": "products:read",
+          responses: {
+            200: json({
+              type: "object",
+              properties: { data: { type: "array", items: ref("Category") } },
+            }),
+            ...errors,
+          },
+        },
+      },
+      "/categories/{id}": {
+        get: {
+          summary: "Kategorie lesen",
+          "x-scope": "products:read",
+          parameters: [idParam],
+          responses: {
+            200: json(one("Category")),
+            404: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+        patch: {
+          summary: "Name, Einleitung oder Text setzen – nur angegebene Felder ändern sich",
+          description:
+            "description im Textformat der Shopseiten: Absätze mit Leerzeile, # Zwischenüberschrift (H2), - Punkt, **fett**, [Link](/pfad). Leerer Text = keiner. Wirkt sofort im Shop.",
+          "x-scope": "products:write",
+          parameters: [idParam],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string", minLength: 2, maxLength: 80 },
+                    intro: { type: "string", maxLength: 300 },
+                    description: { type: "string", maxLength: 20000 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: json(one("Category")),
+            404: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
       "/reviews": {
         get: {
           summary: "Bewertungen auflisten (bestätigte, neueste zuerst)",
@@ -732,6 +787,22 @@ export function GET() {
               description: "Hat gerade eine Mitgliedschaft (Abo mit Mitglieds-Plan)",
             },
             created_at: { type: "string", format: "date-time" },
+            updated_at: { type: "string", format: "date-time" },
+          },
+        },
+        Category: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            slug: { type: "string" },
+            path: { type: "string", description: "Adresse im Shop, z. B. /kategorie/tee" },
+            intro: { type: "string", description: "Kurze Einleitung unter der Überschrift" },
+            description: {
+              type: "string",
+              description: "Text unter den Artikeln (Textformat der Shopseiten)",
+            },
+            members_only: { type: "boolean" },
             updated_at: { type: "string", format: "date-time" },
           },
         },

@@ -85,6 +85,33 @@ export async function setCategoryMembersOnly(
     .where(eq(categories.id, id));
 }
 
+export async function getCategory(tx: Tx, id: string): Promise<Category | null> {
+  const [row] = await tx.select().from(categories).where(eq(categories.id, id));
+  return row ?? null;
+}
+
+/**
+ * Kategorietext setzen (Sprint Q11): nur angegebene Felder ändern sich, leer = kein Text.
+ * Längen prüft der Aufrufer (Zod); hier werden nur Zeilenenden vereinheitlicht.
+ */
+export async function setCategoryTexts(
+  tx: Tx,
+  id: string,
+  texts: {
+    name?: string | undefined;
+    intro?: string | undefined;
+    description?: string | undefined;
+  },
+): Promise<Category | null> {
+  const set: Partial<typeof categories.$inferInsert> = { updatedAt: new Date() };
+  if (texts.name !== undefined) set.name = texts.name.trim();
+  if (texts.intro !== undefined) set.intro = texts.intro.replace(/\s+/g, " ").trim();
+  if (texts.description !== undefined)
+    set.description = texts.description.replace(/\r\n?/g, "\n").trim();
+  const [row] = await tx.update(categories).set(set).where(eq(categories.id, id)).returning();
+  return row ?? null;
+}
+
 export async function deleteCategory(tx: Tx, id: string): Promise<void> {
   await tx.delete(categories).where(eq(categories.id, id));
 }

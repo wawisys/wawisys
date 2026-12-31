@@ -25,10 +25,11 @@ const INSTRUCTIONS =
   "wawisys ist eine Warenwirtschaft mit Online-Shop. Diese Verbindung gehört zu genau einer Firma. " +
   "Preise sind brutto in Cent (zusätzlich lesbar als text). Lesend: wawisys_search_products, " +
   "wawisys_low_stock, wawisys_remnant_candidates, wawisys_list_orders, wawisys_sales_report, wawisys_list_subscriptions, " +
-  "wawisys_subscription_report, wawisys_list_reviews, wawisys_list_questions, " +
+  "wawisys_subscription_report, wawisys_list_reviews, wawisys_list_questions, wawisys_list_categories, " +
   "wawisys_import (action status, " +
   "mit Stand des Umzugs-Assistenten). " +
   "Schreibend – vorher mit der Person abstimmen: wawisys_upsert_product (per SKU), " +
+  "wawisys_update_category (Name, Einleitung und Text der Kategorieseite, Text vorher zeigen), " +
   "wawisys_adjust_stock, wawisys_update_order (bezahlt/versendet/Teillieferung), wawisys_update_subscription " +
   "(pausieren, fortsetzen, überspringen, kündigen), wawisys_reply_review (öffentliche Antwort " +
   "auf eine Bewertung, Text vorher zeigen), wawisys_answer_question (Antwort auf eine " +

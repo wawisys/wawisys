@@ -12,7 +12,10 @@ import {
   getImportSource,
   getOrderByNumber,
   getOrderItemsSummary,
+  CATEGORY_INTRO_MAX,
+  CATEGORY_TEXT_MAX,
   listCategories,
+  setCategoryTexts,
   listJobs,
   listOrders,
   listProducts,
@@ -194,6 +197,64 @@ export const TOOLS = {
         }
         throw error;
       }
+    },
+  }),
+
+  wawisys_list_categories: tool({
+    title: "Kategorien lesen",
+    description:
+      "Alle Kategorien in Shop-Reihenfolge mit ID, Adresse, Einleitung (intro, oben auf der Kategorieseite) und Text (description, unter den Artikeln). Für SEO-Titel, Meta-Beschreibung und Fragen: wawisys_seo_read.",
+    permission: "products:read",
+    readOnly: true,
+    input: {},
+    async run(actor) {
+      const rows = await withTenant(db, actor.tenantId, (tx) => listCategories(tx));
+      return {
+        count: rows.length,
+        categories: rows.map((c) => ({
+          id: c.id,
+          name: c.name,
+          path: `/kategorie/${c.slug}`,
+          intro: c.intro,
+          description: c.description,
+          members_only: c.membersOnly,
+        })),
+      };
+    },
+  }),
+
+  wawisys_update_category: tool({
+    title: "Kategorie-Text setzen",
+    description:
+      "Setzt Name, Einleitung (intro: ein bis zwei Sätze, steht unter der Überschrift) und/oder Text (description: unter den Artikeln) einer Kategorie. Textformat: Absätze mit Leerzeile, # Zwischenüberschrift (H2), - Punkt, **fett**, [Link](/produkt/…). Leer = kein Text. Nur belegte Aussagen. Wirkt sofort im Shop – Text vorher mit der Person abstimmen.",
+    permission: "products:write",
+    readOnly: false,
+    input: {
+      id: z.string().uuid("Unbekannte Kategorie – id aus wawisys_list_categories nehmen."),
+      name: z.string().trim().min(2).max(80).optional(),
+      intro: z
+        .string()
+        .max(CATEGORY_INTRO_MAX, `Einleitung höchstens ${CATEGORY_INTRO_MAX} Zeichen.`)
+        .optional(),
+      description: z
+        .string()
+        .max(CATEGORY_TEXT_MAX, `Text höchstens ${CATEGORY_TEXT_MAX} Zeichen.`)
+        .optional(),
+    },
+    async run(actor, args) {
+      const { id, ...texts } = args;
+      if (Object.values(texts).every((v) => v === undefined))
+        throw new ToolError("Nichts zu ändern – name, intro oder description angeben.");
+      const saved = await withTenant(db, actor.tenantId, (tx) => setCategoryTexts(tx, id, texts));
+      if (!saved) throw new ToolError("Diese Kategorie gibt es nicht (id prüfen).");
+      return {
+        outcome: "updated",
+        id: saved.id,
+        path: `/kategorie/${saved.slug}`,
+        changed: Object.entries(texts)
+          .filter(([, v]) => v !== undefined)
+          .map(([k]) => k),
+      };
     },
   }),
 

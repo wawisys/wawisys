@@ -1612,9 +1612,18 @@ Ziel: Der Kunde fotografiert das Typenschild seines Geräts und findet das passe
 - ☑ **Hilfe** (Artikel, Seiten gestalten), **Blogbeitrag** `/blog/produktvideo-im-online-shop`
   **Done:** Am Artikel einen YouTube-Link einfügen und ein kurzes MP4 hochladen, beides zwischen die Bilder schieben – im Shop stehen die Videos in der Galerie, YouTube lädt erst nach dem Tipp.
 
+### Sprint Q11 – Beschreibungstext für Kategorien ☑ (Len, 31.12.: „Kurz oben, lang unten“, „Einfache Auszeichnung“, „Eigene Kategorie-Seite“, „Nur auf Seite 1“)
+
+- ☑ **Datenbank:** `categories.intro` (höchstens 300 Zeichen, reiner Text) und `categories.description` (höchstens 20 000 Zeichen, Textformat der Inhaltsseiten), Migration 0149; `getCategory`, `setCategoryTexts` (nur angegebene Felder)
+- ☑ **Admin:** eigene Seite `/artikel/kategorien/[id]` mit Name, Einleitung, Text und Formathilfe, Links „Im Shop ansehen“ und zum SEO-Bereich; in der Liste „Text schreiben“ bzw. „Text bearbeiten“. SEO-Befunde zu Kategorien führen dorthin
+- ☑ **Shop:** Einleitung unter der Überschrift, Text mit Zwischenüberschriften (H2), fett und Links unter den Artikeln vor Abschnitten und FAQ – beides nur auf Seite 1. Ohne eigene Meta-Beschreibung nimmt die Seite die Einleitung, sonst den Anfang des Textes; `/llms.txt` ebenso
+- ☑ **SEO-Prüfung:** Einleitung und Text zählen für „Hauptkeyword im Text“ (ohne Text wie bisher nicht geprüft), keine Mindestlänge
+- ☑ **REST-API** `GET /api/v1/categories`, `GET`/`PATCH /api/v1/categories/{id}` (products:read/products:write); **Claude** `wawisys_list_categories`, `wawisys_update_category`
+- ☑ **Tests:** `seo.db.test.ts` (speichern, Keyword im Text, nur ein Feld, fremder Mandant), Browsertest `apps/admin/e2e/kategorie-text.spec.ts` (zu langer Text abgelehnt, Einleitung oben, H2/fett/Link unten, Meta-Beschreibung), **Hilfe**, Blog
+  **Done:** Bei einer Kategorie „Text schreiben“, zwei Sätze und einen Absatz mit Zwischenüberschrift speichern – im Shop steht beides, Google bekommt die Einleitung als Beschreibung.
+
 ### Später
 
 - Fragen-Vorschläge aus wanalyse (DataForSEO „Ähnliche Fragen“, GEO-3) direkt im SEO-Bereich
 - Hauptkeyword auch in den Abschnitten von Landingpages suchen
 - Prüfung gegen die ausgelieferte Seite (H1/H2 aus dem HTML, Ladezeit) über wanalyse
-- Beschreibungstext für Kategorien

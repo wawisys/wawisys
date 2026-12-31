@@ -81,6 +81,7 @@ import laufschriftImOnlineShop from "./posts/laufschrift-im-online-shop";
 import markenseiteImOnlineShop from "./posts/markenseite-im-online-shop";
 import ausverkaufteArtikelAusblenden from "./posts/ausverkaufte-artikel-ausblenden";
 import seoImOnlineShop from "./posts/seo-im-online-shop";
+import kategoriebeschreibungImOnlineShop from "./posts/kategoriebeschreibung-im-online-shop";
 import shopAufNoindex from "./posts/shop-auf-noindex-setzen";
 import gewaehrleistungslabel from "./posts/gewaehrleistungslabel-online-shop";
 import produktUrlAendern from "./posts/produkt-url-aendern";
@@ -176,6 +177,7 @@ const ALL: BlogPost[] = [
   medienbibliothek,
   barcodescannerImLager,
   ladenhueterVerkaufen,
+  kategoriebeschreibungImOnlineShop,
   sonderangebotAnlegen,
   rabattaktionPlanen,
   produktvideoImOnlineShop,

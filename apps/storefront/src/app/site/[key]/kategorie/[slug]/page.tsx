@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { getStorefrontCategory, withTenant } from "@wawisys/db";
+import { autoDescription, getStorefrontCategory, plainText, withTenant } from "@wawisys/db";
 import { breadcrumbs, JsonLd } from "@/components/json-ld";
 import { Listing, type ListingParams } from "@/components/listing";
 import { MembersOnly } from "@/components/members-only";
@@ -12,6 +12,7 @@ import { memberSession, shopMember } from "@/lib/portal";
 import { SectionList } from "@/sections/section-list";
 import { seoMetadata } from "@/lib/seo";
 import { SeoFaq } from "@/components/seo-faq";
+import { ContentBody } from "@/components/content-body";
 
 type Props = {
   params: Promise<{ key: string; slug: string }>;
@@ -41,7 +42,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
         // Eigener Titel nur auf der ersten Seite; Seite 2 … behält „Name – Seite n“
         ...(page > 1
           ? { title: pageTitle(data.category.name, page) }
-          : seoMetadata(data.category, { title: data.category.name })),
+          : seoMetadata(data.category, {
+              title: data.category.name,
+              // Ohne eigene Meta-Beschreibung: Einleitung bzw. Anfang des Kategorietexts (Q11)
+              description:
+                autoDescription(data.category.intro || plainText(data.category.description, 400)) ||
+                undefined,
+            })),
         alternates: await alternates(pageHref(`/kategorie/${data.category.slug}`, {}, page)),
         // Nur für Mitglieder (S8): nicht in Suchmaschinen
         ...(data.category.membersOnly ? { robots: { index: false, follow: false } } : {}),
@@ -69,6 +76,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         />
       );
   }
+  // Kategorietext (Sprint Q11): Listing zeigt ihn nur auf Seite 1 – sonst stünde derselbe Text
+  // mehrfach bei Google
+  const description = data.category.description.trim();
   return (
     <>
       <Listing
@@ -77,6 +87,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         path={`/kategorie/${data.category.slug}`}
         title={data.category.name}
         categoryId={data.category.id}
+        intro={data.category.intro}
+        text={description ? <ContentBody source={description} base={base} /> : undefined}
         params={await searchParams}
       />
       {/* Abschnitte unter jeder Kategorieseite (Phase W) */}
