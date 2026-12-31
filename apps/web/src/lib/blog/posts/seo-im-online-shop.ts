@@ -53,6 +53,7 @@ export default {
     },
   ],
   related: [
+    "kategoriebeschreibung-im-online-shop",
     "shop-auf-noindex-setzen",
     "produkt-url-aendern",
     "suche-im-online-shop",

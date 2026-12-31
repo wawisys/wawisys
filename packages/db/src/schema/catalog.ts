@@ -47,6 +47,10 @@ export const categories = pgTable(
     position: integer().notNull().default(0),
     /** Nur für Mitglieder (S8): im Shop gesperrt, nicht in der Sitemap – gilt für alle Artikel darin */
     membersOnly: boolean().notNull().default(false),
+    /** Kurze Einleitung unter der Überschrift (Sprint Q11), nur auf Seite 1 – reiner Text */
+    intro: text().notNull().default(""),
+    /** Ausführlicher Text unter den Artikeln (Sprint Q11), Format der Inhaltsseiten (# = H2, - , **, Links) */
+    description: text().notNull().default(""),
     /** SEO-Bereich: eigener Seitentitel und Meta-Beschreibung; leer = automatisch */
     seoTitle: text().notNull().default(""),
     seoDescription: text().notNull().default(""),

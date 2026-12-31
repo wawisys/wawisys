@@ -52,6 +52,8 @@ export async function Listing({
   title,
   categoryId,
   q,
+  intro,
+  text,
   params,
 }: {
   front: Front;
@@ -62,6 +64,10 @@ export async function Listing({
   categoryId?: string;
   /** Suchtext (Seite /suche) */
   q?: string;
+  /** Kurze Einleitung unter der Überschrift (Kategorietext, Sprint Q11) – nur auf Seite 1 */
+  intro?: string;
+  /** Ausführlicher Text unter den Artikeln (Kategorietext, Sprint Q11) – nur auf Seite 1 */
+  text?: React.ReactNode;
   params: ListingParams;
 }) {
   const filter = parseListing(params, Boolean(q));
@@ -109,6 +115,11 @@ export async function Listing({
           <SortSelect current={filter.sort} search={Boolean(q)} />
         </div>
       </div>
+      {intro && page === 1 ? (
+        <p className="max-w-3xl leading-relaxed text-text/90" data-kategorie-einleitung="">
+          {intro}
+        </p>
+      ) : null}
       {products.length > 0 ? (
         <>
           <ProductGrid products={products} base={base} priorityCount={2} />
@@ -121,6 +132,11 @@ export async function Listing({
             : "Keine Artikel für diese Auswahl."}
         </p>
       )}
+      {text && page === 1 ? (
+        <section className="max-w-3xl pt-6" data-kategorie-text="">
+          {text}
+        </section>
+      ) : null}
     </div>
   );
 }

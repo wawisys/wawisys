@@ -108,6 +108,8 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoKeyword: categories.seoKeyword,
       seoFaq: categories.seoFaq,
       membersOnly: categories.membersOnly,
+      intro: categories.intro,
+      description: categories.description,
     })
     .from(categories)
     .orderBy(asc(categories.position), asc(categories.name));
@@ -121,8 +123,13 @@ export async function seoOverview(tx: Tx): Promise<SeoOverview | null> {
       seoDescription: c.seoDescription,
       seoKeyword: c.seoKeyword,
       faq: cleanFaq(c.seoFaq),
-      text: null,
-      autoDescription: "",
+      // Kategorietext (Sprint Q11): Einleitung und Text zählen für „Hauptkeyword im Text“
+      text:
+        c.intro || c.description
+          ? plainText(`${c.intro}\n\n${c.description}`.trim(), TEXT_CHARS)
+          : null,
+      autoDescription: autoDescription(c.intro || plainText(c.description, 400)),
+      // Keine Mindestlänge: die Seite trägt auch die Artikelliste
       words: null,
       imagesWithoutAlt: 0,
       longAlts: 0,

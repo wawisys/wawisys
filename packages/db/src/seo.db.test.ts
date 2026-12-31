@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant } from "./client.js";
 import { runMigrations } from "./migrations.js";
-import { createCategory } from "./queries/catalog.js";
+import { createCategory, getCategory, setCategoryTexts } from "./queries/catalog.js";
 import { saveContentPage, setContentStatus } from "./queries/content.js";
 import { seoOverview, setAiCrawlers, setSeoFields, setSiteVerification } from "./queries/seo.js";
 import { createTenant } from "./queries/tenants.js";
@@ -154,5 +154,52 @@ describe("SEO-Übersicht", () => {
     expect(await withTenant(app, a, (tx) => setSeoFields(tx, "post", categoryId, fields))).toBe(
       false,
     );
+  });
+});
+
+describe("Kategorietext (Sprint Q11)", () => {
+  it("speichert Einleitung und Text, zählt für das Hauptkeyword – nur im eigenen Mandanten", async () => {
+    const t = await tenant("kattext");
+    const other = await tenant("kattext-fremd");
+    const category = await withTenant(app, t, (tx) => createCategory(tx, t, "Kräutertee"));
+    await withTenant(app, t, (tx) =>
+      setSeoFields(tx, "category", category.id, { seoKeyword: "Bio Kräutertee" }),
+    );
+
+    // Ohne Text: Keyword-Prüfung im Text entfällt
+    let overview = (await withTenant(app, t, (tx) => seoOverview(tx)))!;
+    let entry = overview.entries.find((e) => e.id === category.id)!;
+    expect(entry.text).toBeNull();
+
+    const saved = await withTenant(app, t, (tx) =>
+      setCategoryTexts(tx, category.id, {
+        intro: "  Bio Kräutertee\n aus eigenem Anbau.  ",
+        description: "## Wie lange zieht Kräutertee?\r\n\r\nFünf bis acht **Minuten**.",
+      }),
+    );
+    expect(saved?.intro).toBe("Bio Kräutertee aus eigenem Anbau.");
+    expect(saved?.description).toBe("## Wie lange zieht Kräutertee?\n\nFünf bis acht **Minuten**.");
+
+    overview = (await withTenant(app, t, (tx) => seoOverview(tx)))!;
+    entry = overview.entries.find((e) => e.id === category.id)!;
+    expect(entry.text).toContain("Bio Kräutertee aus eigenem Anbau.");
+    expect(entry.text).not.toContain("**");
+    expect(entry.autoDescription).toBe("Bio Kräutertee aus eigenem Anbau.");
+    const findings = checkSeo(overview.entries, overview.shopName).filter(
+      (f) => f.entry === `category:${category.id}`,
+    );
+    expect(findings.map((f) => f.check)).not.toContain("keywordNotInText");
+
+    // Nur ein Feld ändern – das andere bleibt
+    await withTenant(app, t, (tx) => setCategoryTexts(tx, category.id, { intro: "" }));
+    const after = await withTenant(app, t, (tx) => getCategory(tx, category.id));
+    expect(after?.intro).toBe("");
+    expect(after?.description).toContain("Kräutertee");
+
+    // Fremder Mandant: sieht nichts, ändert nichts
+    expect(await withTenant(app, other, (tx) => getCategory(tx, category.id))).toBeNull();
+    expect(
+      await withTenant(app, other, (tx) => setCategoryTexts(tx, category.id, { intro: "x" })),
+    ).toBeNull();
   });
 });
