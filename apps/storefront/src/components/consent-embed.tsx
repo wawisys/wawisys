@@ -36,25 +36,82 @@ const PROVIDERS: Record<
   },
 };
 
-export function ConsentEmbed({ kind, id }: { kind: EmbedKind; id: string }) {
+interface EmbedProps {
+  kind: EmbedKind;
+  id: string;
+  /**
+   * Vorschaubild vom eigenen Server (Sprint Q10, /media/_video/…). Mit Vorschaubild zeigt die
+   * Fläche das Bild mit Abspiel-Knopf und kurzem Hinweis, nach dem Tipp startet das Video gleich.
+   */
+  poster?: string;
+  /** Füllt die umgebende Fläche (Galerie) statt eines eigenen Seitenverhältnisses */
+  fill?: boolean;
+  /** Beschreibung für Screenreader */
+  title?: string;
+}
+
+export function ConsentEmbed({ kind, id, poster, fill = false, title }: EmbedProps) {
   const [loaded, setLoaded] = useState(false);
+  const [posterOk, setPosterOk] = useState(true);
   const p = PROVIDERS[kind];
-  if (loaded)
+  const box = fill ? "size-full" : `${p.ratio} w-full rounded-card`;
+  if (loaded) {
+    // Nach dem Tipp gleich abspielen – der Tipp war die Einwilligung
+    const src =
+      poster && kind !== "maps"
+        ? `${p.src(id)}${kind === "vimeo" ? "&" : "?"}autoplay=1`
+        : p.src(id);
     return (
-      <div className={`${p.ratio} w-full overflow-hidden rounded-card`}>
+      <div className={`${box} overflow-hidden`}>
         <iframe
-          src={p.src(id)}
-          title={kind === "maps" ? `Karte: ${id}` : `Video von ${p.name}`}
+          src={src}
+          title={title || (kind === "maps" ? `Karte: ${id}` : `Video von ${p.name}`)}
           className="size-full border-0"
           loading="lazy"
-          allow="encrypted-media; picture-in-picture; fullscreen"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
     );
+  }
+  if (poster)
+    return (
+      <div data-video-vorschau className={`${box} relative overflow-hidden bg-surface-2`}>
+        {posterOk ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Vorschaubild aus /media/_video
+          <img
+            src={poster}
+            alt=""
+            loading="lazy"
+            onError={() => setPosterOk(false)}
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : null}
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-text/45 p-4 text-center">
+          <button
+            type="button"
+            onClick={() => setLoaded(true)}
+            aria-label={title ? `Video abspielen: ${title}` : "Video abspielen"}
+            className="shop-button flex min-h-12 items-center gap-2 rounded-button px-5 font-medium"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="size-5 fill-current">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            Video abspielen
+          </button>
+          <p className="max-w-sm text-xs text-surface">
+            Beim Abspielen werden Daten an {p.name} übertragen.{" "}
+            <a href={p.privacy} target="_blank" rel="noopener noreferrer" className="underline">
+              Datenschutz
+            </a>
+          </p>
+        </div>
+      </div>
+    );
   return (
     <div
-      className={`${p.ratio} flex w-full flex-col items-center justify-center gap-3 rounded-card border border-border bg-surface-2 p-4 text-center text-sm`}
+      className={`${box} flex flex-col items-center justify-center gap-3 border border-border bg-surface-2 p-4 text-center text-sm`}
     >
       <p className="max-w-md text-muted">
         Hier ist ein Inhalt von {p.name} eingebunden. Beim Laden werden Daten an den Anbieter

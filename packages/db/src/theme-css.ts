@@ -40,6 +40,7 @@ export const CSS_ANCHORS = {
   badge: "Badge in Banner und Kacheln",
   aktionsbanner: "Aktionsbanner",
   "bild-text": "Bild mit Text",
+  video: "Video (Abschnitt)",
   akkordeon: "Akkordeon / FAQ",
   "seo-faq": "Häufige Fragen aus dem SEO-Bereich",
   schritte: "Schritte",

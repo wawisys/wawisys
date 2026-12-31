@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { productImages } from "../schema/index.js";
+import { productImages, productVideos } from "../schema/index.js";
 
 /* Produktbilder. Wie catalog.ts: alle Funktionen erwarten eine Transaktion aus withTenant. */
 
@@ -32,19 +32,28 @@ export interface NewImage {
   height: number;
 }
 
+/** Nächste freie Stelle der Galerie – Bilder und Videos teilen sich die Reihe (Sprint Q10). */
+export async function nextMediaPosition(tx: Tx, productId: string): Promise<number> {
+  const [row] = await tx.execute<{ p: number }>(sql`
+    select coalesce(max(position), -1)::int + 1 as p from (
+      select ${productImages.position} as position from ${productImages}
+        where ${productImages.productId} = ${productId}
+      union all
+      select ${productVideos.position} from ${productVideos}
+        where ${productVideos.productId} = ${productId}
+    ) m`);
+  return Number(row?.p ?? 0);
+}
+
 /** Neues Bild hinten anhängen. */
 export async function addProductImage(
   tx: Tx,
   tenantId: string,
   image: NewImage,
 ): Promise<ProductImage> {
-  const [max] = await tx
-    .select({ p: sql<number>`coalesce(max(${productImages.position}), -1)::int` })
-    .from(productImages)
-    .where(eq(productImages.productId, image.productId));
   const [row] = await tx
     .insert(productImages)
-    .values({ tenantId, ...image, position: (max?.p ?? -1) + 1 })
+    .values({ tenantId, ...image, position: await nextMediaPosition(tx, image.productId) })
     .returning();
   return row!;
 }

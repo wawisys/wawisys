@@ -1030,6 +1030,13 @@
       "when": 1798702871629,
       "tag": "0146_kampagne_termin_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798711061647,
+      "tag": "0147_artikel_videos",
+      "breakpoints": true
     }
   ]
 }

@@ -365,6 +365,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           groupName={group?.name ?? null}
           tiers={tiers}
           images={product.images}
+          videos={product.videos}
           taxNote={taxNote}
           // Nur für Waren – nicht für Mitgliedschaften und Downloads
           warranty={product.delivery !== "none"}

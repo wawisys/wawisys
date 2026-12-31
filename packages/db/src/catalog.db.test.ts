@@ -24,6 +24,15 @@ import {
   replaceProductImage,
   updateProductImage,
 } from "./queries/images.js";
+import {
+  addProductVideo,
+  countProductVideos,
+  deleteProductVideo,
+  listProductVideos,
+  reorderProductMedia,
+  updateProductVideo,
+} from "./queries/videos.js";
+import { mergeGallery } from "./catalog-rules.js";
 import { findRedirect, saveRedirect } from "./queries/imports.js";
 import { createTenant } from "./queries/tenants.js";
 import { products, tenants, user, variants } from "./schema/index.js";
@@ -469,5 +478,89 @@ describe("Produktbilder", () => {
     for (const p of seenByB) {
       expect(await withTenant(app, tenantB, (tx) => listProductImages(tx, p.id))).toEqual([]);
     }
+  });
+});
+
+describe("Videos der Galerie (Q10)", () => {
+  const img = (productId: string, name: string) => ({
+    productId,
+    basePath: `tenants/x/products/${productId}/${name}`,
+    widths: [320],
+    width: 800,
+    height: 800,
+  });
+
+  const one = (title: string, sku: string) =>
+    shirt({
+      title,
+      options: [],
+      variants: [{ optionValues: {}, sku, ean: null, priceGross: 100, taxRate: 19 }],
+    });
+
+  it("teilt die Reihe mit den Bildern, das Titelbild bleibt ein Bild", async () => {
+    await withTenant(app, tenantA, async (tx) => {
+      const productId = await saveProduct(tx, tenantA, one("Mit Video", "VIDEO-1"));
+      const a = await addProductImage(tx, tenantA, img(productId, "a"));
+      const yt = await addProductVideo(tx, tenantA, {
+        productId,
+        kind: "youtube",
+        externalId: "bU2ldhPTTjY",
+      });
+      const b = await addProductImage(tx, tenantA, img(productId, "b"));
+      const file = await addProductVideo(tx, tenantA, {
+        productId,
+        kind: "file",
+        path: `tenants/x/products/${productId}/clip.mp4`,
+        size: 1234,
+      });
+      expect([a.position, yt.position, b.position, file.position]).toEqual([0, 1, 2, 3]);
+      expect(await countProductVideos(tx, productId)).toBe(2);
+
+      // Video nach vorn: das erste Bild rückt davor
+      await reorderProductMedia(tx, productId, [file.id, b.id, yt.id, a.id]);
+      const images = await listProductImages(tx, productId);
+      const videos = await listProductVideos(tx, productId);
+      expect(mergeGallery(images, videos).map((e) => e.item.id)).toEqual([
+        b.id,
+        file.id,
+        yt.id,
+        a.id,
+      ]);
+
+      expect(await updateProductVideo(tx, productId, yt.id, { title: "So wird es montiert" })).toBe(
+        true,
+      );
+      // Fremder Artikel: nichts ändert sich
+      expect(await updateProductVideo(tx, randomUUID(), yt.id, { title: "x" })).toBe(false);
+      expect(await deleteProductVideo(tx, randomUUID(), yt.id)).toBeNull();
+      expect((await deleteProductVideo(tx, productId, file.id))?.path).toContain("clip.mp4");
+      expect((await listProductVideos(tx, productId)).map((v) => v.title)).toEqual([
+        "So wird es montiert",
+      ]);
+    });
+  });
+
+  it("prüft die Quelle und trennt nach Tenant", async () => {
+    const productId = await withTenant(app, tenantA, (tx) =>
+      saveProduct(tx, tenantA, one("Video-Quelle", "VIDEO-2")),
+    );
+    // YouTube ohne ID verletzt die Prüfung in der Tabelle
+    await expect(
+      withTenant(app, tenantA, (tx) =>
+        tx.execute(
+          sql`insert into product_videos (tenant_id, product_id, kind) values (${tenantA}, ${productId}, 'youtube')`,
+        ),
+      ),
+    ).rejects.toThrow();
+    await withTenant(app, tenantA, (tx) =>
+      addProductVideo(tx, tenantA, { productId, kind: "vimeo", externalId: "76979871" }),
+    );
+    expect(await withTenant(app, tenantB, (tx) => listProductVideos(tx, productId))).toEqual([]);
+    // Artikel eines anderen Tenants: Fremdschlüssel/RLS lassen das Einfügen scheitern
+    await expect(
+      withTenant(app, tenantB, (tx) =>
+        addProductVideo(tx, tenantB, { productId, kind: "youtube", externalId: "zNVJNhlYUfU" }),
+      ),
+    ).rejects.toThrow();
   });
 });

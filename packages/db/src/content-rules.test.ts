@@ -73,3 +73,45 @@ describe("contentPath", () => {
       expect(contentPath("page", slug)).toBe(`/seite/${slug}`);
   });
 });
+
+describe("Video-Links (Q10)", () => {
+  it("liest die üblichen YouTube- und Vimeo-Formen", async () => {
+    const { parseVideoLink } = await import("./content-rules.js");
+    const yt = { kind: "youtube", id: "bU2ldhPTTjY" };
+    for (const link of [
+      "https://youtu.be/bU2ldhPTTjY",
+      "https://youtu.be/bU2ldhPTTjY?si=abc&t=10",
+      "https://www.youtube.com/watch?v=bU2ldhPTTjY&list=x",
+      "youtube.com/watch?v=bU2ldhPTTjY",
+      "https://m.youtube.com/watch?v=bU2ldhPTTjY",
+      "https://www.youtube.com/shorts/bU2ldhPTTjY",
+      "https://www.youtube.com/embed/bU2ldhPTTjY",
+      "https://www.youtube-nocookie.com/embed/bU2ldhPTTjY",
+      "bU2ldhPTTjY",
+    ])
+      expect(parseVideoLink(link), link).toEqual(yt);
+    expect(parseVideoLink("https://vimeo.com/76979871")).toEqual({ kind: "vimeo", id: "76979871" });
+    expect(parseVideoLink("https://player.vimeo.com/video/76979871?h=1")).toEqual({
+      kind: "vimeo",
+      id: "76979871",
+    });
+    expect(parseVideoLink("https://vimeo.com/channels/staffpicks/76979871")).toEqual({
+      kind: "vimeo",
+      id: "76979871",
+    });
+  });
+
+  it("lehnt alles andere ab", async () => {
+    const { parseVideoLink } = await import("./content-rules.js");
+    for (const link of [
+      "",
+      "https://example.com/watch?v=bU2ldhPTTjY",
+      "https://youtube.com.evil.example/watch?v=bU2ldhPTTjY",
+      "https://youtu.be/kurz",
+      "https://www.youtube.com/watch?v=<script>",
+      "https://vimeo.com/about",
+      "javascript:alert(1)",
+    ])
+      expect(parseVideoLink(link), link).toBeNull();
+  });
+});

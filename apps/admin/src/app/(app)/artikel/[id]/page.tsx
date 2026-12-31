@@ -16,7 +16,9 @@ import {
   listCategories,
   listProductFiles,
   listProductImages,
+  listProductVideos,
   MAX_IMAGES_PER_PRODUCT,
+  MAX_VIDEOS_PER_PRODUCT,
   MAX_SET_COMPONENTS,
   plansForProduct,
   setCandidates,
@@ -98,6 +100,7 @@ export default async function EditProductPage({
   const data = await withTenant(db, tenant.tenantId, async (tx) => {
     const product = await getProduct(tx, id.data);
     const images = product ? await listProductImages(tx, product.id) : [];
+    const videos = product ? await listProductVideos(tx, product.id) : [];
     const variantIds = product?.variants.map((v) => v.id) ?? [];
     const stock = await stockForVariants(tx, variantIds);
     const perWarehouse = await warehouseStockFor(tx, variantIds);
@@ -109,6 +112,7 @@ export default async function EditProductPage({
       plans: product && subscriptions ? await plansForProduct(tx, product.id) : null,
       product,
       images,
+      videos,
       stock,
       perWarehouse,
       warehouses,
@@ -154,6 +158,7 @@ export default async function EditProductPage({
   const {
     product,
     images,
+    videos,
     stock,
     perWarehouse,
     warehouses,
@@ -245,12 +250,22 @@ export default async function EditProductPage({
           <ImageManager
             productId={product.id}
             maxImages={MAX_IMAGES_PER_PRODUCT}
+            maxVideos={MAX_VIDEOS_PER_PRODUCT}
             images={images.map((i) => ({
               id: i.id,
               basePath: i.basePath,
               widths: i.widths,
               alt: i.alt,
               variantId: i.variantId,
+              position: i.position,
+            }))}
+            videos={videos.map((v) => ({
+              id: v.id,
+              kind: v.kind,
+              externalId: v.externalId,
+              path: v.path,
+              title: v.title,
+              position: v.position,
             }))}
             variants={product.variants.map((v) => ({
               id: v.id,

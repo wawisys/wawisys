@@ -107,6 +107,52 @@ const EMBED_ID: Record<EmbedKind, RegExp> = {
   maps: /^[^\n()<>]{2,200}$/,
 };
 
+export type VideoKind = "youtube" | "vimeo";
+
+/**
+ * YouTube- oder Vimeo-Link → Anbieter und ID (Sprint Q10). Nimmt die üblichen Formen: watch?v=,
+ * youtu.be/, shorts/, embed/, live/, youtube-nocookie.com, vimeo.com/123, player.vimeo.com/video/123
+ * und eine reine YouTube-ID. Alles andere: null.
+ */
+export function parseVideoLink(input: string): { kind: VideoKind; id: string } | null {
+  const v = input.trim();
+  if (EMBED_ID.youtube.test(v)) return { kind: "youtube", id: v };
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www\.|m\.)/, "");
+  const parts = url.pathname.split("/").filter(Boolean);
+  let id: string | undefined;
+  if (host === "youtu.be") id = parts[0];
+  else if (
+    host === "youtube.com" ||
+    host === "youtube-nocookie.com" ||
+    host === "music.youtube.com"
+  )
+    id =
+      parts[0] === "watch"
+        ? (url.searchParams.get("v") ?? undefined)
+        : ["embed", "shorts", "live", "v"].includes(parts[0] ?? "")
+          ? parts[1]
+          : undefined;
+  if (id !== undefined) return EMBED_ID.youtube.test(id) ? { kind: "youtube", id } : null;
+  if (host === "vimeo.com" || host === "player.vimeo.com") {
+    const vid = [...parts].reverse().find((p) => /^\d+$/.test(p));
+    return vid && EMBED_ID.vimeo.test(vid) ? { kind: "vimeo", id: vid } : null;
+  }
+  return null;
+}
+
+/** Vorschaubild eines YouTube-/Vimeo-Videos vom eigenen Server (/media/_video, Sprint Q10) */
+export const videoPosterUrl = (kind: VideoKind, id: string) =>
+  `/media/_video/${kind}/${encodeURIComponent(id)}`;
+
+/** Gültige ID für diesen Anbieter? */
+export const validVideoId = (kind: VideoKind, id: string) => EMBED_ID[kind].test(id);
+
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
   const re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;

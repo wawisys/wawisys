@@ -116,3 +116,28 @@ describe("Grundpreis (KI Automat Sprint 1)", () => {
     expect(expiryLabel("use_by")).toBe("Zu verbrauchen bis");
   });
 });
+
+describe("Galerie aus Bildern und Videos (Q10)", () => {
+  it("sortiert nach Position, das Titelbild bleibt ein Bild", async () => {
+    const { mergeGallery } = await import("./catalog-rules.js");
+    const ids = (g: { item: { id: string } }[]) => g.map((e) => e.item.id);
+    const images = [
+      { id: "b1", position: 2 },
+      { id: "b2", position: 4 },
+    ];
+    expect(
+      ids(
+        mergeGallery(images, [
+          { id: "v1", position: 0 },
+          { id: "v2", position: 3 },
+        ]),
+      ),
+    ).toEqual(["b1", "v1", "v2", "b2"]);
+    expect(ids(mergeGallery([], [{ id: "v1", position: 0 }]))).toEqual(["v1"]);
+    // Gleiche Position (alte Daten): Bild zuerst
+    expect(ids(mergeGallery([{ id: "b", position: 1 }], [{ id: "v", position: 1 }]))).toEqual([
+      "b",
+      "v",
+    ]);
+  });
+});
