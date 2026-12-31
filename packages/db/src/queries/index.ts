@@ -18,6 +18,7 @@ export * from "./storefront.js";
 export * from "./boxes.js";
 export * from "./sets.js";
 export * from "./production.js";
+export * from "./contact.js";
 export * from "./content.js";
 export * from "./frame.js";
 export * from "./downloads.js";

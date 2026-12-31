@@ -332,3 +332,35 @@ export const newsletterSection = defineSection({
     background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
   },
 });
+
+/**
+ * Kontaktformular (Sprint W9): Anfrage per Mail an den Händler. Die Themen sind optional und
+ * erscheinen als Auswahlfeld, z. B. Modelle oder Anlässe.
+ */
+export const contactFormSection = defineSection({
+  type: "contact-form",
+  label: "Kontaktformular",
+  group: "inhalt",
+  description: "Formular für Anfragen mit Name, E-Mail, Thema und Nachricht – kommt per Mail an.",
+  wide: false,
+  media: false,
+  settings: {
+    title: title("Schreib uns"),
+    text: textarea({ label: "Text", max: 400 }),
+    topicLabel: text({
+      label: "Name der Auswahl",
+      max: 60,
+      default: "Worum geht es?",
+      help: "Nur sichtbar, wenn es Themen gibt",
+    }),
+    cta: text({ label: "Knopf", max: CTA_MAX, default: "Anfrage senden" }),
+    background: color({ label: "Hintergrund", help: "Aus = Fläche des Themes" }),
+  },
+  blocks: {
+    topic: defineBlock({
+      label: "Thema",
+      settings: { text: text({ label: "Thema", max: 80 }) },
+    }),
+  },
+  maxBlocks: 20,
+});

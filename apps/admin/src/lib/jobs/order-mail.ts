@@ -20,6 +20,7 @@ import {
   WARRANTY_URL,
   withTenant,
   type ClaimedJob,
+  CONTACT_MAIL,
   NEWSLETTER_MAIL_JOB_TEMPLATE,
   PARTIAL_SHIPPED_MAIL,
 } from "@wawisys/db";
@@ -35,6 +36,7 @@ import { shopUrl } from "../urls";
 import { isAccountMail, sendAccountMail } from "./account-mail";
 import { sendCancellationMail } from "./cancellation-mail";
 import { sendNewsletterMail } from "./newsletter-mail";
+import { sendContactMail } from "./contact-mail";
 import { sendQuestionMail } from "./question-mail";
 import { isRecallMail, sendRecallMail } from "./recall-mail";
 import { sendReviewMail } from "./review-mail";
@@ -666,6 +668,7 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (String(job.payload.template ?? "").startsWith("question_")) return sendQuestionMail(job);
+  if (job.payload.template === CONTACT_MAIL) return sendContactMail(job);
   if (isRecallMail(job.payload)) return sendRecallMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);
   const { template, orderId, last, noticeId, returnId, shipmentId } = job.payload as {

@@ -491,6 +491,22 @@ const WAWI: HelpSection = {
         "rabatt rabattcode gutschein gutscheincode coupon aktion prozent gratisversand newsletter",
     },
     {
+      title: "Kontaktformular",
+      text: "Formular für Anfragen auf jeder gestalteten Seite – die Nachricht kommt per Mail zu dir.",
+      steps: [
+        "Unter „Shop gestalten“ → „Seiten gestalten“ den Abschnitt „Kontaktformular“ einfügen und veröffentlichen.",
+        "Optional je Block ein „Thema“ anlegen, z. B. Modelle oder Anlässe. Kunden wählen es aus, es steht im Betreff.",
+        "Die Mail geht an die Adresse aus deinem Firmenprofil. „Antworten“ geht direkt an den Kunden.",
+      ],
+      tips: [
+        "wawisys speichert die Anfrage nach dem Versand nicht – sie liegt dann nur in deinem Postfach.",
+        "Beschreibe das Formular in deiner Datenschutzerklärung.",
+      ],
+      href: "/einstellungen/shop/seiten",
+      keywords:
+        "kontakt kontaktformular anfrage anfrageformular formular nachricht thema landingpage",
+    },
+    {
       title: "Newsletter",
       text: "Anmeldung zum Newsletter im Shop mit Bestätigung per Mail (Double-Opt-in), Liste der Abonnenten, Export und Versand.",
       steps: [

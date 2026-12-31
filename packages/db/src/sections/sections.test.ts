@@ -297,6 +297,7 @@ describe("Abschnitte der ersten Liste (W4)", () => {
       "logos",
       "testimonials",
       "newsletter",
+      "contact-form",
       "reviews",
     ] as const) {
       const section = newSection(type, `s-${type}`);
@@ -354,6 +355,25 @@ describe("Registry als Daten (W5)", () => {
     const accordion = list.find((s) => s.type === "accordion")!;
     expect(accordion.blocks[0]!.settings.map((f) => f.key)).toEqual(["question", "answer"]);
     expect(JSON.parse(JSON.stringify(list))).toEqual(list);
+  });
+});
+
+describe("Kontaktformular-Abschnitt (W9)", () => {
+  it("startet ohne Themen, begrenzt Anzahl und Länge", () => {
+    expect(newSection("contact-form", "k").blocks).toEqual([]);
+    const [form] = resolveTemplate([
+      {
+        id: "k",
+        type: "contact-form",
+        blocks: Array.from({ length: 25 }, (_, i) => ({
+          id: `t${i}`,
+          type: "topic",
+          settings: { text: "x".repeat(100) },
+        })),
+      },
+    ])!;
+    expect(form!.blocks).toHaveLength(20);
+    expect(String(form!.blocks[0]!.settings.text)).toHaveLength(80);
   });
 });
 
