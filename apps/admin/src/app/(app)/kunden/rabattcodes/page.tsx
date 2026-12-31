@@ -69,7 +69,10 @@ export default async function DiscountCodesPage() {
                   <form action={toggleDiscountCodeAction}>
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="active" value={c.active ? "0" : "1"} />
-                    <button type="submit" className={buttonClass("secondary")}>
+                    <button
+                      type="submit"
+                      className={buttonClass(c.active ? "secondary" : "primary")}
+                    >
                       {c.active ? "Pausieren" : "Aktivieren"}
                     </button>
                   </form>

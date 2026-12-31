@@ -77,7 +77,7 @@ export function RemnantForm({
           {state.notice}
         </p>
       ) : null}
-      <Button type="submit" variant="secondary" disabled={saving}>
+      <Button type="submit" variant="primary" disabled={saving}>
         {saving ? "Speichert …" : "Speichern"}
       </Button>
     </form>

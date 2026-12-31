@@ -68,7 +68,7 @@ export default async function WarehouseSettingsPage() {
                         {!w.isDefault ? (
                           <form action={setDefaultWarehouseAction}>
                             <input type="hidden" name="id" value={w.id} />
-                            <Button type="submit" variant="secondary">
+                            <Button type="submit" variant="primary">
                               Zum Standard machen
                             </Button>
                           </form>

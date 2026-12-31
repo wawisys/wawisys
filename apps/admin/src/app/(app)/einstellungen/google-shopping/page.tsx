@@ -78,7 +78,7 @@ export default async function GoogleShoppingPage() {
             aria-label="Feed-URL"
             className="block min-h-11 w-full rounded-control border border-border bg-bg px-3 font-mono text-sm"
           />
-          <a href={feedUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
+          <a href={feedUrl} target="_blank" rel="noreferrer" className={buttonClass("primary")}>
             XML öffnen
           </a>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">

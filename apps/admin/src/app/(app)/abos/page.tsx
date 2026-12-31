@@ -172,7 +172,7 @@ export default async function SubscriptionsPage({
         {status ? <input type="hidden" name="status" value={status} /> : null}
         <button
           type="submit"
-          className="min-h-11 rounded-button border border-border bg-surface px-4 text-sm font-medium"
+          className="min-h-11 rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
         >
           Suchen
         </button>
@@ -232,7 +232,7 @@ export default async function SubscriptionsPage({
           <li>
             <Link
               href="/abos/auswertung"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-button border border-border bg-surface px-4 text-sm font-medium"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
             >
               Auswertung
             </Link>
@@ -240,7 +240,7 @@ export default async function SubscriptionsPage({
           <li>
             <Link
               href="/abos/kalender"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-button border border-border bg-surface px-4 text-sm font-medium"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
             >
               Zahlungskalender
             </Link>
@@ -248,7 +248,7 @@ export default async function SubscriptionsPage({
           <li>
             <Link
               href="/abos/prognose"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-button border border-border bg-surface px-4 text-sm font-medium"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
             >
               Bestandsprognose
             </Link>
@@ -257,7 +257,7 @@ export default async function SubscriptionsPage({
             <li>
               <Link
                 href="/abos/umzug"
-                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-button border border-border bg-surface px-4 text-sm font-medium"
+                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
               >
                 Abos umziehen
               </Link>
@@ -267,7 +267,7 @@ export default async function SubscriptionsPage({
             <li>
               <Link
                 href="/abos/neu"
-                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-button bg-brand px-4 text-sm font-medium text-brand-contrast"
+                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
               >
                 Abo anlegen
               </Link>
@@ -284,7 +284,7 @@ export default async function SubscriptionsPage({
               <button
                 type="submit"
                 form="auswahl"
-                className="min-h-11 rounded-button border border-border bg-surface px-4 text-sm font-medium"
+                className="min-h-11 rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
               >
                 Massenaktion …
               </button>
@@ -293,7 +293,7 @@ export default async function SubscriptionsPage({
           {mayExport ? (
             <a
               href={`/abos/export${exportQuery ? `?${exportQuery}` : ""}`}
-              className="ml-auto inline-flex min-h-11 items-center rounded-button border border-border bg-surface px-4 text-sm font-medium"
+              className="ml-auto inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
             >
               Als CSV
             </a>

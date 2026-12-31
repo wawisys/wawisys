@@ -61,7 +61,7 @@ export default async function ShopDesignPage({
     <>
       <PageHeader title="Shop gestalten">
         <div className="flex flex-wrap gap-2">
-          <Link href="/medien" className={buttonClass("secondary")}>
+          <Link href="/medien" className={buttonClass("primary")}>
             <Images aria-hidden className="size-4" />
             Medien
           </Link>
@@ -69,7 +69,7 @@ export default async function ShopDesignPage({
             href={shopUrl(design.slug)}
             target="_blank"
             rel="noreferrer"
-            className={buttonClass("secondary")}
+            className={buttonClass("primary")}
           >
             Shop ansehen
             <ExternalLink aria-hidden className="size-4" />

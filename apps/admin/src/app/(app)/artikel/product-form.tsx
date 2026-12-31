@@ -375,7 +375,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
         ))}
         {drafts.length < MAX_OPTIONS ? (
           <Button
-            variant="secondary"
+            variant="primary"
             onClick={() => setDrafts((d) => [...d, { name: "", values: "" }])}
           >
             <Plus aria-hidden className="size-4" />
@@ -410,7 +410,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
                 />
               </Field>
               <Button
-                variant="secondary"
+                variant="primary"
                 disabled={!skuBase.trim()}
                 onClick={() =>
                   applyToAll((row) => ({
@@ -433,7 +433,7 @@ export function ProductForm({ initial, categories, smallBusiness }: Props) {
                 />
               </Field>
               <Button
-                variant="secondary"
+                variant="primary"
                 disabled={!bulkPrice.trim()}
                 onClick={() => applyToAll(() => ({ price: bulkPrice }))}
               >

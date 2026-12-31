@@ -60,14 +60,18 @@ export default async function WebhooksPage() {
                   <div className="flex flex-wrap gap-2">
                     <form action={pingWebhookAction}>
                       <input type="hidden" name="id" value={e.id} />
-                      <Button type="submit" variant="secondary" className="min-h-9">
+                      <Button type="submit" variant="primary" className="min-h-9">
                         Testmeldung senden
                       </Button>
                     </form>
                     <form action={toggleWebhookAction}>
                       <input type="hidden" name="id" value={e.id} />
                       <input type="hidden" name="active" value={String(!e.active)} />
-                      <Button type="submit" variant="secondary" className="min-h-9">
+                      <Button
+                        type="submit"
+                        variant={e.active ? "secondary" : "primary"}
+                        className="min-h-9"
+                      >
                         {e.active ? "Pausieren" : "Fortsetzen"}
                       </Button>
                     </form>

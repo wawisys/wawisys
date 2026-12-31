@@ -50,7 +50,7 @@ export default async function SubscriptionSettingsPage() {
       <PageHeader title="Abos">
         <Link
           href="/einstellungen/abos/mails"
-          className={buttonClass("secondary", "w-full sm:w-auto")}
+          className={buttonClass("primary", "w-full sm:w-auto")}
         >
           Abo-Mails
         </Link>
@@ -156,7 +156,7 @@ export default async function SubscriptionSettingsPage() {
             ) : (
               <form action={createDemoAction}>
                 <ConfirmButton
-                  variant="secondary"
+                  variant="primary"
                   question="50 Demo-Abos anlegen? Sie lassen sich hier jederzeit wieder entfernen."
                 >
                   Demo-Abos anlegen

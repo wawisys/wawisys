@@ -231,7 +231,7 @@ export function Scanner({
             className="min-h-12 w-full rounded-control border border-border bg-surface pl-10 pr-3 font-mono"
           />
         </div>
-        <Button type="submit" variant="secondary" disabled={!ready}>
+        <Button type="submit" variant="primary" disabled={!ready}>
           Übernehmen
         </Button>
         {camera ? (
@@ -240,7 +240,7 @@ export function Scanner({
             Kamera aus
           </Button>
         ) : (
-          <Button type="button" variant="secondary" onClick={start} disabled={starting}>
+          <Button type="button" variant="primary" onClick={start} disabled={starting}>
             <Camera aria-hidden className="size-4" />
             {starting ? "Startet …" : "Kamera"}
           </Button>

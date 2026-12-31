@@ -29,7 +29,7 @@ export function AnswerForm({ id, answer }: { id: string; answer: string | null }
     return (
       <div className="space-y-2">
         {state.notice ? <Alert tone="success">{state.notice}</Alert> : null}
-        <Button variant="secondary" onClick={() => setOpenedWith(state)}>
+        <Button variant="primary" onClick={() => setOpenedWith(state)}>
           Antwort bearbeiten
         </Button>
       </div>
@@ -86,7 +86,7 @@ export function QuestionModeration({ id, status }: { id: string; status: string 
           <form action={action}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="action" value="restore" />
-            <Button type="submit" variant="secondary" disabled={pending}>
+            <Button type="submit" variant="primary" disabled={pending}>
               Wieder zeigen
             </Button>
           </form>

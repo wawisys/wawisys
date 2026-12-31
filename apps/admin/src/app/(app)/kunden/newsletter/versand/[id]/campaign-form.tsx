@@ -85,7 +85,7 @@ export function CampaignForm({
         <Button type="submit" name="intent" value="save" disabled={pending}>
           Speichern
         </Button>
-        <Button type="submit" name="intent" value="test" variant="secondary" disabled={pending}>
+        <Button type="submit" name="intent" value="test" variant="primary" disabled={pending}>
           Speichern und Testmail an mich
         </Button>
       </div>

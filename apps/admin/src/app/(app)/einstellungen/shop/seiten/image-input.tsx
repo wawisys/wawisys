@@ -60,7 +60,7 @@ export function ImageInput({
           </Button>
         </div>
       ) : null}
-      <Button variant="secondary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <Button variant="primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <ImagePlus aria-hidden className="size-4" />
         {current ? "Anderes Bild" : "Bild wählen"}
       </Button>

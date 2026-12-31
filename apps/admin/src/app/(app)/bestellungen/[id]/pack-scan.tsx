@@ -44,7 +44,7 @@ export function PackScan({ lines }: { lines: PackLine[] }) {
 
   if (!active)
     return (
-      <Button type="button" variant="secondary" onClick={() => setActive(true)}>
+      <Button type="button" variant="primary" onClick={() => setActive(true)}>
         <PackageCheck aria-hidden className="size-4" />
         Packen mit Scanner
       </Button>

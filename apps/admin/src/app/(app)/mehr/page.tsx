@@ -297,7 +297,7 @@ export default async function MorePage() {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link
               href="/einstellungen/passwort"
-              className={buttonClass("secondary", "w-full sm:w-auto")}
+              className={buttonClass("primary", "w-full sm:w-auto")}
             >
               <LockKeyhole aria-hidden className="size-4" />
               Passwort ändern

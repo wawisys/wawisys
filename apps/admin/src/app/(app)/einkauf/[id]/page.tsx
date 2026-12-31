@@ -297,7 +297,7 @@ export default async function PurchaseOrderPage({
                             className="w-28 text-right font-mono"
                           />
                         </Field>
-                        <Button type="submit" variant="secondary">
+                        <Button type="submit" variant="primary">
                           Speichern
                         </Button>
                       </StateForm>
@@ -428,7 +428,7 @@ export default async function PurchaseOrderPage({
                 />
                 Einkaufspreise im PDF zeigen
               </label>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Speichern
               </Button>
             </StateForm>
@@ -473,13 +473,13 @@ export default async function PurchaseOrderPage({
               href={`/einkauf/${order.id}/pdf`}
               target="_blank"
               rel="noopener"
-              className={buttonClass("secondary")}
+              className={buttonClass("primary")}
             >
               PDF öffnen
             </a>
           ) : null}
           {(draft || open) && supplier.email && lines.length > 0 ? (
-            <a href={orderMail(detail, context.tenant.name)} className={buttonClass("secondary")}>
+            <a href={orderMail(detail, context.tenant.name)} className={buttonClass("primary")}>
               Aus eigenem Postfach bestellen
             </a>
           ) : null}

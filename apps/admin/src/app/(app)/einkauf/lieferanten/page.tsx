@@ -23,7 +23,7 @@ export default async function SuppliersPage({
       <PageHeader title="Lieferanten">
         {allowed(context, "purchasing:write") ? (
           <>
-            <Link href="/einkauf/lieferanten/import" className={buttonClass("secondary")}>
+            <Link href="/einkauf/lieferanten/import" className={buttonClass("primary")}>
               Importieren
             </Link>
             <Link href="/einkauf/lieferanten/neu" className={buttonClass("primary")}>

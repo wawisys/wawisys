@@ -888,7 +888,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                         href={`/bestellungen/${order.id}/etikett/${l.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className={buttonClass("secondary")}
+                        className={buttonClass("primary")}
                       >
                         <Printer aria-hidden className="size-4" />
                         Etikett drucken (PDF)

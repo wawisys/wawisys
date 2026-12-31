@@ -154,7 +154,7 @@ export default async function AutomatPage() {
               </Link>
             ) : null}
             {write && !automation.pausedAt && firstWaiting ? (
-              <Link href="/automat/neu" className={buttonClass("secondary")} data-selbst-anlegen="">
+              <Link href="/automat/neu" className={buttonClass("primary")} data-selbst-anlegen="">
                 Angebot selbst anlegen
               </Link>
             ) : null}

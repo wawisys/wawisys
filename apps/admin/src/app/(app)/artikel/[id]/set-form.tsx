@@ -242,7 +242,7 @@ export function SetForm(props: Props) {
         </p>
       ) : null}
       {isSet || props.isSet ? (
-        <Button type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {isSet ? "Set speichern" : "Kein Set mehr"}
         </Button>
       ) : null}

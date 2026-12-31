@@ -134,7 +134,7 @@ export function DesignCard({
       {choice === "template" ? (
         <Link
           href="/einstellungen/shop"
-          className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-medium"
+          className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
         >
           Zu „Shop gestalten“
         </Link>
@@ -184,7 +184,7 @@ export function DesignCard({
               />
             </Field>
             {upload.error ? <Alert tone="danger">{upload.error}</Alert> : null}
-            <Button type="submit" variant="secondary" disabled={uploading}>
+            <Button type="submit" variant="primary" disabled={uploading}>
               {uploading ? "Liest den Export …" : "Export übernehmen"}
             </Button>
           </form>
@@ -200,7 +200,7 @@ export function DesignCard({
                 Liest die Theme-Einstellungen deines Verkaufskanals über die bestehende Verbindung.
               </p>
               {sw.error ? <Alert tone="danger">{sw.error}</Alert> : null}
-              <Button type="submit" variant="secondary" disabled={swPending}>
+              <Button type="submit" variant="primary" disabled={swPending}>
                 {swPending ? "Liest Shopware …" : "Design aus Shopware übernehmen"}
               </Button>
             </form>

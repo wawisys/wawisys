@@ -142,7 +142,7 @@ export function GroupForm({
                 ? "Bei eBay aktualisieren"
                 : "Bei eBay einstellen"}
           </Button>
-          <Button type="submit" name="intent" value="save" variant="secondary" disabled={pending}>
+          <Button type="submit" name="intent" value="save" variant="primary" disabled={pending}>
             Nur speichern
           </Button>
         </div>
@@ -168,7 +168,7 @@ export function ConvertForm({ productId }: { productId: string }) {
       {state.saved ? <Alert tone="success">{state.saved}</Alert> : null}
       <input type="hidden" name="productId" value={productId} />
       <ConfirmButton
-        variant="secondary"
+        variant="primary"
         disabled={pending}
         question="Die Einzelangebote werden bei eBay beendet und als ein Angebot mit Auswahl neu eingestellt. Beobachter und Verkaufszahlen der alten Angebote gehen dabei verloren. Fortfahren?"
       >

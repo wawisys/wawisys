@@ -55,7 +55,7 @@ export default async function NewsletterPage({
       <PageHeader title="Newsletter">
         <div className="flex flex-wrap gap-2">
           {allowed(context, "customers:export") && counts.subscribed > 0 ? (
-            <a href="/kunden/newsletter/export" className={buttonClass("secondary")} download>
+            <a href="/kunden/newsletter/export" className={buttonClass("primary")} download>
               <Download aria-hidden className="size-4" />
               Angemeldete exportieren
             </a>
@@ -108,7 +108,7 @@ export default async function NewsletterPage({
           />
         </div>
         {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
-        <button type="submit" className={buttonClass("secondary")}>
+        <button type="submit" className={buttonClass("primary")}>
           Suchen
         </button>
       </form>

@@ -20,7 +20,7 @@ export default async function ReviewMovePage() {
   return (
     <>
       <PageHeader title="Bewertungen umziehen">
-        <Link href="/bewertungen" className={buttonClass("secondary")}>
+        <Link href="/bewertungen" className={buttonClass("primary")}>
           Zu den Bewertungen
         </Link>
       </PageHeader>
@@ -56,7 +56,7 @@ export default async function ReviewMovePage() {
             Alle Bewertungen als CSV im Judge.me-Format, mit E-Mail-Adressen, Antworten und
             Foto-Adressen.
           </p>
-          <a href="/bewertungen/export" className={buttonClass("secondary")}>
+          <a href="/bewertungen/export" className={buttonClass("primary")}>
             <Download aria-hidden className="size-4" />
             CSV herunterladen
           </a>

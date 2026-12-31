@@ -116,7 +116,7 @@ export default async function ManualOfferPage({
               placeholder="Titel, SKU oder EAN"
               className="sm:flex-1"
             />
-            <button type="submit" className={buttonClass("secondary")}>
+            <button type="submit" className={buttonClass("primary")}>
               Suchen
             </button>
           </form>

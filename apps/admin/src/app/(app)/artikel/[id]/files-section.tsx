@@ -146,7 +146,7 @@ export function FilesSection({
               {error}
             </p>
           ) : null}
-          <Button type="submit" variant="secondary" disabled={uploading}>
+          <Button type="submit" variant="primary" disabled={uploading}>
             {uploading ? "Lädt hoch …" : "Datei hochladen"}
           </Button>
         </form>

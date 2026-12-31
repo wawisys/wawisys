@@ -37,7 +37,7 @@ export default async function StockValuePage({
             <Field label="Stichtag" htmlFor="tag">
               <Input id="tag" name="tag" type="date" defaultValue={day} />
             </Field>
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="primary">
               Anzeigen
             </Button>
           </form>
@@ -86,7 +86,7 @@ export default async function StockValuePage({
         <div className="flex flex-wrap gap-2">
           <a
             href={`/einkauf/lagerwert/export?${query}&format=csv`}
-            className={buttonClass("secondary")}
+            className={buttonClass("primary")}
           >
             CSV herunterladen
           </a>
@@ -94,7 +94,7 @@ export default async function StockValuePage({
             href={`/einkauf/lagerwert/export?${query}&format=pdf`}
             target="_blank"
             rel="noopener"
-            className={buttonClass("secondary")}
+            className={buttonClass("primary")}
           >
             PDF öffnen
           </a>

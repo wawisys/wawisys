@@ -105,7 +105,7 @@ export function PriceRuleForm({
             </label>
           ))}
         </div>
-        <Button type="submit" variant={categories ? "primary" : "secondary"} disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {categories ? "Abweichung anlegen" : "Speichern"}
         </Button>
       </form>

@@ -19,7 +19,7 @@ function ActionForm({
   action,
   id,
   label,
-  variant = "secondary",
+  variant = "primary",
   children,
   ask,
 }: {

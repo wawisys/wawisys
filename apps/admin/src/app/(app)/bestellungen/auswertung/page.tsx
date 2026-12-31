@@ -97,7 +97,7 @@ export default async function MarginPage({
             <Field label="Bis" htmlFor="bis">
               <Input id="bis" name="bis" type="date" defaultValue={period.to} />
             </Field>
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="primary">
               Anzeigen
             </Button>
           </form>

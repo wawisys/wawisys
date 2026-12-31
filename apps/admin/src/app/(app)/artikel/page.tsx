@@ -65,15 +65,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <SectionTabs section="artikel" current="artikel" />
       <PageHeader title="Artikel">
         <div className="flex flex-wrap gap-2">
-          <Link href="/lager" className={buttonClass("secondary")}>
+          <Link href="/lager" className={buttonClass("primary")}>
             Lager
           </Link>
           {mayWrite ? (
             <>
-              <Link href="/artikel/import" className={buttonClass("secondary")}>
+              <Link href="/artikel/import" className={buttonClass("primary")}>
                 Import
               </Link>
-              <Link href="/artikel/kategorien" className={buttonClass("secondary")}>
+              <Link href="/artikel/kategorien" className={buttonClass("primary")}>
                 Kategorien
               </Link>
               <Link href="/artikel/neu" className={buttonClass("primary")}>
@@ -133,7 +133,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <option value="">Zuletzt geändert</option>
           <option value="gemerkt">Am häufigsten gemerkt</option>
         </select>
-        <button type="submit" className={buttonClass("secondary")}>
+        <button type="submit" className={buttonClass("primary")}>
           Filtern
         </button>
       </form>
@@ -172,6 +172,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   {
                     intent: "deactivate",
                     label: "Deaktivieren",
+                    variant: "secondary",
                     confirm: "{n} Artikel deaktivieren? Sie verschwinden aus dem Shop.",
                   },
                   {
@@ -183,6 +184,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   {
                     intent: "deactivate-all",
                     label: filtered ? "Alle Treffer deaktivieren" : "Alle deaktivieren",
+                    variant: "secondary",
                     withoutSelection: true,
                     confirm: `Wirklich ${scope} deaktivieren – auch die, die hier nicht angezeigt werden? Sie verschwinden aus dem Shop.`,
                   },

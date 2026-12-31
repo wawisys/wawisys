@@ -33,7 +33,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
     body = (
       <>
         <Alert tone="danger">{problem}</Alert>
-        <Link href="/login" className={buttonClass("secondary", "w-full")}>
+        <Link href="/login" className={buttonClass("primary", "w-full")}>
           Zur Anmeldung
         </Link>
       </>

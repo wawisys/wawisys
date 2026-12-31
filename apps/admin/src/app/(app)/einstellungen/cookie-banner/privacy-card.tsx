@@ -33,7 +33,7 @@ export function PrivacyCard({ text }: { text: string }) {
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.notice ? <Alert tone="success">{state.notice}</Alert> : null}
       <form action={action}>
-        <Button type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {pending ? "Übernimmt …" : "In die Datenschutzerklärung übernehmen"}
         </Button>
       </form>

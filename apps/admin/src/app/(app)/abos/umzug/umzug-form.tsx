@@ -62,11 +62,11 @@ export function UmzugForm() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/abos"
-            className="inline-flex min-h-11 items-center rounded-button bg-brand px-4 text-sm font-medium text-brand-contrast"
+            className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-brand-contrast"
           >
             Zu den Abos
           </Link>
-          <Button variant="secondary" onClick={() => setPreview(null)}>
+          <Button variant="primary" onClick={() => setPreview(null)}>
             Weitere Datei
           </Button>
         </div>
@@ -88,7 +88,7 @@ export function UmzugForm() {
           accept=".csv,.txt,.xlsx"
           aria-label="Exportdatei"
           onChange={() => send(previewUmzugAction, null)}
-          className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-button file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
+          className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-control file:border file:border-border file:bg-surface file:px-4 file:text-sm file:font-medium"
         />
         {pending && !preview ? <p className="text-sm text-muted">Liest die Datei …</p> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}

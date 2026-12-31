@@ -52,10 +52,10 @@ export default async function ReviewSettingsPage() {
   return (
     <>
       <PageHeader title="Bewertungen">
-        <Link href="/bewertungen/fragen" className={buttonClass("secondary")}>
+        <Link href="/bewertungen/fragen" className={buttonClass("primary")}>
           Eigene Fragen
         </Link>
-        <Link href="/bewertungen/mails" className={buttonClass("secondary")}>
+        <Link href="/bewertungen/mails" className={buttonClass("primary")}>
           Mails anpassen
         </Link>
       </PageHeader>
@@ -100,12 +100,7 @@ export default async function ReviewSettingsPage() {
               className="block min-h-11 w-full rounded-control border border-border bg-bg px-3 font-mono text-sm"
             />
             {shop?.status === "live" ? (
-              <a
-                href={feedUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonClass("secondary")}
-              >
+              <a href={feedUrl} target="_blank" rel="noreferrer" className={buttonClass("primary")}>
                 Feed öffnen
               </a>
             ) : (

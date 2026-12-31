@@ -166,7 +166,7 @@ export function RefundReturnForm({
       <input type="hidden" name="returnId" value={returnId} />
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.message ? <Alert tone="success">{state.message}</Alert> : null}
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird erstattet …" : "Jetzt erstatten"}
       </Button>
     </form>

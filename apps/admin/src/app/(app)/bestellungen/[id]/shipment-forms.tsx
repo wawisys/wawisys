@@ -293,7 +293,7 @@ export function ShipmentTrackingForm({
       {returnTracking ? (
         <ReturnTrackingFields idPrefix={`s-${shipmentId}`} value={returnTracking} />
       ) : null}
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         Sendungsnummer speichern
       </Button>
     </form>

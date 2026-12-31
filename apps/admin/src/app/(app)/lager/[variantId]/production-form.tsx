@@ -186,7 +186,7 @@ function DisassembleForm({ row }: { row: ProductionListRow }) {
               className="font-mono"
             />
           </Field>
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Zerlegen
           </Button>
         </div>

@@ -47,7 +47,7 @@ export function LegalEditor({
         {template ? (
           <Button
             type="button"
-            variant="secondary"
+            variant="primary"
             onClick={() => {
               if (!area.current) return;
               if (area.current.value.trim() && !window.confirm("Den vorhandenen Text ersetzen?"))

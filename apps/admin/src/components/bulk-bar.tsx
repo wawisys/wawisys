@@ -85,7 +85,7 @@ export function BulkBar({
           {count === 0 ? "Nichts ausgewählt" : `${count} ausgewählt`}
         </span>
         {selectAll.map((s) => (
-          <Button key={s.label} type="button" variant="secondary" onClick={() => choose(s.group)}>
+          <Button key={s.label} type="button" variant="primary" onClick={() => choose(s.group)}>
             {s.label}
           </Button>
         ))}
@@ -97,7 +97,7 @@ export function BulkBar({
             type="submit"
             name="intent"
             value={a.intent}
-            variant={a.variant ?? "secondary"}
+            variant={a.variant ?? "primary"}
             disabled={pending || (!a.withoutSelection && count === 0)}
             onClick={(event) => {
               if (a.confirm && !window.confirm(a.confirm.replace("{n}", String(count))))

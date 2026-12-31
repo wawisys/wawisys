@@ -26,7 +26,7 @@ export function TestEventButton() {
           ) : null}
         </Alert>
       ) : null}
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Wird gesendet …" : "Test-Event senden"}
       </Button>
     </form>

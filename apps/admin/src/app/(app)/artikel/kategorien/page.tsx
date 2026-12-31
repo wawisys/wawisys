@@ -39,7 +39,7 @@ export default async function CategoriesPage() {
                       aria-label={`Name von ${c.name}`}
                       className="flex-1"
                     />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Umbenennen
                     </Button>
                   </form>

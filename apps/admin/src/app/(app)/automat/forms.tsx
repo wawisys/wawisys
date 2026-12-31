@@ -31,7 +31,7 @@ export function TestRunForm() {
   return (
     <form action={action} className="space-y-2">
       <Message state={state} />
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Bereitet vor …" : "Testlauf jetzt"}
       </Button>
     </form>
@@ -64,7 +64,7 @@ export function OtherBatchForm({ runId }: { runId: string }) {
     <form action={action} className="space-y-2">
       <input type="hidden" name="runId" value={runId} />
       <Message state={state} />
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Sucht …" : "Andere Charge"}
       </Button>
     </form>
@@ -135,7 +135,7 @@ export function BannerImageForm({ campaignId, custom }: { campaignId: string; cu
         className="block min-h-11 w-full text-sm"
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {pending ? "Lädt hoch …" : "Bild hochladen"}
         </Button>
         {custom ? (
@@ -212,7 +212,7 @@ export function ScheduleForm({
           />
         </label>
       </div>
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Speichert …" : "Termin speichern"}
       </Button>
     </form>
@@ -331,7 +331,7 @@ export function OfferMailForms({
       <div className="flex flex-wrap gap-2">
         <form action={testAction}>
           <input type="hidden" name="campaignId" value={campaignId} />
-          <Button type="submit" variant="secondary" disabled={testing}>
+          <Button type="submit" variant="primary" disabled={testing}>
             {testing ? "Sendet …" : "Testmail an mich"}
           </Button>
         </form>

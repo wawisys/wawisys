@@ -81,7 +81,7 @@ export default async function PagesEditorPage({
             <form action={convertPageAction.bind(null, page.id)}>
               <Button type="submit">Mit Abschnitten gestalten</Button>
             </form>
-            <Link href={`/inhalte/${page.id}`} className={buttonClass("secondary")}>
+            <Link href={`/inhalte/${page.id}`} className={buttonClass("primary")}>
               Text bearbeiten
             </Link>
           </div>

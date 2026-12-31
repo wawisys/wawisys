@@ -134,15 +134,15 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     <>
       <SectionTabs section="kunden" current="bewertungen" />
       <PageHeader title="Bewertungen">
-        <Link href="/bewertungen/kundenfragen" className={buttonClass("secondary")}>
+        <Link href="/bewertungen/kundenfragen" className={buttonClass("primary")}>
           <MessageCircleQuestion aria-hidden className="size-4" />
           Kundenfragen
           {questions.open > 0 ? <Badge tone="warning">{questions.open} offen</Badge> : null}
         </Link>
-        <Link href="/bewertungen/umzug" className={buttonClass("secondary")}>
+        <Link href="/bewertungen/umzug" className={buttonClass("primary")}>
           Import und Export
         </Link>
-        <Link href="/einstellungen/bewertungen" className={buttonClass("secondary")}>
+        <Link href="/einstellungen/bewertungen" className={buttonClass("primary")}>
           <Settings aria-hidden className="size-4" />
           Einstellungen
         </Link>
@@ -297,7 +297,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
               ))}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className={buttonClass("secondary")}>
+              <button type="submit" className={buttonClass("primary")}>
                 Filtern
               </button>
               {filtered ? (

@@ -133,7 +133,7 @@ export function CheckButton() {
     <form action={action} className="space-y-3">
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.notice ? <Alert tone="success">{state.notice}</Alert> : null}
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Prüft …" : "Prüfen und Testmail an mich"}
       </Button>
     </form>

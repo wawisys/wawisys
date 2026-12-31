@@ -343,7 +343,7 @@ export function ConsentForm({
               </div>
             ))}
             <Button
-              variant="secondary"
+              variant="primary"
               onClick={() => category(ci, { services: [...c.services, { ...EMPTY_SERVICE }] })}
             >
               <Plus aria-hidden className="size-4" />
@@ -414,7 +414,7 @@ export function ConsentForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-medium">Aussehen</h2>
           <Button
-            variant="secondary"
+            variant="primary"
             onClick={() =>
               colors({ primaryBg: brandColor, accent: brandColor, toggleOn: brandColor })
             }

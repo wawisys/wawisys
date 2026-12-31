@@ -98,7 +98,7 @@ export function MemberControls({
               </option>
             ))}
           </select>
-          <Button type="submit" variant="secondary" disabled={rolePending}>
+          <Button type="submit" variant="primary" disabled={rolePending}>
             Ändern
           </Button>
         </form>

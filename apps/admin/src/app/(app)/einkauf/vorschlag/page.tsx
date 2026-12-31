@@ -87,7 +87,7 @@ export default async function SuggestionPage() {
               />
               Saison aus dem Vorjahr berücksichtigen
             </label>
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="primary">
               Speichern
             </Button>
           </StateForm>

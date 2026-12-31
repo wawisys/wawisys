@@ -365,7 +365,7 @@ export function StockButton({ target, className }: { target: StockTarget; classN
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" className={className} onClick={() => setOpen(true)}>
+      <Button variant="primary" className={className} onClick={() => setOpen(true)}>
         Buchen
       </Button>
       {open ? <StockSheet target={target} onClose={() => setOpen(false)} /> : null}

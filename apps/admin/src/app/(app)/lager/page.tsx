@@ -58,21 +58,21 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Lager">
         {allowed(context, "stock:write") ? (
           <>
-            <Link href="/lager/eingang" className={buttonClass("secondary")}>
+            <Link href="/lager/eingang" className={buttonClass("primary")}>
               <ScanBarcode aria-hidden className="size-4" />
               Wareneingang scannen
             </Link>
-            <Link href="/lager/inventur" className={buttonClass("secondary")}>
+            <Link href="/lager/inventur" className={buttonClass("primary")}>
               Inventur
             </Link>
           </>
         ) : null}
-        <Link href="/lager/mhd" className={buttonClass("secondary")}>
+        <Link href="/lager/mhd" className={buttonClass("primary")}>
           MHD
           {expiring > 0 ? <Badge tone="warning">{expiring}</Badge> : null}
         </Link>
         {allowed(context, "settings:write") ? (
-          <Link href="/einstellungen/lager" className={buttonClass("secondary")}>
+          <Link href="/einstellungen/lager" className={buttonClass("primary")}>
             Lager verwalten
           </Link>
         ) : null}
@@ -121,7 +121,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           />
           Nur niedriger Bestand
         </label>
-        <button type="submit" className={buttonClass("secondary")}>
+        <button type="submit" className={buttonClass("primary")}>
           Filtern
         </button>
       </form>

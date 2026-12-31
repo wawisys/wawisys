@@ -111,7 +111,7 @@ export default async function UmzugPage() {
                 übernehmen – mit Termin, Inhalt und Preis.
               </p>
             </div>
-            <Link href="/abos/umzug" className={buttonClass("secondary")}>
+            <Link href="/abos/umzug" className={buttonClass("primary")}>
               Abos umziehen
             </Link>
           </Card>

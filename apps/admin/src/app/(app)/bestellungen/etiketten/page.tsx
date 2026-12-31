@@ -56,7 +56,7 @@ export default async function BulkLabelsPage() {
   return (
     <>
       <PageHeader title="Etiketten erstellen">
-        <Link href="/bestellungen?status=paid" className={buttonClass("secondary")}>
+        <Link href="/bestellungen?status=paid" className={buttonClass("primary")}>
           Zu den Bestellungen
         </Link>
       </PageHeader>

@@ -85,10 +85,7 @@ export default async function CookieBannerPage() {
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-medium">Einwilligungen der letzten 30 Tage</h2>
-            <a
-              href="/einstellungen/cookie-banner/protokoll.csv"
-              className={buttonClass("secondary")}
-            >
+            <a href="/einstellungen/cookie-banner/protokoll.csv" className={buttonClass("primary")}>
               <Download aria-hidden className="size-4" />
               Protokoll als CSV
             </a>
@@ -133,7 +130,7 @@ export default async function CookieBannerPage() {
           </p>
           <form action={askAgainAction}>
             <ConfirmButton
-              variant="secondary"
+              variant="primary"
               question="Alle Besucher sehen den Banner beim nächsten Besuch erneut. Fortfahren?"
             >
               Erneut fragen

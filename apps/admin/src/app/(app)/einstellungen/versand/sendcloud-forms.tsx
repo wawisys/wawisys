@@ -173,7 +173,7 @@ export function ZoneShippingOptionForm({
               </option>
             ))}
           </select>
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Übernehmen
           </Button>
         </div>

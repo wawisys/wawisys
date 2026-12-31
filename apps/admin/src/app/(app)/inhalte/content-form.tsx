@@ -174,7 +174,7 @@ export function ContentForm({
           </Field>
           {upload.error ? <Alert tone="danger">{upload.error}</Alert> : null}
           {upload.notice ? <Alert tone="success">{upload.notice} Danach speichern.</Alert> : null}
-          <Button type="submit" variant="secondary" disabled={uploading}>
+          <Button type="submit" variant="primary" disabled={uploading}>
             {uploading ? "Lädt hoch …" : "Bild hochladen"}
           </Button>
         </form>

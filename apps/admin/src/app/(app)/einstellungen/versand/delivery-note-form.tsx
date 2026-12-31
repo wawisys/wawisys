@@ -31,7 +31,7 @@ export function DeliveryNoteForm({ settings }: { settings: DeliveryNoteSettings 
         />
         Lieferschein nach dem Versenden öffnen, zum Drucken
       </label>
-      <Button type="submit" variant="secondary" disabled={pending} className="w-full sm:w-auto">
+      <Button type="submit" variant="primary" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Wird gespeichert …" : "Speichern"}
       </Button>
     </form>

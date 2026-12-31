@@ -47,14 +47,14 @@ export default async function PurchasingPage({
       <SectionTabs section="artikel" current="einkauf" />
       <PageHeader title="Einkauf">
         <div className="flex flex-wrap gap-2">
-          <Link href="/einkauf/lieferanten" className={buttonClass("secondary")}>
+          <Link href="/einkauf/lieferanten" className={buttonClass("primary")}>
             Lieferanten
           </Link>
-          <Link href="/einkauf/lagerwert" className={buttonClass("secondary")}>
+          <Link href="/einkauf/lagerwert" className={buttonClass("primary")}>
             Lagerwert
           </Link>
           {write ? (
-            <Link href="/einkauf/neu" className={buttonClass("secondary")}>
+            <Link href="/einkauf/neu" className={buttonClass("primary")}>
               Neue Bestellung
             </Link>
           ) : null}

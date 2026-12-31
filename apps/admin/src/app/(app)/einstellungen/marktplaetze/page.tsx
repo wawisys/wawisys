@@ -249,7 +249,7 @@ export default async function MarketplacesPage({
                     </Link>
                     ).
                   </Alert>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Versandort einrichten
                   </Button>
                 </form>
@@ -270,7 +270,7 @@ export default async function MarketplacesPage({
               ) : null}
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncEbayAction}>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Jetzt abgleichen
                   </Button>
                 </form>
@@ -362,7 +362,7 @@ export default async function MarketplacesPage({
               ) : null}
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncAmazonAction}>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Jetzt abgleichen
                   </Button>
                 </form>
@@ -436,7 +436,7 @@ export default async function MarketplacesPage({
                 </form>
                 <form action={connectOttoAction}>
                   <input type="hidden" name="installed" value="1" />
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     App schon installiert – anmelden
                   </Button>
                 </form>
@@ -480,7 +480,7 @@ export default async function MarketplacesPage({
               ) : null}
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncOttoAction}>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Jetzt abgleichen
                   </Button>
                 </form>

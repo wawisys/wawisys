@@ -58,7 +58,7 @@ export function ContentCard({
             type="submit"
             name="mode"
             value="dryrun"
-            variant="secondary"
+            variant="primary"
             disabled={pending || running}
           >
             Probelauf

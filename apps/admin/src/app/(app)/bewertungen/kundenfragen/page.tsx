@@ -135,7 +135,7 @@ export default async function CustomerQuestionsPage({
               />
             </label>
             <div className="flex items-end gap-2">
-              <button type="submit" className={buttonClass("secondary")}>
+              <button type="submit" className={buttonClass("primary")}>
                 Suchen
               </button>
               {query || productId ? (

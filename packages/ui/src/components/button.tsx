@@ -1,6 +1,10 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "../cn";
 
+/*
+ * In der Verwaltung sind Buttons grün (`primary`). Hell (`secondary`) bleiben nur nicht gewählte
+ * Filter, Abbrechen und alles, was löscht, trennt oder ausschaltet.
+ */
 const VARIANTS = {
   primary: "bg-brand text-brand-contrast hover:opacity-90",
   secondary: "border border-border bg-surface text-text hover:bg-bg",
