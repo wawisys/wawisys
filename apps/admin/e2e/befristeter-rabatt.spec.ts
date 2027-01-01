@@ -6,7 +6,7 @@ import { blockForeignHosts } from "./helpers";
 
 /*
  * Abnahme Sprint M19 – befristeter Rabatt für jeden Artikel: am Artikel „Befristeten Rabatt
- * anlegen“ → KI Automat mit vorgewähltem Artikel, 20 % ab jetzt bis in drei Tagen → der Shop
+ * anlegen“ → „Rabattaktionen“ mit vorgewähltem Artikel, 20 % ab jetzt bis in drei Tagen → der Shop
  * zeigt Rabattpreis, Badge, „Angebot bis …“ und den niedrigsten Preis der letzten 30 Tage, der
  * Warenkorb rechnet mit dem Rabattpreis. „Rabatt jetzt beenden“ → wieder der normale Preis.
  * Am Ende räumt der Test den Rabatt weg (er zählte sonst 30 Tage als Tiefstpreis).
@@ -29,7 +29,9 @@ test("Befristeter Rabatt: am Artikel anlegen, im Shop sehen, beenden", async ({ 
     await page.goto(`/artikel/${productId}`);
     const card = page.locator("[data-befristeter-rabatt]");
     await card.getByRole("link", { name: "Befristeten Rabatt anlegen" }).click();
-    await expect(page).toHaveURL(new RegExp(`/automat/neu\\?artikel=${productId}#rabatt$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/kunden/rabattcodes/aktionen/neu\\?artikel=${productId}#rabatt$`),
+    );
 
     const form = page.locator('[data-eigenes-angebot="sale"]');
     await expect(form.getByLabel("Artikel")).toHaveValue(productId);
@@ -38,7 +40,7 @@ test("Befristeter Rabatt: am Artikel anlegen, im Shop sehen, beenden", async ({ 
     await form.getByLabel("Uhrzeit").selectOption(String(berlinParts(new Date()).hour));
     await form.getByLabel("Endet am").fill(until);
     await form.getByRole("button", { name: "Rabatt anlegen" }).click();
-    await expect(page).toHaveURL(/\/automat\/banner\?neu=1#banner-[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/kunden\/rabattcodes\/aktionen\/[0-9a-f-]{36}\?neu=1$/);
     await expect(page.getByText(`Befristeter Rabatt: ${PRODUCT.title}`)).toBeVisible();
 
     // Shop: Rabattpreis, normaler Preis durchgestrichen (= Tiefstpreis, der Artikel ist neu)
@@ -63,7 +65,7 @@ test("Befristeter Rabatt: am Artikel anlegen, im Shop sehen, beenden", async ({ 
     // Admin: der Lauf ist live; Rabatt beenden → wieder der normale Preis
     await page.goto(`/artikel/${productId}`);
     await expect(card.getByText(`Läuft: −20 % bis ${date(until)}`)).toBeVisible();
-    await page.goto("/automat");
+    await page.goto("/kunden/rabattcodes/aktionen");
     await page
       .locator("[data-lauf]")
       .filter({ hasText: PRODUCT.title })

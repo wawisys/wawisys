@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  articleCount,
   addDays,
   aiRunsLeft,
   automatOverview,
   berlinAt,
   berlinParts,
-  formatBestBefore,
-  formatPrice,
   formatRunResult,
   getAutomation,
   isoWeek,
@@ -18,10 +15,8 @@ import {
   runResult,
   WEEKDAYS,
   withTenant,
-  type OverviewRun,
   type RunResult,
 } from "@wawisys/db";
-import { pickWidth } from "@wawisys/media/srcset";
 import { Badge, Card, buttonClass } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDate } from "@/components/order-badges";
@@ -30,7 +25,8 @@ import { db } from "@/lib/db";
 import { allowed, requirePermission } from "@/lib/session";
 import { pauseAction } from "./actions";
 import { TestRunForm } from "./forms";
-import { RunBadge } from "./run-badge";
+import { runHref } from "./links";
+import { RunTile, short } from "./run-tile";
 import { AutomatTabs } from "./tabs";
 
 /*
@@ -40,16 +36,6 @@ import { AutomatTabs } from "./tabs";
  */
 
 export const metadata: Metadata = { title: "KI Automat" };
-
-const short = (d: Date) =>
-  new Intl.DateTimeFormat("de-DE", {
-    timeZone: "Europe/Berlin",
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
 
 export default async function AutomatPage() {
   const context = await requirePermission("automations:approve");
@@ -143,10 +129,7 @@ export default async function AutomatPage() {
                 </form>
               ) : null
             ) : firstWaiting ? (
-              <Link
-                href={`/automat/lauf/${firstWaiting.run.id}`}
-                className={buttonClass("primary")}
-              >
+              <Link href={runHref(firstWaiting.run)} className={buttonClass("primary")}>
                 Ansehen und freigeben
               </Link>
             ) : write ? (
@@ -334,82 +317,4 @@ function Column({
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted">{children}</p>;
-}
-
-/** Ein Lauf als Karte: Bild, Artikel, Preis, Termin – führt zum Lauf */
-function RunTile({ item, detail }: { item: OverviewRun; detail: string | null }) {
-  const { run, picture } = item;
-  const d = run.decision;
-  const remnant = run.kind === "remnant";
-  const end = d ? (d.endsOn ?? (run.kind !== "mhd" ? d.lastSaleDay : null)) : null;
-  const when =
-    run.status === "live"
-      ? end
-        ? `bis ${formatBestBefore(end)}`
-        : null
-      : run.liveAt && ["prepared", "awaiting_approval", "approved"].includes(run.status)
-        ? `live ${short(run.liveAt)}${end ? ` bis ${formatBestBefore(end)}` : ""}`
-        : run.periodKey;
-  // Banner gibt es für Angebote, die noch laufen oder kommen (Sprint M17: direkt von hier)
-  const banner =
-    item.campaignId && d && !["ended", "skipped", "stopped", "failed"].includes(run.status);
-  return (
-    <div
-      className="space-y-2 rounded-control border border-border p-3 text-sm has-[a:hover]:border-brand"
-      data-lauf={d?.productTitle ?? run.periodKey}
-    >
-      <Link href={`/automat/lauf/${run.id}`} className="flex gap-3">
-        {picture ? (
-          // eslint-disable-next-line @next/next/no-img-element -- Vorschau aus dem eigenen Speicher
-          <img
-            src={`/media/${picture.basePath}-${pickWidth(picture, 160)}.webp`}
-            alt=""
-            loading="lazy"
-            className="size-16 shrink-0 rounded-control object-cover"
-          />
-        ) : (
-          <span className="grid size-16 shrink-0 place-items-center rounded-control bg-surface-2 text-xs text-muted">
-            {remnant ? "Rest" : run.kind === "sale" ? "Rabatt" : "MHD"}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 space-y-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{d?.productTitle ?? "Kein Angebot"}</span>
-            <RunBadge status={run.status} />
-          </span>
-          <span className="block text-muted">
-            {remnant
-              ? "Restposten"
-              : run.promotionId
-                ? "Rabattaktion"
-                : run.kind === "sale"
-                  ? "Befristeter Rabatt"
-                  : "MHD-Angebot"}
-            {run.origin === "manual" ? " · selbst angelegt" : ""}
-            {d ? (
-              <>
-                {" · "}
-                <span className="tabular-nums">
-                  {run.promotionId
-                    ? `−${d.percent} % auf ${articleCount(d.articles ?? 0)}`
-                    : `${formatPrice(d.offerPrice)} statt ${formatPrice(d.listPrice)} (−${d.percent} %)`}
-                </span>
-              </>
-            ) : null}
-          </span>
-          {when ? <span className="block">{when}</span> : null}
-          {detail ? <span className="block text-muted">{detail}</span> : null}
-        </span>
-      </Link>
-      {banner ? (
-        <Link
-          href={`/automat/banner#banner-${run.id}`}
-          className="flex min-h-11 items-center gap-2 text-brand underline"
-          data-banner-link=""
-        >
-          {item.ownBanner ? "Fertiges Banner ändern" : "Banner hochladen"}
-        </Link>
-      ) : null}
-    </div>
-  );
 }

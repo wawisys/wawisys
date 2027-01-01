@@ -358,8 +358,8 @@ export default async function EditProductPage({
             <p className="text-sm">
               Läuft: −{data.sale.percent} % bis {formatBestBefore(data.sale.endsOn)}, danach wieder
               der normale Preis.{" "}
-              <Link href="/automat" className="underline">
-                Im KI Automat ansehen
+              <Link href="/kunden/rabattcodes/aktionen" className="underline">
+                Unter „Rabattaktionen“ ansehen
               </Link>
             </p>
           ) : (
@@ -370,7 +370,7 @@ export default async function EditProductPage({
           )}
           {maySale && !data.sale && product.active ? (
             <Link
-              href={`/automat/neu?artikel=${product.id}#rabatt`}
+              href={`/kunden/rabattcodes/aktionen/neu?artikel=${product.id}#rabatt`}
               className={buttonClass("primary")}
             >
               Befristeten Rabatt anlegen

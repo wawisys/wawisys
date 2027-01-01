@@ -22,7 +22,7 @@ export default {
 
     ## Wie lege ich einen befristeten Rabatt an?
 
-    Öffne den Artikel und tippe unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“. Du landest im KI Automat unter „Angebot selbst anlegen“, der Artikel ist schon gewählt. Trag den Rabatt (5 bis 90 %), „Live ab“ mit Uhrzeit und „Endet am“ ein und tippe „Rabatt anlegen“. Der Rabatt ist gleich freigegeben, geht zur Startzeit live und läuft auch, wenn der Automat ausgeschaltet ist. Danach öffnet sich der Reiter „Banner“ – dort lädst du bei Bedarf ein fertiges Banner hoch, sonst zeigt die Startseite das [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite) aus der Vorlage. Wie Termine im KI Automat funktionieren, steht in [Rabattaktion planen](/blog/rabattaktion-planen). Für eine Kategorie, eine Marke oder eine Auswahl geht es auch gesammelt: [Rabatt auf mehrere Artikel](/blog/rabatt-auf-mehrere-artikel).
+    Öffne den Artikel und tippe unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“. Du landest unter „Rabatte“ → „Rabattaktionen“, der Artikel ist schon gewählt. Trag den Rabatt (5 bis 90 %), „Live ab“ mit Uhrzeit und „Endet am“ ein und tippe „Rabatt anlegen“. Der Rabatt ist gleich freigegeben, geht zur Startzeit live und läuft auch, wenn der KI Automat ausgeschaltet ist. Danach öffnet sich die Seite der Aktion – dort lädst du bei Bedarf ein fertiges Banner hoch, sonst zeigt die Startseite das [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite) aus der Vorlage. Wie Termine im KI Automat funktionieren, steht in [Rabattaktion planen](/blog/rabattaktion-planen). Für eine Kategorie, eine Marke oder eine Auswahl geht es auch gesammelt: [Rabatt auf mehrere Artikel](/blog/rabatt-auf-mehrere-artikel).
 
     ## Welcher Streichpreis ist erlaubt?
 
@@ -34,7 +34,7 @@ export default {
 
     ## Wie werben Banner und Mail für den Rabatt?
 
-    Wie bei den anderen Angeboten im KI Automat: Die Startseite zeigt das Banner mit Rabattpreis, Tiefstpreis und Enddatum, wawisys prüft nach dem Start die Shopseite wie ein Kunde, und – wenn eingestellt – geht die [Angebotsmail](/blog/angebotsmail-ueber-eigenen-mailserver) über deinen eigenen Mailserver raus. Scheitert die Prüfung dreimal, endet der Rabatt sofort, und es geht keine Mail raus. Willst du früher aufhören, tippst du im Lauf auf „Rabatt jetzt beenden“.
+    Wie bei den anderen Angeboten im KI Automat: Die Startseite zeigt das Banner mit Rabattpreis, Tiefstpreis und Enddatum, wawisys prüft nach dem Start die Shopseite wie ein Kunde, und – wenn eingestellt – geht die [Angebotsmail](/blog/angebotsmail-ueber-eigenen-mailserver) über deinen eigenen Mailserver raus. Scheitert die Prüfung dreimal, endet der Rabatt sofort, und es geht keine Mail raus. Willst du früher aufhören, tippst du dort auf „Rabatt jetzt beenden“.
   `,
   faq: [
     {

@@ -490,7 +490,11 @@ export interface AutomatOverview {
 const PLANNED: RunStatus[] = ["prepared", "awaiting_approval", "approved"];
 const DONE: RunStatus[] = ["ended", "skipped", "stopped", "failed"];
 
-export async function automatOverview(tx: Tx, recentLimit = 4): Promise<AutomatOverview> {
+/** `kind` schränkt auf eine Art ein, z. B. „sale“ für die Liste der Rabattaktionen */
+export async function automatOverview(
+  tx: Tx,
+  { recentLimit = 4, kind }: { recentLimit?: number; kind?: CampaignView["kind"] } = {},
+): Promise<AutomatOverview> {
   const pick = (statuses: RunStatus[], order: "liveAt" | "updatedAt", limit: number) =>
     tx
       .select({
@@ -507,15 +511,20 @@ export async function automatOverview(tx: Tx, recentLimit = 4): Promise<AutomatO
         variants,
         eq(variants.id, sql`coalesce(${stockBatches.variantId}, ${automationRuns.variantId})`),
       )
-      .where(inArray(automationRuns.status, statuses))
+      .where(
+        and(
+          inArray(automationRuns.status, statuses),
+          kind ? eq(automationRuns.kind, kind) : undefined,
+        ),
+      )
       .orderBy(
         order === "liveAt" ? asc(automationRuns.liveAt) : desc(automationRuns.updatedAt),
         asc(automationRuns.kind),
       )
       .limit(limit);
   const [live, planned, recent] = [
-    await pick(["live"], "liveAt", 8),
-    await pick(PLANNED, "liveAt", 8),
+    await pick(["live"], "liveAt", kind ? 50 : 8),
+    await pick(PLANNED, "liveAt", kind ? 50 : 8),
     await pick(DONE, "updatedAt", recentLimit),
   ];
   const productIds = [

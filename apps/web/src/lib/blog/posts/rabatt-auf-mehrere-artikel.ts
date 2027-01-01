@@ -21,7 +21,7 @@ export default {
 
     ## Wie lege ich einen Rabatt auf mehrere Artikel an?
 
-    Öffne im KI Automat „Angebot selbst anlegen“ und dort „Rabattaktion auf mehrere Artikel“. Wähle eine Kategorie oder eine Marke, trag Rabatt, Start mit Uhrzeit und Ende ein und tippe „Aktion anlegen“. Für eine eigene Auswahl kreuzt du bis zu 100 Artikel in der Artikelliste an und tippst dort auf „Befristeter Rabatt“. Einen eigenen Namen wie „Winterlieblinge“ kannst du dazuschreiben, er steht dann im Banner. Termine funktionieren wie bei jedem Angebot, siehe [Rabattaktion planen](/blog/rabattaktion-planen).
+    Öffne unter „Rabatte“ den Reiter „Rabattaktionen“, tippe „Neue Rabattaktion“ und geh zu „Rabattaktion auf mehrere Artikel“. Wähle eine Kategorie oder eine Marke, trag Rabatt, Start mit Uhrzeit und Ende ein und tippe „Aktion anlegen“. Für eine eigene Auswahl kreuzt du bis zu 100 Artikel in der Artikelliste an und tippst dort auf „Befristeter Rabatt“. Einen eigenen Namen wie „Winterlieblinge“ kannst du dazuschreiben, er steht dann im Banner. Termine funktionieren wie bei jedem Angebot, siehe [Rabattaktion planen](/blog/rabattaktion-planen).
 
     ## Welche Artikel sind dabei?
 
@@ -33,7 +33,7 @@ export default {
 
     ## Wie endet die Aktion?
 
-    Um Mitternacht nach dem letzten Tag gelten überall wieder die normalen Preise, ohne Zutun. Früher geht es mit „Aktion jetzt beenden“ im Lauf, das beendet alle Rabatte der Aktion auf einmal. Wer danach noch auf einen alten Link tippt, liest, dass die Aktion beendet ist.
+    Um Mitternacht nach dem letzten Tag gelten überall wieder die normalen Preise, ohne Zutun. Früher geht es unter „Rabattaktionen“ mit „Aktion jetzt beenden“, das beendet alle Rabatte der Aktion auf einmal. Wer danach noch auf einen alten Link tippt, liest, dass die Aktion beendet ist.
   `,
   faq: [
     {

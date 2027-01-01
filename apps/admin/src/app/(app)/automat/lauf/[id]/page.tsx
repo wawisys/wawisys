@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import {
   getAutomation,
@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
+import { runHref } from "../../links";
 import { recipients, RunCard } from "../../run-card";
 import { AutomatTabs } from "../../tabs";
 
@@ -37,6 +38,7 @@ export default async function AutomatRunPage({ params }: { params: Promise<{ id:
   });
   if (!data) notFound();
   const { run, config } = data;
+  if (run.kind === "sale") redirect(runHref(run));
   const liveDay = run.liveAt
     ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(run.liveAt)
     : null;

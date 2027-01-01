@@ -1,7 +1,7 @@
 /**
  * Ziel des grünen „Zurück“-Knopfs im Admin (Len, 13.12.): ab der zweiten Menüebene führt er eine
  * Ebene nach oben. Erste Ebene sind die Menüpunkte und die Reiter (Artikel/Lager, Kunden/
- * Rabattcodes/Newsletter …) – dort gibt es keinen Knopf. Seiten unter „Einstellungen“ führen zur
+ * Rabatte/Newsletter …) – dort gibt es keinen Knopf. Seiten unter „Einstellungen“ führen zur
  * Übersicht /mehr, weil es /einstellungen selbst nicht gibt.
  *
  * ROUTES muss alle Seiten unter app/(app) enthalten; back-link.test.ts prüft das gegen die Dateien.
@@ -106,6 +106,9 @@ export const ROUTES = [
   "/kunden/newsletter/versand/[id]",
   "/kunden/rabattcodes",
   "/kunden/rabattcodes/[id]",
+  "/kunden/rabattcodes/aktionen",
+  "/kunden/rabattcodes/aktionen/[id]",
+  "/kunden/rabattcodes/aktionen/neu",
   "/kunden/rabattcodes/neu",
   "/lager",
   "/lager/[variantId]",

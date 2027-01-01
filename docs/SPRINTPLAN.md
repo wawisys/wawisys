@@ -1457,6 +1457,7 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Shop**: `/aktion/<name>` mit genau den reduzierten Artikeln, Filter, Sortierung und Blättern; `noindex`, nicht in der Sitemap; nach dem Ende ein Hinweis statt einer Fehlerseite. Eine Inhaltsseite mit der Adresse `/aktion` leitet nach `/seite/aktion` weiter
 - ☑ **Verwaltung**: Karte „Rabattaktion auf mehrere Artikel“ unter „Angebot selbst anlegen“, Sammelaktion „Befristeter Rabatt“ in der Artikelliste (Recht `automations:write`)
 - ☑ **Tests**: `promotions.db.test.ts`, `sale-rules.test.ts`, Browsertest `e2e/rabattaktion.spec.ts`, **Hilfe**, Blog „Rabatt auf mehrere Artikel“
+- ☑ **Nachtrag (Len, 01.01.: besser unter dem Menüpunkt Rabattcodes, umbenannt in „Rabatte“)**: befristete Rabatte (M19) und Rabattaktionen stehen unter „Rabatte“ → Reiter „Rabattaktionen“ (`/kunden/rabattcodes/aktionen`: Liste, Anlegen, eigene Seite mit Termin, Beenden und Banner). Der KI Automat behält MHD-Chargen und Restposten; seine Übersicht zeigt die Aktionen weiter und verlinkt dorthin, „Alles anhalten“ gilt auch für sie
   **Done:** Zwei Artikel ankreuzen, „Befristeter Rabatt“, 20 % → ein Banner auf der Startseite, die Aktionsseite zeigt genau diese zwei zum Rabattpreis; „Aktion jetzt beenden“ → überall wieder der normale Preis.
 
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))

@@ -72,7 +72,7 @@ export default async function CustomersPage({
           {allowed(context, "discounts:write") ? (
             <Link href="/kunden/rabattcodes" className={buttonClass("primary")}>
               <Percent aria-hidden className="size-4" />
-              Rabattcodes
+              Rabatte
             </Link>
           ) : null}
           {allowed(context, "customers:export") ? (
