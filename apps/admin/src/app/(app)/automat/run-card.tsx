@@ -10,13 +10,14 @@ import {
   SHOP_CHECK_LABELS,
   offerReason,
   remnantReason,
+  saleReason,
   TEXT_FIELDS,
   type AutomationRun,
   type RunResult,
   type TextField,
 } from "@wawisys/db";
 import { Alert, Card } from "@wawisys/ui";
-import { DecisionForm, OtherBatchForm, ScheduleForm } from "./forms";
+import { DecisionForm, EndSaleForm, OtherBatchForm, ScheduleForm } from "./forms";
 import { RunBadge } from "./run-badge";
 
 /*
@@ -36,6 +37,12 @@ export const dateTime = (d: Date) =>
 
 export const recipients = (n: number, auto: boolean) =>
   `${auto ? "Angebotsmail automatisch" : "Angebotsmail von Hand"} an ${n} ${n === 1 ? "Abonnent" : "Abonnenten"}`;
+
+const KIND_TITLES = {
+  mhd: "MHD-Angebot",
+  remnant: "Restposten",
+  sale: "Befristeter Rabatt",
+} as const;
 
 const MAIL_STATES = {
   started: "Angebotsmail gestartet",
@@ -74,7 +81,7 @@ export function RunCard({
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">
-          {run.kind === "remnant" ? "Restposten" : "MHD-Angebot"} · Lauf {run.periodKey}
+          {KIND_TITLES[run.kind]} · Lauf {run.periodKey}
         </h2>
         <RunBadge status={run.status} />
       </div>
@@ -89,7 +96,9 @@ export function RunCard({
           <p className="text-sm text-brand">
             {d.bestBefore
               ? offerReason(d.percent, d.bestBefore)
-              : `${remnantReason(d.percent, d.listPrice)} – Preis sinkt dauerhaft für alle Varianten`}
+              : run.kind === "sale"
+                ? `${saleReason(d.percent, d.listPrice)} – alle Varianten, danach wieder der normale Preis`
+                : `${remnantReason(d.percent, d.listPrice)} – Preis sinkt dauerhaft für alle Varianten`}
           </p>
           {run.kind === "remnant" ? (
             <p className="text-sm" data-auswahlgrund="">
@@ -101,7 +110,16 @@ export function RunCard({
                   : "als Restbestand markiert (Haken am Artikel) – unter den markierten der mit dem höchsten Warenwert."}
             </p>
           ) : null}
-          {run.origin === "manual" && run.kind !== "remnant" ? (
+          {run.kind === "sale" ? (
+            <p className="text-sm" data-auswahlgrund="">
+              Befristeter Rabatt, selbst angelegt – nur im eigenen Shop, Marktplätze behalten den
+              normalen Preis.
+              {run.status === "approved" || run.status === "awaiting_approval"
+                ? " Der Rabattpreis steht beim Start fest (Tiefstpreis der letzten 30 Tage dann)."
+                : ""}
+            </p>
+          ) : null}
+          {run.origin === "manual" && run.kind === "mhd" ? (
             <p className="text-sm" data-auswahlgrund="">
               Warum diese Charge: selbst angelegt – fester Rabatt bis zum Ende, ohne Rabattstufen.
             </p>
@@ -118,9 +136,11 @@ export function RunCard({
             {d.quantity} Stück ·{" "}
             {run.kind === "remnant"
               ? `Banner und Mail bis ${formatBestBefore(d.lastSaleDay)}`
-              : d.endsOn
-                ? `Angebot bis ${formatBestBefore(d.endsOn)} (letzter Verkaufstag der Charge ${formatBestBefore(d.lastSaleDay)})`
-                : `letzter Verkaufstag ${formatBestBefore(d.lastSaleDay)}`}
+              : run.kind === "sale"
+                ? `Rabatt bis ${formatBestBefore(d.endsOn ?? d.lastSaleDay)}, danach wieder der normale Preis`
+                : d.endsOn
+                  ? `Angebot bis ${formatBestBefore(d.endsOn)} (letzter Verkaufstag der Charge ${formatBestBefore(d.lastSaleDay)})`
+                  : `letzter Verkaufstag ${formatBestBefore(d.lastSaleDay)}`}
             {run.batchId ? (
               <>
                 {" · "}
@@ -216,9 +236,10 @@ export function RunCard({
           }
         />
       ) : null}
-      {open && run.kind !== "remnant" && run.origin !== "manual" ? (
+      {open && run.kind === "mhd" && run.origin !== "manual" ? (
         <OtherBatchForm runId={run.id} />
       ) : null}
+      {run.kind === "sale" && run.status === "live" ? <EndSaleForm runId={run.id} /> : null}
       {run.status === "approved" && run.liveAt ? (
         <p className="text-sm">Geht am {dateTime(run.liveAt)} live.</p>
       ) : null}
@@ -237,9 +258,7 @@ export function RunCard({
             runId={run.id}
             liveDay={berlinParts(run.liveAt).date}
             liveHour={berlinParts(run.liveAt).hour}
-            endsOn={
-              d.endsOn ?? (run.kind === "remnant" ? d.lastSaleDay : (weekEnd ?? d.lastSaleDay))
-            }
+            endsOn={d.endsOn ?? (run.kind === "mhd" ? (weekEnd ?? d.lastSaleDay) : d.lastSaleDay)}
             minDay={today}
             maxDay={addDays(today, SCHEDULE_AHEAD_DAYS)}
           />

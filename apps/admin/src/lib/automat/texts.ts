@@ -38,11 +38,13 @@ const SITUATION: Record<OfferKind, string> = {
   mhd: "Es geht um ein Angebot: Ware mit nahem Mindesthaltbarkeitsdatum (MHD) ist günstiger.",
   remnant:
     "Es geht um einen Restposten: Vom Artikel gibt es nur noch einen Restbestand, darum ist der Preis dauerhaft gesenkt. {normalpreis} ist der niedrigste Preis der letzten 30 Tage. Erwähne kein MHD und keine Haltbarkeit.",
+  sale: "Es geht um einen befristeten Rabatt: Der Artikel ist nur für kurze Zeit günstiger, danach gilt wieder der normale Preis. {normalpreis} ist der niedrigste Preis der letzten 30 Tage. Erwähne kein MHD, keine Haltbarkeit und keinen Restbestand.",
 };
 
 const PLACEHOLDER_HINT: Record<OfferKind, string> = {
   mhd: "{artikel}, {prozent}, {preis}, {normalpreis}, {mhd}",
   remnant: "{artikel}, {prozent}, {preis}, {normalpreis}",
+  sale: "{artikel}, {prozent}, {preis}, {normalpreis}",
 };
 
 const system = (
@@ -71,7 +73,9 @@ export function userPrompt(input: TextInput): string {
     `Artikel: ${input.productTitle.replace(/[<>]/g, " ")}`,
     input.bestBefore
       ? `Rabatt {prozent}: ${input.percent} %, Angebotspreis {preis}: ${formatPrice(input.offerPrice)}, Normalpreis {normalpreis}: ${formatPrice(input.listPrice)}, MHD {mhd}: ${formatBestBefore(input.bestBefore)}`
-      : `Restposten. Rabatt {prozent}: ${input.percent} %, neuer Preis {preis}: ${formatPrice(input.offerPrice)}, niedrigster Preis der letzten 30 Tage {normalpreis}: ${formatPrice(input.listPrice)}`,
+      : input.kind === "sale"
+        ? `Befristeter Rabatt. Rabatt {prozent}: ${input.percent} %, Rabattpreis {preis}: ${formatPrice(input.offerPrice)}, niedrigster Preis der letzten 30 Tage {normalpreis}: ${formatPrice(input.listPrice)}`
+        : `Restposten. Rabatt {prozent}: ${input.percent} %, neuer Preis {preis}: ${formatPrice(input.offerPrice)}, niedrigster Preis der letzten 30 Tage {normalpreis}: ${formatPrice(input.listPrice)}`,
     "(Die Werte stehen nur hier, damit du den Zusammenhang kennst – im Text nur die Platzhalter.)",
     framedDescription(input.description),
   ].join("\n");

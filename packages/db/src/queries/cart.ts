@@ -29,6 +29,7 @@ import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.j
 import { membersOnlyProduct, type StoredImageRef } from "./storefront.js";
 import { getOffer } from "./offers.js";
 import { offerPrice } from "../offer-rules.js";
+import { activeSalePrices } from "./sales.js";
 
 /* Warenkorb und Versandzonen. Alle Funktionen erwarten withTenant (Tenant des Shops). */
 
@@ -159,6 +160,11 @@ export interface CartLine {
    * mehr der, den der Kunde gesehen hat (neu bestätigen). Beides sperrt die Kasse.
    */
   offer: CartOffer | null;
+  /**
+   * Befristeter Rabatt (Sprint M19), nur beim Einmalkauf und nur, wenn er den Preis macht;
+   * `reference` = niedrigster Preis der letzten 30 Tage
+   */
+  sale: { percent: number; endsOn: string; reference: number } | null;
 }
 
 export interface CartOffer {
@@ -250,6 +256,11 @@ export async function getCart(
     if (!r.plan && !r.offerId)
       perProduct.set(r.productId, (perProduct.get(r.productId) ?? 0) + r.quantity);
   const tiers = await tiersForProducts(tx, [...perProduct.keys()], group?.id ?? null);
+  // Befristeter Rabatt (M19): gilt beim Einmalkauf, wenn er niedriger ist als die anderen Preise
+  const sales = await activeSalePrices(
+    tx,
+    rows.filter((r) => !r.plan && !r.offerId).map((r) => r.variantId),
+  );
   const lines: CartLine[] = [];
   for (const {
     optionValues,
@@ -272,8 +283,14 @@ export async function getCart(
     const steps = plan ? undefined : tiers.get(productId);
     const quantity = perProduct.get(productId) ?? 0;
     const percent = steps ? tierPercent(steps, quantity) : 0;
-    const withoutTier = oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group);
-    const oneTime = oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group, percent);
+    const sale = plan ? undefined : sales.get(r.variantId);
+    const withSale = (price: number) => (sale ? Math.min(price, sale.price) : price);
+    const withoutTier = withSale(
+      oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group),
+    );
+    const oneTime = withSale(
+      oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group, percent),
+    );
     // Nächste Stufe nur nennen, wenn sie den Preis wirklich senkt (Gruppe/Mitglied evtl. besser)
     const next = steps ? nextTier(steps, quantity) : null;
     lines.push({
@@ -307,6 +324,10 @@ export async function getCart(
                 ? null
                 : "Dieses Abo gibt es nicht mehr",
       offer: null,
+      sale:
+        sale && !terms && oneTime === sale.price
+          ? { percent: sale.percent, endsOn: sale.endsOn, reference: sale.reference }
+          : null,
     });
   }
   // Mindestbestellwert je Plan: alle Positionen im selben Plan zusammen
@@ -344,6 +365,7 @@ type CartRow = Omit<
   | "subscriptionProblem"
   | "tier"
   | "offer"
+  | "sale"
 >;
 
 /**
@@ -377,6 +399,7 @@ async function offerLine(
     plan: null,
     priceGross: price,
     tier: null,
+    sale: null,
     subscriptionProblem:
       r.membersOnly && !member
         ? "Nur für Mitglieder"

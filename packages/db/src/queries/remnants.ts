@@ -17,6 +17,7 @@ import {
   variants,
 } from "../schema/index.js";
 import { lowestPrices } from "./prices.js";
+import { saleActiveSql } from "./sales.js";
 import { salesByVariant } from "./purchasing.js";
 import { subscriptionNeeds } from "./subscription-planning.js";
 
@@ -96,6 +97,9 @@ export async function remnantCandidates(
         eq(products.isSet, false),
         isNull(products.box),
         sql`exists (select 1 from ${productImages} i where i.product_id = ${products.id})`,
+        // Läuft ein befristeter Rabatt (M19), wartet der Restposten bis danach
+        sql`not exists (select 1 from product_sales s where s.product_id = ${products.id}
+          and ${saleActiveSql("s")})`,
       ),
     )
     .orderBy(asc(products.id), asc(variants.position), asc(variants.id));

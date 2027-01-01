@@ -8,6 +8,7 @@ import {
   boxOptions,
   describeMonth,
   activeOffers,
+  activeSales,
   REMNANT_NOTE_DAYS,
   remnantNotes,
   getStorefrontProduct,
@@ -35,7 +36,7 @@ import { redirectOrNotFound } from "@/lib/redirects";
 import { ReviewSection } from "@/components/reviews/review-section";
 import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
 import { SectionList } from "@/sections/section-list";
-import { ProductView, type ProductBox, type ProductOffer } from "./product-view";
+import { ProductView, type ProductBox, type ProductOffer, type ProductSale } from "./product-view";
 import { seoMetadata } from "@/lib/seo";
 import { SeoFaq } from "@/components/seo-faq";
 
@@ -67,6 +68,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         bestBefore: new Map<string, string>(),
         offers: {} as Record<string, ProductOffer>,
         remnant: null,
+        sale: null as ProductSale | null,
         locked: true,
         signedIn: !!session,
       };
@@ -129,11 +131,23 @@ const loadBySlug = cache(async (key: string, slug: string) => {
             )
           : {}
         : null,
+      // Befristeter Rabatt (Sprint M19): Preise je Variante, beim Start festgehalten
+      sale: await saleFor(tx, product.id),
       locked: false,
       signedIn: !!session,
     };
   });
 });
+
+async function saleFor(
+  tx: Parameters<Parameters<typeof withTenant>[2]>[0],
+  productId: string,
+): Promise<ProductSale | null> {
+  const sale = (await activeSales(tx, [productId])).get(productId);
+  return sale
+    ? { percent: sale.percent, endsOn: sale.endsOn, prices: Object.fromEntries(sale.prices) }
+    : null;
+}
 
 async function offersFor(
   tx: Parameters<Parameters<typeof withTenant>[2]>[0],
@@ -209,6 +223,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     bestBefore,
     offers,
     remnant,
+    sale,
   } = data;
   const base = await shopBase();
   if (data.locked)
@@ -255,7 +270,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
       : `${tax}, zzgl. Versandkosten${delivery ? ` · Lieferzeit ${delivery}` : ""}`;
 
   // Schema.org Product mit Angeboten je Variante
-  const prices = product.variants.map((v) => offers[v.id]?.price ?? v.priceGross);
+  const prices = product.variants.map(
+    (v) => offers[v.id]?.price ?? Math.min(v.priceGross, sale?.prices[v.id]?.price ?? v.priceGross),
+  );
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -272,6 +289,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       prices,
       inStock: product.variants.some((v) => v.stock > 0 || offers[v.id]),
       url: `${origin}/produkt/${product.slug}`,
+      priceValidUntil: sale?.endsOn ?? null,
     }),
     // Sterne in Google (nur Produktbewertungen, nur veröffentlichte)
     ...(reviews && reviews.summary.count > 0
@@ -345,10 +363,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
             sku: v.sku,
             optionValues: v.optionValues,
             priceGross: v.priceGross,
-            // Einmalkauf zum Gruppenpreis (C12), wenn er niedriger ist
-            oneTimePrice: group
-              ? Math.min(v.priceGross, groupUnitPrice(v.priceGross, v.id, group))
-              : v.priceGross,
+            // Einmalkauf zum Gruppenpreis (C12) oder befristeten Rabatt (M19), wenn niedriger
+            oneTimePrice: Math.min(
+              group
+                ? Math.min(v.priceGross, groupUnitPrice(v.priceGross, v.id, group))
+                : v.priceGross,
+              sale?.prices[v.id]?.price ?? v.priceGross,
+            ),
             taxRate: v.taxRate,
             stock: v.stock,
             bestBefore: bestBefore.get(v.id) ?? null,
@@ -357,6 +378,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           expiryType={product.expiryType}
           offers={offers}
           remnant={remnant}
+          sale={sale}
           // Link aus dem Newsletter (Sprint 3): Angebot vorgewählt
           preferOffer={query.angebot === "1"}
           // Link aus dem Produktfeed (Google Shopping): diese Variante vorgewählt

@@ -32,12 +32,19 @@ export function productPartNumbers(numbers: string[]) {
 const euro = (cents: number) => (cents / 100).toFixed(2);
 
 /** Ein Preis = Offer, mehrere Varianten = Preisspanne als AggregateOffer (Preise in Cent) */
-export function productOffers(input: { prices: number[]; inStock: boolean; url: string }) {
-  const { prices, inStock, url } = input;
+export function productOffers(input: {
+  prices: number[];
+  inStock: boolean;
+  url: string;
+  /** Befristeter Rabatt (Sprint M19): letzter Tag des Rabattpreises (JJJJ-MM-TT) */
+  priceValidUntil?: string | null;
+}) {
+  const { prices, inStock, url, priceValidUntil } = input;
   const common = {
     priceCurrency: "EUR",
     availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     url,
+    ...(priceValidUntil ? { priceValidUntil } : {}),
   };
   if (prices.length === 1) return { "@type": "Offer", price: euro(prices[0]!), ...common };
   return {

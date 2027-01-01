@@ -754,3 +754,72 @@ export const batchOffers = pgTable(
     index().on(t.batchId),
   ],
 );
+
+/**
+ * Befristeter Rabatt auf einen Artikel (Sprint M19, Len 31.12.: „Nur im eigenen Shop“). Der normale
+ * Preis bleibt stehen; von `starts_at` bis `ends_at` (Mitternacht nach dem letzten Tag `ends_on`)
+ * rechnen Shop, Warenkorb und Kasse mit dem Preis aus `product_sale_prices`. Danach gilt ohne
+ * Zutun wieder der normale Preis. Marktplätze bleiben beim normalen Preis.
+ * Ende vorher: `ended_at` mit Grund (von Hand, Prüfung nicht bestanden, alles angehalten).
+ */
+export const productSales = pgTable(
+  "product_sales",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    productId: uuid().notNull(),
+    percent: integer().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    /** Letzter Angebotstag (JJJJ-MM-TT, Deutschland) – für Anzeige „Angebot bis …“ */
+    endsOn: date({ mode: "string" }).notNull(),
+    endedAt: timestamp({ withTimezone: true }),
+    endReason: text().$type<"manual" | "check" | "stopped">(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("product_sales_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.productId, t.tenantId],
+      foreignColumns: [products.id, products.tenantId],
+      name: "product_sales_product_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.productId, t.endsAt),
+    check(
+      "product_sales_values",
+      sql`${t.percent} between 1 and 90 and ${t.endsAt} > ${t.startsAt}
+        and (${t.endReason} is null or ${t.endReason} in ('manual', 'check', 'stopped'))`,
+    ),
+  ],
+);
+
+/**
+ * Preise eines befristeten Rabatts je Variante, beim Start festgehalten: `reference` = niedrigster
+ * Preis der letzten 30 Tage (PAngV § 11, frühere Rabatte eingerechnet), `price` = Rabattpreis.
+ */
+export const productSalePrices = pgTable(
+  "product_sale_prices",
+  {
+    tenantId: tenantId(),
+    saleId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    price: integer().notNull(),
+    reference: integer().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.saleId, t.variantId] }),
+    foreignKey({
+      columns: [t.saleId, t.tenantId],
+      foreignColumns: [productSales.id, productSales.tenantId],
+      name: "product_sale_prices_sale_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "product_sale_prices_variant_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.variantId),
+    check("product_sale_prices_values", sql`${t.price} > 0 and ${t.price} <= ${t.reference}`),
+  ],
+);

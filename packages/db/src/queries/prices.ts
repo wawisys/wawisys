@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
-import { priceHistory } from "../schema/index.js";
+import { priceHistory, productSalePrices, productSales } from "../schema/index.js";
 
 /*
  * Preisverlauf (KI Automat Sprint 1). Geschrieben wird nur per Trigger (Migration 0124) bei jeder
@@ -28,7 +28,8 @@ export async function priceHistoryFor(
 
 /**
  * Niedrigster Preis je Variante in den `days` Tagen vor `at` (PAngV § 11): alle Preise, die in
- * diesem Zeitraum galten – auch der, der zu Beginn schon galt. Ohne Verlauf kein Eintrag.
+ * diesem Zeitraum galten – auch der, der zu Beginn schon galt – und befristete Rabatte (Sprint
+ * M19), die im Zeitraum liefen. Ohne Verlauf und ohne Rabatt kein Eintrag.
  */
 export async function lowestPrices(
   tx: Tx,
@@ -61,8 +62,24 @@ export async function lowestPrices(
     .from(priceHistory)
     .where(and(inArray(priceHistory.variantId, variantIds), lt(priceHistory.validFrom, since)))
     .orderBy(asc(priceHistory.variantId), desc(priceHistory.validFrom), desc(priceHistory.id));
+  // … und befristete Rabatte, die im Zeitraum galten (der normale Preis blieb dabei stehen)
+  const sales = await tx
+    .select({
+      variantId: productSalePrices.variantId,
+      priceGross: sql<number>`min(${productSalePrices.price})::int`,
+    })
+    .from(productSalePrices)
+    .innerJoin(productSales, eq(productSales.id, productSalePrices.saleId))
+    .where(
+      and(
+        inArray(productSalePrices.variantId, variantIds),
+        lt(productSales.startsAt, at),
+        sql`coalesce(${productSales.endedAt}, ${productSales.endsAt}) > ${since.toISOString()}::timestamptz`,
+      ),
+    )
+    .groupBy(productSalePrices.variantId);
   const result = new Map<string, number>();
-  for (const row of [...inside.map((r) => ({ ...r, priceGross: r.min })), ...before]) {
+  for (const row of [...inside.map((r) => ({ ...r, priceGross: r.min })), ...before, ...sales]) {
     const current = result.get(row.variantId);
     if (current === undefined || row.priceGross < current)
       result.set(row.variantId, row.priceGross);

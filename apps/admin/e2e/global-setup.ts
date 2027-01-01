@@ -30,6 +30,7 @@ import {
   E2E_EBAY_SHIRT,
   E2E_TIER_PRODUCT,
   E2E_UNIT_PRICE_PRODUCT,
+  E2E_SALE_PRODUCT,
   E2E_OFFER_BATCHES,
   E2E_OFFER_PRODUCT,
   E2E_AUTOMAT_BATCHES,
@@ -372,6 +373,7 @@ export default async function globalSetup() {
   await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);
   await createProduct(E2E_AUTOMAT_PRODUCT, E2E_AUTOMAT_BATCHES, true);
   await createProduct(E2E_PRICE_PRODUCT);
+  await createProduct(E2E_SALE_PRODUCT, [], true);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

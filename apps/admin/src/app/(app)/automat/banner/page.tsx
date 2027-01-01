@@ -152,8 +152,12 @@ function CampaignBlock({
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">
-            {campaign.kind === "remnant" ? "Restposten" : "MHD-Angebot"}:{" "}
-            {campaign.content.productTitle}
+            {campaign.kind === "remnant"
+              ? "Restposten"
+              : campaign.kind === "sale"
+                ? "Befristeter Rabatt"
+                : "MHD-Angebot"}
+            : {campaign.content.productTitle}
           </h2>
           {campaign.live ? (
             <Badge tone="brand">Im Shop sichtbar</Badge>

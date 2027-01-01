@@ -13,6 +13,7 @@ import ladenhueterVerkaufen from "./posts/ladenhueter-verkaufen";
 import rabattaktionPlanen from "./posts/rabattaktion-planen";
 import kontaktformularImOnlineShop from "./posts/kontaktformular-im-online-shop";
 import sonderangebotAnlegen from "./posts/sonderangebot-anlegen";
+import streichpreisImOnlineShop from "./posts/streichpreis-im-online-shop";
 import produktvideoImOnlineShop from "./posts/produktvideo-im-online-shop";
 import ersatzteilPerFotoFinden from "./posts/ersatzteil-per-foto-finden";
 import googleAdsConversionTracking from "./posts/google-ads-conversion-tracking";
@@ -179,6 +180,7 @@ const ALL: BlogPost[] = [
   ladenhueterVerkaufen,
   kategoriebeschreibungImOnlineShop,
   sonderangebotAnlegen,
+  streichpreisImOnlineShop,
   rabattaktionPlanen,
   produktvideoImOnlineShop,
   kontaktformularImOnlineShop,

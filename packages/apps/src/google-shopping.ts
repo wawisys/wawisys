@@ -38,6 +38,9 @@ export interface GoogleFeedResult {
 /** 3900 → „39.00 EUR“ */
 const price = (cents: number, currency: string) => `${(cents / 100).toFixed(2)} ${currency}`;
 
+/** Zeitpunkt als ISO 8601 in UTC auf die Minute, z. B. „2027-01-02T07:00Z“ */
+const isoMinute = (value: string) => `${new Date(value).toISOString().slice(0, 16)}Z`;
+
 /** Optionsnamen, die Google als Variantenmerkmal kennt */
 const VARIANT_ATTRIBUTES: Record<string, string> = {
   farbe: "color",
@@ -121,6 +124,11 @@ export function buildGoogleFeed(products: FeedProduct[], ctx: GoogleFeedContext)
         price: price(v.priceGross, currency),
         condition: "new",
       };
+      // Befristeter Rabatt (Sprint M19): Rabattpreis mit Zeitraum, der normale Preis bleibt price
+      if (v.sale && v.sale.price > 0 && v.sale.price < v.priceGross) {
+        item.sale_price = price(v.sale.price, currency);
+        item.sale_price_effective_date = `${isoMinute(v.sale.startsAt)}/${isoMinute(v.sale.endsAt)}`;
+      }
       if (more.length > 0)
         item.additional_image_link = more.slice(0, 10).map((i) => imageUrl(ctx.mediaOrigin, i));
       if (p.brand) item.brand = p.brand;

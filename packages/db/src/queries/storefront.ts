@@ -1,3 +1,4 @@
+import { saleActiveSql, shopPriceSql } from "./sales.js";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import {
@@ -149,6 +150,11 @@ export interface StorefrontProductCard {
   title: string;
   minPrice: number;
   maxPrice: number;
+  /**
+   * Befristeter Rabatt (Sprint M19): Prozent und niedrigster Preis der letzten 30 Tage (PAngV § 11)
+   * der günstigsten Variante; null = keiner
+   */
+  sale: { percent: number; reference: number } | null;
   /** Inhalt der günstigsten Variante für den Grundpreis (KI Automat Sprint 1); null = keiner */
   content: VariantContent | null;
   /** Preise netto (B2B-Gruppe mit Nettopreisen, C12) – setzt die Storefront */
@@ -258,7 +264,7 @@ function productConditions(filter: StorefrontFilter): SQL[] {
   }
   if (filter.inStockOnly) variantConditions.push(sql`${variantStock} > 0`);
   if (filter.maxPrice !== undefined)
-    variantConditions.push(sql`v.price_gross <= ${filter.maxPrice}`);
+    variantConditions.push(sql`${shopPriceSql("v")} <= ${filter.maxPrice}`);
   const matching = sql`exists (select 1 from ${variants} v where ${sql.join(variantConditions, sql` and `)})`;
 
   const conditions: SQL[] = [eq(products.active, true), matching, ...searchConditions(filter.q)];
@@ -292,7 +298,8 @@ export async function listStorefrontProducts(
 ): Promise<StorefrontProductCard[]> {
   if (filter.ids?.length === 0) return [];
 
-  const minPrice = sql<number>`(select min(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`;
+  // Preis im Shop: mit laufendem befristeten Rabatt (M19) der Rabattpreis
+  const minPrice = sql<number>`(select min(${shopPriceSql("v")}) from ${variants} v where v.product_id = ${PRODUCT_ID})`;
   const order = {
     // Bei gleichem Rang der kürzere Name: „Filter Roborock S7“ vor „… S7 MaxV Ultra“
     treffer: [
@@ -311,12 +318,18 @@ export async function listStorefrontProducts(
       slug: products.slug,
       title: products.title,
       minPrice,
-      maxPrice: sql<number>`(select max(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`,
+      maxPrice: sql<number>`(select max(${shopPriceSql("v")}) from ${variants} v where v.product_id = ${PRODUCT_ID})`,
+      // Befristeter Rabatt (M19): Prozent und Tiefstpreis der 30 Tage der günstigsten Variante
+      sale: sql<{ percent: number; reference: number } | null>`(
+        select json_build_object('percent', s.percent, 'reference', sp.reference)
+        from product_sale_prices sp join product_sales s on s.id = sp.sale_id
+        where s.product_id = ${PRODUCT_ID} and ${saleActiveSql("s")}
+        order by sp.price limit 1)`,
       // Grundpreis zum „ab“-Preis: Inhalt der günstigsten Variante (nur wenn sie einen hat)
       content: sql<VariantContent | null>`(select case when v.content_amount is null then null
         else json_build_object('amount', v.content_amount, 'unit', v.content_unit) end
         from ${variants} v where v.product_id = ${PRODUCT_ID}
-        order by v.price_gross, v.position limit 1)`,
+        order by ${shopPriceSql("v")}, v.position limit 1)`,
       inStock: sql<boolean>`exists (select 1 from ${variants} v where v.product_id = ${PRODUCT_ID} and ${variantStock} > 0)`,
       rating: sql<{ average: number; count: number } | null>`(
         select json_build_object('average', round(avg(r.rating)::numeric, 1)::float, 'count', count(*))
@@ -432,7 +445,7 @@ export async function storefrontFacets(
   const rows = await tx
     .select({
       options: products.options,
-      maxPrice: sql<number>`(select max(v.price_gross) from ${variants} v where v.product_id = ${PRODUCT_ID})`,
+      maxPrice: sql<number>`(select max(${shopPriceSql("v")}) from ${variants} v where v.product_id = ${PRODUCT_ID})`,
     })
     .from(products)
     .where(

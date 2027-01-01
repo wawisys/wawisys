@@ -9,6 +9,7 @@ import {
   createManualAction,
   decideRunAction,
   otherBatchAction,
+  endSaleAction,
   ownBannerAction,
   scheduleRunAction,
   offerTestMailAction,
@@ -66,6 +67,20 @@ export function OtherBatchForm({ runId }: { runId: string }) {
       <Message state={state} />
       <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Sucht …" : "Andere Charge"}
+      </Button>
+    </form>
+  );
+}
+
+/** „Rabatt beenden“ (Sprint M19): sofort wieder der normale Preis */
+export function EndSaleForm({ runId }: { runId: string }) {
+  const [state, action, pending] = useActionState(endSaleAction, {});
+  return (
+    <form action={action} className="space-y-2" data-rabatt-beenden="">
+      <input type="hidden" name="runId" value={runId} />
+      <Message state={state} />
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Beendet …" : "Rabatt jetzt beenden"}
       </Button>
     </form>
   );
@@ -375,12 +390,13 @@ export interface ManualChoice {
 const field = "block min-h-11 w-full rounded-control border border-border bg-surface px-3";
 
 /**
- * Angebot selbst anlegen (Sprint M18): MHD-Charge oder Restposten, Rabatt, Start und Ende.
- * Eine Charge bzw. einen Artikel wählen; die Liste kommt von der Seite.
+ * Angebot selbst anlegen (Sprint M18): MHD-Charge, Restposten oder befristeter Rabatt (M19),
+ * Rabatt, Start und Ende. Eine Charge bzw. einen Artikel wählen; die Liste kommt von der Seite.
  */
 export function ManualOfferForm({
   kind,
   choices,
+  selected,
   percent,
   liveDay,
   liveHour,
@@ -388,8 +404,10 @@ export function ManualOfferForm({
   minDay,
   maxDay,
 }: {
-  kind: "mhd" | "remnant";
+  kind: "mhd" | "remnant" | "sale";
   choices: ManualChoice[];
+  /** Vorgewählte Charge bzw. vorgewählter Artikel */
+  selected?: string | undefined;
   percent: number;
   liveDay: string;
   liveHour: number;
@@ -415,7 +433,13 @@ export function ManualOfferForm({
       <Message state={state} />
       <label className="block space-y-1 text-sm" htmlFor={id("target")}>
         <span className="block font-medium">{kind === "mhd" ? "Charge" : "Artikel"}</span>
-        <select id={id("target")} name="target" required className={field} defaultValue="">
+        <select
+          id={id("target")}
+          name="target"
+          required
+          className={field}
+          defaultValue={selected ?? ""}
+        >
           <option value="" disabled>
             {kind === "mhd" ? "Charge wählen …" : "Artikel wählen …"}
           </option>
@@ -484,7 +508,7 @@ export function ManualOfferForm({
         </label>
       </div>
       <Button type="submit" disabled={pending || choices.length === 0}>
-        {pending ? "Legt an …" : "Angebot anlegen"}
+        {pending ? "Legt an …" : kind === "sale" ? "Rabatt anlegen" : "Angebot anlegen"}
       </Button>
     </form>
   );

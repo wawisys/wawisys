@@ -30,6 +30,15 @@ describe("Produktdaten für Suchmaschinen", () => {
     });
   });
 
+  it("nennt beim befristeten Rabatt das Ende des Preises (Sprint M19)", () => {
+    expect(
+      productOffers({ prices: [1592], inStock: true, url, priceValidUntil: "2027-01-15" }),
+    ).toMatchObject({ price: "15.92", priceValidUntil: "2027-01-15" });
+    expect(productOffers({ prices: [1990], inStock: true, url })).not.toHaveProperty(
+      "priceValidUntil",
+    );
+  });
+
   it("gibt bei mehreren Varianten die Preisspanne aus", () => {
     expect(productOffers({ prices: [2500, 1990, 3000], inStock: false, url })).toEqual({
       "@type": "AggregateOffer",

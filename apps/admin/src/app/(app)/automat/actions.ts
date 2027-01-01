@@ -8,6 +8,7 @@ import {
   approveRun,
   AutomationError,
   createManualRun,
+  endSaleRun,
   AUTOMATION_MODES,
   getAutomation,
   mhdWeeklyConfig,
@@ -428,6 +429,23 @@ export async function otherBatchAction(_prev: AutomatState, form: FormData): Pro
   }
 }
 
+/** „Rabatt beenden“ (Sprint M19): befristeter Rabatt sofort zu Ende, wieder der normale Preis */
+export async function endSaleAction(_prev: AutomatState, form: FormData): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:approve");
+  const parsed = z.object({ runId: z.uuid() }).safeParse({ runId: form.get("runId") });
+  if (!parsed.success) return { error: "Lauf nicht gefunden." };
+  try {
+    await withTenant(db, tenant.tenantId, (tx) =>
+      endSaleRun(tx, tenant.tenantId, parsed.data.runId, session.user.id),
+    );
+  } catch (error) {
+    if (error instanceof AutomationError) return { error: error.message };
+    throw error;
+  }
+  done();
+  return { saved: "Rabatt beendet – im Shop gilt wieder der normale Preis." };
+}
+
 const offerSchema = z.object({ campaignId: z.uuid({ message: "Angebot nicht gefunden." }) });
 
 function mailDone() {
@@ -527,7 +545,10 @@ export async function stopOfferMailAction(
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wählen.");
 const manualSchema = z.object({
-  kind: z.enum(["mhd", "remnant"], "Bitte MHD-Charge oder Restposten wählen."),
+  kind: z.enum(
+    ["mhd", "remnant", "sale"],
+    "Bitte MHD-Charge, Restposten oder befristeten Rabatt wählen.",
+  ),
   target: z.uuid("Bitte eine Charge bzw. einen Artikel wählen."),
   percent: z.coerce.number("Bitte einen Rabatt in Prozent eingeben.").int("Rabatt: ganze Prozent."),
   liveDay: day,

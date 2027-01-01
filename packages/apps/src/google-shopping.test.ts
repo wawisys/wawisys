@@ -42,6 +42,32 @@ function product(overrides: Partial<FeedProduct> = {}): FeedProduct {
 }
 
 describe("Google-Shopping-Feed", () => {
+  it("befristeter Rabatt (Sprint M19): sale_price mit Zeitraum, price bleibt der normale", () => {
+    const [item] = buildGoogleFeed(
+      [
+        product({
+          variants: [
+            variant({
+              sale: {
+                price: 3120,
+                startsAt: "2027-01-02T08:00:00+01:00",
+                endsAt: "2027-01-16T00:00:00+01:00",
+              },
+            }),
+          ],
+        }),
+      ],
+      ctx,
+    ).items;
+    expect(item).toMatchObject({
+      price: "39.00 EUR",
+      sale_price: "31.20 EUR",
+      sale_price_effective_date: "2027-01-02T07:00Z/2027-01-15T23:00Z",
+    });
+    // Kein Rabatt oder kein niedrigerer Preis: kein sale_price
+    expect(buildGoogleFeed([product()], ctx).items[0]).not.toHaveProperty("sale_price");
+  });
+
   it("einfacher Artikel: Pflichtangaben, GTIN, Marke, ohne Versandkosten", () => {
     const [item] = buildGoogleFeed([product()], ctx).items;
     expect(item).toEqual({

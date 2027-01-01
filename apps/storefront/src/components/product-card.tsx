@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { StorefrontProductCard } from "@wawisys/db";
-import { formatUnitPrice } from "@wawisys/db/catalog";
+import { formatPrice, formatUnitPrice } from "@wawisys/db/catalog";
 import { Picture } from "./picture";
 import { Price } from "./price";
 import { Stars } from "./reviews/stars";
@@ -51,7 +51,17 @@ export function ProductCard({
               ) : null}
             </>
           ) : null}
-          {product.inStock ? null : (
+          {product.inStock ? (
+            product.sale ? (
+              // Befristeter Rabatt (Sprint M19)
+              <span
+                data-rabatt-badge=""
+                className="absolute left-2 top-2 rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-brand-contrast"
+              >
+                −{product.sale.percent} %
+              </span>
+            ) : null
+          ) : (
             <span className="absolute left-2 top-2 rounded-full bg-surface/90 px-2 py-0.5 text-xs font-medium text-text">
               ausverkauft
             </span>
@@ -70,6 +80,15 @@ export function ProductCard({
           <p className="text-sm font-semibold">
             <Price min={product.minPrice} max={product.maxPrice} />
             {product.net ? <span className="text-xs font-normal text-muted"> netto</span> : null}
+            {product.sale && !product.net && product.sale.reference > product.minPrice ? (
+              // Durchgestrichen: niedrigster Preis der letzten 30 Tage (PAngV § 11)
+              <s
+                className="ml-1.5 text-xs font-normal text-muted"
+                title="Niedrigster Preis der letzten 30 Tage"
+              >
+                {formatPrice(product.sale.reference)}
+              </s>
+            ) : null}
           </p>
           {product.content ? (
             <p className="text-xs tabular-nums text-muted">

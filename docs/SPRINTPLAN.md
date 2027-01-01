@@ -1436,10 +1436,17 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Tests:** `automat-week.db.test.ts` (MHD fest bei ausgeschaltetem Automaten, Fehler, keine Doppelung, Wochenlauf lässt die Charge aus, Livegang; Restposten mit Preis), Browsertest `e2e/automat.spec.ts` (Status-Leiste, Angebot anlegen mit Fehler und Hinweis), **Hilfe**, Blog
   **Done:** Automat aus, keine passende Charge – trotzdem in einer Minute ein eigenes Angebot mit Banner planen.
 
-### Sprint M19 – Befristeter Rabatt für jeden Artikel (geplant, Len 31.12.: „Erst Charge + Restposten“, das hier danach)
+### Sprint M19 – Befristeter Rabatt für jeden Artikel ☑ (Len, 01.01.: „KI Automat + Knopf am Artikel“, „Nur im eigenen Shop“, „Badge + Enddatum + Tiefstpreis“, „Ein Artikel, alle Varianten“)
 
-- ☐ Rabatt auf einen beliebigen Artikel mit Start und Ende, danach automatisch wieder der alte Preis; Hinweis mit dem niedrigsten Preis der letzten 30 Tage (PAngV § 11) im Shop
-- ☐ Banner und Angebotsmail wie bei den anderen Angeboten
+- ☑ **Datenbank** (Migration 0150): `product_sales` (Artikel, Prozent, Start, Ende um Mitternacht nach dem letzten Tag, vorzeitiges Ende mit Grund) und `product_sale_prices` (Rabattpreis und Tiefstpreis der 30 Tage je Variante, beim Start festgehalten), RLS; die App darf Rabatte nur beenden, nicht ändern oder löschen. Der normale Preis bleibt stehen – nach dem Ende gilt er ohne Zutun wieder
+- ☑ **Tiefstpreis** (`lowestPrices`): befristete Rabatte, die in den 30 Tagen liefen, zählen mit (PAngV § 11) – auch für Restposten und den nächsten Rabatt
+- ☑ **KI Automat**: dritte Art `sale` unter „Angebot selbst anlegen“ (Artikelsuche, `?artikel=` wählt vor), Rabatt 5–90 % vom Tiefstpreis, Start mit Uhrzeit, Ende; Livegang legt den Rabatt an, Banner und Angebotsmail mit „Angebot bis …“ und Tiefstpreis, Prüfung der Shopseite (dreimal gescheitert → Rabatt endet), „Rabatt jetzt beenden“ im Lauf, „Alles anhalten“ beendet ihn sofort; Standardtexte und KI-Situation ohne MHD; ein laufender Rabatt ist kein Restposten-Kandidat
+- ☑ **Artikel**: Karte „Befristeter Rabatt“ mit laufendem Rabatt oder Knopf „Befristeten Rabatt anlegen“ (Recht „KI Automat einschalten, Modus und Grenzen ändern“, wie „Angebot selbst anlegen“)
+- ☑ **Shop**: Artikelseite mit Rabattpreis, durchgestrichenem Tiefstpreis, Badge „−20 %“, „Angebot bis …“ und Pflichttext; Kachel mit Badge und Tiefstpreis; Sortierung, Preisfilter und Gruppenpreise mit dem Rabattpreis; Warenkorb und Kasse nehmen beim Einmalkauf den niedrigsten aus Rabatt, Mitglieder-, Gruppen- und Staffelpreis (kein Addieren), Abos und Angebote je Charge unverändert; JSON-LD mit `priceValidUntil`
+- ☑ **Marktplätze** behalten den normalen Preis; **Google Shopping** bekommt `sale_price` mit `sale_price_effective_date` (sonst meldet Google abweichende Preise)
+- ☑ **Tests**: `sale-rules.test.ts`, `sales.db.test.ts` (Tiefstpreis, Korb, Kachel, Filter, Feed, Ende um Mitternacht, Rechte und RLS, KI-Automat-Lauf, „Alles anhalten“), Feed-Test, Browsertest `e2e/befristeter-rabatt.spec.ts`, **Hilfe**, Blog „Streichpreis im Online-Shop“
+  **Done:** Am Artikel „Befristeten Rabatt anlegen“, 20 % ab jetzt für drei Tage → der Shop zeigt 16,00 € statt 20,00 € mit „−20 %“, Enddatum und Tiefstpreis, der Warenkorb rechnet mit 16,00 €; „Rabatt jetzt beenden“ → wieder 20,00 €. ☑ im Browsertest
+- Später: Rabatt auf mehrere Artikel oder eine ganze Kategorie auf einmal; Rabatt auch an Marktplätze übertragen
 
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
