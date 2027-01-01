@@ -28,6 +28,7 @@ import {
   E2E_EBAY_OLD,
   E2E_EBAY_PRODUCT,
   E2E_EBAY_SHIRT,
+  E2E_RESTOCK_PRODUCT,
   E2E_TIER_PRODUCT,
   E2E_UNIT_PRICE_PRODUCT,
   E2E_SALE_PRODUCT,
@@ -115,6 +116,8 @@ export async function cleanup(): Promise<void> {
       await sql`delete from newsletter_subscribers where tenant_id = ${t} and email like 'e2e-angebot-%'`;
       await sql`delete from mail_servers where tenant_id = ${t} and from_address = ${E2E_MAIL_SERVER.fromAddress}`;
       await sql`delete from automations where tenant_id = ${t}`;
+      // Mail „Wieder da“ (wieder-da.spec.ts) ist von Haus aus aus; die Einträge hängen am Artikel
+      await sql`update shops set restock_alerts = false where tenant_id = ${t}`;
       // Rabattaktionen (rabattaktion.spec.ts)
       await sql`delete from sale_promotions where tenant_id = ${t} and title like 'E2E%'`;
       // Archiv aus dem weclapp-Nachbau (archiv.spec.ts): Belege, PDFs, Verbindung, Jobs
@@ -372,6 +375,7 @@ export default async function globalSetup() {
   await createProduct(E2E_AMAZON_PRODUCT);
   await createProduct(E2E_OTTO_PRODUCT, [], true);
   await createProduct(E2E_TIER_PRODUCT);
+  await createProduct(E2E_RESTOCK_PRODUCT);
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
   await createProduct(E2E_OFFER_PRODUCT, E2E_OFFER_BATCHES);
   await createProduct(E2E_AUTOMAT_PRODUCT, E2E_AUTOMAT_BATCHES, true);

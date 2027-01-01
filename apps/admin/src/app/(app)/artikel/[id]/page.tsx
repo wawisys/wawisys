@@ -30,9 +30,9 @@ import {
   stockForVariants,
   listWarehouses,
   warehouseStockFor,
-  variantLabel,
   getMarketplaceConnection,
   listListings,
+  restockWaiting,
   wishlistCounts,
   withTenant,
   listCustomerGroups,
@@ -40,7 +40,7 @@ import {
   type SetComponentView,
 } from "@wawisys/db";
 import { discounted } from "@wawisys/db/groups";
-import { formatContent, formatPrice, variantContent } from "@wawisys/db/catalog";
+import { formatContent, formatPrice, variantContent, variantLabel } from "@wawisys/db/catalog";
 import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
@@ -154,6 +154,13 @@ export default async function EditProductPage({
       preview: product ? ((await previewLinkFor(tx))?.(`/produkt/${product.slug}`) ?? null) : null,
       // Merkliste (C13): wie oft im Shop gemerkt, nur die Anzahl
       saved: product ? ((await wishlistCounts(tx, [product.id])).get(product.id) ?? 0) : 0,
+      // Mail „Wieder da“ (C15): wie viele je Variante warten, nur die Anzahl
+      waiting: product
+        ? await restockWaiting(
+            tx,
+            product.variants.map((v) => v.id),
+          )
+        : new Map<string, number>(),
       // Staffelpreise (C14)
       tiers: product ? await listPriceTiers(tx, product.id) : [],
       groups: product && mayWrite ? await listCustomerGroups(tx) : [],
@@ -179,6 +186,7 @@ export default async function EditProductPage({
     shopSlug,
     preview,
     saved,
+    waiting,
     tiers,
     groups,
   } = data;
@@ -212,6 +220,21 @@ export default async function EditProductPage({
         <p className="mb-4 text-sm text-muted">
           Im Shop {saved === 1 ? "einmal" : `${saved}-mal`} auf die Merkliste gesetzt.
         </p>
+      ) : null}
+      {product && waiting.size > 0 ? (
+        <div className="mb-4 text-sm text-muted" data-wieder-da="">
+          <p>Warten auf die Mail „Wieder da“:</p>
+          <ul className="list-inside list-disc">
+            {product.variants
+              .filter((v) => waiting.has(v.id))
+              .map((v) => (
+                <li key={v.id}>
+                  {variantLabel(v.optionValues, product.options) || product.title}:{" "}
+                  {waiting.get(v.id)}
+                </li>
+              ))}
+          </ul>
+        </div>
       ) : null}
       {mayWrite ? null : (
         <Alert className="mb-4">Nur ansehen – Artikel bearbeiten darf deine Rolle nicht.</Alert>

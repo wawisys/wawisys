@@ -39,6 +39,11 @@ lokalen Passwörter) einmal als Superuser ausführen.
   ID im Cookie erreichbar (`customer_id` null), eine Konto-Liste über den Kunden (eine je Shop).
   Alte Gast-Listen räumt `delete_stale_wishlists(days)` über alle Firmen ab (SECURITY DEFINER,
   löscht nur Listen ohne Kunde).
+- `restock_alerts` (Mail „Wieder da“, Migration 0152): je Variante und Adresse eine Zeile, vom Link
+  steht nur der Hash in der Datenbank. `restock_alert_tenants()` (SECURITY DEFINER) gibt dem Worker
+  nur die IDs der Firmen mit Wartenden, alles Weitere läuft in `withTenant`.
+  `delete_stale_restock_alerts()` (SECURITY DEFINER) löscht Unbestätigtes nach 7 Tagen, Wartende
+  nach 12 Monaten und Unzustellbares nach 7 Tagen. `shops.restock_alerts` schaltet das Formular ein.
 - `product_price_tiers` (Staffelpreise, Migration 0117): `group_id` null = Stufe für alle Kunden.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und

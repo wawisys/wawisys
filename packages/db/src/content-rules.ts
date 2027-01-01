@@ -57,6 +57,7 @@ export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
   "suche",
   "vertrag-widerrufen",
   "vorschau",
+  "wieder-da",
   "zahlung",
   // Rechtsseiten (LEGAL_PAGES)
   "impressum",

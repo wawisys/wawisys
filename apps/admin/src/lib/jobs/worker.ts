@@ -4,6 +4,7 @@ import {
   CHATGPT_ADS_JOB,
   claimJob,
   deleteStaleCarts,
+  deleteStaleRestockAlerts,
   deleteStaleWishlists,
   refreshBatchExpiry,
   deleteUnverifiedDomains,
@@ -44,6 +45,7 @@ import { ARCHIVE_IMPORT_JOB, runArchiveImport } from "./archive-import";
 import { CONTENT_IMPORT_JOB, runContentImport } from "./content-import";
 import { sendNewsletterBatch } from "./newsletter-send";
 import { sendOrderMail } from "./order-mail";
+import { runRestockAlerts } from "./restock-mail";
 import { PRODUCT_IMPORT, runProductImport } from "./product-import";
 import { REVIEW_IMPORT, runReviewImport } from "./review-import";
 import { deliverWebhook } from "./webhook";
@@ -78,12 +80,14 @@ const CLEANUP_MS = 60 * 60 * 1000;
 let lastCleanup = 0;
 const AUTOMAT_MS = 5 * 60 * 1000;
 let lastAutomat = 0;
+const RESTOCK_MS = 60 * 1000;
+let lastRestock = 0;
 
 /**
  * Stündlich: Warenkörbe löschen, die 30 Tage nicht angefasst wurden (Datensparsamkeit), und
  * Domains ohne Nachweis nach 24 Stunden – sonst blockierte ein Eintrag die Domain für andere –
  * und Cookie-Einwilligungen nach der Aufbewahrungsfrist der jeweiligen Firma, unbestätigte
- * Newsletter-Anmeldungen nach 30 Tagen (W4), Gast-Merklisten nach 180 Tagen (C13). Dazu der Lauf der Abrechnung (T2): offene
+ * Newsletter-Anmeldungen nach 30 Tagen (W4), Gast-Merklisten nach 180 Tagen (C13), Einträge „Wieder da“ (C15). Dazu der Lauf der Abrechnung (T2): offene
  * Tarifwechsel, Hinweise zu offenen Zahlungen, Shops ohne gültiges Abo –, die
  * Zahlungserinnerungen bei Vorkasse (O1), die Mahnungen bei Kauf auf Rechnung (O2) und der Planer der Kundenabos (S3): Erinnerungen,
  * Verlängerungen, Abbuchungen. Die DHL-Sendungsverfolgung (P1b) läuft daneben, weil sie zwischen
@@ -103,6 +107,19 @@ async function cleanup(): Promise<void> {
       );
     }
   }
+  // Mail „Wieder da“ (C15): jede Minute nachsehen, wo wieder Ware da ist
+  if (Date.now() - lastRestock >= RESTOCK_MS) {
+    lastRestock = Date.now();
+    try {
+      const n = await runRestockAlerts();
+      if (n > 0) console.log(`[jobs] ${n} Mails „Wieder da“ eingereiht`);
+    } catch (error) {
+      console.error(
+        "[jobs] „Wieder da“ fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
   syncEbay();
   syncAmazon();
   syncOtto();
@@ -114,6 +131,8 @@ async function cleanup(): Promise<void> {
     if (n > 0) console.log(`[jobs] ${n} alte Warenkörbe gelöscht`);
     const w = await deleteStaleWishlists(db);
     if (w > 0) console.log(`[jobs] ${w} alte Gast-Merklisten gelöscht`);
+    const ra = await deleteStaleRestockAlerts(db);
+    if (ra > 0) console.log(`[jobs] ${ra} alte Einträge „Wieder da“ gelöscht`);
     const d = await deleteUnverifiedDomains(db);
     if (d > 0) console.log(`[jobs] ${d} unbestätigte Domains entfernt`);
     const c = await purgeConsentLog(db);

@@ -220,6 +220,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       {p.variantCount > 1 ? ` · ${p.variantCount} Varianten` : ""}
                       {p.categoryName ? ` · ${p.categoryName}` : ""}
                       {p.saved > 0 ? ` · ${p.saved}× gemerkt` : ""}
+                      {p.waiting > 0 ? ` · ${p.waiting} warten auf Ware` : ""}
                     </p>
                   </Card>
                 </Link>
@@ -267,6 +268,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                           <Badge>Set</Badge>
                         ) : p.assembled ? (
                           <Badge>Vorproduziert</Badge>
+                        ) : null}
+                        {p.waiting > 0 ? (
+                          <Badge tone="warning">{p.waiting} warten auf Ware</Badge>
                         ) : null}
                       </Link>
                     </td>

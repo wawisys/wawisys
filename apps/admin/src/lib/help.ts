@@ -318,12 +318,13 @@ const WAWI: HelpSection = {
         "Ab dem Tag nach dem MHD verkauft der Shop eine Charge nicht mehr. Unter Lager → „MHD“ steht, was abgelaufen ist oder in 30 Tagen abläuft; dort buchst du abgelaufene Ware aus.",
         "Rückruf: Auf eine Charge tippen – die Rückverfolgung zeigt jede Bestellung mit Kunde und Menge aus dieser Charge, auch aus Sets und Abo-Lieferungen.",
         "Rückruf senden: Auf der Seite der Charge ist die Mail an die Käufer vorbefüllt – prüfen, anpassen, senden. Jede Adresse bekommt sie einmal, du eine Kopie; die Charge ist danach gesperrt und wird nicht mehr verkauft. eBay- und Amazon-Bestellungen stehen nur in der Liste, die schreibst du über den Marktplatz an.",
+        "Mail „Wieder da“: Unter Einstellungen → „Lager“ einschalten. Dann können Kunden an ausverkauften Artikeln ihre Adresse hinterlassen, bestätigen sie per Link und bekommen genau eine Mail, sobald wieder Ware da ist. Wie viele warten, steht in der Artikelliste, am Artikel und im Bestellvorschlag. Die Adressen zeigt wawisys nicht an und löscht sie nach der Mail. Den Baustein für deine Datenschutzerklärung findest du neben dem Schalter.",
         "Datum im Shop: Im Lagerjournal „Datum im Shop zeigen“ anhaken – der Artikel zeigt dann das Datum der Charge, die als Nächstes verkauft wird.",
         "Art des Datums: Im Lagerjournal „Mindesthaltbarkeitsdatum (MHD)“ oder „Verbrauchsdatum“ wählen, wie auf der Packung. Der Shop schreibt dann „Mindestens haltbar bis“ oder „Zu verbrauchen bis“, die Packliste „MHD“ oder „verbr. bis“.",
       ],
       href: "/lager",
       keywords:
-        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo verbrauchsdatum zu verbrauchen bis",
+        "bestand inventur mindestbestand buchung wareneingang schwund lager lagerort lagerplatz regal stellplatz umbuchen umbuchung standardlager charge chargen mhd mindesthaltbarkeit haltbarkeit rückruf rückverfolgung rückrufmail sperren gesperrt mindestens haltbar lebensmittel fefo verbrauchsdatum zu verbrauchen bis wieder da ausverkauft benachrichtigung warteliste verfügbar",
     },
     {
       title: "Scanner: Wareneingang, Inventur und Packen",

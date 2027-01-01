@@ -20,6 +20,7 @@ import {
   productImages,
   products,
   redirects,
+  restockAlerts,
   variants,
   wishlistItems,
 } from "../schema/index.js";
@@ -133,6 +134,8 @@ export interface ProductListItem {
   active: boolean;
   /** So oft im Shop gemerkt (Merkliste, C13) – Gäste und Konten, nur die Anzahl */
   saved: number;
+  /** So viele warten auf die Mail „Wieder da“ (C15), nur die Anzahl */
+  waiting: number;
   /** Nur im Abo erhältlich (Sprint S1) */
   subscriptionOnly: boolean;
   /** Set (Phase J): Bestand aus den Inhalten */
@@ -191,6 +194,9 @@ export async function listProducts(
       title: products.title,
       active: products.active,
       saved,
+      waiting: sql<number>`(select count(*)::int from ${restockAlerts} ra
+        join ${variants} rv on rv.id = ra.variant_id
+        where rv.product_id = ${products.id} and ra.confirmed_at is not null and ra.notified_at is null)`,
       subscriptionOnly: products.subscriptionOnly,
       isSet: products.isSet,
       assembled: products.assembled,

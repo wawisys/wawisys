@@ -4,6 +4,7 @@ import type { Tx } from "../client.js";
 import { customers, type Address } from "../schema/index.js";
 import { customerIsMember } from "./membership.js";
 import { anonymizeQuestions } from "./product-questions.js";
+import { deleteRestockAlertsOf } from "./restock.js";
 import { anonymizeReviews, type ReviewImage } from "./reviews.js";
 import { enqueueEvent } from "./webhooks.js";
 
@@ -148,6 +149,7 @@ export async function deleteCustomer(tx: Tx, id: string): Promise<{ removed: Rev
     .returning({ email: customers.email });
   if (!row?.email) return { removed: [] };
   await anonymizeQuestions(tx, row.email);
+  await deleteRestockAlertsOf(tx, row.email);
   return { removed: (await anonymizeReviews(tx, row.email)).removed };
 }
 

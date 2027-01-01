@@ -178,6 +178,17 @@ export const E2E_EBAY_OLD = {
   sizes: ["S", "M"],
 } as const satisfies E2eProduct;
 
+/** Mail „Wieder da“ (Sprint C15, wieder-da.spec.ts): ausverkauft */
+export const E2E_RESTOCK_PRODUCT = {
+  slug: "e2e-wieder-da",
+  title: "E2E Wanderschuh",
+  sku: "E2E-WIEDERDA",
+  price: 4900,
+  stock: 0,
+  // Je Browser-Projekt eine Größe, damit der Wareneingang den anderen Lauf nicht stört
+  sizes: ["S", "XL"],
+} as const satisfies E2eProduct;
+
 /** Staffelpreise (Sprint C14, staffelpreise.spec.ts): eigener Artikel, damit andere Preise bleiben */
 export const E2E_TIER_PRODUCT = {
   slug: "e2e-staffelartikel",

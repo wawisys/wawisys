@@ -11,6 +11,8 @@ import {
   activeSales,
   REMNANT_NOTE_DAYS,
   remnantNotes,
+  restockAlertsEnabled,
+  restockConsent,
   getStorefrontProduct,
   nextBestBefore,
   packBox,
@@ -69,6 +71,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         offers: {} as Record<string, ProductOffer>,
         remnant: null,
         sale: null as ProductSale | null,
+        restock: false,
         locked: true,
         signedIn: !!session,
       };
@@ -133,6 +136,8 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         : null,
       // Befristeter Rabatt (Sprint M19): Preise je Variante, beim Start festgehalten
       sale: await saleFor(tx, product.id),
+      // Mail „Wieder da“ (C15): nur nachsehen, wenn etwas ausverkauft ist
+      restock: product.variants.some((v) => v.stock <= 0) && (await restockAlertsEnabled(tx)),
       locked: false,
       signedIn: !!session,
     };
@@ -224,6 +229,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     offers,
     remnant,
     sale,
+    restock,
   } = data;
   const base = await shopBase();
   if (data.locked)
@@ -379,6 +385,14 @@ export default async function ProductPage({ params, searchParams }: Props) {
           offers={offers}
           remnant={remnant}
           sale={sale}
+          restock={
+            restock
+              ? {
+                  consent: restockConsent(front.shop.name),
+                  privacyHref: `${base}/datenschutz`,
+                }
+              : null
+          }
           // Link aus dem Newsletter (Sprint 3): Angebot vorgewählt
           preferOffer={query.angebot === "1"}
           // Link aus dem Produktfeed (Google Shopping): diese Variante vorgewählt

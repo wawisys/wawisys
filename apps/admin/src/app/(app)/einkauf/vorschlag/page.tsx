@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   getReorderSettings,
   reorderSuggestions,
+  restockWaiting,
   withTenant,
   type ReorderSuggestion,
 } from "@wawisys/db";
@@ -24,10 +25,22 @@ export const metadata: Metadata = { title: "Bestellvorschlag" };
  */
 export default async function SuggestionPage() {
   const context = await requirePermission("purchasing:read");
-  const { suggestions, settings } = await withTenant(db, context.tenant.tenantId, async (tx) => ({
-    suggestions: await reorderSuggestions(tx),
-    settings: await getReorderSettings(tx),
-  }));
+  const { suggestions, settings, waiting } = await withTenant(
+    db,
+    context.tenant.tenantId,
+    async (tx) => {
+      const suggestions = await reorderSuggestions(tx);
+      return {
+        suggestions,
+        settings: await getReorderSettings(tx),
+        // Mail „Wieder da“ (C15): wie viele Kunden darauf warten
+        waiting: await restockWaiting(
+          tx,
+          suggestions.map((s) => s.variantId),
+        ),
+      };
+    },
+  );
   const coverage = settings.coverageDays;
   const write = allowed(context, "purchasing:write");
   const groups = new Map<string, { name: string | null; rows: ReorderSuggestion[] }>();
@@ -120,6 +133,7 @@ export default async function SuggestionPage() {
               )}
               <SuggestionRows
                 rows={group.rows}
+                waiting={waiting}
                 supplierId={supplierId}
                 editable={write && Boolean(supplierId)}
               />
@@ -133,10 +147,12 @@ export default async function SuggestionPage() {
 
 function SuggestionRows({
   rows,
+  waiting,
   supplierId,
   editable,
 }: {
   rows: ReorderSuggestion[];
+  waiting: Map<string, number>;
   supplierId: string;
   editable: boolean;
 }) {
@@ -172,8 +188,11 @@ function SuggestionRows({
                 {` · Bedarf ${r.demand}`}
               </p>
             ) : null}
-            {r.lowData || r.cap !== null || r.offerSold > 0 ? (
+            {r.lowData || r.cap !== null || r.offerSold > 0 || waiting.has(r.variantId) ? (
               <p className="mt-1 flex flex-wrap gap-2">
+                {waiting.has(r.variantId) ? (
+                  <Badge tone="warning">{waiting.get(r.variantId)} warten auf „Wieder da“</Badge>
+                ) : null}
                 {r.lowData ? (
                   <Badge tone="warning" data-wenig-daten="">
                     Wenig Verkaufsdaten

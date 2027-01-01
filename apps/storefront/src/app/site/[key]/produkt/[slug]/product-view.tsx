@@ -37,6 +37,7 @@ import { useCart } from "@/components/cart";
 import { dispatchCommerceEvent } from "@wawisys/consent";
 import { addOfferToCartAction, addToCartAction } from "../../cart-actions";
 import { WishlistButton } from "@/components/wishlist";
+import { RestockForm } from "@/components/restock-form";
 import { WarrantyNotice } from "@/components/warranty-notice";
 
 interface Variant {
@@ -143,6 +144,8 @@ interface Props {
   remnant?: Record<string, { reference: number; percent: number }> | null;
   /** Befristeter Rabatt (Sprint M19); null = keiner */
   sale?: ProductSale | null;
+  /** Mail „Wieder da“ (C15) an ausverkauften Varianten; null = aus */
+  restock?: { consent: string; privacyHref: string } | null;
 }
 
 /** Befristeter Rabatt (Sprint M19): Preis und Tiefstpreis der 30 Tage je Variante */
@@ -197,6 +200,7 @@ export function ProductView({
   preferSku,
   remnant = null,
   sale = null,
+  restock = null,
 }: Props) {
   // Abo-Box (S7): gewählte Mengen je Variante
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -850,6 +854,11 @@ export function ProductView({
             <span className="text-success">Auf Lager, Lieferzeit 1–3 Werktage</span>
           )}
         </p>
+
+        {restock && variant && soldOut && !box ? (
+          // Je Variante ein eigenes Formular – nach dem Wechsel steht es wieder leer da
+          <RestockForm key={variant.id} variantId={variant.id} {...restock} />
+        ) : null}
 
         {/* Kaufleiste: am Handy unten fixiert, ab md im Fluss */}
         <div

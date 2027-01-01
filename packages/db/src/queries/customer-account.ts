@@ -11,6 +11,7 @@ import {
   type Address,
 } from "../schema/index.js";
 import { createCustomer } from "./customers.js";
+import { deleteRestockAlertsOf } from "./restock.js";
 import {
   createPortalToken,
   endOtherPortalSessions,
@@ -247,6 +248,8 @@ export async function closeAccount(tx: Tx, email: string): Promise<void> {
     .returning({ id: customers.id });
   // Merkliste (C13) gehört zum Konto, nicht zu den aufzubewahrenden Unterlagen
   if (closed[0]) await tx.delete(wishlists).where(eq(wishlists.customerId, closed[0].id));
+  // Mail „Wieder da“ (C15): wartende Einträge ebenso
+  await deleteRestockAlertsOf(tx, email);
   await endOtherPortalSessions(tx, email, null);
 }
 
