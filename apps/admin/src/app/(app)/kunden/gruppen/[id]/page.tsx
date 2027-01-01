@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getCustomerGroup, listGroupPrices, netPrice, withTenant } from "@wawisys/db";
 import { formatPrice } from "@wawisys/db/catalog";
-import { Alert, Button, Card } from "@wawisys/ui";
+import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs } from "@/components/section-tabs";
@@ -61,8 +61,22 @@ export default async function GroupPage({
         <p className="text-sm text-muted">
           Ein fester Preis gilt statt des Rabatts – aber nie teurer als der normale Preis.
           {group.showNet ? " Preise netto, wawisys rechnet die MwSt. der Variante dazu." : ""}{" "}
-          Mengenrabatte nur für diese Gruppe legst du am Artikel unter „Staffelpreise“ an.
+          Mengenrabatte nur für diese Gruppe legst du am Artikel unter „Staffelpreise“ an oder lädst
+          sie mit der Preisliste hoch.
         </p>
+        <div className="flex flex-wrap gap-3">
+          <a href={`/kunden/gruppen/${group.id}/preisliste`} className={buttonClass("secondary")}>
+            Preisliste herunterladen
+          </a>
+          {mayWrite ? (
+            <Link
+              href={`/kunden/gruppen/${group.id}/preisliste/import`}
+              className={buttonClass("secondary")}
+            >
+              Preisliste importieren
+            </Link>
+          ) : null}
+        </div>
         {prices.length > 0 ? (
           <ul className="divide-y divide-border text-sm">
             {prices.map((p) => (

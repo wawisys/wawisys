@@ -41,7 +41,7 @@ export default {
     - „10: 5 %“ ist ein Rabatt für den ganzen Artikel.
     - „keine“ entfernt die Stufen, eine leere Zelle lässt sie stehen.
 
-    Der Probelauf nennt Zeilen, die er nicht lesen kann, bevor etwas geändert wird. Stufen für Kundengruppen fasst der Import nicht an. Wer seine Artikel über die REST-API oder mit [Claude](/blog/claude-verbinden) pflegt, setzt die Staffeln dort auf dieselbe Weise.
+    Der Probelauf nennt Zeilen, die er nicht lesen kann, bevor etwas geändert wird. Stufen für Kundengruppen fasst der Artikel-Import nicht an, dafür kannst du je Gruppe eine [Preisliste importieren](/blog/preisliste-importieren). Wer seine Artikel über die REST-API oder mit [Claude](/blog/claude-verbinden) pflegt, setzt die Staffeln dort auf dieselbe Weise.
 
     ## Wo sehen Kunden die Staffel?
 

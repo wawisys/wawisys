@@ -285,6 +285,83 @@ export function GET() {
           },
         },
       },
+      "/customer-groups": {
+        get: {
+          summary: "Kundengruppen auflisten (B2B-Preise)",
+          "x-scope": "customers:read",
+
+          responses: { 200: json(list("CustomerGroup")), ...errors },
+        },
+        post: {
+          summary: "Kundengruppe anlegen",
+          "x-scope": "customers:write",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: ref("CustomerGroupInput") } },
+          },
+          responses: {
+            201: json(one("CustomerGroup"), "Angelegt"),
+            409: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
+      "/customer-groups/{id}": {
+        get: {
+          summary: "Kundengruppe lesen",
+          "x-scope": "customers:read",
+          parameters: [idParam],
+          responses: {
+            200: json(one("CustomerGroup")),
+            404: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+        patch: {
+          summary: "Kundengruppe ändern (nur übergebene Felder)",
+          "x-scope": "customers:write",
+          parameters: [idParam],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: ref("CustomerGroupInput") } },
+          },
+          responses: {
+            200: json(one("CustomerGroup")),
+            404: { $ref: "#/components/responses/Error" },
+            409: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
+      "/customer-groups/{id}/prices": {
+        get: {
+          summary: "Preise und Staffeln der Gruppe auflisten",
+          "x-scope": "customers:read",
+          parameters: [idParam, ...paging],
+          responses: {
+            200: json(list("GroupPrice")),
+            404: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+        patch: {
+          summary: "Preise und Staffeln per SKU setzen (ganz oder gar nicht)",
+          "x-scope": "customers:write",
+          parameters: [idParam],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: ref("GroupPricesInput") } },
+          },
+          responses: {
+            200: { description: "Gespeichert; data.updated = Zahl der Varianten" },
+            404: { $ref: "#/components/responses/Error" },
+            422: { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
       "/customers/{id}": {
         get: {
           summary: "Kunden lesen",
@@ -807,6 +884,78 @@ export function GET() {
             },
           },
         },
+        CustomerGroup: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            percent: {
+              type: "integer",
+              description: "Rabatt auf alle Einmalkäufe ohne festen Preis",
+            },
+            show_net: { type: "boolean", description: "Kunden sehen Nettopreise" },
+            created_at: { type: "string", format: "date-time" },
+            updated_at: { type: "string", format: "date-time" },
+          },
+        },
+        CustomerGroupInput: {
+          type: "object",
+          properties: {
+            name: { type: "string", maxLength: 60, description: "Beim Anlegen Pflicht" },
+            percent: { type: "integer", minimum: 0, maximum: 90 },
+            show_net: { type: "boolean" },
+          },
+        },
+        GroupPrice: {
+          type: "object",
+          properties: {
+            variant_id: { type: "string", format: "uuid" },
+            sku: { type: "string" },
+            title: { type: "string" },
+            list_price_gross: { type: "integer", description: "Normaler Preis in Cent, brutto" },
+            price_gross: {
+              type: ["integer", "null"],
+              description: "Fester Preis der Gruppe in Cent, brutto",
+            },
+            tiers: {
+              type: "array",
+              maxItems: 10,
+              items: { oneOf: [ref("FixedTier"), ref("PercentTier")] },
+              description: "Nur für diese Gruppe; Prozente gelten für alle Varianten des Artikels",
+            },
+          },
+        },
+        GroupPricesInput: {
+          type: "object",
+          required: ["prices"],
+          properties: {
+            prices: {
+              type: "array",
+              minItems: 1,
+              maxItems: 1000,
+              description: "Nicht genannte Artikel und Felder bleiben unverändert",
+              items: {
+                type: "object",
+                required: ["sku"],
+                properties: {
+                  sku: { type: "string" },
+                  price_gross: {
+                    type: ["integer", "null"],
+                    minimum: 1,
+                    description: "Cent brutto, auch bei Gruppen mit Nettopreisen; null = entfernen",
+                  },
+                  tiers: {
+                    type: "array",
+                    maxItems: 10,
+                    items: { oneOf: [ref("FixedTier"), ref("PercentTier")] },
+                    description:
+                      "Ersetzt die Staffel der Gruppe, [] = entfernen. Prozente gelten für alle Varianten des Artikels",
+                  },
+                },
+              },
+            },
+          },
+        },
         Customer: {
           type: "object",
           properties: {
@@ -820,6 +969,11 @@ export function GET() {
             billing_address: { oneOf: [address, { type: "null" }] },
             shipping_address: { oneOf: [address, { type: "null" }] },
             note: { type: "string" },
+            group_id: {
+              type: ["string", "null"],
+              format: "uuid",
+              description: "Kundengruppe (B2B-Preise)",
+            },
             member: {
               type: "boolean",
               description: "Hat gerade eine Mitgliedschaft (Abo mit Mitglieds-Plan)",
@@ -917,6 +1071,11 @@ export function GET() {
             billing_address: { oneOf: [address, { type: "null" }] },
             shipping_address: { oneOf: [address, { type: "null" }] },
             note: { type: "string" },
+            group_id: {
+              type: ["string", "null"],
+              format: "uuid",
+              description: "Kundengruppe (B2B-Preise)",
+            },
           },
         },
       },

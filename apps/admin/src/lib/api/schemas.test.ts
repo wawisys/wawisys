@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { productUpsertSchema, stockMovementSchema, toImportGroup } from "./schemas";
+import {
+  groupPricesSchema,
+  productUpsertSchema,
+  stockMovementSchema,
+  toImportGroup,
+} from "./schemas";
 
 describe("API-Schemas", () => {
   it("baut aus dem Body eine Import-Gruppe mit Optionen", () => {
@@ -121,5 +126,22 @@ describe("API-Schemas", () => {
       stockMovementSchema.safeParse({ sku: "A", quantity: 5, reason: "shrinkage" }).success,
     ).toBe(false);
     expect(stockMovementSchema.safeParse({ quantity: 5, reason: "receipt" }).success).toBe(false);
+  });
+
+  it("prüft die Preisliste einer Kundengruppe", () => {
+    const check = (row: object) =>
+      groupPricesSchema.safeParse({ prices: [{ sku: "S1", ...row }] }).success;
+    expect(check({ price_gross: null, tiers: [] })).toBe(true);
+    expect(
+      check({
+        tiers: [
+          { min_quantity: 10, percent: 5 },
+          { min_quantity: 10, price_gross: 850 },
+        ],
+      }),
+    ).toBe(true);
+    expect(check({ tiers: [{ min_quantity: 10, percent: 5, price_gross: 850 }] })).toBe(false);
+    expect(check({ price_gross: 0 })).toBe(false);
+    expect(groupPricesSchema.safeParse({ prices: [] }).success).toBe(false);
   });
 });

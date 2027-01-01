@@ -20,6 +20,10 @@
       "types": "./dist/review-fields.d.ts",
       "default": "./dist/review-fields.js"
     },
+    "./group-price-fields": {
+      "types": "./dist/group-price-fields.d.ts",
+      "default": "./dist/group-price-fields.js"
+    },
     "./supplier-fields": {
       "types": "./dist/supplier-fields.d.ts",
       "default": "./dist/supplier-fields.js"

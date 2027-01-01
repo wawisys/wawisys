@@ -1,4 +1,4 @@
-import { formatPrice, parsePrice } from "./catalog-rules.js";
+import { formatPrice, formatPriceInput, parsePrice } from "./catalog-rules.js";
 
 /*
  * B2B-Preise (Sprint C12) als reine Funktionen. Alle Preise brutto in Cent. Ein Kunde in einer
@@ -191,9 +191,10 @@ export function parseTiers(text: string): ParsedTier[] | null | string {
     const m = /^(?:ab\s*)?(\d{1,5})\s*(?:stück|stk\.?|x)?\s*[:=]\s*(.+)$/i.exec(part.trim());
     if (!m) return `Staffel „${part.trim()}“ – bitte wie „10: 8,50“ oder „10: 5 %“ angeben.`;
     const minQuantity = Number(m[1]);
-    if (tiers.some((t) => t.minQuantity === minQuantity))
-      return `Die Staffel ab ${minQuantity} Stück steht doppelt da.`;
     const percent = /^(\d{1,3})\s*%$/.exec(m[2]!.trim());
+    // Prozent (Artikel) und fester Preis (Variante) dürfen dieselbe Menge haben
+    if (tiers.some((t) => t.minQuantity === minQuantity && "percent" in t === Boolean(percent)))
+      return `Die Staffel ab ${minQuantity} Stück steht doppelt da.`;
     if (percent) {
       const tier = { minQuantity, percent: Number(percent[1]) };
       const problem = tierProblem(tier);
@@ -210,6 +211,18 @@ export function parseTiers(text: string): ParsedTier[] | null | string {
   }
   if (tiers.length > TIER_MAX_COUNT) return `Höchstens ${TIER_MAX_COUNT} Stufen je Zeile.`;
   return tiers.sort((a, b) => a.minQuantity - b.minQuantity);
+}
+
+/** Gegenstück zu `parseTiers`: „ab 10: 8,50; ab 50: 5 %“ – ohne „ab“ liest Excel eine Uhrzeit */
+export function formatTiers(tiers: ParsedTier[]): string {
+  return [...tiers]
+    .sort((a, b) => a.minQuantity - b.minQuantity)
+    .map((t) =>
+      "percent" in t
+        ? `ab ${t.minQuantity}: ${t.percent} %`
+        : `ab ${t.minQuantity}: ${formatPriceInput(t.priceGross)}`,
+    )
+    .join("; ");
 }
 
 /** Netto aus brutto für die Anzeige (Rechnung und DATEV rechnen weiter je Steuersatz) */

@@ -254,6 +254,52 @@ export const customerSchema = z.object({
   billing_address: addressSchema.nullable().optional(),
   shipping_address: addressSchema.nullable().optional(),
   note: z.string().max(2000).optional(),
+  group_id: z.uuid().nullable().optional().describe("Kundengruppe (B2B-Preise); null = keine"),
+});
+
+/** Kundengruppe anlegen oder ändern (Sprint C17) */
+export const customerGroupSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  percent: z.number().int().min(0).max(GROUP_PERCENT_MAX).default(0),
+  show_net: z.boolean().default(false),
+});
+export const customerGroupPatchSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  percent: z.number().int().min(0).max(GROUP_PERCENT_MAX).optional(),
+  show_net: z.boolean().optional(),
+});
+
+/** Preisliste einer Gruppe: nur genannte Artikel und Felder ändern sich */
+export const groupPricesSchema = z.object({
+  prices: z
+    .array(
+      z.object({
+        sku,
+        price_gross: z.number().int().min(1).max(100_000_000).nullable().optional(),
+        tiers: z
+          .array(
+            z.union([
+              z.strictObject({
+                min_quantity: tierQuantity,
+                price_gross: z.number().int().min(1).max(100_000_000),
+              }),
+              z.strictObject({
+                min_quantity: tierQuantity,
+                percent: z.number().int().min(1).max(GROUP_PERCENT_MAX),
+              }),
+            ]),
+          )
+          .max(TIER_MAX_COUNT)
+          .refine(
+            (list) =>
+              new Set(list.map((t) => `${t.min_quantity}:${"percent" in t}`)).size === list.length,
+            { message: "Jede Menge darf nur einmal vorkommen." },
+          )
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(1000),
 });
 
 export function zodDetails(error: z.ZodError) {

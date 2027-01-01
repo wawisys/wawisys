@@ -228,7 +228,7 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Preise gelten nur angemeldet (Kundenkonto C11) und nur, wenn die Adresse in der Kasse die angemeldete ist; Preis = kleinster aus Listenpreis, Mitgliederpreis (S8) und Gruppenpreis – nie teurer als der Listenpreis. Abos behalten ihre eigenen Preise
 - ☑ Shop: Kacheln, Produktseite („Dein Preis für „…““, Listenpreis durchgestrichen), Warenkorb und Kasse zeigen bei Nettogruppen netto mit „zzgl. MwSt.“, Warenwert netto und MwSt.; Gesamtbetrag, Rechnung und DATEV weiter brutto je Steuersatz. Kleinunternehmer (§ 19) zeigen nie netto
 - ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (Rabatt, fester Preis, nur angemeldet, nie über Liste, Spannen netto, Löschen, fremde Firma), Browsertest `e2e/b2b-preise.spec.ts`
-- Später: ~~Staffelpreise~~ (Sprint C14), Gruppenpreise in der REST-API, Gruppe per Import
+- Später: ~~Staffelpreise~~ (Sprint C14), ~~Gruppenpreise in der REST-API, Preisliste per Import~~ (Sprint C17), Zuordnung der Kunden zu Gruppen per Datei
   **Done:** Gruppe „Händler“ mit 10 % und Nettoanzeige angelegt, fester Nettopreis für den Testartikel, Kunde zugeordnet → ohne Anmeldung Listenpreis, angemeldet 10,00 € netto auf der Produktseite, Kasse netto mit Gesamt 11,90 € brutto. ☑ im Browsertest
 
 ### Sprint C13 – Merkliste und „Erneut bestellen“ ☑ (Len, 25.12.: für alle, mit Konto geräteübergreifend; im Admin die Anzahl je Artikel)
@@ -266,8 +266,18 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Shop: Kachel „Staffelpreise ab n Stück“ (nur wenn eine Stufe den Preis wirklich senkt), Produktseite, Warenkorb und Kasse zeigen feste Stufen in Euro
 - ☑ Import: Spalte „Staffelpreise“ („10: 8,50; 50: 7,90“ je Variante, „10: 5 %“ für den Artikel); gefüllt ersetzt die Stufen für alle Kunden, leer = unverändert, „keine“ entfernt. REST-API und Claude: `tiers` am Artikel (Prozent) und an der Variante (Cent brutto), `[]` entfernt. Gruppenstufen bleiben bei beiden unberührt und stehen nicht in der API
 - ☑ Tests: Regeln, DB (`price-tiers.db.test.ts`), Import (`build.test.ts`, `import.db.test.ts`), API-Schema, Browsertest `e2e/staffelpreise.spec.ts`
-- Später: Staffeln für Gruppen in Import und API
+- ~~Später: Staffeln für Gruppen in Import und API~~ (Sprint C17)
   **Done:** Testartikel mit „ab 3 Stück 10 %“ und „ab 5 Stück 7,50 €“ → Kachel „Staffelpreise ab 3 Stück“, Produktseite zeigt beide Stufen, Warenkorb mit 3 Stück „Noch 2 Stück, dann 7,50 € je Stück“. ☑ im Browsertest
+
+### Sprint C17 – Kundengruppen in Import und Schnittstelle ☑ (Len, 01.01.: „danach weiter mit dem nächsten Sprint“)
+
+- ☑ Preisliste je Gruppe (Kunden → Gruppen): „Preisliste herunterladen“ (CSV mit allen Varianten, normalem Preis, Gruppenpreis und Staffel, bei Nettogruppen netto) und „Preisliste importieren“ (CSV/Excel bis 2 MB, höchstens 5.000 ausgefüllte Zeilen, Spalten zuordnen, Probelauf ohne Speichern). Leer = unverändert, „keiner“/„keine“ entfernt; fehlerhafte Zeilen werden genannt und ausgelassen
+- ☑ Staffeln der Gruppe: fester Preis je Variante, Prozente für den ganzen Artikel; widersprechen sich die Varianten, ist die Zeile ein Fehler. Gefüllte Zellen ersetzen die Staffel der Gruppe, Stufen für alle Kunden und andere Gruppen bleiben
+- ☑ Nettogruppen: Betrag netto, gespeichert brutto; ein unveränderter Nettobetrag behält den gespeicherten Cent. Preise, die nicht unter dem normalen liegen, werden gespeichert und als wirkungslos genannt
+- ☑ REST-API (`customers:read`/`customers:write`, immer brutto in Cent): `/customer-groups`, `/customer-groups/{id}`, `/customer-groups/{id}/prices` (PATCH bis 1.000 Artikelnummern, ganz oder gar nicht), Feld `group_id` am Kunden; OpenAPI ergänzt. Keine Migration
+- ☑ Tests: Regeln, Dateileser (`group-prices.test.ts`), DB (`group-price-list.db.test.ts`), API-Schema, Browsertest `e2e/gruppen-preisliste.spec.ts`
+- Später: Gruppen in der Claude-Anbindung
+  **Done:** Vorlage der Gruppe geladen, 10,00 € netto und zwei Stufen hochgeladen → Gruppe zeigt den Preis, der erneute Download enthält dieselben Werte; per API 1.190 Cent brutto gelesen, geändert und ein Kunde zugeordnet. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 
