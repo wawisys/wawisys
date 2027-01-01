@@ -8,13 +8,17 @@ import { getProduct, saveProduct } from "./queries/catalog.js";
 import {
   CustomerGroupError,
   deleteCustomerGroup,
+  listFixedTiers,
   listPriceTiers,
   priceGroupOf,
+  removeFixedTier,
   removePriceTier,
   saveCustomerGroup,
   setCustomerGroup,
   setGroupPrice,
+  setFixedTier,
   setPriceTier,
+  tierHints,
   tiersForProducts,
 } from "./queries/customer-groups.js";
 import { createCustomer } from "./queries/customers.js";
@@ -174,8 +178,8 @@ describe("Staffelpreise", () => {
     const few = await cartOf(s, 2, 2);
     expect(few.small.priceGross).toBe(1000);
     expect(few.small.tier).toEqual({
-      percent: null,
-      next: { minQuantity: 5, percent: 5, missing: 1 },
+      applied: null,
+      next: { minQuantity: 5, percent: 5, price: 950, missing: 1 },
     });
 
     // 3 + 3 = 6: 5 % auf beide Varianten, nächste Stufe ab 10
@@ -183,8 +187,8 @@ describe("Staffelpreise", () => {
     expect(six.small.priceGross).toBe(950);
     expect(six.big.priceGross).toBe(3210 - 161);
     expect(six.big.tier).toEqual({
-      percent: 5,
-      next: { minQuantity: 10, percent: 10, missing: 4 },
+      applied: { percent: 5, price: 3049 },
+      next: { minQuantity: 10, percent: 10, price: 2889, missing: 4 },
     });
 
     // Bestellung als Gast: 7 × 1000 und 3 × 3210 = 10 Stück → 10 %
@@ -230,18 +234,18 @@ describe("Staffelpreise", () => {
     expect(four.small.priceGross).toBe(920);
     expect(four.big.priceGross).toBe(2000);
     expect(four.small.tier).toEqual({
-      percent: null,
-      next: { minQuantity: 10, percent: 15, missing: 6 },
+      applied: null,
+      next: { minQuantity: 10, percent: 15, price: 850, missing: 6 },
     });
     // Der feste Preis 2000 ist besser als 15 % von 3210 (2729) – dort kein Hinweis
-    expect(four.big.tier).toEqual({ percent: null, next: null });
+    expect(four.big.tier).toEqual({ applied: null, next: null });
 
     // Gruppe, 10 Stück: 15 % auf die kleine Variante, fester Preis bleibt
     const ten = await cartOf(s, 8, 2, group);
     expect(ten.small.priceGross).toBe(850);
-    expect(ten.small.tier).toEqual({ percent: 15, next: null });
+    expect(ten.small.tier).toEqual({ applied: { percent: 15, price: 850 }, next: null });
     expect(ten.big.priceGross).toBe(2000);
-    expect(ten.big.tier).toEqual({ percent: null, next: null });
+    expect(ten.big.tier).toEqual({ applied: null, next: null });
 
     // In der Bestellung angemeldet genauso
     const order = await buy(s, s.email, 8, 2);
@@ -300,5 +304,67 @@ describe("Staffelpreise", () => {
     );
     // Ohne Staffel: tier null
     expect((await cartOf(other, 3, 1)).small.tier).toBeNull();
+  });
+
+  it("feste Preise je Variante (C16): Korb, Bestellung, Gruppe, Hinweis auf der Kachel", async () => {
+    const s = await setup();
+    const fixed = (variantId: string, minQuantity: number, priceGross: number, groupId?: string) =>
+      s.inTenant((tx) =>
+        setFixedTier(tx, s.tenant, {
+          variantId,
+          minQuantity,
+          priceGross,
+          groupId: groupId ?? null,
+        }),
+      );
+    await fixed(s.product.small.id, 5, 880);
+    // 3 kleine + 2 große = 5 Stück; die große Variante hat keinen festen Preis
+    const five = await cartOf(s, 3, 2);
+    expect(five.small.priceGross).toBe(880);
+    expect(five.small.tier).toEqual({ applied: { price: 880, percent: null }, next: null });
+    expect(five.big.priceGross).toBe(3210);
+    expect(five.big.tier).toEqual({ applied: null, next: null });
+    expect((await buy(s, null, 5, 0)).subtotal).toBe(5 * 880);
+
+    const hints = (group: Awaited<ReturnType<typeof priceGroupOf>> = null) =>
+      s.inTenant((tx) => tierHints(tx, [s.product.id], group));
+    expect(await hints()).toEqual(new Map([[s.product.id, 5]]));
+
+    // Gruppe zahlt schon 850: die 880 helfen ihr nicht, also kein Hinweis
+    const groupId = await s.inTenant((tx) =>
+      saveCustomerGroup(tx, s.tenant, { name: "Gastro", percent: 15, showNet: false }),
+    );
+    await s.inTenant((tx) => setCustomerGroup(tx, s.customer.id, groupId));
+    const group = await s.inTenant((tx) => priceGroupOf(tx, s.email));
+    expect(await hints(group)).toEqual(new Map());
+    // Eigene Stufe der Gruppe ersetzt die für alle
+    await fixed(s.product.small.id, 12, 700, groupId);
+    expect(await hints(group)).toEqual(new Map([[s.product.id, 12]]));
+    const twelve = await cartOf(s, 12, 0, group);
+    expect(twelve.small.priceGross).toBe(700);
+
+    const rows = await s.inTenant((tx) => listFixedTiers(tx, s.product.id));
+    expect(rows.map((r) => [r.groupName, r.minQuantity, r.priceGross])).toEqual([
+      [null, 5, 880],
+      ["Gastro", 12, 700],
+    ]);
+    await expect(fixed(s.product.small.id, 5, 1000)).rejects.toThrow("unter dem normalen Preis");
+    await expect(fixed(randomUUID(), 5, 100)).rejects.toThrow("Variante nicht gefunden.");
+    expect(await s.inTenant((tx) => removeFixedTier(tx, randomUUID(), rows[0]!.id))).toBe(false);
+    expect(await s.inTenant((tx) => removeFixedTier(tx, s.product.id, rows[0]!.id))).toBe(true);
+
+    // Fremde Firma sieht nichts und kann die Variante nicht verwenden
+    const other = await setup();
+    expect(await other.inTenant((tx) => listFixedTiers(tx, s.product.id))).toEqual([]);
+    await expect(
+      other.inTenant((tx) =>
+        setFixedTier(tx, other.tenant, {
+          variantId: s.product.small.id,
+          groupId: null,
+          minQuantity: 5,
+          priceGross: 100,
+        }),
+      ),
+    ).rejects.toThrow("Variante nicht gefunden.");
   });
 });

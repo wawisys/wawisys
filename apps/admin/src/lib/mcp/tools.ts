@@ -180,7 +180,7 @@ export const TOOLS = {
   wawisys_upsert_product: tool({
     title: "Artikel anlegen oder ändern",
     description:
-      "Artikel per SKU anlegen oder aktualisieren (Titel, Adresse im Shop als slug, Beschreibung, Marke, Herstellernummern (part_numbers), passende Gerätemodelle (fits_models), Suchwörter, SEO-Titel, Meta-Beschreibung und Hauptkeyword, häufige Fragen (faq), Kategorie, Preise in Cent brutto, Steuersatz, Optionen, Bestand als Zielwert, Inhalt für den Grundpreis wie „250 g“). Nur angegebene Felder ändern sich. Schreibt – vorher mit der Person abstimmen.",
+      "Artikel per SKU anlegen oder aktualisieren (Titel, Adresse im Shop als slug, Beschreibung, Marke, Herstellernummern (part_numbers), passende Gerätemodelle (fits_models), Suchwörter, SEO-Titel, Meta-Beschreibung und Hauptkeyword, häufige Fragen (faq), Kategorie, Preise in Cent brutto, Steuersatz, Optionen, Bestand als Zielwert, Inhalt für den Grundpreis wie „250 g“, Staffelpreise für alle Kunden als tiers: in Prozent am Artikel oder als fester Preis an der Variante). Nur angegebene Felder ändern sich. Schreibt – vorher mit der Person abstimmen.",
     permission: "products:write",
     readOnly: false,
     input: productUpsertSchema.shape,

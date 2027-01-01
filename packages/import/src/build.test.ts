@@ -374,3 +374,39 @@ describe("Adresse im Shop", () => {
     expect(errors.map((e) => e.line)).toEqual([2, 4, 5]);
   });
 });
+
+describe("Staffelpreise (C16)", () => {
+  const headers = ["Titel", "SKU", "Größe", "Preis", "Staffelpreise"];
+  const build = (rows: string[][]) => buildGroups(headers, rows, suggestMapping(headers));
+
+  it("feste Preise je Variante, Prozente für den Artikel, leer = unverändert", () => {
+    const { groups, errors } = build([
+      ["Kaffee", "K-S", "S", "10", "10: 8,50; 50: 10 %"],
+      ["Kaffee", "K-M", "M", "20", "50: 10 %"],
+      ["Kaffee", "K-L", "L", "30", ""],
+      ["Tee", "T-1", "", "5", ""],
+      ["Kakao", "C-1", "", "5", "keine"],
+    ]);
+    expect(errors).toEqual([]);
+    expect(groups[0]!.tiers).toEqual([{ minQuantity: 50, percent: 10 }]);
+    expect(groups[0]!.variants.map((v) => v.tiers)).toEqual([
+      [{ minQuantity: 10, priceGross: 850 }],
+      [],
+      undefined,
+    ]);
+    expect(groups[1]!.tiers).toBeUndefined();
+    expect(groups[1]!.variants[0]!.tiers).toBeUndefined();
+    expect(groups[2]!.tiers).toEqual([]);
+    expect(groups[2]!.variants[0]!.tiers).toEqual([]);
+  });
+
+  it("meldet unlesbare und widersprüchliche Stufen mit Zeile", () => {
+    const { errors } = build([
+      ["Kaffee", "K-S", "S", "10", "ab zehn billiger"],
+      ["Tee", "T-S", "S", "10", "10: 5 %"],
+      ["Tee", "T-M", "M", "10", "10: 7 %"],
+    ]);
+    expect(errors.map((e) => e.line)).toEqual([2, 4]);
+    expect(errors[1]!.message).toMatch(/Prozente gelten für alle Varianten/);
+  });
+});

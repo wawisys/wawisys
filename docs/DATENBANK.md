@@ -48,6 +48,8 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
   löschen mit, wenn Artikel oder Gruppe gelöscht werden.
+- `variant_price_tiers` (feste Staffelpreise, Migration 0153): wie `product_price_tiers`, aber je
+  Variante mit `price_gross` in Cent. Gelesen werden beide zusammen (`tiersForProducts`).
 - `invoice_payments` (Teilzahlungen auf Rechnungen, Migration 0122): Betrag und Tag je
   Zahlungseingang, RLS; die App legt an und löscht (Fehlbuchung), ändert aber nicht. Die Summe
   steht zusätzlich in `orders.paid_amount`. `invoice_settings` hat dazu `interest_enabled` und

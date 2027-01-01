@@ -18,7 +18,7 @@ export default {
 
     Auf der Artikelseite im Admin gibt es den Abschnitt „Staffelpreise“. Dort wählst du, für wen die Stufe gilt, ab wie vielen Stück und wie viel Prozent Rabatt. Eine Stufe sieht zum Beispiel so aus: alle Kunden, ab 10 Stück, 5 %. Bis zu zehn Stufen je Artikel sind möglich. Daneben steht als Beispiel, was ein Stück dann kostet.
 
-    Der Rabatt in Prozent gilt für alle Varianten des Artikels, auch wenn die Varianten verschieden viel kosten. Du pflegst also eine Staffel statt einer für jede Größe.
+    Der Rabatt in Prozent gilt für alle Varianten des Artikels, auch wenn die Varianten verschieden viel kosten. Du pflegst also eine Staffel statt einer für jede Größe. Soll eine Größe einen runden Preis bekommen, nimmst du [feste Staffelpreise](/blog/feste-staffelpreise).
 
     ## Welche Menge zählt für die Staffel?
 
@@ -45,8 +45,13 @@ export default {
     },
     {
       q: "Kann ich feste Staffelpreise in Euro statt Prozent eingeben?",
-      a: "Nein, Staffeln rechnen in Prozent auf den normalen Preis, damit eine Staffel für alle Varianten reicht. Einen festen Preis je Variante gibt es als Gruppenpreis bei den B2B-Preisen.",
+      a: "Ja, seit Januar 2027. Neben Prozent, die für alle Varianten gelten, gibt es feste Staffelpreise in Euro je Variante, auch per Import.",
     },
   ],
-  related: ["b2b-preise-im-online-shop", "kundenkonto-im-online-shop", "rabattcodes"],
+  related: [
+    "feste-staffelpreise",
+    "b2b-preise-im-online-shop",
+    "kundenkonto-im-online-shop",
+    "rabattcodes",
+  ],
 } satisfies BlogPost;

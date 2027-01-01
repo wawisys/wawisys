@@ -1072,6 +1072,13 @@
       "when": 1798813988195,
       "tag": "0152_wieder_da",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798815780018,
+      "tag": "0153_feste_staffelpreise",
+      "breakpoints": true
     }
   ]
 }

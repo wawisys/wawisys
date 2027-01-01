@@ -4,10 +4,12 @@ import {
   findVariantsBySkus,
   getProduct,
   BatchError,
+  CustomerGroupError,
   importSupplierItem,
   PurchaseError,
   setBatchStock,
   setBatchTracked,
+  replacePublicTiers,
   saveProduct,
   SetError,
   SlugTakenError,
@@ -175,9 +177,24 @@ export async function applyGroup(
 
   // Bestand und Mindestbestand
   const saved = (await getProduct(tx, productId))!;
+  // Staffelpreise für alle Kunden (C16)
+  const variantIds = new Map(saved.variants.map((v) => [v.sku, v.id]));
+  try {
+    await replacePublicTiers(tx, ctx.tenantId, productId, {
+      percent: group.tiers,
+      fixed: new Map(
+        group.variants.flatMap((v) =>
+          v.tiers ? [[variantIds.get(v.sku)!, v.tiers] as const] : [],
+        ),
+      ),
+    });
+  } catch (error) {
+    if (error instanceof CustomerGroupError) throw new ImportGroupError(error.message);
+    throw error;
+  }
   // Sets haben keinen eigenen Bestand (er ergibt sich aus den Inhalten) – Bestandsspalte übergehen
   if (saved.isSet) return { outcome, productId, suppliersCreated: 0 };
-  const idBySku = new Map(saved.variants.map((v) => [v.sku, v.id]));
+  const idBySku = variantIds;
   const withStock = group.variants.filter((v) => v.stock !== null);
   // Bestand aus der Datei = Bestand im Standard-Lager (weitere Lager bleiben unberührt)
   const warehouseId = await defaultWarehouseId(tx, ctx.tenantId);

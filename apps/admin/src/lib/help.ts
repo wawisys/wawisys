@@ -229,7 +229,7 @@ const WAWI: HelpSection = {
         "Videos: bis zu 5 je Artikel, eigene Dateien bis 50 MB (MP4 oder WebM). Das Titelbild bleibt immer ein Bild – rückt ein Video nach vorn, steht das erste Bild davor. YouTube und Vimeo laden erst, wenn der Kunde auf „Video abspielen“ tippt; bis dahin zeigt der Shop das Vorschaubild vom eigenen Server, ohne Cookies. Feeds und Marktplätze bekommen weiter nur die Bilder.",
         "Marke: Auf der Artikelseite kannst du die Marke des Herstellers eintragen. Sie steht in den Produktdaten für Google und im Produktfeed für ChatGPT Ads. Ohne Eintrag lässt der Shop die Marke weg.",
         "Merkliste: Kunden merken Artikel im Shop mit dem Herz. Die Spalte „Gemerkt“ zeigt, wie oft – mit „Am häufigsten gemerkt“ sortiert siehst du, was gefragt ist (z. B. vor dem Nachbestellen eines ausverkauften Artikels). Namen siehst du nicht.",
-        "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt die Stufen auf der Produktseite und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
+        "Staffelpreise: Auf der Artikelseite unter „Staffelpreise“ Stufen wie „ab 10 Stück 5 %“ anlegen oder mit „Fester Preis je Variante“ einen Preis in Euro wie „ab 10 Stück 8,50 €“ – für alle Kunden oder für eine Kundengruppe (die dann nur ihre eigenen Stufen bekommt). Alle Varianten des Artikels zählen zusammen, nur Einmalkäufe. Der Shop zeigt auf der Kachel „Staffelpreise ab 10 Stück“, auf der Produktseite die Stufen und im Warenkorb, wie viel bis zur nächsten fehlt. Es gilt immer der beste Preis, Rabatte addieren sich nicht.",
       ],
       href: "/artikel",
       keywords:
@@ -287,13 +287,14 @@ const WAWI: HelpSection = {
         "Gleiche SKU aktualisiert die Variante statt sie doppelt anzulegen; Zeilen mit gleichem Titel oder gleicher „Gruppe“ werden ein Artikel mit Varianten.",
         "„Adresse im Shop“: der Teil hinter /produkt/. Bei vorhandenen Artikeln ändert die Spalte die Adresse, die alte leitet weiter; leere Zellen lassen sie stehen.",
         "Fehlende Kategorien werden angelegt, Bestand wird als Korrektur ins Lagerjournal gebucht.",
+        "Staffelpreise: In der Spalte „Staffelpreise“ stehen die Stufen für alle Kunden, z. B. „10: 8,50; 50: 7,90“ (Preis je Stück für diese Variante) oder „10: 5 %“ (gilt für den ganzen Artikel). Gefüllte Zellen ersetzen die bisherigen Stufen, leere lassen sie stehen, „keine“ entfernt sie. Stufen für Kundengruppen ändert der Import nicht.",
         "Lieferanten-Spalten: „Lieferant“, „Lieferanten-Art.-Nr.“, „EK netto“, „Mindestbestellmenge“ und „Hauptlieferant“ ordnen den Artikel einem Lieferanten zu. Fehlende Lieferanten legt der Import an (der Probelauf nennt sie), vorhandene Einkaufsdaten werden überschrieben, leere Zellen lassen den alten Wert stehen. Dafür braucht es das Recht für den Einkauf.",
         "Chargen: Mit den Spalten „Charge“ und „MHD“ darf dieselbe SKU je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge im Standard-Lager. Chargen, die nicht in der Datei stehen, bleiben unverändert, und der Artikel bekommt die Chargenpflicht.",
         "Die Datei darf höchstens 10 MB groß sein. Für ganze Shops ist der Umzug bequemer.",
       ],
       href: "/artikel/import",
       keywords:
-        "csv excel tabelle import lieferant einkaufspreis ek lieferanten importieren charge chargen mhd",
+        "csv excel tabelle import lieferant einkaufspreis ek lieferanten importieren charge chargen mhd staffelpreis staffel mengenrabatt",
     },
     {
       title: "Lager",

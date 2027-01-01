@@ -68,6 +68,36 @@ describe("API-Schemas", () => {
     );
   });
 
+  it("nimmt Staffelpreise an; ohne Angabe unverändert, [] entfernt, keine doppelte Menge", () => {
+    const group = toImportGroup(
+      productUpsertSchema.parse({
+        tiers: [{ min_quantity: 50, percent: 10 }],
+        variants: [
+          { sku: "A", option_values: { G: "S" }, tiers: [{ min_quantity: 10, price_gross: 850 }] },
+          { sku: "B", option_values: { G: "M" }, tiers: [] },
+          { sku: "C", option_values: { G: "L" } },
+        ],
+      }),
+    );
+    expect(group.tiers).toEqual([{ minQuantity: 50, percent: 10 }]);
+    expect(group.variants.map((v) => v.tiers)).toEqual([
+      [{ minQuantity: 10, priceGross: 850 }],
+      [],
+      undefined,
+    ]);
+    const ok = (tiers: unknown) =>
+      productUpsertSchema.safeParse({ tiers, variants: [{ sku: "A" }] }).success;
+    expect(ok([])).toBe(true);
+    expect(ok([{ min_quantity: 1, percent: 5 }])).toBe(false);
+    expect(ok([{ min_quantity: 5, percent: 91 }])).toBe(false);
+    expect(
+      ok([
+        { min_quantity: 5, percent: 5 },
+        { min_quantity: 5, percent: 6 },
+      ]),
+    ).toBe(false);
+  });
+
   it("prüft EAN, Steuersatz und Preis als ganze Cent", () => {
     expect(productUpsertSchema.safeParse({ variants: [{ sku: "A", ean: "123" }] }).success).toBe(
       false,

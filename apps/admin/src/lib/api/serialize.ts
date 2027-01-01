@@ -1,4 +1,5 @@
 import type { Customer, ProductImage, ProductWithVariants } from "@wawisys/db";
+import type { PriceTier } from "@wawisys/db/groups";
 import { formatContent, formatUnitPrice, variantContent } from "@wawisys/db/catalog";
 import { pickWidth } from "@wawisys/media/srcset";
 import { env } from "../env";
@@ -25,6 +26,8 @@ export function productJson(
   product: ProductWithVariants & { categoryName?: string | null },
   stock: Map<string, number>,
   images: ProductImage[],
+  /** Staffelpreise für alle Kunden (C14, C16) – Stufen für Gruppen gibt die API nicht heraus */
+  tiers: PriceTier[],
 ) {
   return {
     id: product.id,
@@ -42,6 +45,9 @@ export function productJson(
     category: product.categoryName ?? null,
     active: product.active,
     options: product.options,
+    tiers: tiers
+      .filter((t) => t.percent > 0)
+      .map((t) => ({ min_quantity: t.minQuantity, percent: t.percent })),
     variants: product.variants.map((v) => ({
       id: v.id,
       sku: v.sku,
@@ -55,6 +61,11 @@ export function productJson(
       weight: v.weight,
       content: contentText(v),
       unit_price: unitPriceText(v),
+      tiers: tiers.flatMap((t) =>
+        t.prices?.[v.id] === undefined
+          ? []
+          : [{ min_quantity: t.minQuantity, price_gross: t.prices[v.id]! }],
+      ),
     })),
     images: images.map((i) => ({
       id: i.id,

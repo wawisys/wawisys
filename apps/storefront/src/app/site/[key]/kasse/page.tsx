@@ -103,9 +103,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
               {l.problem ? (
                 <span className="block text-xs font-medium text-danger">{l.problem}</span>
               ) : null}
-              {tierNotes(l.tier).applied ? (
+              {l.tier?.applied ? (
                 <span className="block text-xs font-medium text-brand">
-                  {tierNotes(l.tier).applied}
+                  {tierNotes(l.tier, (p) => formatPrice(net ? netPrice(p, l.taxRate) : p)).applied}
                 </span>
               ) : null}
             </span>

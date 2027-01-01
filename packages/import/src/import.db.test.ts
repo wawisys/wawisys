@@ -16,8 +16,10 @@ import {
   runMigrations,
   schema,
   sql,
+  setPriceTier,
   stockForVariants,
   supplierNamesByKey,
+  tiersForProducts,
   withTenant,
 } from "@wawisys/db";
 import { applyGroup, ImportGroupError } from "./apply.js";
@@ -155,6 +157,56 @@ describe("Import", () => {
     await expect(run1([["Andere", sku("KL2"), "9", "klinge-sileno-city"]])).rejects.toThrow(
       ImportGroupError,
     );
+  });
+
+  it("Staffelpreise (C16): ersetzt die Stufen für alle, leer = unverändert, „keine“ entfernt", async () => {
+    const heads = ["Titel", "SKU", "Größe", "Preis", "Staffelpreise"];
+    const run1 = (rows: string[][]) => {
+      const built = buildGroups(heads, rows, suggestMapping(heads));
+      expect(built.errors).toEqual([]);
+      return withTenant(app, tenantA, (tx) =>
+        applyGroup(tx, built.groups[0]!, {
+          tenantId: tenantA,
+          smallBusiness: false,
+          userId: null,
+          filename: "test.csv",
+        }),
+      );
+    };
+    const rows = (small: string, big: string) => [
+      ["Espresso", sku("ES-S"), "S", "10", small],
+      ["Espresso", sku("ES-L"), "L", "30", big],
+    ];
+    const { productId } = await run1(rows("10: 8,50; 50: 10 %", "10: 25"));
+    const ids = (await withTenant(app, tenantA, (tx) => getProduct(tx, productId)))!.variants.map(
+      (v) => v.id,
+    );
+    const tiers = async () =>
+      (await withTenant(app, tenantA, (tx) => tiersForProducts(tx, [productId], null))).get(
+        productId,
+      ) ?? [];
+    const first = [
+      { minQuantity: 10, percent: 0, prices: { [ids[0]!]: 850, [ids[1]!]: 2500 } },
+      { minQuantity: 50, percent: 10 },
+    ];
+    expect(await tiers()).toEqual(first);
+    await run1(rows("", ""));
+    expect(await tiers()).toEqual(first);
+    // Nur die kleine Variante ist gefüllt: die große behält ihren festen Preis
+    await run1(rows("20: 5 %", ""));
+    expect(await tiers()).toEqual([
+      { minQuantity: 10, percent: 0, prices: { [ids[1]!]: 2500 } },
+      { minQuantity: 20, percent: 5 },
+    ]);
+    // Zu teuer: verständlicher Fehler, nichts geändert
+    await expect(run1(rows("10: 12", ""))).rejects.toThrow(ImportGroupError);
+    expect(await tiers()).toHaveLength(2);
+    await run1(rows("keine", "keine"));
+    expect(await tiers()).toEqual([]);
+    await withTenant(app, tenantA, (tx) =>
+      setPriceTier(tx, tenantA, productId, { groupId: null, minQuantity: 3, percent: 3 }),
+    );
+    expect(await tiers()).toEqual([{ minQuantity: 3, percent: 3 }]);
   });
 
   it("SKUs aus zwei verschiedenen Artikeln in einer Gruppe werden abgelehnt", async () => {

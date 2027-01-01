@@ -3,7 +3,10 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
 import { variantLabel } from "../catalog-rules.js";
 import {
+  fixedTierProblem,
   groupProblem,
+  groupUnitPrice,
+  nextTier,
   TIER_MAX_COUNT,
   tierProblem,
   tiersFor,
@@ -16,6 +19,7 @@ import {
   customers,
   productPriceTiers,
   products,
+  variantPriceTiers,
   variants,
 } from "../schema/index.js";
 
@@ -239,8 +243,10 @@ export async function groupPriceRanges(
 
 /* Staffelpreise (Sprint C14) */
 
-export interface PriceTierRow extends PriceTier {
+export interface PriceTierRow {
   id: string;
+  minQuantity: number;
+  percent: number;
   groupId: string | null;
   /** null = für alle Kunden */
   groupName: string | null;
@@ -270,7 +276,7 @@ export async function setPriceTier(
   tx: Tx,
   tenantId: string,
   productId: string,
-  input: PriceTier & { groupId: string | null },
+  input: { minQuantity: number; percent: number; groupId: string | null },
 ): Promise<void> {
   const problem = tierProblem(input);
   if (problem) throw new CustomerGroupError(problem);
@@ -321,6 +327,132 @@ export async function removePriceTier(tx: Tx, productId: string, id: string): Pr
   return rows.length > 0;
 }
 
+/* Feste Staffelpreise je Variante (Sprint C16) */
+
+export interface FixedTierRow {
+  id: string;
+  variantId: string;
+  groupId: string | null;
+  /** null = für alle Kunden */
+  groupName: string | null;
+  /** Gruppe mit Nettopreisen: im Admin netto anzeigen */
+  showNet: boolean;
+  minQuantity: number;
+  priceGross: number;
+}
+
+/** Feste Stufen aller Varianten des Artikels: zuerst die für alle, je Variante nach Menge */
+export async function listFixedTiers(tx: Tx, productId: string): Promise<FixedTierRow[]> {
+  const rows = await tx
+    .select({
+      id: variantPriceTiers.id,
+      variantId: variantPriceTiers.variantId,
+      groupId: variantPriceTiers.groupId,
+      groupName: customerGroups.name,
+      showNet: customerGroups.showNet,
+      minQuantity: variantPriceTiers.minQuantity,
+      priceGross: variantPriceTiers.priceGross,
+    })
+    .from(variantPriceTiers)
+    .innerJoin(variants, eq(variants.id, variantPriceTiers.variantId))
+    .leftJoin(customerGroups, eq(customerGroups.id, variantPriceTiers.groupId))
+    .where(eq(variants.productId, productId))
+    .orderBy(
+      sql`${customerGroups.name} asc nulls first`,
+      asc(variants.position),
+      asc(variantPriceTiers.minQuantity),
+    );
+  return rows.map((r) => ({ ...r, showNet: r.showNet ?? false }));
+}
+
+/**
+ * Festen Staffelpreis setzen (brutto, Cent); gibt es die Menge für Variante und Gruppe schon, gilt
+ * der neue Preis. Wirft CustomerGroupError.
+ */
+export async function setFixedTier(
+  tx: Tx,
+  tenantId: string,
+  input: { variantId: string; groupId: string | null; minQuantity: number; priceGross: number },
+): Promise<void> {
+  const [variant] = await tx
+    .select({ listPrice: variants.priceGross })
+    .from(variants)
+    .where(eq(variants.id, input.variantId));
+  if (!variant) throw new CustomerGroupError("Variante nicht gefunden.");
+  const problem = fixedTierProblem(input, variant.listPrice);
+  if (problem) throw new CustomerGroupError(problem);
+  if (input.groupId && !(await getCustomerGroup(tx, input.groupId)))
+    throw new CustomerGroupError("Gruppe nicht gefunden.");
+  const existing = await tx
+    .select({ minQuantity: variantPriceTiers.minQuantity })
+    .from(variantPriceTiers)
+    .where(
+      and(
+        eq(variantPriceTiers.variantId, input.variantId),
+        input.groupId === null
+          ? isNull(variantPriceTiers.groupId)
+          : eq(variantPriceTiers.groupId, input.groupId),
+      ),
+    );
+  if (
+    existing.length >= TIER_MAX_COUNT &&
+    !existing.some((e) => e.minQuantity === input.minQuantity)
+  )
+    throw new CustomerGroupError(`Höchstens ${TIER_MAX_COUNT} Stufen je Variante und Gruppe.`);
+  await tx
+    .insert(variantPriceTiers)
+    .values({ tenantId, ...input })
+    .onConflictDoUpdate({
+      target: [
+        variantPriceTiers.variantId,
+        variantPriceTiers.groupId,
+        variantPriceTiers.minQuantity,
+      ],
+      set: { priceGross: input.priceGross },
+    });
+}
+
+export async function removeFixedTier(tx: Tx, productId: string, id: string): Promise<boolean> {
+  const rows = await tx
+    .delete(variantPriceTiers)
+    .where(
+      and(
+        eq(variantPriceTiers.id, id),
+        sql`${variantPriceTiers.variantId} in (select v.id from ${variants} v where v.product_id = ${productId})`,
+      ),
+    )
+    .returning({ id: variantPriceTiers.id });
+  return rows.length > 0;
+}
+
+/**
+ * Stufen „für alle Kunden“ ersetzen (Import, REST-API). `percent` gilt für den Artikel, `fixed` je
+ * Variante; fehlt etwas, bleibt es. Stufen für Gruppen bleiben immer. Wirft CustomerGroupError.
+ */
+export async function replacePublicTiers(
+  tx: Tx,
+  tenantId: string,
+  productId: string,
+  input: {
+    percent?: { minQuantity: number; percent: number }[] | undefined;
+    fixed?: Map<string, { minQuantity: number; priceGross: number }[]> | undefined;
+  },
+): Promise<void> {
+  if (input.percent) {
+    await tx
+      .delete(productPriceTiers)
+      .where(and(eq(productPriceTiers.productId, productId), isNull(productPriceTiers.groupId)));
+    for (const t of input.percent)
+      await setPriceTier(tx, tenantId, productId, { ...t, groupId: null });
+  }
+  for (const [variantId, tiers] of input.fixed ?? []) {
+    await tx
+      .delete(variantPriceTiers)
+      .where(and(eq(variantPriceTiers.variantId, variantId), isNull(variantPriceTiers.groupId)));
+    for (const t of tiers) await setFixedTier(tx, tenantId, { ...t, variantId, groupId: null });
+  }
+}
+
 /** Stufen je Artikel für den Kunden (Gruppe oder null = ohne Gruppe) – für Korb und Anzeige */
 export async function tiersForProducts(
   tx: Tx,
@@ -329,7 +461,8 @@ export async function tiersForProducts(
 ): Promise<Map<string, PriceTier[]>> {
   const result = new Map<string, PriceTier[]>();
   if (productIds.length === 0) return result;
-  const rows = await tx
+  const ids = [...new Set(productIds)];
+  const percent = await tx
     .select({
       productId: productPriceTiers.productId,
       groupId: productPriceTiers.groupId,
@@ -339,17 +472,79 @@ export async function tiersForProducts(
     .from(productPriceTiers)
     .where(
       and(
-        inArray(productPriceTiers.productId, [...new Set(productIds)]),
+        inArray(productPriceTiers.productId, ids),
         groupId
           ? sql`(${productPriceTiers.groupId} is null or ${productPriceTiers.groupId} = ${groupId})`
           : isNull(productPriceTiers.groupId),
       ),
     );
-  const byProduct = new Map<string, typeof rows>();
-  for (const r of rows) byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r]);
+  const fixed = await tx
+    .select({
+      productId: variants.productId,
+      groupId: variantPriceTiers.groupId,
+      minQuantity: variantPriceTiers.minQuantity,
+      variantId: variantPriceTiers.variantId,
+      priceGross: variantPriceTiers.priceGross,
+    })
+    .from(variantPriceTiers)
+    .innerJoin(variants, eq(variants.id, variantPriceTiers.variantId))
+    .where(
+      and(
+        inArray(variants.productId, ids),
+        groupId
+          ? sql`(${variantPriceTiers.groupId} is null or ${variantPriceTiers.groupId} = ${groupId})`
+          : isNull(variantPriceTiers.groupId),
+      ),
+    );
+  const byProduct = new Map<string, Parameters<typeof tiersFor>[0]>();
+  for (const { productId, ...row } of [...percent, ...fixed])
+    byProduct.set(productId, [...(byProduct.get(productId) ?? []), row]);
   for (const [productId, list] of byProduct) {
     const tiers = tiersFor(list, groupId);
     if (tiers.length > 0) result.set(productId, tiers);
   }
   return result;
+}
+
+/**
+ * Hinweis auf den Kacheln (Sprint C16): ab wie vielen Stück es günstiger wird, als der Artikel
+ * diesen Kunden heute kostet. Artikel ohne eine solche Stufe fehlen im Ergebnis.
+ */
+export async function tierHints(
+  tx: Tx,
+  productIds: string[],
+  group: Pick<PriceGroup, "id" | "percent" | "prices"> | null,
+): Promise<Map<string, number>> {
+  const hints = new Map<string, number>();
+  const tiers = await tiersForProducts(tx, productIds, group?.id ?? null);
+  if (tiers.size === 0) return hints;
+  const rows = await tx
+    .select({
+      id: variants.id,
+      productId: variants.productId,
+      listPrice: variants.priceGross,
+      salePrice: salePriceSql('"variants"'),
+    })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(
+      and(
+        inArray(variants.productId, [...tiers.keys()]),
+        // Staffeln gelten nur beim Einmalkauf
+        eq(products.subscriptionOnly, false),
+        isNull(products.box),
+      ),
+    );
+  for (const v of rows) {
+    const current = Math.min(
+      v.listPrice,
+      group ? groupUnitPrice(v.listPrice, v.id, group) : v.listPrice,
+      v.salePrice ?? v.listPrice,
+    );
+    const next = nextTier(tiers.get(v.productId)!, 1, v.listPrice, v.id, current);
+    if (!next) continue;
+    const known = hints.get(v.productId);
+    if (known === undefined || next.minQuantity < known) hints.set(v.productId, next.minQuantity);
+  }
+  return hints;
 }

@@ -297,7 +297,10 @@ function CartDrawer({
                           : `Neuen Preis ${formatPrice(line.priceGross)} übernehmen`}
                       </button>
                     ) : null}
-                    <TierNotes tier={line.tier} />
+                    <TierNotes
+                      tier={line.tier}
+                      show={(p) => formatPrice(net ? netPrice(p, line.taxRate) : p)}
+                    />
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -458,8 +461,14 @@ function CartDrawer({
 }
 
 /** Staffelpreis (C14): angewandte Stufe und nächste Stufe */
-function TierNotes({ tier }: { tier: CartViewLine["tier"] }) {
-  const notes = tierNotes(tier);
+function TierNotes({
+  tier,
+  show,
+}: {
+  tier: CartViewLine["tier"];
+  show: (gross: number) => string;
+}) {
+  const notes = tierNotes(tier, show);
   return (
     <>
       {notes.applied ? <p className="text-xs font-medium text-brand">{notes.applied}</p> : null}
