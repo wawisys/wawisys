@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   deleteWarehouse,
   saveWarehouse,
+  setRestockAlertsEnabled,
   setDefaultWarehouse,
   WAREHOUSE_NAME_MAX,
   WarehouseError,
@@ -82,4 +83,20 @@ export async function deleteWarehouseAction(_prev: FormState, form: FormData): P
   }
   refresh();
   return { notice: "Gelöscht." };
+}
+
+/** Mail „Wieder da“ (C15) im Shop anbieten; wer schon wartet, bekommt seine Mail auch nach dem Ausschalten */
+export async function saveRestockAlertsAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { tenant } = await requirePermission("settings:write");
+  const on = form.get("restockAlerts") === "on";
+  await withTenant(db, tenant.tenantId, (tx) => setRestockAlertsEnabled(tx, on));
+  revalidatePath("/einstellungen/lager");
+  return {
+    notice: on
+      ? "Eingeschaltet – das Formular steht jetzt an ausverkauften Artikeln."
+      : "Ausgeschaltet. Wer schon wartet, bekommt seine Mail noch.",
+  };
 }

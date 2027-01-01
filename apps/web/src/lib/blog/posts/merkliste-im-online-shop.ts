@@ -24,7 +24,7 @@ export default {
 
     ## Was sehe ich als Händler von der Merkliste?
 
-    In der Artikelliste gibt es die Spalte „Gemerkt“ und die Sortierung „Am häufigsten gemerkt“. Am Artikel steht, wie oft er im Shop auf einer Merkliste liegt. So siehst du vor dem Nachbestellen, welcher ausverkaufte Artikel gefragt ist. Namen siehst du nicht, nur die Anzahl.
+    In der Artikelliste gibt es die Spalte „Gemerkt“ und die Sortierung „Am häufigsten gemerkt“. Am Artikel steht, wie oft er im Shop auf einer Merkliste liegt. So siehst du vor dem Nachbestellen, was gefragt ist. Für [ausverkaufte Artikel](/blog/ausverkaufte-artikel-im-online-shop) gibt es dazu die Mail „Wieder da“. Namen siehst du nicht, nur die Anzahl.
 
     ## Wie funktioniert „Erneut bestellen“?
 

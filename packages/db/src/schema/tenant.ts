@@ -118,6 +118,8 @@ export const shops = pgTable(
     /** Versand ausbauen: Lieferschein (PDF) an die Versandmail hängen bzw. nach dem Versenden öffnen */
     deliveryNoteInMail: boolean().notNull().default(false),
     deliveryNoteAfterShip: boolean().notNull().default(false),
+    /** Mail „Wieder da“ (C15): Formular an ausverkauften Artikeln; aus, bis der Händler es einschaltet */
+    restockAlerts: boolean().notNull().default(false),
     /** Geöffneten Shop in Suchmaschinen aufnehmen; aus = noindex auf jeder Seite */
     searchIndexing: boolean().notNull().default(true),
     /** KI-Crawler (GPTBot, ClaudeBot, PerplexityBot, Google-Extended …) dürfen den Shop lesen */

@@ -38,6 +38,7 @@ import { sendCancellationMail } from "./cancellation-mail";
 import { sendNewsletterMail } from "./newsletter-mail";
 import { sendContactMail } from "./contact-mail";
 import { sendQuestionMail } from "./question-mail";
+import { sendRestockMail } from "./restock-mail";
 import { isRecallMail, sendRecallMail } from "./recall-mail";
 import { sendReviewMail } from "./review-mail";
 import { isSubscriptionMail, sendSubscriptionMail } from "./subscription-mail";
@@ -668,6 +669,7 @@ export async function sendOrderMail(job: ClaimedJob): Promise<void> {
   if (isSubscriptionMail(job.payload)) return sendSubscriptionMail(job);
   if (String(job.payload.template ?? "").startsWith("review_")) return sendReviewMail(job);
   if (String(job.payload.template ?? "").startsWith("question_")) return sendQuestionMail(job);
+  if (String(job.payload.template ?? "").startsWith("restock_")) return sendRestockMail(job);
   if (job.payload.template === CONTACT_MAIL) return sendContactMail(job);
   if (isRecallMail(job.payload)) return sendRecallMail(job);
   if (job.payload.template === NEWSLETTER_MAIL_JOB_TEMPLATE) return sendNewsletterMail(job);

@@ -238,7 +238,7 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ „Erneut bestellen“ im Konto (je Bestellung) und auf der Bestellseite: legt die Positionen zu heutigen Preisen (auch Gruppen- und Mitgliederpreise) in den Korb und öffnet ihn; nennt, was ausverkauft, nicht mehr erhältlich, nur für Mitglieder oder nur im Abo ist, und wo weniger Stück auf Lager sind. Abo-Positionen und Geschenke bleiben draußen
 - ☑ Admin: Spalte „Gemerkt“ in der Artikelliste, Sortierung „Am häufigsten gemerkt“, Hinweis am Artikel – nur Anzahlen, keine Namen. REST-API und Claude geben die Zahl nicht heraus
 - ☑ Tests: DB (`wishlist.db.test.ts`: Gast, Konto, Übernahme, Höchstzahl, Mandantentrennung, Aufräumen, Konto schließen, erneut bestellen mit Preisänderung, Bestand und Sortiment, fremder Shop), Browsertest `e2e/merkliste.spec.ts`
-- Später: Mail „Wieder da“ für gemerkte, ausverkaufte Artikel (braucht eine Einwilligung), Merkliste teilen
+- Später: ~~Mail „Wieder da“~~ (Sprint C15, am ausverkauften Artikel), Merkliste teilen
   **Done:** Als Gast zwei Artikel gemerkt, angemeldet → beide in der Merkliste des Kontos, Herz zeigt 2; frühere Bestellung „Erneut bestellen“ → Warenkorb öffnet sich mit den Artikeln; im Admin steht „Gemerkt 1“. ☑ im Browsertest
 
 ### Sprint C14 – Staffelpreise ☑ (Len, 26.12.: Prozent je Artikel, alle Varianten zusammen, für alle und je Gruppe, bester Preis gewinnt)
@@ -250,6 +250,15 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (`price-tiers.db.test.ts`: Varianten zusammen, Gast, Bestellung, Gruppe ersetzt „alle“, bester Preis mit festem Gruppenpreis, Grenzen, Mandantentrennung), Browsertest `e2e/staffelpreise.spec.ts`
 - Später: feste Staffelpreise in Euro je Variante, Staffeln in REST-API und Import, Hinweis „Staffelpreise“ auf den Kacheln
   **Done:** Am Testartikel „ab 3 Stück 10 %“ angelegt → Produktseite zeigt 9,00 € je Stück, Warenkorb mit 1 Stück „Noch 2 Stück …“, mit 3 Stück „Staffelpreis: 10 % günstiger“ und 27,00 €, Kasse ebenso. ☑ im Browsertest
+
+### Sprint C15 – Mail „Wieder da“ ☑ (Len, 01.01.: „ja mach 1. und 3.“)
+
+- ☑ Formular an jeder ausverkauften Variante (`restock_alerts`, Migration 0152, RLS), auch für Gäste; nicht bei Abo-Boxen und Artikeln ohne Versand, Mitglieder-Artikel nur für Mitglieder. Double-Opt-in: Link per Mail (7 Tage), bestätigt wird per Knopf auf `/wieder-da/<Link>`, dort auch austragen. Antwort verrät nicht, ob eine Adresse schon wartet; höchstens 5 Bestätigungsmails je Adresse und Tag
+- ☑ Worker sieht jede Minute nach, wo wieder Ware da ist – unabhängig davon, wie sie gebucht wurde (Wareneingang, Einkauf, Import, Storno, Sets aus ihren Inhalten) – und verschickt genau eine Mail über den SMTP von wawisys. Ist die Ware vor dem Versand wieder weg, wartet der Eintrag weiter. Inaktive Artikel: keine Mail
+- ☑ Datensparsam: nach der Mail ist die Adresse gelöscht, sonst nach 12 Monaten; „Konto schließen“ und „Kunde löschen“ löschen mit
+- ☑ Admin: Schalter unter Einstellungen → Lager (von Haus aus aus, mit Baustein für die Datenschutzerklärung), Anzahl der Wartenden in Artikelliste, am Artikel je Variante und im Bestellvorschlag – keine Adressen
+- ☑ Tests: DB (`restock.db.test.ts`), Browsertest `e2e/wieder-da.spec.ts`
+  **Done:** Ausverkaufte Größe im Demo-Shop, Adresse eingetragen, per Mail-Link bestätigt → Artikel zeigt „1“ Wartenden; Wareneingang gebucht → Mail „Wieder da“, Link öffnet die Größe, kaufbar. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 

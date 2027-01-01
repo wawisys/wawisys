@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listWarehouses, warehouseSummaries, withTenant } from "@wawisys/db";
+import {
+  listWarehouses,
+  RESTOCK_PRIVACY_TEXT,
+  restockAlertsEnabled,
+  warehouseSummaries,
+  withTenant,
+} from "@wawisys/db";
 import { Badge, Button, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { setDefaultWarehouseAction } from "./actions";
+import { RestockForm } from "./restock-form";
 import { DeleteWarehouse, WarehouseForm } from "./warehouse-form";
 
 export const metadata: Metadata = { title: "Lager – Einstellungen" };
@@ -16,9 +23,10 @@ export const metadata: Metadata = { title: "Lager – Einstellungen" };
  */
 export default async function WarehouseSettingsPage() {
   const { tenant } = await requirePermission("settings:write");
-  const { warehouses, summaries } = await withTenant(db, tenant.tenantId, async (tx) => ({
+  const { warehouses, summaries, restock } = await withTenant(db, tenant.tenantId, async (tx) => ({
     warehouses: await listWarehouses(tx, tenant.tenantId),
     summaries: await warehouseSummaries(tx),
+    restock: await restockAlertsEnabled(tx),
   }));
 
   return (
@@ -94,6 +102,32 @@ export default async function WarehouseSettingsPage() {
         <Card className="space-y-3">
           <h2 className="font-medium">Neues Lager</h2>
           <WarehouseForm warehouse={null} />
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="font-medium">Mail „Wieder da“</h2>
+          <p className="text-sm text-muted">
+            An ausverkauften Artikeln können Kunden ihre E-Mail-Adresse hinterlassen. Sie bestätigen
+            sie per Link und bekommen genau eine Mail, sobald wieder Ware da ist. Danach löscht
+            wawisys die Adresse. Wie viele warten, steht am Artikel und im Bestellvorschlag.
+          </p>
+          <RestockForm enabled={restock} />
+          <details className="text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+              Baustein für deine Datenschutzerklärung
+            </summary>
+            <p className="mb-2 text-muted">
+              Übernimm diesen Text unter Einstellungen → Rechtstexte in deine Datenschutzerklärung
+              und lass ihn bei Bedarf prüfen.
+            </p>
+            <textarea
+              readOnly
+              rows={10}
+              value={RESTOCK_PRIVACY_TEXT}
+              aria-label="Baustein „Wieder da“ für die Datenschutzerklärung"
+              className="w-full rounded-control border border-border bg-bg p-3 font-mono text-xs"
+            />
+          </details>
         </Card>
       </div>
     </>
