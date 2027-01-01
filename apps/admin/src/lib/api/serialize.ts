@@ -1,4 +1,10 @@
-import type { Customer, ProductImage, ProductWithVariants } from "@wawisys/db";
+import type {
+  Customer,
+  CustomerGroup,
+  GroupPriceListRow,
+  ProductImage,
+  ProductWithVariants,
+} from "@wawisys/db";
 import type { PriceTier } from "@wawisys/db/groups";
 import { formatContent, formatUnitPrice, variantContent } from "@wawisys/db/catalog";
 import { pickWidth } from "@wawisys/media/srcset";
@@ -80,6 +86,33 @@ export function productJson(
   };
 }
 
+export function customerGroupJson(g: CustomerGroup) {
+  return {
+    id: g.id,
+    name: g.name,
+    percent: g.percent,
+    show_net: g.showNet,
+    created_at: g.createdAt.toISOString(),
+    updated_at: g.updatedAt.toISOString(),
+  };
+}
+
+/** Zeile der Preisliste einer Gruppe; `price_gross` null = kein fester Preis */
+export function groupPriceJson(r: GroupPriceListRow) {
+  return {
+    variant_id: r.variantId,
+    sku: r.sku,
+    title: r.productTitle,
+    list_price_gross: r.listPrice,
+    price_gross: r.priceGross,
+    tiers: r.tiers.map((t) =>
+      "percent" in t
+        ? { min_quantity: t.minQuantity, percent: t.percent }
+        : { min_quantity: t.minQuantity, price_gross: t.priceGross },
+    ),
+  };
+}
+
 export function customerJson(c: Customer) {
   const address = (a: Customer["billingAddress"]) =>
     a
@@ -104,6 +137,7 @@ export function customerJson(c: Customer) {
     billing_address: address(c.billingAddress),
     shipping_address: address(c.shippingAddress),
     note: c.note,
+    group_id: c.customerGroupId,
     member: c.member,
     created_at: c.createdAt.toISOString(),
     updated_at: c.updatedAt.toISOString(),

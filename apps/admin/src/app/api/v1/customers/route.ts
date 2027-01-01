@@ -1,8 +1,17 @@
-import { createCustomer, customerEmailTaken, listCustomers, withTenant } from "@wawisys/db";
+import {
+  createCustomer,
+  customerEmailTaken,
+  getCustomerGroup,
+  listCustomers,
+  setCustomerGroup,
+  withTenant,
+} from "@wawisys/db";
 import { apiError, apiJson, authenticate, paging, readJson } from "@/lib/api/context";
 import { customerSchema, toAddress, zodDetails } from "@/lib/api/schemas";
 import { customerJson } from "@/lib/api/serialize";
 import { db } from "@/lib/db";
+
+const UNKNOWN_GROUP = "Die Kundengruppe (group_id) gibt es nicht.";
 
 /** GET /api/v1/customers?q=&member=&limit=&offset= */
 export async function GET(request: Request) {
@@ -31,7 +40,8 @@ export async function POST(request: Request) {
   }
   const created = await withTenant(db, ctx.tenantId, async (tx) => {
     if (b.email && (await customerEmailTaken(tx, b.email))) return null;
-    return createCustomer(tx, ctx.tenantId, {
+    if (b.group_id && !(await getCustomerGroup(tx, b.group_id))) return "group" as const;
+    const customer = await createCustomer(tx, ctx.tenantId, {
       email: b.email ?? null,
       firstName: b.first_name ?? "",
       lastName: b.last_name ?? "",
@@ -41,7 +51,11 @@ export async function POST(request: Request) {
       shippingAddress: toAddress(b.shipping_address),
       note: b.note ?? "",
     });
+    if (!b.group_id) return customer;
+    await setCustomerGroup(tx, customer.id, b.group_id);
+    return { ...customer, customerGroupId: b.group_id };
   });
+  if (created === "group") return apiError(422, "invalid", UNKNOWN_GROUP);
   return created
     ? apiJson({ data: customerJson(created) }, 201)
     : apiError(409, "conflict", "Diese E-Mail-Adresse gehört schon zu einem Kunden.");

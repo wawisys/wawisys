@@ -449,11 +449,12 @@ const WAWI: HelpSection = {
         "Kundenkonto: Im Shop legen Kunden unter „Mein Konto“ selbst ein Konto mit Passwort an und sehen dort alle Bestellungen mit ihrer Adresse, auch frühere Gastbestellungen. Gespeicherte Adressen füllen die Kasse vor. Beim Kunden steht dann „Kundenkonto seit …“ – das Passwort siehst du nie.",
         "„Erneut bestellen“: Im Konto und auf der Bestellseite legt der Knopf alle Artikel einer früheren Bestellung zu heutigen Preisen in den Warenkorb. Was ausverkauft oder nicht mehr im Sortiment ist, nennt der Shop dem Kunden; Abo-Artikel bleiben draußen, das Abo läuft ja weiter.",
         "B2B-Preise: Unter Kunden → Gruppen eine Kundengruppe anlegen (z. B. Händler) mit Rabatt in Prozent und bei Bedarf festen Preisen je Artikelnummer; „Preise netto zeigen“ für Geschäftskunden. Beim Kunden unter „B2B-Preise“ die Gruppe wählen. Die Preise gelten, sobald der Kunde im Shop unter „Mein Konto“ angemeldet ist – nie teurer als der normale Preis, Abos behalten ihre Preise.",
+        "Preisliste je Gruppe: Auf der Gruppenseite lädt „Preisliste herunterladen“ alle Artikel als CSV. Gruppenpreis und Staffelpreise eintragen und mit „Preisliste importieren“ hochladen. Der Probelauf zeigt Fehler, bevor etwas gespeichert wird. Leere Zellen ändern nichts, „keiner“ bzw. „keine“ entfernt den Eintrag. Über die REST-API geht es mit /api/v1/customer-groups und dem Feld group_id am Kunden.",
         "Kauf auf Rechnung: Im Kunden unter „Kauf auf Rechnung“ „Darf auf Rechnung kaufen“ anhaken, bei Bedarf Zahlungsziel und Kreditlimit eintragen. Im Shop meldet sich der Kunde per Mail-Link an („Melde dich an“ in der Kasse) – dann steht die Zahlart zur Wahl. Die Zahlart selbst schaltest du unter Einstellungen → Zahlung ein.",
       ],
       href: "/kunden",
       keywords:
-        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel staffelpreis mengenrabatt",
+        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel staffelpreis mengenrabatt preisliste import csv excel",
     },
     {
       title: "Bewertungen",

@@ -75,5 +75,7 @@ export * from "./review-fields.js";
 export * from "./reviews.js";
 export * from "./weclapp-archive.js";
 export * from "./plenty-archive.js";
+export * from "./group-price-fields.js";
+export * from "./group-prices.js";
 export * from "./supplier-fields.js";
 export * from "./suppliers.js";

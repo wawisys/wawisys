@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { customerEmailTaken, getCustomer, updateCustomer, withTenant } from "@wawisys/db";
+import {
+  customerEmailTaken,
+  getCustomer,
+  getCustomerGroup,
+  setCustomerGroup,
+  updateCustomer,
+  withTenant,
+} from "@wawisys/db";
 import { apiError, apiJson, authenticate, readJson } from "@/lib/api/context";
 import { customerSchema, toAddress, zodDetails } from "@/lib/api/schemas";
 import { customerJson } from "@/lib/api/serialize";
@@ -34,6 +41,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const current = await getCustomer(tx, id.data);
     if (!current) return "missing" as const;
     if (b.email && (await customerEmailTaken(tx, b.email, current.id))) return "taken" as const;
+    if (b.group_id && !(await getCustomerGroup(tx, b.group_id))) return "group" as const;
     await updateCustomer(tx, current.id, {
       email: b.email !== undefined ? b.email : current.email,
       firstName: b.first_name ?? current.firstName,
@@ -46,9 +54,12 @@ export async function PATCH(request: Request, { params }: Params) {
         b.shipping_address !== undefined ? toAddress(b.shipping_address) : current.shippingAddress,
       note: b.note ?? current.note,
     });
+    if (b.group_id !== undefined) await setCustomerGroup(tx, current.id, b.group_id);
     return getCustomer(tx, current.id);
   });
   if (result === "missing") return apiError(404, "not_found", "Kunde nicht gefunden.");
+  if (result === "group")
+    return apiError(422, "invalid", "Die Kundengruppe (group_id) gibt es nicht.");
   if (result === "taken")
     return apiError(409, "conflict", "Diese E-Mail-Adresse gehört schon zu einem Kunden.");
   return apiJson({ data: customerJson(result!) });

@@ -8,6 +8,7 @@ import {
   fixedTierProblem,
   nextTier,
   oneTimePrice,
+  formatTiers,
   parseTiers,
   tierNotes,
   tierPrice,
@@ -164,5 +165,14 @@ describe("Staffelpreise", () => {
       ["10: 8,50; 10: 8,00", /doppelt/],
     ] as const)
       expect(parseTiers(text)).toMatch(message);
+  });
+
+  it("Prozent und fester Preis ab derselben Menge; Ausgabe lässt sich wieder einlesen", () => {
+    const tiers = parseTiers("50: 7,90; 10: 8,50; 10: 5 %");
+    expect(tiers).toHaveLength(3);
+    const text = formatTiers(tiers as Exclude<typeof tiers, string | null>);
+    expect(text).toBe("ab 10: 8,50; ab 10: 5 %; ab 50: 7,90");
+    expect(parseTiers(text)).toEqual(tiers);
+    expect(formatTiers([])).toBe("");
   });
 });

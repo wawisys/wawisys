@@ -24,7 +24,7 @@ export default {
 
     1. In der Verwaltung unter Kunden → Gruppen eine Kundengruppe anlegen, etwa „Händler“.
     2. Einen Rabatt in Prozent eintragen (0 bis 90 %). Er gilt für alle Artikel beim Einmalkauf.
-    3. Bei Bedarf feste Preise je Artikelnummer setzen – der feste Preis gilt dann statt des Rabatts.
+    3. Bei Bedarf feste Preise je Artikelnummer setzen – der feste Preis gilt dann statt des Rabatts. Viele Preise auf einmal gehen mit [Preisliste importieren](/blog/preisliste-importieren).
     4. „Preise netto zeigen (zzgl. MwSt.)“ anhaken, wenn die Gruppe aus Geschäftskunden besteht. Feste Preise gibst du dann auch netto ein; wawisys rechnet die Mehrwertsteuer des Artikels dazu.
     5. Beim Kunden unter „B2B-Preise“ die Gruppe wählen.
 

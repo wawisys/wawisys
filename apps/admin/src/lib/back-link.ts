@@ -100,6 +100,7 @@ export const ROUTES = [
   "/kunden/[id]",
   "/kunden/gruppen",
   "/kunden/gruppen/[id]",
+  "/kunden/gruppen/[id]/preisliste/import",
   "/kunden/neu",
   "/kunden/newsletter",
   "/kunden/newsletter/versand",
