@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCustomerGroups, withTenant } from "@wawisys/db";
-import { Alert, Badge, Card } from "@wawisys/ui";
+import { Alert, Badge, buttonClass, Card } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs } from "@/components/section-tabs";
 import { db } from "@/lib/db";
@@ -61,6 +61,18 @@ export default async function GroupsPage({
               </li>
             ))}
           </ul>
+        </Card>
+      ) : null}
+      {mayWrite && groups.length > 0 ? (
+        <Card className="mb-6 space-y-3">
+          <h2 className="font-medium">Kunden zuordnen</h2>
+          <p className="text-sm text-muted">
+            Einzeln beim Kunden unter „B2B-Preise“ oder viele auf einmal mit einer CSV- oder
+            Excel-Datei.
+          </p>
+          <Link href="/kunden/gruppen/zuordnen" className={buttonClass("secondary")}>
+            Zuordnung importieren
+          </Link>
         </Card>
       ) : null}
       {mayWrite ? (

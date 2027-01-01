@@ -42,6 +42,7 @@ const CLAUDE_HELP: HowTo = {
   ],
   tips: [
     "Claude kennt deine Abos: Liste, Kennzahlen wie MRR und Abwanderung – und pausiert, setzt fort, überspringt oder kündigt ein Abo erst, nachdem es mit dir abgestimmt hat.",
+    "Kundengruppen: Claude liest und setzt Händlerpreise und Staffeln, legt Gruppen an und ordnet Kunden per Kundennummer oder E-Mail zu, z. B. „Nimm Kunde 10023 in die Gruppe Händler auf“. Dafür braucht der Zugang die Rechte für Kunden; gelöscht werden Gruppen nur im Admin.",
     "Die Claude-Anbindung gibt es ab dem Tarif Shop.",
     "Claude handelt mit den Rechten der angemeldeten Person bzw. des Schlüssels und fragt vor Änderungen nach. Stornos und Erstattungen gehen nur im Admin.",
     "Am Shop-Design ändert Claude nur den Entwurf – veröffentlichen kannst du unter „Shop gestalten“.",
@@ -450,11 +451,12 @@ const WAWI: HelpSection = {
         "„Erneut bestellen“: Im Konto und auf der Bestellseite legt der Knopf alle Artikel einer früheren Bestellung zu heutigen Preisen in den Warenkorb. Was ausverkauft oder nicht mehr im Sortiment ist, nennt der Shop dem Kunden; Abo-Artikel bleiben draußen, das Abo läuft ja weiter.",
         "B2B-Preise: Unter Kunden → Gruppen eine Kundengruppe anlegen (z. B. Händler) mit Rabatt in Prozent und bei Bedarf festen Preisen je Artikelnummer; „Preise netto zeigen“ für Geschäftskunden. Beim Kunden unter „B2B-Preise“ die Gruppe wählen. Die Preise gelten, sobald der Kunde im Shop unter „Mein Konto“ angemeldet ist – nie teurer als der normale Preis, Abos behalten ihre Preise.",
         "Preisliste je Gruppe: Auf der Gruppenseite lädt „Preisliste herunterladen“ alle Artikel als CSV. Gruppenpreis und Staffelpreise eintragen und mit „Preisliste importieren“ hochladen. Der Probelauf zeigt Fehler, bevor etwas gespeichert wird. Leere Zellen ändern nichts, „keiner“ bzw. „keine“ entfernt den Eintrag. Über die REST-API geht es mit /api/v1/customer-groups und dem Feld group_id am Kunden.",
+        "Viele Kunden einer Gruppe zuordnen: Unter Kunden → Gruppen „Zuordnung importieren“ tippen und eine CSV- oder Excel-Datei mit Kundennummer oder E-Mail und dem Namen der Gruppe hochladen. Als Vorlage passt der Kundenexport mit der Spalte „Kundengruppe“. Leere Zellen ändern nichts, „keine“ nimmt den Kunden aus der Gruppe. Neue Kunden oder Gruppen legt die Datei nicht an.",
         "Kauf auf Rechnung: Im Kunden unter „Kauf auf Rechnung“ „Darf auf Rechnung kaufen“ anhaken, bei Bedarf Zahlungsziel und Kreditlimit eintragen. Im Shop meldet sich der Kunde per Mail-Link an („Melde dich an“ in der Kasse) – dann steht die Zahlart zur Wahl. Die Zahlart selbst schaltest du unter Einstellungen → Zahlung ein.",
       ],
       href: "/kunden",
       keywords:
-        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel staffelpreis mengenrabatt preisliste import csv excel",
+        "kunde adresse export kundennummer dsgvo kundenkonto konto login anmelden passwort erneut bestellen nachbestellen wiederholen mitglied rechnungskauf kauf auf rechnung b2b b2b-preise kundengruppe händlerpreis netto kreditlimit zahlungsziel staffelpreis mengenrabatt preisliste import csv excel zuordnen zuordnung gruppen",
     },
     {
       title: "Bewertungen",
@@ -1150,7 +1152,7 @@ const LINKS: HelpSection = {
       text: "wawisys im Chat bedienen: Artikel suchen und pflegen, Bestand, Bestellungen, Umzug, Shop-Design aus Figma. Claude darf nie mehr als du selbst.",
       ...CLAUDE_HELP,
       href: "/apps/claude",
-      keywords: "ki mcp chat assistent figma konnektor",
+      keywords: "ki mcp chat assistent figma konnektor kundengruppe händlerpreise",
     },
     {
       title: "Shopify, WooCommerce, Shopware 6",

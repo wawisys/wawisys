@@ -79,6 +79,7 @@ export * from "./shipments.js";
 export * from "./returns.js";
 export * from "./customer-account.js";
 export * from "./customer-groups.js";
+export * from "./group-assignment.js";
 export * from "./group-price-list.js";
 export * from "./wishlist.js";
 export * from "./automations.js";

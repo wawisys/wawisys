@@ -1,4 +1,4 @@
-import { listAllCustomers, withTenant } from "@wawisys/db";
+import { listAllCustomers, listCustomerGroups, withTenant } from "@wawisys/db";
 import { db } from "@/lib/db";
 import { allowed, getTenantContext } from "@/lib/session";
 import { toCsv } from "@/lib/csv";
@@ -9,7 +9,10 @@ export async function GET() {
   if (!context) return new Response("Nicht angemeldet.", { status: 401 });
   if (!allowed(context, "customers:export"))
     return new Response("Keine Berechtigung.", { status: 403 });
-  const customers = await withTenant(db, context.tenant.tenantId, (tx) => listAllCustomers(tx));
+  const { customers, groups } = await withTenant(db, context.tenant.tenantId, async (tx) => ({
+    customers: await listAllCustomers(tx),
+    groups: new Map((await listCustomerGroups(tx)).map((g) => [g.id, g.name])),
+  }));
 
   const rows = [
     [
@@ -28,6 +31,8 @@ export async function GET() {
       "Notiz",
       "Mitglied",
       "Angelegt",
+      // Mit dieser Spalte lässt sich die Datei unter Kunden → Gruppen wieder hochladen (C18)
+      "Kundengruppe",
     ],
     ...customers.map((c) => {
       const a = c.billingAddress;
@@ -50,6 +55,7 @@ export async function GET() {
         c.note,
         c.member ? "ja" : "nein",
         c.createdAt.toISOString().slice(0, 10),
+        c.customerGroupId ? groups.get(c.customerGroupId) : "",
       ];
     }),
   ];

@@ -34,6 +34,7 @@ export default {
     - Niedrigen Bestand finden und Umsätze auswerten.
     - Bestellungen auflisten und als bezahlt oder versendet markieren.
     - [Abos](/blog/abos-verkaufen) auflisten, Kennzahlen wie MRR nennen und Abos pausieren, fortsetzen, überspringen oder kündigen.
+    - Händlerpreise je Gruppe lesen und setzen und [Kundengruppen zuordnen](/blog/kundengruppen-zuordnen).
     - Beim [Shop-Umzug](/blog/shop-umzug) Probelauf und Import anstoßen.
     - Shop-Design und Landingpages **als Entwurf** im [Seiten-Baukasten](/blog/seiten-baukasten) bauen – veröffentlichen kannst nur du.
 
