@@ -46,8 +46,13 @@ export default {
     },
     {
       q: "Gilt die Rabattaktion auch auf eBay, Amazon und OTTO?",
-      a: "Nein, nur im eigenen Shop. Die Marktplätze behalten die normalen Preise. Google Shopping bekommt die Rabattpreise mit Zeitraum.",
+      a: "Auf Wunsch ja. Unter Einstellungen → Marktplätze schaltest du es je Marktplatz ein, sonst bleibt dort der normale Preis. Google Shopping bekommt die Rabattpreise mit Zeitraum.",
     },
   ],
-  related: ["streichpreis-im-online-shop", "rabattaktion-planen", "sonderangebot-anlegen"],
+  related: [
+    "rabatte-auf-marktplaetzen",
+    "streichpreis-im-online-shop",
+    "rabattaktion-planen",
+    "sonderangebot-anlegen",
+  ],
 } satisfies BlogPost;

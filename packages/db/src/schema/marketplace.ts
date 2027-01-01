@@ -46,12 +46,16 @@ export interface ListingDetails {
   safety?: ProductSafetyContact | null;
   /** Laufende Übertragung bei OTTO (Products V5 arbeitet asynchron) */
   taskId?: string | null;
+  /** Preis (Cent), der mit dieser Übertragung ging – bis OTTO sie annimmt, kann er sich ändern */
+  taskPrice?: number | null;
   /** eBay: Variantengruppe (inventoryItemGroupKey = Artikel-ID); fehlt = Einzelangebot */
   groupKey?: string | null;
 }
 
 /** Einstellungen der Verbindung, die der Händler in wawisys wählt */
 export interface MarketplaceSettings {
+  /** Befristete Rabatte aus dem Shop übertragen (Sprint N12); fehlt = normaler Preis bleibt */
+  sales?: boolean;
   /** Geschäftsrichtlinien bei eBay (Versand, Zahlung, Rücknahme) */
   fulfillmentPolicyId?: string | null;
   paymentPolicyId?: string | null;

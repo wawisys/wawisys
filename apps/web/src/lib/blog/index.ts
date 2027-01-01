@@ -42,6 +42,7 @@ import ebayAnbindung from "./posts/ebay-anbindung";
 import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import teillieferungImOnlineShop from "./posts/teillieferung-im-online-shop";
+import rabatteAufMarktplaetzen from "./posts/rabatte-auf-marktplaetzen";
 import festeStaffelpreise from "./posts/feste-staffelpreise";
 import ausverkaufteArtikelImOnlineShop from "./posts/ausverkaufte-artikel-im-online-shop";
 import merklisteImOnlineShop from "./posts/merkliste-im-online-shop";
@@ -135,6 +136,7 @@ const ALL: BlogPost[] = [
   lagerUndMindestbestand,
   lieferscheinUndPackliste,
   teillieferungImOnlineShop,
+  rabatteAufMarktplaetzen,
   festeStaffelpreise,
   ausverkaufteArtikelImOnlineShop,
   merklisteImOnlineShop,

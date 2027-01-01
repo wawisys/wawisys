@@ -119,8 +119,8 @@ export function RunCard({
           ) : null}
           {run.promotionId ? (
             <p className="text-sm" data-auswahlgrund="">
-              Selbst angelegt – nur im eigenen Shop, Marktplätze behalten die normalen Preise. Die
-              Artikel stehen fest; neue kommen nicht dazu.
+              Selbst angelegt – im eigenen Shop, auf Marktplätzen nur, wenn unter Einstellungen →
+              Marktplätze eingeschaltet. Die Artikel stehen fest; neue kommen nicht dazu.
               {d.skipped ? ` Beim Anlegen nicht dabei: ${d.skipped}.` : ""}
               {schedulable
                 ? " Zum Start prüft wawisys Bestand und laufende Angebote noch einmal und rechnet die Rabattpreise aus."
@@ -128,8 +128,8 @@ export function RunCard({
             </p>
           ) : run.kind === "sale" ? (
             <p className="text-sm" data-auswahlgrund="">
-              Befristeter Rabatt, selbst angelegt – nur im eigenen Shop, Marktplätze behalten den
-              normalen Preis.
+              Befristeter Rabatt, selbst angelegt – im eigenen Shop, auf Marktplätzen nur, wenn
+              unter Einstellungen → Marktplätze eingeschaltet.
               {run.status === "approved" || run.status === "awaiting_approval"
                 ? " Der Rabattpreis steht beim Start fest (Tiefstpreis der letzten 30 Tage dann)."
                 : ""}

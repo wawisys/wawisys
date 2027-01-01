@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { Executor, Tx } from "../client.js";
 import type { MarketplaceOrder } from "../ebay.js";
 import { includedTax, taxBreakdown } from "../order-rules.js";
 import { open, seal, sealContext, type SecretKeys } from "../secret-box.js";
 import {
+  MARKETPLACE_CHANNELS,
   companyProfiles,
   customers,
   marketplaceConnections,
@@ -27,10 +28,13 @@ import {
 } from "../schema/index.js";
 import { createCustomer } from "./customers.js";
 import { cancelOrder, nextOrderNumber, noteOrderLimit, type Order } from "./orders.js";
+import { saleActiveSql } from "./sales.js";
 import { bookStock } from "./stock.js";
 import { enqueueEvent } from "./webhooks.js";
 
 /* Marktplätze (Phase N). Alle Funktionen erwarten withTenant, außer wo Executor steht. */
+
+export { MARKETPLACE_CHANNELS };
 
 export class MarketplaceError extends Error {}
 
@@ -215,12 +219,32 @@ export async function marketplaceContext(tx: Tx): Promise<{
 
 /* ---------- Angebote ---------- */
 
+/**
+ * Preis auf dem Marktplatz: eigener Preis des Angebots, sonst der Shop-Preis. Ist „Befristete
+ * Rabatte übertragen“ an der Verbindung an und läuft ein Rabatt (M19/M20), gilt ohne eigenen Preis
+ * der Rabattpreis aus dem Shop; ein eigener Preis sinkt um denselben Prozentsatz. Erwartet
+ * marketplace_listings und variants in der Abfrage.
+ */
+function channelPriceSql(): SQL<number> {
+  const normal = sql`coalesce(${marketplaceListings.price}, ${variants.priceGross})`;
+  return sql<number>`coalesce((
+    select least(${normal}, case when ${marketplaceListings.price} is null then sp.price
+      else greatest(1, floor(${marketplaceListings.price} * (100 - s.percent) / 100.0)::int) end)
+    from product_sale_prices sp
+    join product_sales s on s.id = sp.sale_id
+    join marketplace_connections mc on mc.tenant_id = s.tenant_id
+      and mc.channel = ${marketplaceListings.channel} and mc.settings->>'sales' = 'true'
+    where sp.variant_id = ${variants.id} and ${saleActiveSql("s")} limit 1), ${normal})`;
+}
+
 export interface ListingRow extends MarketplaceListing {
   sku: string;
   productId: string;
   productTitle: string;
   label: string;
   shopPrice: number;
+  /** Preis, der für den Marktplatz gerade gilt (eigener Preis, Shop-Preis oder Rabatt) */
+  channelPrice: number;
   onHand: number;
 }
 
@@ -241,6 +265,7 @@ export async function listListings(
       productTitle: products.title,
       optionValues: variants.optionValues,
       shopPrice: variants.priceGross,
+      channelPrice: channelPriceSql(),
       onHand: sql<number>`coalesce(${stockLevels.onHand}, 0)`,
     })
     .from(marketplaceListings)
@@ -261,6 +286,7 @@ export async function listListings(
     productTitle: r.productTitle,
     label: variantLabel(r.optionValues),
     shopPrice: r.shopPrice,
+    channelPrice: Number(r.channelPrice),
     onHand: Number(r.onHand),
   }));
 }
@@ -375,7 +401,7 @@ export async function markListingAccepted(
       pushedQuantity: null,
       pushedAt: now,
       error: null,
-      details: sql`${marketplaceListings.details} - 'taskId'`,
+      details: sql`${marketplaceListings.details} - 'taskId' - 'taskPrice'`,
       updatedAt: now,
     })
     .where(eq(marketplaceListings.id, id));
@@ -400,13 +426,16 @@ export async function updateListingDetails(
 export async function listingsWithTask(
   tx: Tx,
   channel: MarketplaceChannel,
-): Promise<{ id: string; sku: string; taskId: string; variantId: string }[]> {
+): Promise<
+  { id: string; sku: string; taskId: string; taskPrice: number | null; variantId: string }[]
+> {
   const rows = await tx
     .select({
       id: marketplaceListings.id,
       sku: variants.sku,
       variantId: marketplaceListings.variantId,
       taskId: sql<string>`${marketplaceListings.details}->>'taskId'`,
+      taskPrice: sql<number | null>`(${marketplaceListings.details}->>'taskPrice')::int`,
     })
     .from(marketplaceListings)
     .innerJoin(variants, eq(variants.id, marketplaceListings.variantId))
@@ -435,7 +464,8 @@ export interface ListingSource {
   ean: string | null;
   title: string;
   description: string;
-  shopPrice: number;
+  /** Preis für den Marktplatz (eigener Preis, Shop-Preis oder Rabatt) */
+  price: number;
   onHand: number;
   weight: number | null;
   /** Bilder der Variante zuerst, dann die des Artikels */
@@ -446,7 +476,11 @@ export interface ListingSource {
   variantImages: number;
 }
 
-export async function listingSource(tx: Tx, variantId: string): Promise<ListingSource | null> {
+export async function listingSource(
+  tx: Tx,
+  channel: MarketplaceChannel,
+  variantId: string,
+): Promise<ListingSource | null> {
   const [row] = await tx
     .select({
       variantId: variants.id,
@@ -456,7 +490,7 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
       sku: variants.sku,
       ean: variants.ean,
       optionValues: variants.optionValues,
-      priceGross: variants.priceGross,
+      price: channelPriceSql(),
       weight: variants.weight,
       title: products.title,
       description: products.description,
@@ -465,6 +499,10 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .leftJoin(stockLevels, eq(stockLevels.variantId, variants.id))
+    .leftJoin(
+      marketplaceListings,
+      and(eq(marketplaceListings.variantId, variants.id), eq(marketplaceListings.channel, channel)),
+    )
     .where(eq(variants.id, variantId));
   if (!row) return null;
   const images = await tx
@@ -487,7 +525,7 @@ export async function listingSource(tx: Tx, variantId: string): Promise<ListingS
     ean: row.ean,
     title: label ? `${row.title} – ${label}` : row.title,
     description: row.description,
-    shopPrice: row.priceGross,
+    price: Number(row.price),
     onHand: Number(row.onHand),
     weight: row.weight,
     images: [
@@ -519,7 +557,7 @@ export async function listingsToPush(
   limit = 500,
 ): Promise<ListingPush[]> {
   const quantity = sql<number>`coalesce(${stockLevels.onHand}, 0)`;
-  const price = sql<number>`coalesce(${marketplaceListings.price}, ${variants.priceGross})`;
+  const price = channelPriceSql();
   const rows = await tx
     .select({
       id: marketplaceListings.id,

@@ -9,6 +9,7 @@ import {
   amazonConsentUrl,
   disconnectMarketplace,
   ebayConsentUrl,
+  MARKETPLACE_CHANNELS,
   ottoAuthorizeUrl,
   ottoInstallUrl,
   updateMarketplaceSettings,
@@ -88,6 +89,27 @@ export async function savePoliciesAction(_prev: PolicyState, form: FormData): Pr
   if (!saved) return { error: "eBay ist nicht verbunden." };
   revalidatePath(PAGE);
   return { saved: "Gespeichert. Neue Angebote nutzen diese Richtlinien." };
+}
+
+/** Befristete Rabatte übertragen an oder aus (Sprint N12) – wirkt beim nächsten Abgleich */
+export async function saveMarketplaceSalesAction(
+  _prev: PolicyState,
+  form: FormData,
+): Promise<PolicyState> {
+  const { tenant } = await requirePermission("settings:write");
+  const channel = z.enum(MARKETPLACE_CHANNELS).safeParse(form.get("channel"));
+  if (!channel.success) return { error: "Unbekannter Marktplatz." };
+  const sales = form.get("sales") === "on";
+  const saved = await withTenant(db, tenant.tenantId, (tx) =>
+    updateMarketplaceSettings(tx, channel.data, { sales }),
+  );
+  if (!saved) return { error: "Der Marktplatz ist nicht verbunden." };
+  revalidatePath(PAGE);
+  return {
+    saved: sales
+      ? "Gespeichert. Laufende Rabatte gehen mit dem nächsten Abgleich mit."
+      : "Gespeichert. Mit dem nächsten Abgleich gilt wieder der normale Preis.",
+  };
 }
 
 /** Versandort und Richtlinien noch einmal einrichten (z. B. nachdem die Firmenadresse ergänzt ist) */

@@ -235,7 +235,7 @@ export async function publishOttoProduct(
       connection: await getMarketplaceConnection(tx, "otto"),
       context: await marketplaceContext(tx),
       listings,
-      sources: await Promise.all(listings.map((l) => listingSource(tx, l.variantId))),
+      sources: await Promise.all(listings.map((l) => listingSource(tx, "otto", l.variantId))),
     };
   });
   if (!data.connection) return { ok: false, error: "OTTO ist nicht verbunden." };
@@ -279,7 +279,7 @@ export async function publishOttoProduct(
         ...Object.fromEntries(Object.entries(source.optionValues).map(([k, v]) => [k, [v]])),
       },
       imageUrls: imageUrls(data.context.shopSlug, source.images),
-      price: listing.price ?? source.shopPrice,
+      price: source.price,
       taxRate: source.taxRate,
       distributor,
       manufacturer: listing.details.safety ?? null,
@@ -304,8 +304,11 @@ export async function publishOttoProduct(
   try {
     const task = await ottoUploadProducts(await ottoCallFor(tenantId), bodies);
     await withTenant(db, tenantId, async (tx) => {
-      for (const listing of data.listings)
-        await updateListingDetails(tx, listing.id, { taskId: task.id });
+      for (const [index, listing] of data.listings.entries())
+        await updateListingDetails(tx, listing.id, {
+          taskId: task.id,
+          taskPrice: data.sources[index]?.price ?? null,
+        });
     });
   } catch (error) {
     const message = ottoMessage(error);
@@ -365,7 +368,7 @@ export async function checkOttoTasks(
         const error = task.failed.get(item.sku);
         if (error) {
           await setListingResult(tx, item.id, { status: "error", error });
-          await updateListingDetails(tx, item.id, { taskId: null });
+          await updateListingDetails(tx, item.id, { taskId: null, taskPrice: null });
           result.failed++;
           continue;
         }
@@ -373,7 +376,7 @@ export async function checkOttoTasks(
         await markListingAccepted(tx, item.id, {
           offerId: item.sku,
           listingId: taskId,
-          price: listing?.price ?? listing?.shopPrice ?? 0,
+          price: item.taskPrice ?? listing?.channelPrice ?? 0,
         });
         result.accepted++;
       }
@@ -402,7 +405,7 @@ export async function setOttoListingActive(
         ? markListingAccepted(tx, listing.id, {
             offerId,
             listingId: listing.listingId ?? "",
-            price: listing.pushedPrice ?? listing.price ?? listing.shopPrice,
+            price: listing.pushedPrice ?? listing.channelPrice,
           })
         : setListingResult(tx, listing.id, { status: "ended" }),
     );

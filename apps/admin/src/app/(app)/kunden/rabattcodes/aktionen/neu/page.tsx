@@ -123,7 +123,8 @@ export default async function NewPromotionPage({
           <p className="text-sm text-muted">
             Für jeden Artikel: Alle Varianten werden vom Start bis zum Ende günstiger – gerechnet
             vom niedrigsten Preis der letzten 30 Tage. Danach gilt von selbst wieder der normale
-            Preis. Nur im eigenen Shop; eBay, Amazon und OTTO behalten den normalen Preis.
+            Preis. Gilt im eigenen Shop; für eBay, Amazon und OTTO schaltest du es unter
+            Einstellungen → Marktplätze ein.
           </p>
           <form className="flex flex-col gap-2 sm:flex-row" role="search" action="#rabatt">
             <Input

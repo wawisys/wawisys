@@ -142,12 +142,12 @@ export async function publishAmazonListing(
 ): Promise<ListingOutcome> {
   const data = await withTenant(db, tenantId, async (tx) => ({
     listing: await getListing(tx, "amazon", variantId),
-    source: await listingSource(tx, variantId),
+    source: await listingSource(tx, "amazon", variantId),
   }));
   if (!data.listing || !data.source || !isAsin(data.listing.categoryId))
     return { ok: false, error: "Bitte zuerst das Amazon-Produkt (ASIN) speichern." };
   const { listing, source } = data;
-  const price = listing.price ?? source.shopPrice;
+  const price = source.price;
   try {
     const access = await amazonAccessFor(tenantId);
     const submission = await amazonPutListing(
@@ -189,7 +189,7 @@ export async function endAmazonListing(
 ): Promise<ListingOutcome> {
   const data = await withTenant(db, tenantId, async (tx) => ({
     listing: await getListing(tx, "amazon", variantId),
-    source: await listingSource(tx, variantId),
+    source: await listingSource(tx, "amazon", variantId),
   }));
   if (!data.listing || !data.source)
     return { ok: false, error: "Kein Amazon-Angebot zu dieser Variante." };

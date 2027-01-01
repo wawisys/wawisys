@@ -1464,7 +1464,7 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Marktplätze** behalten den normalen Preis; **Google Shopping** bekommt `sale_price` mit `sale_price_effective_date` (sonst meldet Google abweichende Preise)
 - ☑ **Tests**: `sale-rules.test.ts`, `sales.db.test.ts` (Tiefstpreis, Korb, Kachel, Filter, Feed, Ende um Mitternacht, Rechte und RLS, KI-Automat-Lauf, „Alles anhalten“), Feed-Test, Browsertest `e2e/befristeter-rabatt.spec.ts`, **Hilfe**, Blog „Streichpreis im Online-Shop“
   **Done:** Am Artikel „Befristeten Rabatt anlegen“, 20 % ab jetzt für drei Tage → der Shop zeigt 16,00 € statt 20,00 € mit „−20 %“, Enddatum und Tiefstpreis, der Warenkorb rechnet mit 16,00 €; „Rabatt jetzt beenden“ → wieder 20,00 €. ☑ im Browsertest
-- Später: Rabatt auch an Marktplätze übertragen
+- ~~Später: Rabatt auch an Marktplätze übertragen~~ (Sprint N12)
 
 ### Sprint M20 – Rabattaktion auf mehrere Artikel ☑ (Len, 01.01.: „Ein Banner für die Aktion“, „Ganze Kategorie, Artikel ankreuzen, Marke“, neue Artikel „Bleiben außen vor“)
 
@@ -1545,6 +1545,14 @@ der SP-API-Doku. Len legt nur noch die Entwicklerkonten an.
 - ☑ Laufende Einzelangebote bleiben; „Als Gruppe neu einstellen“ beendet und löscht sie und stellt die Gruppe ein. Keine Migration: `details.groupKey` an den Angeboten; Bestand, Preis, Bestellungen und Versand weiter je SKU
 - ☑ Tests: Gruppen-Formate ohne Netz, Browsertest `e2e/ebay.spec.ts` (neue Gruppe ohne L, Preis je Variante, beenden; Einzelangebote umstellen)
   **Done:** Mit Lens eBay-Sandbox: Artikel mit Größen als Gruppe einstellen, bei eBay die Auswahl sehen, eine Größe kaufen → Bestellung in wawisys mit der richtigen Variante. ☐ offen – braucht Lens Schlüsselsatz
+
+### Sprint N12 – Befristete Rabatte auf Marktplätzen ☑ (Len, 01.01.: „danach weiter mit dem nächsten Sprint“)
+
+- ☑ Schalter je verbundenem Marktplatz (Einstellungen → Marktplätze, `settings.sales`, von Haus aus aus, keine Migration): laufende Rabatte (M19, M20) gehen mit dem Abgleich zu eBay, Amazon und OTTO, nach dem Ende wieder der normale Preis
+- ☑ Ohne eigenen Marktplatzpreis gilt der Rabattpreis aus dem Shop, ein eigener Preis sinkt um denselben Prozentsatz. Übertragen wird nur der Preis, kein Streichpreis
+- ☑ Ein Preis für alle Wege (`channelPriceSql`): Abgleich, Einstellen, Aktualisieren. OTTO nimmt Übertragungen verzögert an – wawisys merkt sich den geschickten Preis (`details.taskPrice`) und korrigiert, wenn der Rabatt dazwischen endet
+- ☑ Tests: DB (`marketplace.db.test.ts`), Browsertest `e2e/ebay.spec.ts` gegen den Nachbau
+  **Done:** eBay-Angebot zu 12,00 €, Rabatt 20 % läuft, Schalter an → eBay bekommt 9,60 €, nach dem Ende wieder 12,00 €. ☑ im Browsertest gegen den Nachbau; ☐ mit echten Konten (Len)
 
 ### Später
 

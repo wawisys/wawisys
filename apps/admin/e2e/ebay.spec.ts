@@ -335,6 +335,39 @@ test("eBay verbinden, Artikel einstellen, Bestellung holen und Versand melden", 
     requests: [{ sku: E2E_EBAY_PRODUCT.sku, shipToLocationAvailability: { quantity: 3 } }],
   });
   expect(received.filter((r) => r.path.endsWith("/shipping_fulfillment"))).toHaveLength(2);
+
+  // Befristeter Rabatt (N12): eingeschaltet geht 9,60 € statt 12,00 € zu eBay, danach wieder 12,00 €
+  await withOwner(
+    (sql) => sql`with s as (
+        insert into product_sales (tenant_id, product_id, percent, starts_at, ends_at, ends_on)
+        select tenant_id, id, 20, now(), now() + interval '2 days', current_date + 1
+        from products where id = ${productId} returning id, tenant_id, product_id)
+      insert into product_sale_prices (tenant_id, sale_id, variant_id, price, reference)
+      select s.tenant_id, s.id, v.id, 960, 1200 from s join variants v on v.product_id = s.product_id`,
+  );
+  const sync = async () => {
+    await page.getByRole("button", { name: "Jetzt abgleichen" }).first().click();
+    await expect(page.getByText("Abgleich mit eBay ist gelaufen.")).toBeVisible();
+  };
+  const lastPrice = () =>
+    JSON.stringify(
+      received.filter((r) => r.path.endsWith("/bulk_update_price_quantity")).at(-1)?.body,
+    );
+  await page.getByLabel("Befristete Rabatte auch zu eBay übertragen").check();
+  await page.getByRole("button", { name: "Für eBay übernehmen" }).click();
+  await expect(
+    page.getByText("Laufende Rabatte gehen mit dem nächsten Abgleich mit."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Befristete Rabatte auch zu eBay übertragen")).toBeChecked();
+  await sync();
+  await expect.poll(lastPrice).toContain('"9.60"');
+  await withOwner(
+    (sql) => sql`update product_sales set ended_at = now(), end_reason = 'manual'
+      where product_id = ${productId} and ended_at is null`,
+  );
+  await page.goto("/einstellungen/marktplaetze");
+  await sync();
+  await expect.poll(lastPrice).toContain('"12.00"');
 });
 
 test("Artikel mit Größen als eine Variantengruppe einstellen", async ({ page }) => {

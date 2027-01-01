@@ -185,7 +185,7 @@ export async function publishEbayListing(
   const data = await withTenant(db, tenantId, async (tx) => ({
     connection: await getMarketplaceConnection(tx, "ebay"),
     listing: await getListing(tx, "ebay", variantId),
-    source: await listingSource(tx, variantId),
+    source: await listingSource(tx, "ebay", variantId),
     context: await marketplaceContext(tx),
   }));
   if (!data.connection) return { ok: false, error: "eBay ist nicht verbunden." };
@@ -201,7 +201,7 @@ export async function publishEbayListing(
     imageUrls: imageUrls(data.context.shopSlug, source.images),
     aspects: listing.aspects,
     quantity: source.onHand,
-    price: listing.price ?? source.shopPrice,
+    price: source.price,
     categoryId: listing.categoryId,
     merchantLocationKey: settings.merchantLocationKey ?? "",
     fulfillmentPolicyId: settings.fulfillmentPolicyId ?? "",
@@ -278,7 +278,7 @@ export async function publishEbayGroup(
     const product = await getProduct(tx, productId);
     const rows = await listListings(tx, "ebay", { productId });
     const sources = [];
-    for (const id of variantIds) sources.push(await listingSource(tx, id));
+    for (const id of variantIds) sources.push(await listingSource(tx, "ebay", id));
     return {
       product,
       rows,
@@ -320,7 +320,7 @@ export async function publishEbayGroup(
         imageUrls: imageUrls(context.shopSlug, source.images),
         aspects: ebayVariantAspects(aspects, options, source.optionValues),
         quantity: source.onHand,
-        price: row.price ?? source.shopPrice,
+        price: source.price,
         categoryId: row.categoryId,
         merchantLocationKey: settings.merchantLocationKey ?? "",
         fulfillmentPolicyId: settings.fulfillmentPolicyId ?? "",

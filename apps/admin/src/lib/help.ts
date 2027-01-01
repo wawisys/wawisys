@@ -856,7 +856,7 @@ const SHOP: HelpSection = {
     },
     {
       title: "Befristeter Rabatt für jeden Artikel",
-      text: "Ein Artikel ist für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von selbst wieder der normale Preis, du musst nichts zurückstellen. Der Rabatt gilt nur im eigenen Shop.",
+      text: "Ein Artikel ist für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von selbst wieder der normale Preis, du musst nichts zurückstellen. Der Rabatt gilt im eigenen Shop, auf Wunsch auch bei eBay, Amazon und OTTO.",
       steps: [
         "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „Rabatte“ → „Rabattaktionen“ → „Neue Rabattaktion“ den Artikel suchen.",
         "Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Rabatt anlegen“ tippen. Der letzte Tag zählt ganz mit, um Mitternacht ist der Rabatt vorbei.",
@@ -866,7 +866,8 @@ const SHOP: HelpSection = {
       tips: [
         "Der Rabatt gilt für alle Varianten und rechnet sich vom niedrigsten Preis der letzten 30 Tage (Preisangabenverordnung § 11). Der Shop nennt diesen Preis, das Enddatum und zeigt „−20 %“ an Artikelseite und Kachel.",
         "Frühere Rabatte zählen beim nächsten Mal 30 Tage lang als niedrigster Preis mit – ein zweiter Rabatt kurz danach wird also vom Rabattpreis gerechnet.",
-        "Der normale Preis bleibt dabei stehen. eBay, Amazon und OTTO behalten ihn; Google Shopping bekommt den Rabattpreis mit Zeitraum (sale_price), damit Feed und Shop zusammenpassen.",
+        "Der normale Preis bleibt dabei stehen. Google Shopping bekommt den Rabattpreis mit Zeitraum (sale_price), damit Feed und Shop zusammenpassen.",
+        "eBay, Amazon und OTTO: unter Einstellungen → Marktplätze je Marktplatz „Befristete Rabatte auch zu … übertragen“ anhaken. Start und Ende kommen dort mit dem nächsten Abgleich an, also bis zu fünf Minuten später. Hat ein Angebot einen eigenen Preis, sinkt er um denselben Prozentsatz. Ohne Haken bleibt der normale Preis.",
         "Abos, Angebote je Charge und Staffel- oder Gruppenpreise rechnen nicht zusätzlich obendrauf: beim Einmalkauf gilt der niedrigste Preis.",
         "Läuft ein Rabatt, wird der Artikel nicht gleichzeitig als Restposten dauerhaft gesenkt.",
       ],
