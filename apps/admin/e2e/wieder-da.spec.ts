@@ -70,7 +70,9 @@ test("Ausverkaufte Größe: eintragen, bestätigen, Wareneingang, Mail", async (
     "true",
   );
   await expect(page.getByRole("button", { name: "In den Warenkorb" }).first()).toBeEnabled();
-  await expect(page.getByLabel("Bescheid bekommen, sobald der Artikel wieder da ist")).toHaveCount(0);
+  await expect(page.getByLabel("Bescheid bekommen, sobald der Artikel wieder da ist")).toHaveCount(
+    0,
+  );
 
   // Der Link aus der Bestätigungsmail gilt nicht mehr – die Adresse ist gelöscht
   await page.goto(linkFrom(confirm, /\/wieder-da\/[\w-]+/));
