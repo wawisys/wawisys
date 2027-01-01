@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert, Card } from "@wawisys/ui";
-import { oauthResumePath } from "@/lib/oauth";
+import { CONNECT_PATH } from "@/lib/custom-apps";
+import { oauthResumePath, safeNext } from "@/lib/oauth";
 import { getSession } from "@/lib/session";
 import { LoginForms } from "./login-forms";
 import { PublicTracking } from "@/components/public-tracking";
@@ -22,7 +23,12 @@ export default async function LoginPage({
     typeof params.weiter === "string" && /^\/einladung\/[A-Za-z0-9_-]{43}$/.test(params.weiter)
       ? params.weiter
       : null;
-  const next = oauth ?? invitation ?? "/";
+  // Vom Installationslink einer eigenen App (F1): danach dorthin zurück
+  const install =
+    typeof params.weiter === "string" && params.weiter.startsWith(`${CONNECT_PATH}?`)
+      ? safeNext(params.weiter)
+      : null;
+  const next = oauth ?? invitation ?? install ?? "/";
   if (await getSession()) redirect(next);
   const fehler = typeof params.fehler === "string" ? params.fehler : undefined;
   return (
@@ -37,6 +43,12 @@ export default async function LoginPage({
         ) : null}
         {invitation ? (
           <p className="text-sm text-muted">Melde dich an, um der Einladung zu folgen.</p>
+        ) : null}
+        {install ? (
+          <p className="text-sm text-muted">
+            Melde dich an, um eine App mit deiner Firma zu verbinden. Danach siehst du ihre Rechte
+            und entscheidest.
+          </p>
         ) : null}
         {fehler === "link" ? (
           <Alert tone="danger">Der Anmeldelink ist abgelaufen oder wurde schon benutzt.</Alert>

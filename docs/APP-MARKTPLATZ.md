@@ -108,9 +108,9 @@ noch offen) und ein Zahlungskonto für Einzüge.
 ## Offene Entscheidungen (Len)
 
 1. Abgabe: 0 % bis 250.000 € und danach 15 % oder wie Shopify 0 % bis 1 Mio. €.
-2. Registrierungsgebühr für Partner (Shopify verlangt einmalig 19 US-$) – Vorschlag: keine,
-   um Entwickler anzuziehen.
-3. Eigene Apps (F1) vor dem Marktplatz freigeben? Vorschlag: ja, das ist schnell nützlich für
-   Agenturen und ersetzt API-Schlüssel.
+2. ~~Registrierungsgebühr für Partner~~ – entschieden am 01.01.2027: keine.
+3. ~~Eigene Apps (F1) vor dem Marktplatz freigeben?~~ – entschieden am 01.01.2027: ja. Jede Firma ab
+   Tarif Shop legt sie in ihrer Verwaltung an, das Portal `partner.wawisys.com` kommt später
+   ([EIGENE-APPS.md](EIGENE-APPS.md)).
 4. Erste eigene Apps von wawisys als Vorzeigebeispiele (z. B. Bewertungen, Newsletter)?
 5. Steuerliche Rolle beim Einzug und Auszahlen (mit Steuerberater).

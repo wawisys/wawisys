@@ -143,10 +143,17 @@ export async function setCustomerInvoiceTerms(
  * Bewertungen, deren Dateien der Aufrufer löschen soll.
  */
 export async function deleteCustomer(tx: Tx, id: string): Promise<{ removed: ReviewImage[] }> {
-  const [row] = await tx
-    .delete(customers)
-    .where(eq(customers.id, id))
-    .returning({ email: customers.email });
+  const [row] = await tx.delete(customers).where(eq(customers.id, id)).returning({
+    email: customers.email,
+    tenantId: customers.tenantId,
+    number: customers.number,
+  });
+  // Eigene Apps (F1) müssen ihre Kopie löschen; ohne E-Mail, damit der Job keine Daten aufhebt
+  if (row)
+    await enqueueEvent(tx, row.tenantId, "customer.redact", {
+      customer_id: id,
+      customer_number: row.number,
+    });
   if (!row?.email) return { removed: [] };
   await anonymizeQuestions(tx, row.email);
   await deleteRestockAlertsOf(tx, row.email);

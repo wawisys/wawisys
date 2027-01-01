@@ -1,4 +1,4 @@
-import { API_SCOPES, WEBHOOK_EVENTS } from "@wawisys/db";
+import { API_SCOPES, APP_EVENTS, WEBHOOK_EVENTS } from "@wawisys/db";
 import { env } from "@/lib/env";
 
 /*
@@ -63,10 +63,12 @@ export function GET() {
       version: "1",
       description:
         "REST-API für Artikel, Bestand, Kunden, Kundenabos und Bewertungen. Anmeldung mit einem API-Schlüssel aus Einstellungen → API-Schlüssel " +
-        "(Authorization: Bearer wws_…). Preise in Cent (brutto), Zeitstempel ISO 8601. Limit: 120 Anfragen pro " +
+        "(Authorization: Bearer wws_…) oder mit dem Zugang einer eigenen App (wwa_…, Anleitung docs/EIGENE-APPS.md). Preise in Cent (brutto), Zeitstempel ISO 8601. Limit: 120 Anfragen pro " +
         "Minute und Schlüssel. Webhooks: signiert mit HMAC-SHA256, Header X-Wawisys-Signature: t=<sekunden>,v1=<hex> " +
         "über „<t>.<body>“; Ereignisse: " +
         Object.keys(WEBHOOK_EVENTS).join(", ") +
+        ". Eigene Apps bekommen zusätzlich: " +
+        Object.keys(APP_EVENTS).join(", ") +
         ".",
     },
     servers: [{ url: `${env.APP_URL}/api/v1` }],

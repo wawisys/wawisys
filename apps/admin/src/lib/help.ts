@@ -1207,6 +1207,26 @@ const LINKS: HelpSection = {
       keywords: "api rest openapi schnittstelle token",
     },
     {
+      title: "Eigene Apps",
+      text: "Für Agenturen und Entwickler: das eigene Programm mit der Firma eines Kunden verbinden, ohne API-Schlüssel zu verschicken.",
+      steps: [
+        "Entwickler: Unter Apps → „Eigene Apps“ → „Neue App“ Name, „Weiterleitungs-Adresse“ und „Berechtigungen“ eintragen.",
+        "Das Client-Geheimnis sofort kopieren – es wird nur einmal angezeigt.",
+        "Den Installationslink an den Kunden schicken.",
+        "Kunde: Link öffnen, Rechte und Ziel prüfen, „Verbinden“ tippen. Das dürfen Inhaber und Verwaltung.",
+        "Beenden: Unter Apps bei „Verbundene Apps von Entwicklern“ auf „Entfernen“ tippen. Der Zugang endet sofort.",
+      ],
+      tips: [
+        "wawisys prüft eigene Apps nicht. Verbinde nur Apps von Entwicklern, die du kennst und beauftragt hast.",
+        "Eine App gilt für die eigene Firma des Entwicklers und eine weitere.",
+        "Sieht die App Kundendaten, braucht ihr einen Vertrag zur Auftragsverarbeitung.",
+        "Ändert der Entwickler die Rechte, gelten sie erst, wenn du über den Link neu zustimmst.",
+        "Eigene Apps gibt es ab dem Tarif Shop.",
+      ],
+      href: "/apps/eigene",
+      keywords: "entwickler agentur integration oauth client installationslink",
+    },
+    {
       title: "Webhooks",
       text: "Signierte Meldungen an deine Adresse, wenn sich Artikel, Bestand, Kunden, Bestellungen oder Abos ändern.",
       steps: [

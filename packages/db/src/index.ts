@@ -6,6 +6,7 @@ export * from "./slug.js";
 export * from "./online-payment.js";
 export * from "./content-preview.js";
 export * from "./api-keys.js";
+export * from "./custom-app-rules.js";
 export { hashPassword, needsRehash, upgradePasswordHash, verifyPassword } from "./passwords.js";
 export * from "./catalog-rules.js";
 export * from "./dunning-rules.js";

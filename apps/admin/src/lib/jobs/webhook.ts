@@ -1,4 +1,6 @@
 import {
+  APP_EVENTS,
+  deleteAppEndpoint,
   enqueueWebhookRetry,
   finishJob,
   getWebhookEndpoint,
@@ -28,8 +30,10 @@ export async function deliverWebhook(job: ClaimedJob): Promise<void> {
   const endpoint = await withTenant(db, job.tenantId, (tx) =>
     getWebhookEndpoint(tx, payload.endpointId),
   );
-  // Webhooks gibt es ab dem Tarif Shop – nach einem Downgrade ruhen sie (T2)
-  if (endpoint && !(await limitsOf(job.tenantId)).limits.api) {
+  // Webhooks gibt es ab dem Tarif Shop – nach einem Downgrade ruhen sie (T2). Löschmeldungen an
+  // eigene Apps (F1) gehen trotzdem raus: Sie schützen Kundendaten.
+  const mandatory = Object.hasOwn(APP_EVENTS, payload.event.type);
+  if (endpoint && !mandatory && !(await limitsOf(job.tenantId)).limits.api) {
     await withTenant(db, job.tenantId, (tx) =>
       finishJob(tx, job.id, { status: "done", result: { skipped: "Tarif ohne Webhooks" } }),
     );
@@ -88,6 +92,8 @@ export async function deliverWebhook(job: ClaimedJob): Promise<void> {
     await recordWebhookAttempt(tx, endpoint.id, `${status} · Versuch ${payload.attempt}`);
     if (retryIn !== undefined && retryIn !== null)
       await enqueueWebhookRetry(tx, job.tenantId, payload, retryIn);
+    // Die App ist entfernt und weiß es (oder war nicht erreichbar): Ziel aufräumen
+    else if (payload.event.type === "app.uninstalled") await deleteAppEndpoint(tx, endpoint.id);
     await finishJob(tx, job.id, {
       status: ok ? "done" : "failed",
       result: { status, attempt: payload.attempt, retryIn },
