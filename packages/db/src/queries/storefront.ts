@@ -161,6 +161,8 @@ export interface StorefrontProductCard {
   content: VariantContent | null;
   /** Preise netto (B2B-Gruppe mit Nettopreisen, C12) – setzt die Storefront */
   net?: boolean;
+  /** Staffelpreise (C16): günstiger ab so vielen Stück – setzt die Storefront */
+  tierFrom?: number;
   inStock: boolean;
   /** Bewertungen (Phase R): nur, wenn sie eingeschaltet sind und es welche gibt */
   rating: { average: number; count: number } | null;

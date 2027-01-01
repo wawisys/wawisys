@@ -36,10 +36,11 @@ import {
   wishlistCounts,
   withTenant,
   listCustomerGroups,
+  listFixedTiers,
   listPriceTiers,
   type SetComponentView,
 } from "@wawisys/db";
-import { discounted } from "@wawisys/db/groups";
+import { discounted, netPrice } from "@wawisys/db/groups";
 import { formatContent, formatPrice, variantContent, variantLabel } from "@wawisys/db/catalog";
 import { Alert, Button, buttonClass, Card } from "@wawisys/ui";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -56,7 +57,7 @@ import { SetForm } from "./set-form";
 import { CheckoutLink } from "./checkout-link";
 import { DeliveryForm } from "./delivery-form";
 import { RemnantForm } from "./remnant-form";
-import { removePriceTierAction } from "./price-tier-actions";
+import { removeFixedTierAction, removePriceTierAction } from "./price-tier-actions";
 import { PriceTierForm } from "./price-tier-form";
 import { ProductFaqForm } from "./faq-form";
 import { FilesSection } from "./files-section";
@@ -163,6 +164,8 @@ export default async function EditProductPage({
         : new Map<string, number>(),
       // Staffelpreise (C14)
       tiers: product ? await listPriceTiers(tx, product.id) : [],
+      // Feste Staffelpreise je Variante (C16)
+      fixedTiers: product ? await listFixedTiers(tx, product.id) : [],
       groups: product && mayWrite ? await listCustomerGroups(tx) : [],
       sale: product ? ((await activeSales(tx, [product.id])).get(product.id) ?? null) : null,
     };
@@ -188,6 +191,7 @@ export default async function EditProductPage({
     saved,
     waiting,
     tiers,
+    fixedTiers,
     groups,
   } = data;
   const mayEditPlans = allowed(context, "subscriptions:write");
@@ -307,13 +311,14 @@ export default async function EditProductPage({
         </div>
       </fieldset>
 
-      {!product.box && (mayWrite || tiers.length > 0) ? (
+      {!product.box && (mayWrite || tiers.length + fixedTiers.length > 0) ? (
         <Card className="mt-6 space-y-3">
           <h2 className="font-medium">Staffelpreise</h2>
           <p className="text-sm text-muted">
-            Mengenrabatt beim Einmalkauf, z. B. ab 10 Stück 5 %. Alle Varianten des Artikels zählen
-            zusammen. Hat eine Kundengruppe eigene Stufen, gelten für sie nur diese. Es gilt immer
-            der beste Preis – Staffel, Gruppenpreis und Mitgliederrabatt addieren sich nicht.
+            Mengenrabatt beim Einmalkauf, z. B. ab 10 Stück 5 % oder ab 10 Stück 8,50 € für eine
+            Variante. Alle Varianten des Artikels zählen zusammen. Hat eine Kundengruppe eigene
+            Stufen, gelten für sie nur diese. Es gilt immer der beste Preis – Staffel, Gruppenpreis
+            und Mitgliederrabatt addieren sich nicht.
           </p>
           {tiers.length > 0 ? (
             <ul className="divide-y divide-border text-sm">
@@ -351,10 +356,54 @@ export default async function EditProductPage({
               ))}
             </ul>
           ) : null}
+          {fixedTiers.length > 0 ? (
+            <ul className="divide-y divide-border text-sm" data-feste-staffeln="">
+              {fixedTiers.map((t) => {
+                const v = product.variants.find((x) => x.id === t.variantId)!;
+                const label = variantLabel(v.optionValues, product.options);
+                const shown = t.showNet ? netPrice(t.priceGross, v.taxRate) : t.priceGross;
+                return (
+                  <li key={t.id} className="flex min-h-11 items-center justify-between gap-3 py-1">
+                    <span>
+                      <span className="font-medium">
+                        {t.groupName ? `Gruppe „${t.groupName}“` : "Alle Kunden"}
+                      </span>
+                      {label ? ` · ${label}` : ""}
+                      {" · "}ab {t.minQuantity} Stück {formatPrice(shown)}
+                      {t.showNet ? " netto" : ""} je Stück
+                      {t.priceGross >= v.priceGross ? (
+                        <span className="text-danger">
+                          {" "}
+                          – wirkt nicht, der normale Preis ist {formatPrice(v.priceGross)}
+                        </span>
+                      ) : null}
+                    </span>
+                    {mayWrite ? (
+                      <form action={removeFixedTierAction}>
+                        <input type="hidden" name="productId" value={product.id} />
+                        <input type="hidden" name="id" value={t.id} />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          aria-label={`Festen Preis ab ${t.minQuantity} Stück entfernen${label ? ` (${label})` : ""}`}
+                        >
+                          Entfernen
+                        </Button>
+                      </form>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
           {mayWrite ? (
             <PriceTierForm
               productId={product.id}
-              groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+              groups={groups.map((g) => ({ id: g.id, name: g.name, showNet: g.showNet }))}
+              variants={product.variants.map((v) => ({
+                id: v.id,
+                label: variantLabel(v.optionValues, product.options) || v.sku,
+              }))}
             />
           ) : null}
         </Card>

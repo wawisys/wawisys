@@ -13,7 +13,7 @@ import {
   type ProductOption,
   type VariantContent,
 } from "@wawisys/db/catalog";
-import { discounted, netPrice, type PriceTier } from "@wawisys/db/groups";
+import { netPrice, tierOffer, type PriceTier } from "@wawisys/db/groups";
 import {
   describeDiscount,
   prepaidPrice,
@@ -297,11 +297,14 @@ export function ProductView({
     price < variant.priceGross
       ? groupName
       : null;
-  // Staffelpreise (C14): nur beim Einmalkauf und nur Stufen, die billiger sind als der Preis jetzt
+  // Staffelpreise (C14, C16): nur beim Einmalkauf und nur Stufen, die billiger sind als der Preis jetzt
   const tierRows =
     variant && !inSubscription && price !== null
       ? tiers
-          .map((t) => ({ ...t, price: discounted(variant.priceGross, t.percent) }))
+          .flatMap((t) => {
+            const offer = tierOffer(t, variant.priceGross, variant.id);
+            return offer ? [{ minQuantity: t.minQuantity, ...offer }] : [];
+          })
           .filter((t) => t.price < price)
       : [];
 
@@ -542,7 +545,7 @@ export function ProductView({
                     <span>ab {t.minQuantity} Stück</span>
                     <span className="tabular-nums">
                       {formatPrice(shown(t.price))} je Stück{" "}
-                      <span className="text-muted">(−{t.percent} %)</span>
+                      {t.percent ? <span className="text-muted">(−{t.percent} %)</span> : null}
                     </span>
                   </li>
                 ))}

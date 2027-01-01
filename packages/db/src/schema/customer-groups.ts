@@ -107,3 +107,42 @@ export const productPriceTiers = pgTable(
     ),
   ],
 );
+
+/*
+ * Feste Staffelpreise (Sprint C16): „ab `minQuantity` Stück `priceGross` je Stück“ für eine
+ * Variante. Gezählt wird wie bei den Prozentstufen über alle Varianten des Artikels; `groupId`
+ * null = für alle Kunden. Hat eine Gruppe für den Artikel eigene Stufen (gleich welcher Art),
+ * gelten für sie nur diese.
+ */
+export const variantPriceTiers = pgTable(
+  "variant_price_tiers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    variantId: uuid().notNull(),
+    groupId: uuid(),
+    minQuantity: integer().notNull(),
+    /** Brutto in Cent */
+    priceGross: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("variant_price_tiers_step").on(t.variantId, t.groupId, t.minQuantity).nullsNotDistinct(),
+    index().on(t.tenantId),
+    index().on(t.groupId),
+    foreignKey({
+      name: "variant_price_tiers_variant_same_tenant",
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "variant_price_tiers_group_same_tenant",
+      columns: [t.groupId, t.tenantId],
+      foreignColumns: [customerGroups.id, customerGroups.tenantId],
+    }).onDelete("cascade"),
+    check(
+      "variant_price_tiers_values",
+      sql`${t.minQuantity} between 2 and 9999 and ${t.priceGross} between 0 and 100000000`,
+    ),
+  ],
+);

@@ -95,6 +95,11 @@ export function ProductCard({
               {formatUnitPrice(product.minPrice, product.content)}
             </p>
           ) : null}
+          {product.tierFrom ? (
+            <p className="text-xs text-muted" data-staffel="">
+              Staffelpreise ab {product.tierFrom} Stück
+            </p>
+          ) : null}
         </div>
       </Link>
     </div>

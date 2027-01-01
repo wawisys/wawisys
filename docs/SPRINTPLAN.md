@@ -248,7 +248,7 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Shop: Tabelle „Staffelpreise“ auf der Produktseite (Stückpreis je Stufe, bei Nettogruppen netto), im Warenkorb „Staffelpreis: x % günstiger“ und „Noch n Stück, dann x % günstiger“ (nur wenn die Stufe den Preis wirklich senkt), in der Kasse der Hinweis an der Position. Bestellung, Rechnung und „Erneut bestellen“ rechnen über den Warenkorb mit
 - ☑ Admin: Abschnitt „Staffelpreise“ auf der Artikelseite (Gilt für, ab Stück, Rabatt, Beispielpreis, Entfernen), Recht `products:write`; Hinweis auf der Gruppenseite; Hilfe
 - ☑ Tests: Regeln (`group-price-rules.test.ts`), DB (`price-tiers.db.test.ts`: Varianten zusammen, Gast, Bestellung, Gruppe ersetzt „alle“, bester Preis mit festem Gruppenpreis, Grenzen, Mandantentrennung), Browsertest `e2e/staffelpreise.spec.ts`
-- Später: feste Staffelpreise in Euro je Variante, Staffeln in REST-API und Import, Hinweis „Staffelpreise“ auf den Kacheln
+- ~~Später: feste Staffelpreise in Euro je Variante, Staffeln in REST-API und Import, Hinweis „Staffelpreise“ auf den Kacheln~~ (Sprint C16)
   **Done:** Am Testartikel „ab 3 Stück 10 %“ angelegt → Produktseite zeigt 9,00 € je Stück, Warenkorb mit 1 Stück „Noch 2 Stück …“, mit 3 Stück „Staffelpreis: 10 % günstiger“ und 27,00 €, Kasse ebenso. ☑ im Browsertest
 
 ### Sprint C15 – Mail „Wieder da“ ☑ (Len, 01.01.: „ja mach 1. und 3.“)
@@ -259,6 +259,15 @@ hat. Das Datenmodell kennt Inhaber/Mitarbeiter schon, es fehlt das Einladen und 
 - ☑ Admin: Schalter unter Einstellungen → Lager (von Haus aus aus, mit Baustein für die Datenschutzerklärung), Anzahl der Wartenden in Artikelliste, am Artikel je Variante und im Bestellvorschlag – keine Adressen
 - ☑ Tests: DB (`restock.db.test.ts`), Browsertest `e2e/wieder-da.spec.ts`
   **Done:** Ausverkaufte Größe im Demo-Shop, Adresse eingetragen, per Mail-Link bestätigt → Artikel zeigt „1“ Wartenden; Wareneingang gebucht → Mail „Wieder da“, Link öffnet die Größe, kaufbar. ☑ im Browsertest
+
+### Sprint C16 – Feste Staffelpreise, Import und API ☑ (Len, 01.01.: „ja mach 1. und 3.“)
+
+- ☑ Fester Preis je Variante (`variant_price_tiers`, Migration 0153, RLS) neben den Prozentstufen aus C14, für alle Kunden oder eine Gruppe; bei Nettogruppen netto eingegeben, brutto gespeichert. Muss beim Speichern unter dem normalen Preis liegen; wird der später gesenkt, sagt die Artikelseite, dass die Stufe nicht mehr wirkt. Menge weiter über alle Varianten, der niedrigste Preis gewinnt. Hat eine Gruppe eigene Stufen (gleich welcher Art), gelten nur diese
+- ☑ Shop: Kachel „Staffelpreise ab n Stück“ (nur wenn eine Stufe den Preis wirklich senkt), Produktseite, Warenkorb und Kasse zeigen feste Stufen in Euro
+- ☑ Import: Spalte „Staffelpreise“ („10: 8,50; 50: 7,90“ je Variante, „10: 5 %“ für den Artikel); gefüllt ersetzt die Stufen für alle Kunden, leer = unverändert, „keine“ entfernt. REST-API und Claude: `tiers` am Artikel (Prozent) und an der Variante (Cent brutto), `[]` entfernt. Gruppenstufen bleiben bei beiden unberührt und stehen nicht in der API
+- ☑ Tests: Regeln, DB (`price-tiers.db.test.ts`), Import (`build.test.ts`, `import.db.test.ts`), API-Schema, Browsertest `e2e/staffelpreise.spec.ts`
+- Später: Staffeln für Gruppen in Import und API
+  **Done:** Testartikel mit „ab 3 Stück 10 %“ und „ab 5 Stück 7,50 €“ → Kachel „Staffelpreise ab 3 Stück“, Produktseite zeigt beide Stufen, Warenkorb mit 3 Stück „Noch 2 Stück, dann 7,50 € je Stück“. ☑ im Browsertest
 
 ## Phase D – Eigene Domain
 

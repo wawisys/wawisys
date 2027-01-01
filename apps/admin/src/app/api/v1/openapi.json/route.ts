@@ -559,6 +559,7 @@ export function GET() {
             stock: { type: "integer" },
             min_stock: { type: ["integer", "null"] },
             weight: { type: ["integer", "null"], description: "Versandgewicht in Gramm" },
+            tiers: { type: "array", items: ref("FixedTier") },
           },
         },
         Product: {
@@ -588,6 +589,7 @@ export function GET() {
                 },
               },
             },
+            tiers: { type: "array", items: ref("PercentTier") },
             variants: { type: "array", items: ref("Variant") },
             images: {
               type: "array",
@@ -605,6 +607,29 @@ export function GET() {
             },
             created_at: { type: "string", format: "date-time" },
             updated_at: { type: "string", format: "date-time" },
+          },
+        },
+        PercentTier: {
+          type: "object",
+          required: ["min_quantity", "percent"],
+          description: "Staffelpreis für alle Kunden und alle Varianten",
+          properties: {
+            min_quantity: { type: "integer", minimum: 2, maximum: 9999 },
+            percent: { type: "integer", minimum: 1, maximum: 90 },
+          },
+        },
+        FixedTier: {
+          type: "object",
+          required: ["min_quantity", "price_gross"],
+          description: "Fester Staffelpreis einer Variante für alle Kunden",
+          properties: {
+            min_quantity: {
+              type: "integer",
+              minimum: 2,
+              maximum: 9999,
+              description: "Alle Varianten des Artikels zählen zusammen",
+            },
+            price_gross: { type: "integer", minimum: 1, description: "Cent je Stück, brutto" },
           },
         },
         Faq: {
@@ -669,6 +694,12 @@ export function GET() {
             },
             category: { type: ["string", "null"], description: "Name; fehlende werden angelegt" },
             active: { type: "boolean" },
+            tiers: {
+              type: "array",
+              maxItems: 10,
+              items: ref("PercentTier"),
+              description: "Staffelpreise in Prozent; ersetzt die Liste, [] = entfernen",
+            },
             variants: {
               type: "array",
               minItems: 1,
@@ -689,6 +720,13 @@ export function GET() {
                   stock: { type: "integer", minimum: 0, description: "Zielbestand" },
                   min_stock: { type: ["integer", "null"], minimum: 0 },
                   weight: { type: "integer", minimum: 0, description: "Versandgewicht in Gramm" },
+                  tiers: {
+                    type: "array",
+                    maxItems: 10,
+                    items: ref("FixedTier"),
+                    description:
+                      "Feste Staffelpreise unter price_gross; ersetzt die Liste, [] = entfernen",
+                  },
                 },
               },
             },

@@ -7,6 +7,7 @@ import {
   schema,
   availableStock,
   setSeoFields,
+  tiersForProducts,
   withTenant,
   type Tx,
 } from "@wawisys/db";
@@ -33,6 +34,7 @@ export async function loadProductJson(tx: Tx, id: string, categoryNames?: Map<st
     },
     stock,
     images,
+    (await tiersForProducts(tx, [id], null)).get(id) ?? [],
   );
 }
 

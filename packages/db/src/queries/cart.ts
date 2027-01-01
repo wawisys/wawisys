@@ -17,12 +17,11 @@ import { prepaidPrice, type PlanTerms } from "../subscription-rules.js";
 import { boxOfVariant, packBox, resolveSelection } from "./boxes.js";
 import type { Membership } from "./membership.js";
 import {
-  discounted,
   nextTier,
   oneTimePrice,
-  tierPercent,
+  tierPrice,
   type PriceGroup,
-  type PriceTier,
+  type LineTier,
 } from "../group-price-rules.js";
 import { tiersForProducts } from "./customer-groups.js";
 import { planCoversVariant, plansForVariant, planTerms } from "./selling-plans.js";
@@ -150,10 +149,10 @@ export interface CartLine {
   subscriptionProblem: string | null;
   image: StoredImageRef | null;
   /**
-   * Staffelpreis (C14), nur beim Einmalkauf: `percent` = die Stufe macht den Preis (sonst null),
-   * `next` = nächste Stufe mit mehr Rabatt; null = der Artikel hat keine Staffel
+   * Staffelpreis (C14, C16), nur beim Einmalkauf: `applied` = die Stufe macht den Preis (sonst
+   * null), `next` = nächste Stufe, die ihn weiter senkt; null = der Artikel hat keine Staffel
    */
-  tier: { percent: number | null; next: (PriceTier & { missing: number }) | null } | null;
+  tier: LineTier | null;
   /**
    * Angebot je Charge (KI Automat Sprint 2); null = normale Ware. `problem`: „ended“ = Angebot
    * vorbei (entfernen oder zum normalen Preis nehmen), „price_changed“ = der Preis ist nicht
@@ -282,17 +281,15 @@ export async function getCart(
     if (box.items) r.stock = box.stock ?? 0;
     const steps = plan ? undefined : tiers.get(productId);
     const quantity = perProduct.get(productId) ?? 0;
-    const percent = steps ? tierPercent(steps, quantity) : 0;
+    const reached = steps ? tierPrice(steps, quantity, r.listPrice, r.variantId) : null;
     const sale = plan ? undefined : sales.get(r.variantId);
     const withSale = (price: number) => (sale ? Math.min(price, sale.price) : price);
     const withoutTier = withSale(
       oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group),
     );
     const oneTime = withSale(
-      oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group, percent),
+      oneTimePrice(r.listPrice, r.variantId, member?.percent ?? null, group, reached?.price),
     );
-    // Nächste Stufe nur nennen, wenn sie den Preis wirklich senkt (Gruppe/Mitglied evtl. besser)
-    const next = steps ? nextTier(steps, quantity) : null;
     lines.push({
       ...r,
       selection: box.items,
@@ -306,8 +303,9 @@ export async function getCart(
           oneTime,
       tier: steps
         ? {
-            percent: oneTime < withoutTier ? percent : null,
-            next: next && discounted(r.listPrice, next.percent) < oneTime ? next : null,
+            applied: oneTime < withoutTier ? reached : null,
+            // Nur nennen, was den Preis wirklich senkt (Gruppe/Mitglied evtl. besser)
+            next: nextTier(steps, quantity, r.listPrice, r.variantId, oneTime),
           }
         : null,
       // Gesperrt für Nicht-Mitglieder zuerst, dann Box nicht packbar (Inhalt nicht geplant, …)

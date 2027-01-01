@@ -11,8 +11,31 @@ import {
 } from "@wawisys/db/catalog";
 import { SEO_LIMITS } from "@wawisys/db/seo";
 import { isValidProductSlug, PRODUCT_SLUG_RULE } from "@wawisys/db/slug";
+import {
+  GROUP_PERCENT_MAX,
+  TIER_MAX_COUNT,
+  TIER_MAX_QUANTITY,
+  TIER_MIN_QUANTITY,
+} from "@wawisys/db/groups";
 import type { ImportGroup } from "@wawisys/import";
 import { seoFaqSchema } from "../seo-faq";
+
+const tierQuantity = z
+  .number()
+  .int()
+  .min(TIER_MIN_QUANTITY)
+  .max(TIER_MAX_QUANTITY)
+  .describe("Ab dieser Menge, alle Varianten des Artikels zusammen");
+
+/** Jede Menge nur einmal, höchstens TIER_MAX_COUNT Stufen */
+const tierList = <T extends { min_quantity: number }>(item: z.ZodType<T>) =>
+  z
+    .array(item)
+    .max(TIER_MAX_COUNT)
+    .refine((list) => new Set(list.map((t) => t.min_quantity)).size === list.length, {
+      message: "Jede Menge darf nur einmal vorkommen.",
+    })
+    .optional();
 
 /* Eingaben der REST-API (snake_case wie die Antworten). */
 
@@ -77,6 +100,14 @@ export const productUpsertSchema = z.object({
     ),
   category: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
+  tiers: tierList(
+    z.object({
+      min_quantity: tierQuantity,
+      percent: z.number().int().min(1).max(GROUP_PERCENT_MAX),
+    }),
+  ).describe(
+    "Staffelpreise für alle Kunden in Prozent, gelten für alle Varianten; ersetzt die Liste, [] = entfernen",
+  ),
   variants: z
     .array(
       z.object({
@@ -101,6 +132,14 @@ export const productUpsertSchema = z.object({
             "Inhalt wie 250 g, 0,75 l oder 1 kg angeben.",
           )
           .optional(),
+        tiers: tierList(
+          z.object({
+            min_quantity: tierQuantity,
+            price_gross: z.number().int().min(1).max(100_000_000),
+          }),
+        ).describe(
+          "Feste Staffelpreise dieser Variante für alle Kunden (Cent brutto je Stück, unter price_gross); ersetzt die Liste, [] = entfernen",
+        ),
       }),
     )
     .min(1)
@@ -135,6 +174,7 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
     seoKeyword: body.seo_keyword,
     category: body.category ?? null,
     active: body.active ?? null,
+    tiers: body.tiers?.map((t) => ({ minQuantity: t.min_quantity, percent: t.percent })),
     options,
     variants: body.variants.map((v, i) => ({
       line: i,
@@ -150,6 +190,7 @@ export function toImportGroup(body: z.infer<typeof productUpsertSchema>): Import
         : // Leer = Inhalt entfernen; ungültig hat das Schema schon abgelehnt
           { content: parseVariantContent(v.content) as VariantContent | null }),
       minStock: v.min_stock ?? null,
+      tiers: v.tiers?.map((t) => ({ minQuantity: t.min_quantity, priceGross: t.price_gross })),
     })),
   };
 }

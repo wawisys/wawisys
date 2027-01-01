@@ -38,6 +38,10 @@ export const IMPORT_FIELDS = {
     label: "Inhalt",
     hint: "Für den Grundpreis, z. B. 250 g, 0,75 l oder 1 kg.",
   },
+  tiers: {
+    label: "Staffelpreise",
+    hint: "Für alle Kunden, z. B. „10: 8,50; 50: 7,90“ (Preis je Stück) oder „10: 5 %“. Ersetzt die bisherigen; „keine“ entfernt sie.",
+  },
   batch: {
     label: "Charge",
     hint: "Chargennummer. Dieselbe SKU darf je Charge eine Zeile haben; „Bestand“ gilt dann für diese Charge.",
@@ -162,6 +166,15 @@ const ALIASES: Record<ImportField, string[]> = {
     "nettofuellmenge",
     "nettofüllmenge",
     "grundpreisinhalt",
+  ],
+  tiers: [
+    "staffelpreise",
+    "staffelpreis",
+    "staffel",
+    "mengenstaffel",
+    "mengenpreise",
+    "tierprices",
+    "tieredpricing",
   ],
   batch: [
     "charge",

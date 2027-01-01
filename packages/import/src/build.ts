@@ -8,6 +8,7 @@ import {
   type VariantContent,
 } from "@wawisys/db/catalog";
 import { normalizeBatchNumber, parseBestBefore } from "@wawisys/db/batches";
+import { parseTiers } from "@wawisys/db/groups";
 import type { Mapping } from "./fields.js";
 
 /*
@@ -33,6 +34,8 @@ export interface ImportVariant {
   weight: number | null;
   /** Inhalt für den Grundpreis (KI Automat Sprint 1); fehlt/null = bleibt beim Aktualisieren */
   content?: VariantContent | null;
+  /** Feste Staffelpreise für alle Kunden (C16); fehlt = unverändert, [] = entfernen */
+  tiers?: { minQuantity: number; priceGross: number }[] | undefined;
   /** Einkaufsdaten beim Lieferanten (K5); fehlt = keine Änderung. Leere Felder = alter Wert */
   supplier?: ImportSupplier | null;
   /**
@@ -78,6 +81,8 @@ export interface ImportGroup {
   seoTitle?: string | undefined;
   seoDescription?: string | undefined;
   seoKeyword?: string | undefined;
+  /** Staffel in Prozent für alle Kunden (C14, C16); fehlt = unverändert, [] = entfernen */
+  tiers?: { minQuantity: number; percent: number }[] | undefined;
   category: string | null;
   active: boolean | null;
   options: ProductOption[];
@@ -386,6 +391,22 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
     if (content === "invalid")
       fail(`Inhalt „${contentText}“ – bitte wie 250 g, 0,75 l oder 1 kg angeben.`);
 
+    // Staffelpreise (C16): feste Preise gelten für die Variante, Prozente für den ganzen Artikel
+    const tiers = parseTiers(cell(row, "tiers"));
+    if (typeof tiers === "string") fail(tiers);
+    else if (tiers) {
+      group.tiers ??= [];
+      for (const t of tiers) {
+        if (!("percent" in t)) continue;
+        const known = group.tiers.find((g) => g.minQuantity === t.minQuantity);
+        if (!known) group.tiers.push(t);
+        else if (known.percent !== t.percent)
+          fail(
+            `Staffel ab ${t.minQuantity} Stück: ${t.percent} %, in einer früheren Zeile ${known.percent} %. Prozente gelten für alle Varianten.`,
+          );
+      }
+    }
+
     const optionValues: OptionValues = {};
     for (const n of optionSlots) {
       const valueIndex = mapping[`option${n}Value`];
@@ -425,6 +446,9 @@ export function buildGroups(headers: string[], rows: string[][], mapping: Mappin
       bin: bin || null,
       weight: weight as number | null,
       content: content === "invalid" ? null : content,
+      tiers: Array.isArray(tiers)
+        ? tiers.filter((t): t is { minQuantity: number; priceGross: number } => "priceGross" in t)
+        : undefined,
       supplier,
       batches: batch ? [batch] : undefined,
     };
