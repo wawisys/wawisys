@@ -51,6 +51,7 @@ export async function Listing({
   path,
   title,
   categoryId,
+  promotionId,
   q,
   intro,
   text,
@@ -62,6 +63,8 @@ export async function Listing({
   path: string;
   title: string;
   categoryId?: string;
+  /** Nur Artikel dieser laufenden Rabattaktion (Sprint M20) */
+  promotionId?: string;
   /** Suchtext (Seite /suche) */
   q?: string;
   /** Kurze Einleitung unter der Überschrift (Kategorietext, Sprint Q11) – nur auf Seite 1 */
@@ -79,7 +82,7 @@ export async function Listing({
     page,
     facets,
   } = await withTenant(db, front.shop.tenantId, async (tx) => {
-    const where = { ...filter, categoryId, member, q };
+    const where = { ...filter, categoryId, promotionId, member, q };
     const total = await countStorefrontProducts(tx, where);
     const page = clampPage(pageNumber(params.seite), total);
     return {
@@ -90,7 +93,7 @@ export async function Listing({
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
       }),
-      facets: await storefrontFacets(tx, categoryId, member, q),
+      facets: await storefrontFacets(tx, categoryId, member, q, promotionId),
     };
   });
   // B2B-Preise (C12): Gruppenpreise nach der Abfrage

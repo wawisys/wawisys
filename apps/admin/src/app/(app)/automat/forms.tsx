@@ -2,11 +2,13 @@
 
 import { startTransition, useActionState } from "react";
 import { BANNER_TEMPLATE_LABELS, BANNER_TEMPLATES, type BannerTemplate } from "@wawisys/db/automat";
+import { PROMOTION_SELECTION_TITLE, PROMOTION_TITLE_MAX } from "@wawisys/db/sale";
 import { Alert, Button } from "@wawisys/ui";
 import {
   bannerImageAction,
   bannerTemplateAction,
   createManualAction,
+  createPromotionAction,
   decideRunAction,
   otherBatchAction,
   endSaleAction,
@@ -73,14 +75,14 @@ export function OtherBatchForm({ runId }: { runId: string }) {
 }
 
 /** „Rabatt beenden“ (Sprint M19): sofort wieder der normale Preis */
-export function EndSaleForm({ runId }: { runId: string }) {
+export function EndSaleForm({ runId, promotion }: { runId: string; promotion: boolean }) {
   const [state, action, pending] = useActionState(endSaleAction, {});
   return (
     <form action={action} className="space-y-2" data-rabatt-beenden="">
       <input type="hidden" name="runId" value={runId} />
       <Message state={state} />
       <Button type="submit" variant="secondary" disabled={pending}>
-        {pending ? "Beendet …" : "Rabatt jetzt beenden"}
+        {pending ? "Beendet …" : promotion ? "Aktion jetzt beenden" : "Rabatt jetzt beenden"}
       </Button>
     </form>
   );
@@ -389,6 +391,86 @@ export interface ManualChoice {
 
 const field = "block min-h-11 w-full rounded-control border border-border bg-surface px-3";
 
+interface ScheduleValues {
+  percent: number;
+  liveDay: string;
+  liveHour: number;
+  endsOn: string;
+  minDay: string;
+  maxDay: string;
+}
+
+/** Rabatt, Start mit Uhrzeit und Ende; `id` macht die Feld-IDs je Formular eindeutig */
+function ScheduleFields({
+  id,
+  percent,
+  liveDay,
+  liveHour,
+  endsOn,
+  minDay,
+  maxDay,
+}: ScheduleValues & { id: (name: string) => string }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-4">
+      <label className="space-y-1 text-sm" htmlFor={id("percent")}>
+        <span className="block font-medium">Rabatt in %</span>
+        <input
+          id={id("percent")}
+          name="percent"
+          type="number"
+          inputMode="numeric"
+          min={5}
+          max={90}
+          step={1}
+          required
+          defaultValue={percent}
+          className={field}
+        />
+      </label>
+      <label className="space-y-1 text-sm" htmlFor={id("liveDay")}>
+        <span className="block font-medium">Live ab</span>
+        <input
+          id={id("liveDay")}
+          name="liveDay"
+          type="date"
+          required
+          defaultValue={liveDay}
+          min={minDay}
+          max={maxDay}
+          className={field}
+        />
+      </label>
+      <label className="space-y-1 text-sm" htmlFor={id("liveHour")}>
+        <span className="block font-medium">Uhrzeit</span>
+        <select
+          id={id("liveHour")}
+          name="liveHour"
+          defaultValue={String(liveHour)}
+          className={field}
+        >
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {h} Uhr
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="space-y-1 text-sm" htmlFor={id("endsOn")}>
+        <span className="block font-medium">Endet am</span>
+        <input
+          id={id("endsOn")}
+          name="endsOn"
+          type="date"
+          required
+          defaultValue={endsOn}
+          min={minDay}
+          className={field}
+        />
+      </label>
+    </div>
+  );
+}
+
 /**
  * Angebot selbst anlegen (Sprint M18): MHD-Charge, Restposten oder befristeter Rabatt (M19),
  * Rabatt, Start und Ende. Eine Charge bzw. einen Artikel wählen; die Liste kommt von der Seite.
@@ -397,23 +479,12 @@ export function ManualOfferForm({
   kind,
   choices,
   selected,
-  percent,
-  liveDay,
-  liveHour,
-  endsOn,
-  minDay,
-  maxDay,
-}: {
+  ...schedule
+}: ScheduleValues & {
   kind: "mhd" | "remnant" | "sale";
   choices: ManualChoice[];
   /** Vorgewählte Charge bzw. vorgewählter Artikel */
   selected?: string | undefined;
-  percent: number;
-  liveDay: string;
-  liveHour: number;
-  endsOn: string;
-  minDay: string;
-  maxDay: string;
 }) {
   const [state, action, pending] = useActionState(createManualAction, {});
   const id = (name: string) => `${name}-${kind}`;
@@ -450,65 +521,95 @@ export function ManualOfferForm({
           ))}
         </select>
       </label>
-      <div className="grid gap-3 sm:grid-cols-4">
-        <label className="space-y-1 text-sm" htmlFor={id("percent")}>
-          <span className="block font-medium">Rabatt in %</span>
-          <input
-            id={id("percent")}
-            name="percent"
-            type="number"
-            inputMode="numeric"
-            min={5}
-            max={90}
-            step={1}
-            required
-            defaultValue={percent}
-            className={field}
-          />
-        </label>
-        <label className="space-y-1 text-sm" htmlFor={id("liveDay")}>
-          <span className="block font-medium">Live ab</span>
-          <input
-            id={id("liveDay")}
-            name="liveDay"
-            type="date"
-            required
-            defaultValue={liveDay}
-            min={minDay}
-            max={maxDay}
-            className={field}
-          />
-        </label>
-        <label className="space-y-1 text-sm" htmlFor={id("liveHour")}>
-          <span className="block font-medium">Uhrzeit</span>
-          <select
-            id={id("liveHour")}
-            name="liveHour"
-            defaultValue={String(liveHour)}
-            className={field}
-          >
-            {Array.from({ length: 24 }, (_, h) => (
-              <option key={h} value={h}>
-                {h} Uhr
-              </option>
+      <ScheduleFields id={id} {...schedule} />
+      <Button type="submit" disabled={pending || choices.length === 0}>
+        {pending ? "Legt an …" : kind === "sale" ? "Rabatt anlegen" : "Angebot anlegen"}
+      </Button>
+    </form>
+  );
+}
+
+export interface PromotionGroup {
+  label: string;
+  choices: ManualChoice[];
+}
+
+/**
+ * Rabattaktion (Sprint M20): eine Kategorie, eine Marke oder die in der Artikelliste angekreuzten
+ * Artikel (`selection`). Rabatt und Termin wie beim einzelnen Rabatt.
+ */
+export function PromotionForm({
+  groups,
+  selection,
+  ...schedule
+}: ScheduleValues & {
+  groups: PromotionGroup[];
+  /** IDs der angekreuzten Artikel; leer = Kategorie oder Marke wählen */
+  selection: string[];
+}) {
+  const [state, action, pending] = useActionState(createPromotionAction, {});
+  const id = (name: string) => `${name}-promotion`;
+  return (
+    <form
+      action={action}
+      // Ohne Zurücksetzen nach einem Fehler: Auswahl, Rabatt und Termin bleiben stehen
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-3"
+      data-rabattaktion=""
+    >
+      <Message state={state} />
+      {selection.length > 0 ? (
+        <>
+          <input type="hidden" name="scope" value="selection" />
+          {selection.map((product) => (
+            <input key={product} type="hidden" name="id" value={product} />
+          ))}
+        </>
+      ) : (
+        <label className="block space-y-1 text-sm" htmlFor={id("scope")}>
+          <span className="block font-medium">Kategorie oder Marke</span>
+          <select id={id("scope")} name="scope" required className={field} defaultValue="">
+            <option value="" disabled>
+              Bitte wählen …
+            </option>
+            {groups.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.choices.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm" htmlFor={id("endsOn")}>
-          <span className="block font-medium">Endet am</span>
-          <input
-            id={id("endsOn")}
-            name="endsOn"
-            type="date"
-            required
-            defaultValue={endsOn}
-            min={minDay}
-            className={field}
-          />
+      )}
+      <div className="space-y-1 text-sm">
+        <label className="block font-medium" htmlFor={id("title")}>
+          Name der Aktion (freiwillig)
         </label>
+        <input
+          id={id("title")}
+          name="title"
+          maxLength={PROMOTION_TITLE_MAX}
+          className={field}
+          aria-describedby={id("title-hint")}
+        />
+        <p id={id("title-hint")} className="text-muted">
+          {`Steht im Banner hinter „20 % auf …“. Leer: ${
+            selection.length > 0
+              ? `„${PROMOTION_SELECTION_TITLE}“`
+              : "Name der Kategorie oder Marke"
+          }.`}
+        </p>
       </div>
-      <Button type="submit" disabled={pending || choices.length === 0}>
-        {pending ? "Legt an …" : kind === "sale" ? "Rabatt anlegen" : "Angebot anlegen"}
+      <ScheduleFields id={id} {...schedule} />
+      <Button type="submit" disabled={pending}>
+        {pending ? "Legt an …" : "Aktion anlegen"}
       </Button>
     </form>
   );

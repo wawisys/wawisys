@@ -26,6 +26,37 @@ export function saleReason(percent: number, reference: number): string {
   return `Angebot: ${percent} % günstiger als der niedrigste Preis der letzten 30 Tage (${formatPrice(reference)})`;
 }
 
+/** Rabattaktion (Sprint M20): Pflichttext ohne einzelnen Preis – der steht an jedem Artikel */
+export function promotionReason(percent: number): string {
+  return `Angebot: ${percent} % günstiger als der jeweils niedrigste Preis der letzten 30 Tage`;
+}
+
+/** So viele Artikel passen höchstens in eine Aktion; beim Ankreuzen in der Artikelliste weniger */
+export const PROMOTION_MAX_PRODUCTS = 2000;
+export const PROMOTION_MAX_SELECTION = 100;
+export const PROMOTION_TITLE_MAX = 80;
+export const PROMOTION_SELECTION_TITLE = "ausgewählte Artikel";
+
+export const articleCount = (n: number) => `${n.toLocaleString("de-DE")} Artikel`;
+
+/** Warum Artikel nicht in die Aktion kommen; der erste zutreffende Grund zählt */
+export const PROMOTION_SKIP_LABELS = {
+  inactive: "nicht aktiv",
+  members: "nur für Mitglieder",
+  subscription: "nur im Abo",
+  offered: "schon im Angebot",
+  stock: "ohne Bestand",
+} as const;
+export type PromotionSkip = keyof typeof PROMOTION_SKIP_LABELS;
+
+/** „3 ohne Bestand, 1 schon im Angebot“; leer = alle dabei */
+export function skippedText(skipped: Partial<Record<PromotionSkip, number>>): string {
+  return (Object.keys(PROMOTION_SKIP_LABELS) as PromotionSkip[])
+    .filter((key) => (skipped[key] ?? 0) > 0)
+    .map((key) => `${skipped[key]} ${PROMOTION_SKIP_LABELS[key]}`)
+    .join(", ");
+}
+
 /** „Angebot bis 15.01.2027“ */
 export function saleUntil(endsOn: string): string {
   return `Angebot bis ${formatBestBefore(endsOn)}`;

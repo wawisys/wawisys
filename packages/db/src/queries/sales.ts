@@ -79,51 +79,108 @@ export async function startSale(
     throw new SaleError("Für diesen Artikel läuft schon ein befristeter Rabatt.");
   const endsAt = saleEndsAt(input.endsOn);
   if (endsAt <= now) throw new SaleError("Das Ende liegt in der Vergangenheit.");
+  const sales = await insertSales(tx, tenantId, { ...input, productIds: [input.productId] }, now);
+  const sale = sales.get(input.productId);
+  if (!sale)
+    throw new SaleError("Der Artikel hat keinen Preis über 0 € – oder der Rabatt ist zu hoch.");
+  return sale;
+}
+
+interface SalesInput {
+  productIds: string[];
+  percent: number;
+  endsOn: string;
+  userId: string | null;
+  /** Rabattaktion (Sprint M20), zu der die Rabatte gehören */
+  promotionId?: string;
+}
+
+/** Zeilen je INSERT – PostgreSQL erlaubt 65 535 Parameter je Abfrage */
+const INSERT_ROWS = 5000;
+
+/**
+ * Preise je Variante berechnen und die Rabatte anlegen, in wenigen Abfragen auch für sehr viele
+ * Artikel. Artikel ohne Preis über 0 € bleiben weg. Sperren und Prüfen macht die Aufruferin.
+ */
+async function insertSales(
+  tx: Tx,
+  tenantId: string,
+  input: SalesInput,
+  now: Date,
+): Promise<Map<string, ActiveSale>> {
   const rows = await tx
-    .select({ id: variants.id, price: variants.priceGross })
+    .select({ id: variants.id, productId: variants.productId, price: variants.priceGross })
     .from(variants)
-    .where(eq(variants.productId, input.productId))
-    .orderBy(asc(variants.position), asc(variants.id));
-  if (rows.length === 0) throw new SaleError("Der Artikel hat keine Variante.");
+    .where(inArray(variants.productId, input.productIds))
+    .orderBy(asc(variants.productId), asc(variants.position), asc(variants.id));
   const lowest = await lowestPrices(
     tx,
     rows.map((r) => r.id),
     { at: now },
   );
-  const prices = new Map<string, SalePrice>();
+  const prices = new Map<string, Map<string, SalePrice>>();
   for (const r of rows) {
     const price = salePrice(r.price, lowest.get(r.id), input.percent);
-    if (price > 0) prices.set(r.id, { price, reference: saleReference(r.price, lowest.get(r.id)) });
+    if (price <= 0) continue;
+    const product = prices.get(r.productId) ?? new Map<string, SalePrice>();
+    product.set(r.id, { price, reference: saleReference(r.price, lowest.get(r.id)) });
+    prices.set(r.productId, product);
   }
-  if (prices.size === 0) throw new SaleError("Kein Preis über 0 € – Rabatt zu hoch.");
-  const [sale] = await tx
-    .insert(productSales)
-    .values({
+  const sales = new Map<string, ActiveSale>();
+  if (prices.size === 0) return sales;
+  const products = [...prices.keys()];
+  for (let i = 0; i < products.length; i += INSERT_ROWS) {
+    const inserted = await tx
+      .insert(productSales)
+      .values(
+        products.slice(i, i + INSERT_ROWS).map((productId) => ({
+          tenantId,
+          productId,
+          percent: input.percent,
+          startsAt: now,
+          endsAt: saleEndsAt(input.endsOn),
+          endsOn: input.endsOn,
+          promotionId: input.promotionId ?? null,
+          createdBy: input.userId,
+        })),
+      )
+      .returning({ id: productSales.id, productId: productSales.productId });
+    for (const { id, productId } of inserted)
+      sales.set(productId, {
+        id,
+        productId,
+        percent: input.percent,
+        endsOn: input.endsOn,
+        prices: prices.get(productId)!,
+      });
+  }
+  const priceRows = [...sales.values()].flatMap((sale) =>
+    [...sale.prices].map(([variantId, p]) => ({
       tenantId,
-      productId: input.productId,
-      percent: input.percent,
-      startsAt: now,
-      endsAt,
-      endsOn: input.endsOn,
-      createdBy: input.userId,
-    })
-    .returning();
-  await tx.insert(productSalePrices).values(
-    [...prices].map(([variantId, p]) => ({
-      tenantId,
-      saleId: sale!.id,
+      saleId: sale.id,
       variantId,
       price: p.price,
       reference: p.reference,
     })),
   );
-  return {
-    id: sale!.id,
-    productId: input.productId,
-    percent: input.percent,
-    endsOn: input.endsOn,
-    prices,
-  };
+  for (let i = 0; i < priceRows.length; i += INSERT_ROWS)
+    await tx.insert(productSalePrices).values(priceRows.slice(i, i + INSERT_ROWS));
+  return sales;
+}
+
+/**
+ * Rabatte einer Rabattaktion starten (Sprint M20). Erwartet schon gesperrte, geprüfte Artikel
+ * (siehe queries/promotions.ts); wer keinen Preis über 0 € hat, fehlt im Ergebnis.
+ */
+export async function startPromotionSales(
+  tx: Tx,
+  tenantId: string,
+  input: SalesInput & { promotionId: string },
+  now = new Date(),
+): Promise<Map<string, ActiveSale>> {
+  if (saleEndsAt(input.endsOn) <= now) throw new SaleError("Das Ende liegt in der Vergangenheit.");
+  if (input.productIds.length === 0) return new Map();
+  return insertSales(tx, tenantId, input, now);
 }
 
 /** Rabatt vorzeitig beenden; false = lief nicht mehr */
@@ -138,6 +195,37 @@ export async function endSale(
     .where(and(eq(productSales.id, saleId), isNull(productSales.endedAt)))
     .returning({ id: productSales.id });
   return rows.length > 0;
+}
+
+/** Rabatt eines Laufs vorzeitig beenden – bei einer Rabattaktion (Sprint M20) alle ihre Rabatte */
+export async function endRunSales(
+  tx: Tx,
+  run: { saleId: string | null; promotionId: string | null },
+  reason: "manual" | "check" | "stopped",
+): Promise<void> {
+  if (run.promotionId)
+    await tx
+      .update(productSales)
+      .set({ endedAt: sql`now()`, endReason: reason })
+      .where(and(eq(productSales.promotionId, run.promotionId), isNull(productSales.endedAt)));
+  else if (run.saleId) await endSale(tx, run.saleId, reason);
+}
+
+/** Läuft der Rabatt eines Laufs noch? Bei einer Rabattaktion: mindestens einer davon */
+export async function runSaleIsActive(
+  tx: Tx,
+  run: { saleId: string | null; promotionId: string | null },
+  now = new Date(),
+): Promise<boolean> {
+  if (!run.promotionId) return !!run.saleId && saleIsActive(tx, run.saleId, now);
+  const [row] = await tx
+    .select({ id: productSales.id })
+    .from(productSales)
+    .where(
+      and(eq(productSales.promotionId, run.promotionId), saleActiveSql('"product_sales"', now)),
+    )
+    .limit(1);
+  return !!row;
 }
 
 /** Läuft der Rabatt noch? */

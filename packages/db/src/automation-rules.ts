@@ -8,7 +8,7 @@ import {
   SLOW_MOVER_DEFAULT_MONTHS,
   slowMoverLimitsProblem,
 } from "./remnant-rules.js";
-import { saleReason, saleUntil } from "./sale-rules.js";
+import { articleCount, promotionReason, saleReason, saleUntil } from "./sale-rules.js";
 import {
   DEFAULT_OFFER_END_DAYS,
   DEFAULT_OFFER_STEPS,
@@ -474,6 +474,16 @@ export const STANDARD_SALE_TEXTS: OfferTexts = {
   reason: "Selbst angelegter befristeter Rabatt.",
 };
 
+/** Rabattaktion auf viele Artikel (Sprint M20); {artikel} ist der Name der Aktion */
+export const STANDARD_PROMOTION_TEXTS: OfferTexts = {
+  subject: "{prozent} % auf {artikel}",
+  preheader: "Nur für kurze Zeit günstiger",
+  bannerTitle: "{prozent} % auf {artikel}",
+  mailText:
+    "Nur für kurze Zeit gibt es {prozent} % Rabatt auf {artikel}. Danach gelten wieder die normalen Preise.",
+  reason: "Selbst angelegte Rabattaktion.",
+};
+
 export type OfferKind = "mhd" | "remnant" | "sale";
 
 /** Standardtext je Art */
@@ -542,10 +552,19 @@ export interface BannerContent {
   bestBefore: string | null;
   /** Befristeter Rabatt (Sprint M19): letzter Angebotstag; sonst null bzw. leer */
   saleEndsOn?: string | null;
+  /** Rabattaktion auf viele Artikel (Sprint M20): Aktionsseite und Zahl der Artikel */
+  promotion?: { slug: string; articles: number } | null;
 }
 
-/** Link aus Banner und Mail: MHD auf die Angebotsoption, Restbestand auf die Artikelseite */
-export function offerHref(c: Pick<BannerContent, "bestBefore">, productSlug: string): string {
+/**
+ * Link aus Banner und Mail: MHD auf die Angebotsoption, Restbestand auf die Artikelseite, eine
+ * Rabattaktion (Sprint M20) auf ihre Aktionsseite
+ */
+export function offerHref(
+  c: Pick<BannerContent, "bestBefore" | "promotion">,
+  productSlug: string,
+): string {
+  if (c.promotion) return `/aktion/${c.promotion.slug}`;
   return c.bestBefore ? `/produkt/${productSlug}?angebot=1` : `/produkt/${productSlug}`;
 }
 
@@ -564,13 +583,27 @@ export function bannerValues(c: BannerContent): Record<string, string> {
 export function bannerLines(c: BannerContent): {
   title: string;
   badge: string;
+  /** Rabattpreis; bei einer Rabattaktion (Sprint M20) die Zahl der Artikel */
   price: string;
+  /** Streichpreis; leer bei einer Rabattaktion */
   listPrice: string;
   note: string;
   alt: string;
 } {
   const values = bannerValues(c);
   const title = fillTexts({ ...STANDARD_TEXTS, bannerTitle: c.bannerTitle }, values).bannerTitle;
+  if (c.promotion && c.saleEndsOn) {
+    const articles = articleCount(c.promotion.articles);
+    const note = `${promotionReason(c.percent)} – ${saleUntil(c.saleEndsOn)}`;
+    return {
+      title,
+      badge: `−${c.percent} %`,
+      price: articles,
+      listPrice: "",
+      note,
+      alt: `${c.percent} % auf ${c.productTitle}: ${articles}, ${note}`,
+    };
+  }
   const note = c.bestBefore
     ? `${c.percent} % günstiger, weil das MHD am ${values.mhd} abläuft – solange der Vorrat reicht`
     : c.saleEndsOn
@@ -612,6 +645,7 @@ export function bannerKey(
     c.bannerTitle,
     colors.brand,
     colors.surface,
+    ...(c.promotion ? [`aktion-${c.promotion.articles}`] : []),
   ].join("|");
 }
 
@@ -648,13 +682,15 @@ export function offerMailContent(
     imagePath ? `![${plain(lines.alt)}](/media/${imagePath})` : null,
     `## ${plain(lines.title)}`,
     plain(texts.mailText),
-    `**${values.preis}** statt ${values.normalpreis} (−${source.content.percent} %)${
-      source.unitPrice ? ` · Grundpreis ${source.unitPrice}` : ""
-    }`,
+    source.content.promotion
+      ? `**${source.content.percent} % Rabatt** auf ${articleCount(source.content.promotion.articles)}`
+      : `**${values.preis}** statt ${values.normalpreis} (−${source.content.percent} %)${
+          source.unitPrice ? ` · Grundpreis ${source.unitPrice}` : ""
+        }`,
     source.content.bestBefore
       ? `Mindestens haltbar bis ${values.mhd}. Das Angebot gilt bis ${formatBestBefore(source.endsOn)}, solange der Vorrat reicht.`
       : source.content.saleEndsOn
-        ? `${saleReason(source.content.percent, source.content.listPrice)}. ${saleUntil(source.content.saleEndsOn)}, danach gilt wieder der normale Preis.`
+        ? `${source.content.promotion ? promotionReason(source.content.percent) : saleReason(source.content.percent, source.content.listPrice)}. ${saleUntil(source.content.saleEndsOn)}, danach ${source.content.promotion ? "gelten wieder die normalen Preise" : "gilt wieder der normale Preis"}.`
         : `${remnantReason(source.content.percent, source.content.listPrice)}. Restposten – nur, solange der Vorrat reicht.`,
   ]
     .filter((l): l is string => l !== null)
@@ -663,7 +699,7 @@ export function offerMailContent(
     subject: texts.subject,
     preheader: texts.preheader,
     body,
-    ctaLabel: "Zum Angebot",
+    ctaLabel: source.content.promotion ? "Zur Aktion" : "Zum Angebot",
     ctaHref: offerHref(source.content, source.productSlug),
   };
 }
@@ -681,7 +717,7 @@ export function offerMailBundle(
   if (extras.length === 0) return main;
   const more = extras.map(
     ({ content, remnant }) =>
-      `${content.body}\n\n[${remnant ? "Zum Restposten" : "Zum Angebot"}](${content.ctaHref})`,
+      `${content.body}\n\n[${remnant ? "Zum Restposten" : content.ctaLabel}](${content.ctaHref})`,
   );
   return { ...main, body: [main.body, ...more].join("\n\n---\n\n") };
 }
@@ -728,26 +764,35 @@ function pageText(html: string): string {
  * die Startseite zeigt das Angebotsbanner mit Link zum Angebot.
  */
 export function evaluateShopCheck(
-  pages: { product: ShopPage | null; home: ShopPage | null },
+  pages: { product: ShopPage | null; home: ShopPage | null; promotion?: ShopPage | null },
   expected: {
     productSlug: string;
     offerPrice: number;
     percent: number;
     /** null = Restbestand oder befristeter Rabatt: Hinweis auf den Tiefstpreis der letzten 30 Tage statt MHD */
     bestBefore: string | null;
+    /** Rabattaktion (Sprint M20): das Banner führt zur Aktionsseite */
+    promotion?: BannerContent["promotion"];
   },
 ): ShopCheckItem[] {
   const items: ShopCheckItem[] = [];
   const product = pages.product;
   const reachable = !!product && product.status === 200;
+  const promotionOk = !expected.promotion || pages.promotion?.status === 200;
   items.push({
     key: "page",
-    ok: reachable,
-    message: reachable
-      ? "Artikelseite lädt."
-      : product
-        ? `Artikelseite antwortet mit ${product.status}.`
-        : "Artikelseite nicht erreichbar.",
+    ok: reachable && promotionOk,
+    message: !promotionOk
+      ? pages.promotion
+        ? `Aktionsseite antwortet mit ${pages.promotion.status}.`
+        : "Aktionsseite nicht erreichbar."
+      : reachable
+        ? expected.promotion
+          ? "Artikel- und Aktionsseite laden."
+          : "Artikelseite lädt."
+        : product
+          ? `Artikelseite antwortet mit ${product.status}.`
+          : "Artikelseite nicht erreichbar.",
   });
   // Ganze Seite ohne Skripte: mit normaler Ware als Auswahl „Angebot −N %“, ohne normale Ware
   // direkt als Preis mit Grund „N % günstiger, weil das MHD am … abläuft“

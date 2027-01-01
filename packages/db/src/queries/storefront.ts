@@ -142,6 +142,8 @@ export interface StorefrontFilter {
   model?: string | undefined;
   /** Nur diese Artikel, in dieser Reihenfolge (Abschnitt „Artikel-Auswahl“, Phase W) */
   ids?: string[];
+  /** Nur Artikel, die gerade zu dieser Rabattaktion gehören (Aktionsseite, Sprint M20) */
+  promotionId?: string | undefined;
 }
 
 export interface StorefrontProductCard {
@@ -250,6 +252,11 @@ function searchRank(q: string): SQL {
   return cases.length > 0 ? sql`case ${sql.join(cases, sql` `)} else 4 end` : sql`4`;
 }
 
+/** Hat der Artikel gerade einen Rabatt aus dieser Aktion? */
+const inPromotion = (promotionId: string) =>
+  sql`exists (select 1 from product_sales s where s.product_id = ${PRODUCT_ID}
+    and s.promotion_id = ${promotionId} and ${saleActiveSql("s")})`;
+
 /** Bedingungen für Liste und Anzahl – beide müssen dieselben Artikel meinen */
 function productConditions(filter: StorefrontFilter): SQL[] {
   const variantConditions: SQL[] = [sql`v.product_id = ${PRODUCT_ID}`];
@@ -271,6 +278,7 @@ function productConditions(filter: StorefrontFilter): SQL[] {
   if (filter.categoryId) conditions.push(eq(products.categoryId, filter.categoryId));
   if (filter.model) conditions.push(sql`${filter.model} = any(${PRODUCT.fitsModels})`);
   if (filter.ids) conditions.push(inArray(products.id, filter.ids));
+  if (filter.promotionId) conditions.push(inPromotion(filter.promotionId));
   if (!filter.member) conditions.push(sql`not ${membersOnlyProduct}`);
   return conditions;
 }
@@ -441,6 +449,7 @@ export async function storefrontFacets(
   categoryId?: string,
   member = false,
   q?: string,
+  promotionId?: string,
 ): Promise<Facets> {
   const rows = await tx
     .select({
@@ -453,6 +462,7 @@ export async function storefrontFacets(
         eq(products.active, true),
         categoryId ? eq(products.categoryId, categoryId) : undefined,
         member ? undefined : sql`not ${membersOnlyProduct}`,
+        promotionId ? inPromotion(promotionId) : undefined,
         ...searchConditions(q),
       ),
     );

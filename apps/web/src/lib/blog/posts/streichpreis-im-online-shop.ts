@@ -22,7 +22,7 @@ export default {
 
     ## Wie lege ich einen befristeten Rabatt an?
 
-    Öffne den Artikel und tippe unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“. Du landest im KI Automat unter „Angebot selbst anlegen“, der Artikel ist schon gewählt. Trag den Rabatt (5 bis 90 %), „Live ab“ mit Uhrzeit und „Endet am“ ein und tippe „Rabatt anlegen“. Der Rabatt ist gleich freigegeben, geht zur Startzeit live und läuft auch, wenn der Automat ausgeschaltet ist. Danach öffnet sich der Reiter „Banner“ – dort lädst du bei Bedarf ein fertiges Banner hoch, sonst zeigt die Startseite das [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite) aus der Vorlage. Wie Termine im KI Automat funktionieren, steht in [Rabattaktion planen](/blog/rabattaktion-planen).
+    Öffne den Artikel und tippe unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“. Du landest im KI Automat unter „Angebot selbst anlegen“, der Artikel ist schon gewählt. Trag den Rabatt (5 bis 90 %), „Live ab“ mit Uhrzeit und „Endet am“ ein und tippe „Rabatt anlegen“. Der Rabatt ist gleich freigegeben, geht zur Startzeit live und läuft auch, wenn der Automat ausgeschaltet ist. Danach öffnet sich der Reiter „Banner“ – dort lädst du bei Bedarf ein fertiges Banner hoch, sonst zeigt die Startseite das [Angebotsbanner](/blog/angebotsbanner-auf-der-startseite) aus der Vorlage. Wie Termine im KI Automat funktionieren, steht in [Rabattaktion planen](/blog/rabattaktion-planen). Für eine Kategorie, eine Marke oder eine Auswahl geht es auch gesammelt: [Rabatt auf mehrere Artikel](/blog/rabatt-auf-mehrere-artikel).
 
     ## Welcher Streichpreis ist erlaubt?
 
@@ -54,5 +54,10 @@ export default {
       a: "Nein, diese Preise werden nicht addiert. Beim Einmalkauf gilt der niedrigste – Rabattpreis, Gruppen-, Mitglieder- oder Staffelpreis.",
     },
   ],
-  related: ["sonderangebot-anlegen", "rabattaktion-planen", "restposten-verkaufen"],
+  related: [
+    "rabatt-auf-mehrere-artikel",
+    "sonderangebot-anlegen",
+    "rabattaktion-planen",
+    "restposten-verkaufen",
+  ],
 } satisfies BlogPost;

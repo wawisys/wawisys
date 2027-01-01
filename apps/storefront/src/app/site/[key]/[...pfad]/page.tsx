@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { formatPrice } from "@wawisys/db/catalog";
 import { contentPath } from "@wawisys/db/content";
 import { imprintLines, LEGAL_PAGES, WITHDRAW_PATH } from "@wawisys/db/legal";
@@ -101,6 +101,8 @@ export default async function LegalPage({ params, searchParams }: Params) {
     const page = pfad.length === 1 ? await loadContentPage(key, pfad[0]!) : null;
     if (page && contentPath("page", page.page.slug) === `/${page.page.slug}`)
       return <ContentPageView data={page} params={await searchParams} />;
+    // Der Shop braucht den Namen selbst (z. B. /aktion, Sprint M20): die Seite liegt unter /seite/
+    if (page) permanentRedirect(`${base}${contentPath("page", page.page.slug)}`);
     return redirectOrNotFound(key, `/${pfad.map((p) => decodeURIComponent(p)).join("/")}`);
   }
   const company = front.company;

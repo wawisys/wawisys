@@ -30,6 +30,10 @@ import {
   getMailServer,
   startOfferMail,
   stopOfferMail,
+  PROMOTION_MAX_SELECTION,
+  PROMOTION_TITLE_MAX,
+  type ManualOfferInput,
+  type PromotionScope,
 } from "@wawisys/db";
 import { BANNER_TEMPLATES } from "@wawisys/db/automat";
 import { REMNANT_MAX_PERCENT, SLOW_MOVER_DAYS, SLOW_MOVER_MONTHS } from "@wawisys/db";
@@ -575,29 +579,77 @@ export async function createManualAction(
   });
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { kind, target, percent, liveDay, liveHour, endsOn } = parsed.data;
+  return createAndOpen(tenant.tenantId, session.user.id, {
+    target: kind === "mhd" ? { kind, batchId: target } : { kind, productId: target },
+    percent,
+    liveDay,
+    liveHour,
+    endsOn,
+  });
+}
+
+const promotionSchema = manualSchema.omit({ kind: true, target: true }).extend({
+  scope: z
+    .string()
+    .regex(
+      /^(selection|category:[0-9a-f-]{36}|brand:.{1,200})$/i,
+      "Bitte Kategorie oder Marke wählen.",
+    ),
+  ids: z
+    .array(z.uuid())
+    .max(PROMOTION_MAX_SELECTION, `Höchstens ${PROMOTION_MAX_SELECTION} ausgewählte Artikel.`),
+  title: z
+    .string()
+    .trim()
+    .max(PROMOTION_TITLE_MAX, `Name der Aktion: höchstens ${PROMOTION_TITLE_MAX} Zeichen.`),
+});
+
+function promotionScope(scope: string, productIds: string[]): PromotionScope {
+  if (scope.startsWith("category:"))
+    return { by: "category", categoryId: scope.slice("category:".length) };
+  if (scope.startsWith("brand:")) return { by: "brand", brand: scope.slice("brand:".length) };
+  return { by: "selection", productIds };
+}
+
+/** Rabattaktion (Sprint M20): befristeter Rabatt auf eine Kategorie, Marke oder Auswahl */
+export async function createPromotionAction(
+  _prev: AutomatState,
+  form: FormData,
+): Promise<AutomatState> {
+  const { session, tenant } = await requirePermission("automations:write");
+  const parsed = promotionSchema.safeParse({
+    scope: form.get("scope") ?? "",
+    ids: form.getAll("id"),
+    title: form.get("title") ?? "",
+    percent: form.get("percent"),
+    liveDay: form.get("liveDay"),
+    liveHour: form.get("liveHour"),
+    endsOn: form.get("endsOn"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  const { scope, ids, title, ...schedule } = parsed.data;
+  return createAndOpen(tenant.tenantId, session.user.id, {
+    target: { kind: "promotion", scope: promotionScope(scope, ids), title },
+    ...schedule,
+  });
+}
+
+/** Lauf anlegen, bei erreichter Startzeit gleich live, Bilder erzeugen, weiter zum Banner */
+async function createAndOpen(
+  tenantId: string,
+  userId: string,
+  input: ManualOfferInput,
+): Promise<AutomatState> {
   let runId: string;
   try {
-    const run = await createManualRun(
-      db,
-      tenant.tenantId,
-      textWriter(tenant.tenantId),
-      {
-        target: kind === "mhd" ? { kind, batchId: target } : { kind, productId: target },
-        percent,
-        liveDay,
-        liveHour,
-        endsOn,
-      },
-      session.user.id,
-    );
-    runId = run.id;
+    runId = (await createManualRun(db, tenantId, textWriter(tenantId), input, userId)).id;
   } catch (error) {
     if (error instanceof AutomationError) return { error: error.message };
     throw error;
   }
   // Startzeit schon da: gleich live gehen
-  await withTenant(db, tenant.tenantId, (tx) => advanceRuns(tx, tenant.tenantId));
-  await renderImages(tenant.tenantId);
+  await withTenant(db, tenantId, (tx) => advanceRuns(tx, tenantId));
+  await renderImages(tenantId);
   done();
   redirect(`/automat/banner?neu=1#banner-${runId}`);
 }

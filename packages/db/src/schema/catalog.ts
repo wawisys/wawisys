@@ -756,6 +756,55 @@ export const batchOffers = pgTable(
 );
 
 /**
+ * Rabattaktion (Sprint M20): ein befristeter Rabatt auf viele Artikel – eine Kategorie, eine Marke
+ * oder eine Auswahl. Die Artikel stehen beim Anlegen fest; jeder bekommt beim Start seinen eigenen
+ * Rabatt in `product_sales`. `slug` ist die Adresse der Aktionsseite im Shop (/aktion/…).
+ */
+export const salePromotions = pgTable(
+  "sale_promotions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    slug: text().notNull(),
+    /** Name der Aktion, z. B. „Kekse“ – im Banner „20 % auf Kekse“ */
+    title: text().notNull(),
+    scope: text().$type<"category" | "brand" | "selection">().notNull(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("sale_promotions_id_tenant").on(t.id, t.tenantId),
+    unique("sale_promotions_slug").on(t.tenantId, t.slug),
+    check("sale_promotions_scope_value", sql`${t.scope} in ('category', 'brand', 'selection')`),
+    check("sale_promotions_title", sql`char_length(${t.title}) between 1 and 80`),
+  ],
+);
+
+/** Artikel einer Rabattaktion, festgelegt beim Anlegen */
+export const salePromotionProducts = pgTable(
+  "sale_promotion_products",
+  {
+    tenantId: tenantId(),
+    promotionId: uuid().notNull(),
+    productId: uuid().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.promotionId, t.productId] }),
+    foreignKey({
+      columns: [t.promotionId, t.tenantId],
+      foreignColumns: [salePromotions.id, salePromotions.tenantId],
+      name: "sale_promotion_products_promotion_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.productId, t.tenantId],
+      foreignColumns: [products.id, products.tenantId],
+      name: "sale_promotion_products_product_same_tenant",
+    }).onDelete("cascade"),
+    index().on(t.productId),
+  ],
+);
+
+/**
  * Befristeter Rabatt auf einen Artikel (Sprint M19, Len 31.12.: „Nur im eigenen Shop“). Der normale
  * Preis bleibt stehen; von `starts_at` bis `ends_at` (Mitternacht nach dem letzten Tag `ends_on`)
  * rechnen Shop, Warenkorb und Kasse mit dem Preis aus `product_sale_prices`. Danach gilt ohne
@@ -775,11 +824,19 @@ export const productSales = pgTable(
     endsOn: date({ mode: "string" }).notNull(),
     endedAt: timestamp({ withTimezone: true }),
     endReason: text().$type<"manual" | "check" | "stopped">(),
+    /** Teil einer Rabattaktion (Sprint M20); null = einzelner Artikel */
+    promotionId: uuid(),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
     unique("product_sales_id_tenant").on(t.id, t.tenantId),
+    foreignKey({
+      columns: [t.promotionId, t.tenantId],
+      foreignColumns: [salePromotions.id, salePromotions.tenantId],
+      name: "product_sales_promotion_same_tenant",
+    }).onDelete("set null"),
+    index().on(t.promotionId),
     foreignKey({
       columns: [t.productId, t.tenantId],
       foreignColumns: [products.id, products.tenantId],

@@ -845,7 +845,7 @@ const SHOP: HelpSection = {
       tips: [
         "Beim MHD-Angebot gilt der Rabatt fest bis zum Ende, ohne Rabattstufen, und das Ende reicht höchstens bis zum letzten Verkaufstag der Charge.",
         "Beim Restposten sinkt der Preis zum Start dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage; Banner und Angebotsmail laufen bis zum Ende.",
-        "Beim befristeten Rabatt gilt danach von selbst wieder der normale Preis – mehr dazu unter „Befristeter Rabatt für jeden Artikel“.",
+        "Beim befristeten Rabatt gilt danach von selbst wieder der normale Preis – mehr dazu unter „Befristeter Rabatt für jeden Artikel“. Für viele Artikel auf einmal: „Rabattaktion auf mehrere Artikel“.",
         "Die Texte sind die Standardtexte. Eine Charge oder ein Artikel, der schon in einem offenen Angebot steckt, geht nicht doppelt; der Wochenlauf lässt ihn ebenfalls aus.",
         "Ist der Automat angehalten, geht kein Angebot – erst „Fortsetzen“.",
       ],
@@ -872,6 +872,26 @@ const SHOP: HelpSection = {
       href: "/automat/neu",
       keywords:
         "befristeter rabatt aktion sale angebot zeitlich begrenzt prozent reduziert sonderangebot preis senken start ende alter preis zurück niedrigster preis 30 tage pangv streichpreis",
+    },
+    {
+      title: "Rabattaktion auf mehrere Artikel",
+      text: "Ein befristeter Rabatt auf eine ganze Kategorie, eine Marke oder ausgewählte Artikel – mit einem gemeinsamen Banner („20 % auf Kekse“), einer Angebotsmail und einer Aktionsseite im Shop, die genau die reduzierten Artikel zeigt. Danach gelten von selbst wieder die normalen Preise.",
+      steps: [
+        "Kategorie oder Marke: unter „KI Automat“ → „Angebot selbst anlegen“ bei „Rabattaktion auf mehrere Artikel“ auswählen.",
+        "Einzelne Artikel: unter „Artikel“ ankreuzen (bis zu 100) und „Befristeter Rabatt“ tippen. Das Formular zeigt, wie viele dabei sind und warum andere fehlen.",
+        "Auf Wunsch einen Namen eintragen – er steht im Banner hinter „20 % auf …“. Dann Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Aktion anlegen“ tippen.",
+        "Vorzeitig aufhören: den Lauf im KI Automat öffnen und „Aktion jetzt beenden“ tippen. Das beendet alle Rabatte der Aktion; „Alles anhalten“ ebenso.",
+      ],
+      tips: [
+        "Die Artikel stehen beim Anlegen fest. Was später in die Kategorie kommt, ist nicht dabei.",
+        "Nicht dabei sind Artikel ohne Bestand, nur für Mitglieder, nur im Abo oder mit einem anderen offenen Angebot. Zum Start prüft wawisys das noch einmal; was dann fehlt, steht im Protokoll.",
+        "Jeder Artikel rechnet einzeln vom niedrigsten Preis seiner letzten 30 Tage. Rabattpreis, Enddatum und dieser Preis stehen am Artikel, das Banner nennt nur den Rabatt.",
+        "Die Aktionsseite ist nicht für Suchmaschinen gedacht, weil es sie nur auf Zeit gibt. Nach dem Ende steht dort, dass die Aktion beendet ist.",
+        "Bannerbild und Prüfung der Shopseite nehmen einen Artikel der Aktion, am liebsten einen mit Bild. Ist er ausverkauft, übernimmt ein anderer.",
+      ],
+      href: "/automat/neu",
+      keywords:
+        "rabattaktion aktion sale rabatt kategorie marke mehrere artikel viele artikel auswahl ankreuzen sammelaktion aktionsseite banner befristet prozent",
     },
     {
       title: "Restposten im KI Automat",

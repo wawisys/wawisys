@@ -34,7 +34,8 @@ export function OfferBanner({
       <section data-angebotsbanner="" data-fertiges-banner="" style={SURFACE}>
         <Link href={href} className="mx-auto block max-w-6xl">
           <Title className="sr-only">
-            {lines.title} – {lines.price} statt {lines.listPrice}
+            {lines.title} – {lines.price}
+            {lines.listPrice ? ` statt ${lines.listPrice}` : ""}
           </Title>
           <Picture
             image={campaign.ownBanner}
@@ -58,11 +59,13 @@ export function OfferBanner({
       </Title>
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-4xl font-bold sm:text-5xl">{lines.price}</span>
-        <span className="text-lg line-through opacity-80">statt {lines.listPrice}</span>
+        {lines.listPrice ? (
+          <span className="text-lg line-through opacity-80">statt {lines.listPrice}</span>
+        ) : null}
       </p>
       <p className="max-w-xl text-base opacity-90">{lines.note}</p>
       <span className="shop-button mt-2 inline-flex min-h-12 w-fit items-center rounded-button px-6 font-medium">
-        Zum Angebot
+        {campaign.content.promotion ? "Zur Aktion" : "Zum Angebot"}
       </span>
     </div>
   );

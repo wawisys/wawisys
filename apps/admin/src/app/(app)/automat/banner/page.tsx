@@ -155,7 +155,9 @@ function CampaignBlock({
             {campaign.kind === "remnant"
               ? "Restposten"
               : campaign.kind === "sale"
-                ? "Befristeter Rabatt"
+                ? campaign.content.promotion
+                  ? "Rabattaktion"
+                  : "Befristeter Rabatt"
                 : "MHD-Angebot"}
             : {campaign.content.productTitle}
           </h2>
@@ -168,8 +170,8 @@ function CampaignBlock({
           )}
         </div>
         <p className="text-sm">
-          <span className="font-medium">{lines.title}</span> · {lines.price} statt {lines.listPrice}{" "}
-          · {lines.note}
+          <span className="font-medium">{lines.title}</span> · {lines.price}
+          {lines.listPrice ? ` statt ${lines.listPrice}` : ""} · {lines.note}
         </p>
         <p className="text-sm text-muted" data-banner-termin="">
           Lauf {campaign.periodKey}
