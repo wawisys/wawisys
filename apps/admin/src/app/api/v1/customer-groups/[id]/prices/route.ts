@@ -8,7 +8,7 @@ import {
 } from "@wawisys/db";
 import { apiError, apiJson, authenticate, paging, readJson } from "@/lib/api/context";
 import { groupPricesSchema, zodDetails } from "@/lib/api/schemas";
-import { groupPriceJson } from "@/lib/api/serialize";
+import { groupPriceJson, groupPriceRows } from "@/lib/api/serialize";
 import { db } from "@/lib/db";
 
 type Params = { params: Promise<{ id: string }> };
@@ -42,21 +42,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return apiError(422, "invalid", "Ungültige Eingabe.", zodDetails(parsed.error));
   const plan = await withTenant(db, ctx.tenantId, async (tx) => {
     if (!(await getCustomerGroup(tx, id.data))) return null;
-    const planned = await planGroupPrices(
-      tx,
-      id.data,
-      parsed.data.prices.map((p, i) => ({
-        line: i + 1,
-        sku: p.sku,
-        price: p.price_gross,
-        tiers: p.tiers?.map((t) =>
-          "percent" in t
-            ? { minQuantity: t.min_quantity, percent: t.percent }
-            : { minQuantity: t.min_quantity, priceGross: t.price_gross },
-        ),
-      })),
-      { net: false },
-    );
+    const planned = await planGroupPrices(tx, id.data, groupPriceRows(parsed.data.prices), {
+      net: false,
+    });
     if (planned.problems.length === 0) await applyGroupPrices(tx, ctx.tenantId, id.data, planned);
     return planned;
   });

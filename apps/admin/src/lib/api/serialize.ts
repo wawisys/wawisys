@@ -1,6 +1,8 @@
+import type { z } from "zod";
 import type {
   Customer,
   CustomerGroup,
+  GroupPriceInput,
   GroupPriceListRow,
   ProductImage,
   ProductWithVariants,
@@ -9,6 +11,7 @@ import type { PriceTier } from "@wawisys/db/groups";
 import { formatContent, formatUnitPrice, variantContent } from "@wawisys/db/catalog";
 import { pickWidth } from "@wawisys/media/srcset";
 import { env } from "../env";
+import type { groupPricesSchema } from "./schemas";
 
 /*
  * Stabile JSON-Form der API (snake_case, Preise in Cent, Zeitstempel ISO 8601). Änderungen hier
@@ -111,6 +114,22 @@ export function groupPriceJson(r: GroupPriceListRow) {
         : { min_quantity: t.minQuantity, price_gross: t.priceGross },
     ),
   };
+}
+
+/** Preisliste aus API oder Claude → Eingabe für planGroupPrices */
+export function groupPriceRows(
+  prices: z.infer<typeof groupPricesSchema>["prices"],
+): GroupPriceInput[] {
+  return prices.map((p, i) => ({
+    line: i + 1,
+    sku: p.sku,
+    price: p.price_gross,
+    tiers: p.tiers?.map((t) =>
+      "percent" in t
+        ? { minQuantity: t.min_quantity, percent: t.percent }
+        : { minQuantity: t.min_quantity, priceGross: t.price_gross },
+    ),
+  }));
 }
 
 export function customerJson(c: Customer) {

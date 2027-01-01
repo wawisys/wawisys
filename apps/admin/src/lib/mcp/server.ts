@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Permission } from "@wawisys/db";
 import { DESIGN_GUIDE, DESIGN_GUIDE_URI } from "./design-guide";
 import { DESIGN_TOOLS } from "./design-tools";
+import { GROUP_TOOLS } from "./group-tools";
 import { SEO_TOOLS } from "./seo-tools";
 import {
   failure,
@@ -12,7 +13,7 @@ import {
   type ToolResult,
 } from "./tools";
 
-const TOOLS = { ...BASE_TOOLS, ...DESIGN_TOOLS, ...SEO_TOOLS };
+const TOOLS = { ...BASE_TOOLS, ...DESIGN_TOOLS, ...SEO_TOOLS, ...GROUP_TOOLS };
 type ToolName = keyof typeof TOOLS;
 
 /*
@@ -26,6 +27,7 @@ const INSTRUCTIONS =
   "Preise sind brutto in Cent (zusätzlich lesbar als text). Lesend: wawisys_search_products, " +
   "wawisys_low_stock, wawisys_remnant_candidates, wawisys_list_orders, wawisys_sales_report, wawisys_list_subscriptions, " +
   "wawisys_subscription_report, wawisys_list_reviews, wawisys_list_questions, wawisys_list_categories, " +
+  "wawisys_list_customer_groups (Kundengruppen mit Händlerpreisen, vertraulich), " +
   "wawisys_import (action status, " +
   "mit Stand des Umzugs-Assistenten). " +
   "Schreibend – vorher mit der Person abstimmen: wawisys_upsert_product (per SKU), " +
@@ -33,7 +35,8 @@ const INSTRUCTIONS =
   "wawisys_adjust_stock, wawisys_update_order (bezahlt/versendet/Teillieferung), wawisys_update_subscription " +
   "(pausieren, fortsetzen, überspringen, kündigen), wawisys_reply_review (öffentliche Antwort " +
   "auf eine Bewertung, Text vorher zeigen), wawisys_answer_question (Antwort auf eine " +
-  "Kundenfrage, Text vorher zeigen), wawisys_import (dryrun/import, " +
+  "Kundenfrage, Text vorher zeigen), wawisys_save_customer_group, wawisys_set_group_prices und " +
+  "wawisys_assign_customer_group (Händlerpreise und wer sie bekommt), wawisys_import (dryrun/import, " +
   "content_dryrun/content_import für Seiten und Blog). " +
   "Stornos und Erstattungen gehen nur im Admin. " +
   "Shop gestalten: wawisys_design_read, wawisys_design_images, wawisys_design_draft (nur Entwurf), " +
