@@ -9,11 +9,13 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { toggleDiscountCodeAction } from "./actions";
 import { codeConditions, codeState } from "./labels";
+import { DiscountTabs } from "./tabs";
 
 export const metadata: Metadata = { title: "Rabattcodes" };
 
 export default async function DiscountCodesPage() {
-  const { tenant } = await requirePermission("discounts:write");
+  const context = await requirePermission("discounts:write");
+  const { tenant } = context;
   const codes = await withTenant(db, tenant.tenantId, (tx) => listDiscountCodes(tx));
 
   return (
@@ -25,6 +27,7 @@ export default async function DiscountCodesPage() {
           Neuer Code
         </Link>
       </PageHeader>
+      <DiscountTabs context={context} current="codes" />
       <p className="mb-4 text-sm text-muted">
         Kunden geben den Code im Warenkorb oder in der Kasse ein. Als Link für Newsletter und Social
         Media: Adresse deines Shops mit <span className="font-mono">?rabatt=CODE</span> am Ende, z.

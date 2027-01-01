@@ -47,6 +47,7 @@ import { themeImageDir } from "@/lib/design";
 import { isOwnMediaPath, rememberUpload } from "@/lib/media-library";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
+import { PROMOTIONS } from "./links";
 
 /* KI Automat (Sprint 3): Freigabe und Anhalten (Inhaber, Verwaltung), Einstellungen (Inhaber) */
 
@@ -54,6 +55,7 @@ export type AutomatState = { error?: string; saved?: string };
 
 function done() {
   revalidatePath("/automat", "layout");
+  revalidatePath(PROMOTIONS, "layout");
   revalidatePath("/lager", "layout");
 }
 
@@ -651,5 +653,11 @@ async function createAndOpen(
   await withTenant(db, tenantId, (tx) => advanceRuns(tx, tenantId));
   await renderImages(tenantId);
   done();
-  redirect(`/automat/banner?neu=1#banner-${runId}`);
+  const kind = input.target.kind;
+  // Rabatte bleiben unter „Rabattaktionen“ (Len, 01.01.), sonst weiter zum Banner-Reiter
+  redirect(
+    kind === "sale" || kind === "promotion"
+      ? `${PROMOTIONS}/${runId}?neu=1`
+      : `/automat/banner?neu=1#banner-${runId}`,
+  );
 }

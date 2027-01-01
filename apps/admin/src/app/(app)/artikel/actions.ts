@@ -271,7 +271,7 @@ const bulkProductSchema = z.object({
   kategorie: z.union([z.literal(""), z.literal("none"), z.uuid()]).optional(),
 });
 
-/** Angekreuzte Artikel in eine Rabattaktion (Sprint M20): weiter zum Formular im KI Automat */
+/** Angekreuzte Artikel in eine Rabattaktion (Sprint M20): weiter zum Formular unter „Rabattaktionen“ */
 export async function promoteProductsAction(_prev: BulkState, form: FormData): Promise<BulkState> {
   await requirePermission("automations:write");
   const ids = z
@@ -283,7 +283,7 @@ export async function promoteProductsAction(_prev: BulkState, form: FormData): P
     )
     .safeParse(form.getAll("id"));
   if (!ids.success) return { error: ids.error.issues[0]!.message };
-  redirect(`/automat/neu?auswahl=${ids.data.join(",")}#aktion`);
+  redirect(`/kunden/rabattcodes/aktionen/neu?auswahl=${ids.data.join(",")}#aktion`);
 }
 
 /**

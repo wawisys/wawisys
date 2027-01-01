@@ -834,18 +834,17 @@ const SHOP: HelpSection = {
     },
     {
       title: "KI Automat: Angebot selbst anlegen",
-      text: "Ohne Vorschlag des Automaten legst du ein Angebot selbst an: einen befristeten Rabatt auf einen beliebigen Artikel, eine MHD-Charge mit festem Rabatt oder einen Restposten, dazu Start und Ende. Es ist gleich freigegeben, geht zur Startzeit live und klappt auch, wenn der Automat aus ist.",
+      text: "Ohne Vorschlag des Automaten legst du ein Angebot selbst an: eine MHD-Charge mit festem Rabatt oder einen Restposten, dazu Start und Ende. Es ist gleich freigegeben, geht zur Startzeit live und klappt auch, wenn der Automat aus ist.",
       steps: [
         "Unter „KI Automat“ → „Übersicht“ oben „Angebot selbst anlegen“ tippen.",
         "MHD-Charge: die Charge wählen (sortiert nach MHD), den Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Angebot anlegen“ tippen.",
         "Restposten: den Artikel über Titel, SKU oder EAN suchen, wählen und genauso Rabatt und Termin eintragen.",
-        "Befristeter Rabatt: den Artikel suchen (oder am Artikel „Befristeten Rabatt anlegen“ tippen), Rabatt und Termin eintragen und „Rabatt anlegen“ tippen.",
         "Danach öffnet sich der Reiter „Banner“ beim neuen Angebot – dort lädst du gleich ein fertiges Banner hoch, sonst nimmt der Shop die Vorlage.",
       ],
       tips: [
         "Beim MHD-Angebot gilt der Rabatt fest bis zum Ende, ohne Rabattstufen, und das Ende reicht höchstens bis zum letzten Verkaufstag der Charge.",
         "Beim Restposten sinkt der Preis zum Start dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage; Banner und Angebotsmail laufen bis zum Ende.",
-        "Beim befristeten Rabatt gilt danach von selbst wieder der normale Preis – mehr dazu unter „Befristeter Rabatt für jeden Artikel“. Für viele Artikel auf einmal: „Rabattaktion auf mehrere Artikel“.",
+        "Befristete Rabatte, nach denen wieder der normale Preis gilt, legst du unter „Rabattcodes“ → „Rabattaktionen“ an – siehe „Befristeter Rabatt für jeden Artikel“ und „Rabattaktion auf mehrere Artikel“.",
         "Die Texte sind die Standardtexte. Eine Charge oder ein Artikel, der schon in einem offenen Angebot steckt, geht nicht doppelt; der Wochenlauf lässt ihn ebenfalls aus.",
         "Ist der Automat angehalten, geht kein Angebot – erst „Fortsetzen“.",
       ],
@@ -857,10 +856,10 @@ const SHOP: HelpSection = {
       title: "Befristeter Rabatt für jeden Artikel",
       text: "Ein Artikel ist für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von selbst wieder der normale Preis, du musst nichts zurückstellen. Der Rabatt gilt nur im eigenen Shop.",
       steps: [
-        "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „KI Automat“ → „Angebot selbst anlegen“ den Artikel suchen.",
+        "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „Rabattcodes“ → „Rabattaktionen“ → „Neue Rabattaktion“ den Artikel suchen.",
         "Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Rabatt anlegen“ tippen. Der letzte Tag zählt ganz mit, um Mitternacht ist der Rabatt vorbei.",
-        "Danach öffnet sich der Reiter „Banner“ – dort lädst du bei Bedarf ein fertiges Banner hoch.",
-        "Vorzeitig aufhören: den Lauf im KI Automat öffnen und „Rabatt jetzt beenden“ tippen. „Alles anhalten“ beendet ihn ebenfalls sofort.",
+        "Danach öffnet sich die Seite der Aktion – dort lädst du bei Bedarf ein fertiges Banner hoch.",
+        "Vorzeitig aufhören: den Rabatt unter „Rabattcodes“ → „Rabattaktionen“ öffnen und „Rabatt jetzt beenden“ tippen. „Alles anhalten“ im KI Automat beendet ihn ebenfalls sofort.",
       ],
       tips: [
         "Der Rabatt gilt für alle Varianten und rechnet sich vom niedrigsten Preis der letzten 30 Tage (Preisangabenverordnung § 11). Der Shop nennt diesen Preis, das Enddatum und zeigt „−20 %“ an Artikelseite und Kachel.",
@@ -869,7 +868,7 @@ const SHOP: HelpSection = {
         "Abos, Angebote je Charge und Staffel- oder Gruppenpreise rechnen nicht zusätzlich obendrauf: beim Einmalkauf gilt der niedrigste Preis.",
         "Läuft ein Rabatt, wird der Artikel nicht gleichzeitig als Restposten dauerhaft gesenkt.",
       ],
-      href: "/automat/neu",
+      href: "/kunden/rabattcodes/aktionen",
       keywords:
         "befristeter rabatt aktion sale angebot zeitlich begrenzt prozent reduziert sonderangebot preis senken start ende alter preis zurück niedrigster preis 30 tage pangv streichpreis",
     },
@@ -877,10 +876,10 @@ const SHOP: HelpSection = {
       title: "Rabattaktion auf mehrere Artikel",
       text: "Ein befristeter Rabatt auf eine ganze Kategorie, eine Marke oder ausgewählte Artikel – mit einem gemeinsamen Banner („20 % auf Kekse“), einer Angebotsmail und einer Aktionsseite im Shop, die genau die reduzierten Artikel zeigt. Danach gelten von selbst wieder die normalen Preise.",
       steps: [
-        "Kategorie oder Marke: unter „KI Automat“ → „Angebot selbst anlegen“ bei „Rabattaktion auf mehrere Artikel“ auswählen.",
+        "Kategorie oder Marke: unter „Rabattcodes“ → „Rabattaktionen“ → „Neue Rabattaktion“ bei „Rabattaktion auf mehrere Artikel“ auswählen.",
         "Einzelne Artikel: unter „Artikel“ ankreuzen (bis zu 100) und „Befristeter Rabatt“ tippen. Das Formular zeigt, wie viele dabei sind und warum andere fehlen.",
         "Auf Wunsch einen Namen eintragen – er steht im Banner hinter „20 % auf …“. Dann Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Aktion anlegen“ tippen.",
-        "Vorzeitig aufhören: den Lauf im KI Automat öffnen und „Aktion jetzt beenden“ tippen. Das beendet alle Rabatte der Aktion; „Alles anhalten“ ebenso.",
+        "Vorzeitig aufhören: die Aktion unter „Rabattcodes“ → „Rabattaktionen“ öffnen und „Aktion jetzt beenden“ tippen. Das beendet alle Rabatte der Aktion; „Alles anhalten“ im KI Automat ebenso.",
       ],
       tips: [
         "Die Artikel stehen beim Anlegen fest. Was später in die Kategorie kommt, ist nicht dabei.",
@@ -889,7 +888,7 @@ const SHOP: HelpSection = {
         "Die Aktionsseite ist nicht für Suchmaschinen gedacht, weil es sie nur auf Zeit gibt. Nach dem Ende steht dort, dass die Aktion beendet ist.",
         "Bannerbild und Prüfung der Shopseite nehmen einen Artikel der Aktion, am liebsten einen mit Bild. Ist er ausverkauft, übernimmt ein anderer.",
       ],
-      href: "/automat/neu",
+      href: "/kunden/rabattcodes/aktionen",
       keywords:
         "rabattaktion aktion sale rabatt kategorie marke mehrere artikel viele artikel auswahl ankreuzen sammelaktion aktionsseite banner befristet prozent",
     },

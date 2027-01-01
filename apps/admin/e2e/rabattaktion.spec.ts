@@ -32,7 +32,9 @@ test("Rabattaktion: Artikel ankreuzen, im Shop sehen, beenden", async ({ page })
         .filter({ visible: true })
         .check();
     await page.getByRole("button", { name: "Befristeter Rabatt" }).click();
-    await expect(page).toHaveURL(/\/automat\/neu\?auswahl=[0-9a-f-]{36},[0-9a-f-]{36}#aktion$/);
+    await expect(page).toHaveURL(
+      /\/kunden\/rabattcodes\/aktionen\/neu\?auswahl=[0-9a-f-]{36},[0-9a-f-]{36}#aktion$/,
+    );
     await expect(page.locator("[data-aktion-auswahl]")).toContainText("2 Artikel in der Aktion");
 
     const form = page.locator("[data-rabattaktion]");
@@ -42,7 +44,7 @@ test("Rabattaktion: Artikel ankreuzen, im Shop sehen, beenden", async ({ page })
     await form.getByLabel("Uhrzeit").selectOption(String(berlinParts(new Date()).hour));
     await form.getByLabel("Endet am").fill(until);
     await form.getByRole("button", { name: "Aktion anlegen" }).click();
-    await expect(page).toHaveURL(/\/automat\/banner\?neu=1#banner-[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/kunden\/rabattcodes\/aktionen\/[0-9a-f-]{36}\?neu=1$/);
     await expect(page.getByText(`Rabattaktion: ${NAME}`)).toBeVisible();
 
     // Startseite: ein Banner für die Aktion, es führt zur Aktionsseite
@@ -60,7 +62,7 @@ test("Rabattaktion: Artikel ankreuzen, im Shop sehen, beenden", async ({ page })
     await expect(page.getByText(/8,00\s€/).first()).toBeVisible();
 
     // Beenden gilt für alle Artikel
-    await page.goto("/automat");
+    await page.goto("/kunden/rabattcodes/aktionen");
     await page.locator("[data-lauf]").filter({ hasText: NAME }).getByRole("link").first().click();
     await expect(page.getByRole("heading", { name: /^Rabattaktion · Lauf/ })).toBeVisible();
     await page.getByRole("button", { name: "Aktion jetzt beenden" }).click();
@@ -72,7 +74,7 @@ test("Rabattaktion: Artikel ankreuzen, im Shop sehen, beenden", async ({ page })
     await expect(page.locator("[data-rabatt]")).toHaveCount(0);
 
     // Ohne Auswahl: Kategorie oder Marke, mit Zahl der Artikel
-    await page.goto("/automat/neu#aktion");
+    await page.goto("/kunden/rabattcodes/aktionen/neu#aktion");
     await form.getByLabel("Kategorie oder Marke").selectOption({ label: `${BRAND} (2 Artikel)` });
   } finally {
     await withOwner(async (sql) => {

@@ -559,6 +559,9 @@ describe("Termin von Hand und fertiges Banner (Sprint M16)", () => {
     expect(overview.live.map((r) => r.run.id)).toEqual([first!.id]);
     expect(overview.live[0]!.picture?.basePath).toBe(`test/${run}`);
     expect(overview.planned).toEqual([]);
+    // „Rabattaktionen“ zeigt nur befristete Rabatte, kein MHD-Angebot
+    const sales = await s.inTenant((tx) => automatOverview(tx, { kind: "sale" }));
+    expect([...sales.live, ...sales.planned, ...sales.recent]).toEqual([]);
 
     // Fertiges Banner: ohne Alternativtext nicht, sonst im Shop statt des erzeugten
     const [c] = await s.inTenant((tx) =>

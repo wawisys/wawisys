@@ -20,6 +20,7 @@ import {
 } from "@wawisys/db";
 import { Alert, Card } from "@wawisys/ui";
 import { DecisionForm, EndSaleForm, OtherBatchForm, ScheduleForm } from "./forms";
+import { bannerHref } from "./links";
 import { RunBadge } from "./run-badge";
 
 /*
@@ -49,7 +50,7 @@ const KIND_TITLES = {
 const MAIL_STATES = {
   started: "Angebotsmail gestartet",
   skipped: "Keine Angebotsmail (Grund im Protokoll)",
-  manual: "Angebotsmail von Hand – im Reiter „E-Mail“",
+  manual: "Angebotsmail von Hand – unter „KI Automat“ → „E-Mail“",
 } as const;
 
 export function RunCard({
@@ -188,11 +189,11 @@ export function RunCard({
       {open && d ? (
         <p className="text-sm">
           Vorschau:{" "}
-          <Link href={`/automat/banner#banner-${run.id}`} className="underline">
+          <Link href={bannerHref(run)} className="underline">
             Banner und Bilder
           </Link>{" "}
           ·{" "}
-          <Link href={`/automat/banner#banner-${run.id}`} className="underline">
+          <Link href={bannerHref(run)} className="underline">
             Fertiges Banner hochladen
           </Link>{" "}
           ·{" "}
