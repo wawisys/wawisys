@@ -28,7 +28,7 @@ import {
 import { campaignForRun, weekCompanions } from "./campaigns.js";
 import { endBatchOffer, getOffer } from "./offers.js";
 import { restoreRemnant, variantPrices } from "./remnants.js";
-import { endSale } from "./sales.js";
+import { endRunSales } from "./sales.js";
 import { offerContentFor, startOfferMail } from "./offer-mail.js";
 
 /*
@@ -47,6 +47,8 @@ export interface ShopCheckTarget {
   percent: number;
   /** null = Restbestand */
   bestBefore: string | null;
+  /** Rabattaktion (Sprint M20): geprüft werden Aktionsseite, ein Artikel und der Link im Banner */
+  promotion?: { slug: string; articles: number } | null;
   attempts: number;
 }
 
@@ -92,6 +94,7 @@ export async function runsToCheck(tx: Tx, now = new Date()): Promise<ShopCheckTa
         offerPrice: view.content.offerPrice,
         percent: view.content.percent,
         bestBefore: null,
+        promotion: view.content.promotion ?? null,
         attempts: r.attempts,
       });
       continue;
@@ -169,7 +172,7 @@ export async function recordShopCheck(
   }
   if (run.batchOfferId) await endBatchOffer(tx, run.batchOfferId);
   // Befristeter Rabatt (M19): sofort wieder der normale Preis
-  if (run.saleId) await endSale(tx, run.saleId, "check");
+  await endRunSales(tx, run, "check");
   // Restbestand: Senkung zurücknehmen, der Artikel kommt in einer späteren Woche wieder infrage
   if (run.kind === "remnant" && run.variantId && run.decision?.previousPrices) {
     const [variant] = await tx
@@ -214,7 +217,7 @@ export async function recordShopCheck(
       .map((i) => `- ${SHOP_CHECK_LABELS[i.key]}: ${i.message}`)
       .join(
         "\n",
-      )}\n\n${run.kind === "mhd" ? "Das Angebot ist beendet" : "Der alte Preis gilt wieder"}, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
+      )}\n\n${run.kind === "mhd" ? "Das Angebot ist beendet" : run.promotionId ? "Die normalen Preise gelten wieder" : "Der alte Preis gilt wieder"}, das normale Banner ist zurück, die Angebotsmail geht nicht raus. Details stehen im Protokoll des KI Automat.`,
   };
 }
 

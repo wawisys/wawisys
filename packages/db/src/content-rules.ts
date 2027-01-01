@@ -33,6 +33,7 @@ export type ContentBlock =
  */
 export const RESERVED_ROOT_PATHS: ReadonlySet<string> = new Set([
   "abo",
+  "aktion",
   "alle",
   "bestellung",
   "bewerten",

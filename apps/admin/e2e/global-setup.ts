@@ -31,6 +31,7 @@ import {
   E2E_TIER_PRODUCT,
   E2E_UNIT_PRICE_PRODUCT,
   E2E_SALE_PRODUCT,
+  E2E_PROMOTION_PRODUCT,
   E2E_OFFER_BATCHES,
   E2E_OFFER_PRODUCT,
   E2E_AUTOMAT_BATCHES,
@@ -114,6 +115,8 @@ export async function cleanup(): Promise<void> {
       await sql`delete from newsletter_subscribers where tenant_id = ${t} and email like 'e2e-angebot-%'`;
       await sql`delete from mail_servers where tenant_id = ${t} and from_address = ${E2E_MAIL_SERVER.fromAddress}`;
       await sql`delete from automations where tenant_id = ${t}`;
+      // Rabattaktionen (rabattaktion.spec.ts)
+      await sql`delete from sale_promotions where tenant_id = ${t} and title like 'E2E%'`;
       // Archiv aus dem weclapp-Nachbau (archiv.spec.ts): Belege, PDFs, Verbindung, Jobs
       const archived = await sql<{ file_path: string | null }[]>`
         delete from archived_documents where tenant_id = ${t} and number like 'E2E-%'
@@ -374,6 +377,7 @@ export default async function globalSetup() {
   await createProduct(E2E_AUTOMAT_PRODUCT, E2E_AUTOMAT_BATCHES, true);
   await createProduct(E2E_PRICE_PRODUCT);
   await createProduct(E2E_SALE_PRODUCT, [], true);
+  await createProduct(E2E_PROMOTION_PRODUCT);
   await createAccount(OPERATOR.email, OPERATOR.name, OPERATOR.company, OPERATOR.slug);
   await createAccount(TESTFIRMA.email, TESTFIRMA.name, TESTFIRMA.company, TESTFIRMA.slug);
   mkdirSync(AUTH_DIR, { recursive: true });

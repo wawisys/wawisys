@@ -26,7 +26,7 @@ import type {
   ShopCheckItem,
 } from "../automation-rules.js";
 import { user } from "./auth.js";
-import { batchOffers, productSales, stockBatches, variants } from "./catalog.js";
+import { batchOffers, productSales, salePromotions, stockBatches, variants } from "./catalog.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -104,6 +104,9 @@ export const automationRuns = pgTable(
       reason?: string;
       /** Termin von Hand (Sprint M16): letzter Angebotstag statt Wochenplan */
       endsOn?: string;
+      /** Rabattaktion (Sprint M20): Zahl der Artikel und warum andere fehlen */
+      articles?: number;
+      skipped?: string;
       /** Termin von Hand gesetzt: Mail im selben Abstand zum Start, verfällt nicht am Wochenwechsel */
       scheduled?: boolean;
     }>(),
@@ -121,6 +124,11 @@ export const automationRuns = pgTable(
     batchOfferId: uuid(),
     /** Befristeter Rabatt (Sprint M19), angelegt beim Livegang */
     saleId: uuid(),
+    /**
+     * Rabattaktion auf viele Artikel (Sprint M20, Art „sale“). `variant_id` und `sale_id` gehören
+     * dann zum Artikel, der für Bannerbild und Prüfung der Shopseite steht.
+     */
+    promotionId: uuid(),
     error: text(),
     /** Sprint 6: Prüfung der Shopseite nach dem Livegang – passed / failed, null = offen */
     checkStatus: text().$type<"passed" | "failed">(),
@@ -171,6 +179,11 @@ export const automationRuns = pgTable(
       columns: [t.saleId, t.tenantId],
       foreignColumns: [productSales.id, productSales.tenantId],
       name: "automation_runs_sale_same_tenant",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [t.promotionId, t.tenantId],
+      foreignColumns: [salePromotions.id, salePromotions.tenantId],
+      name: "automation_runs_promotion_same_tenant",
     }).onDelete("set null"),
     index().on(t.tenantId, t.createdAt),
     check("automation_runs_check_value", sql`${t.checkStatus} in ('passed', 'failed')`),

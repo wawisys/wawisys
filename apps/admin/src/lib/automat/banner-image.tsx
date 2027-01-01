@@ -103,16 +103,18 @@ function Text({
         <div style={{ display: "flex", color: pal.price, fontSize: size.price, fontWeight: 700 }}>
           {lines.price}
         </div>
-        <div
-          style={{
-            display: "flex",
-            color: pal.muted,
-            fontSize: size.note * 1.3,
-            textDecoration: "line-through",
-          }}
-        >
-          {`statt ${lines.listPrice}`}
-        </div>
+        {lines.listPrice ? (
+          <div
+            style={{
+              display: "flex",
+              color: pal.muted,
+              fontSize: size.note * 1.3,
+              textDecoration: "line-through",
+            }}
+          >
+            {`statt ${lines.listPrice}`}
+          </div>
+        ) : null}
       </div>
       <div style={{ display: "flex", color: pal.muted, fontSize: size.note, lineHeight: 1.3 }}>
         {lines.note}

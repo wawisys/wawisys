@@ -15,6 +15,7 @@ import {
   listProductVideos,
   MAX_VIDEOS_PER_PRODUCT,
   parseVideoLink,
+  PROMOTION_MAX_SELECTION,
   reorderProductMedia,
   updateProductVideo,
   saveProduct,
@@ -270,11 +271,27 @@ const bulkProductSchema = z.object({
   kategorie: z.union([z.literal(""), z.literal("none"), z.uuid()]).optional(),
 });
 
+/** Angekreuzte Artikel in eine Rabattaktion (Sprint M20): weiter zum Formular im KI Automat */
+export async function promoteProductsAction(_prev: BulkState, form: FormData): Promise<BulkState> {
+  await requirePermission("automations:write");
+  const ids = z
+    .array(z.uuid())
+    .min(1, "Bitte zuerst Artikel auswählen.")
+    .max(
+      PROMOTION_MAX_SELECTION,
+      `Höchstens ${PROMOTION_MAX_SELECTION} Artikel auf einmal – für mehr eine Kategorie oder Marke wählen.`,
+    )
+    .safeParse(form.getAll("id"));
+  if (!ids.success) return { error: ids.error.issues[0]!.message };
+  redirect(`/automat/neu?auswahl=${ids.data.join(",")}#aktion`);
+}
+
 /**
  * Viele Artikel auf einmal aktiv oder inaktiv: die ausgewählten oder – mit „-all“ – alle Treffer
  * des Filters, der gerade in der Liste gilt (auch über die 1000 angezeigten hinaus).
  */
-export async function bulkProductsAction(_prev: BulkState, form: FormData): Promise<BulkState> {
+export async function bulkProductsAction(prev: BulkState, form: FormData): Promise<BulkState> {
+  if (form.get("intent") === "sale") return promoteProductsAction(prev, form);
   const { tenant } = await requirePermission("products:write");
   const parsed = bulkProductSchema.safeParse({
     intent: form.get("intent"),

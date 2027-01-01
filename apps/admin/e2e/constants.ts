@@ -205,6 +205,15 @@ export const E2E_SALE_PRODUCT = {
   stock: 10,
 } as const satisfies E2eProduct;
 
+/** Zweiter Artikel der Rabattaktion (Sprint M20, rabattaktion.spec.ts), zusammen mit dem oben */
+export const E2E_PROMOTION_PRODUCT = {
+  slug: "e2e-gartenhandschuh",
+  title: "E2E Gartenhandschuh",
+  sku: "E2E-RABATT-2",
+  price: 1000,
+  stock: 10,
+} as const satisfies E2eProduct;
+
 /** Nachgebauter eBay-Server (ebay.spec.ts); der Admin bekommt ihn als EBAY_TEST_URL */
 export const EBAY_FAKE = "http://localhost:3197";
 

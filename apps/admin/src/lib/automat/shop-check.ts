@@ -26,10 +26,13 @@ async function fetchPage(url: string): Promise<ShopPage | null> {
 export function shopChecker(slug: string): CheckShop {
   const base = shopUrl(slug);
   return async (target) => {
-    const [product, home] = await Promise.all([
+    const [product, home, promotion] = await Promise.all([
       fetchPage(`${base}/produkt/${encodeURIComponent(target.productSlug)}?angebot=1`),
       fetchPage(`${base}/`),
+      target.promotion
+        ? fetchPage(`${base}/aktion/${encodeURIComponent(target.promotion.slug)}`)
+        : null,
     ]);
-    return evaluateShopCheck({ product, home }, target);
+    return evaluateShopCheck({ product, home, promotion }, target);
   };
 }

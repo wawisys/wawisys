@@ -44,6 +44,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const context = await requirePermission("products:read");
   const { tenant } = context;
   const mayWrite = allowed(context, "products:write");
+  const maySale = allowed(context, "automations:write");
   const params = await searchParams;
   const status =
     params.status === "aktiv" ? "active" : params.status === "inaktiv" ? "inactive" : undefined;
@@ -163,6 +164,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 }}
                 selectAll={[{ label: "Alle auf dieser Seite" }]}
                 actions={[
+                  // Rabattaktion (Sprint M20): weiter zum Formular im KI Automat
+                  ...(maySale ? [{ intent: "sale", label: "Befristeter Rabatt" }] : []),
                   {
                     intent: "activate",
                     label: "Aktivieren",

@@ -1446,7 +1446,18 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Marktplätze** behalten den normalen Preis; **Google Shopping** bekommt `sale_price` mit `sale_price_effective_date` (sonst meldet Google abweichende Preise)
 - ☑ **Tests**: `sale-rules.test.ts`, `sales.db.test.ts` (Tiefstpreis, Korb, Kachel, Filter, Feed, Ende um Mitternacht, Rechte und RLS, KI-Automat-Lauf, „Alles anhalten“), Feed-Test, Browsertest `e2e/befristeter-rabatt.spec.ts`, **Hilfe**, Blog „Streichpreis im Online-Shop“
   **Done:** Am Artikel „Befristeten Rabatt anlegen“, 20 % ab jetzt für drei Tage → der Shop zeigt 16,00 € statt 20,00 € mit „−20 %“, Enddatum und Tiefstpreis, der Warenkorb rechnet mit 16,00 €; „Rabatt jetzt beenden“ → wieder 20,00 €. ☑ im Browsertest
-- Später: Rabatt auf mehrere Artikel oder eine ganze Kategorie auf einmal; Rabatt auch an Marktplätze übertragen
+- Später: Rabatt auch an Marktplätze übertragen
+
+### Sprint M20 – Rabattaktion auf mehrere Artikel ☑ (Len, 01.01.: „Ein Banner für die Aktion“, „Ganze Kategorie, Artikel ankreuzen, Marke“, neue Artikel „Bleiben außen vor“)
+
+- ☑ **Datenbank** (Migration 0151): `sale_promotions` (Name, Adresse, Umfang) und `sale_promotion_products` (feste Artikelliste), RLS, für die App nur anlegen und lesen; `product_sales.promotion_id` und `automation_runs.promotion_id`. Die Aktion bleibt ein Lauf der Art `sale`, jeder Artikel bekommt beim Start seinen eigenen Rabatt
+- ☑ **Auswahl** (`queries/promotions.ts`): Kategorie oder Marke (alle aktiven Artikel, höchstens 2.000) oder bis zu 100 angekreuzte Artikel. Nicht dabei mit Grund: nicht aktiv, nur für Mitglieder, nur im Abo, schon im Angebot, ohne Bestand – beim Anlegen und noch einmal beim Start. Ein Artikel steckt nie in zwei offenen Angeboten, auch der Wochenlauf lässt ihn aus
+- ☑ **Lauf**: Livegang, „Aktion jetzt beenden“, „Alles anhalten“ und gescheiterte Prüfung gelten für alle Rabatte der Aktion; Ergebnis (verkauft, Umsatz, Rest) über alle Artikel. Ein Artikel steht für Bannerbild und Prüfung; fällt er aus, übernimmt ein anderer
+- ☑ **Werbung**: ein Banner und eine Angebotsmail („20 % auf Kekse“, Zahl der Artikel, Tiefstpreis-Hinweis, Ende) mit Link auf die Aktionsseite
+- ☑ **Shop**: `/aktion/<name>` mit genau den reduzierten Artikeln, Filter, Sortierung und Blättern; `noindex`, nicht in der Sitemap; nach dem Ende ein Hinweis statt einer Fehlerseite. Eine Inhaltsseite mit der Adresse `/aktion` leitet nach `/seite/aktion` weiter
+- ☑ **Verwaltung**: Karte „Rabattaktion auf mehrere Artikel“ unter „Angebot selbst anlegen“, Sammelaktion „Befristeter Rabatt“ in der Artikelliste (Recht `automations:write`)
+- ☑ **Tests**: `promotions.db.test.ts`, `sale-rules.test.ts`, Browsertest `e2e/rabattaktion.spec.ts`, **Hilfe**, Blog „Rabatt auf mehrere Artikel“
+  **Done:** Zwei Artikel ankreuzen, „Befristeter Rabatt“, 20 % → ein Banner auf der Startseite, die Aktionsseite zeigt genau diese zwei zum Rabattpreis; „Aktion jetzt beenden“ → überall wieder der normale Preis.
 
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 

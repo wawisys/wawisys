@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  articleCount,
   addDays,
   aiRunsLeft,
   automatOverview,
@@ -377,13 +378,21 @@ function RunTile({ item, detail }: { item: OverviewRun; detail: string | null })
             <RunBadge status={run.status} />
           </span>
           <span className="block text-muted">
-            {remnant ? "Restposten" : run.kind === "sale" ? "Befristeter Rabatt" : "MHD-Angebot"}
+            {remnant
+              ? "Restposten"
+              : run.promotionId
+                ? "Rabattaktion"
+                : run.kind === "sale"
+                  ? "Befristeter Rabatt"
+                  : "MHD-Angebot"}
             {run.origin === "manual" ? " · selbst angelegt" : ""}
             {d ? (
               <>
                 {" · "}
                 <span className="tabular-nums">
-                  {formatPrice(d.offerPrice)} statt {formatPrice(d.listPrice)} (−{d.percent} %)
+                  {run.promotionId
+                    ? `−${d.percent} % auf ${articleCount(d.articles ?? 0)}`
+                    : `${formatPrice(d.offerPrice)} statt ${formatPrice(d.listPrice)} (−${d.percent} %)`}
                 </span>
               </>
             ) : null}

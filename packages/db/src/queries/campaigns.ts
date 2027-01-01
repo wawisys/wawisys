@@ -27,7 +27,8 @@ import {
 } from "../schema/index.js";
 import { automationLogEntry, AutomationError } from "./automations.js";
 import { getOffer } from "./offers.js";
-import { saleIsActive } from "./sales.js";
+import { promotionStates } from "./promotions.js";
+import { runSaleIsActive } from "./sales.js";
 import type { CampaignBanner } from "../schema/automations.js";
 
 /*
@@ -97,6 +98,7 @@ const select = {
   texts: automationRuns.texts,
   batchOfferId: automationRuns.batchOfferId,
   saleId: automationRuns.saleId,
+  promotionId: automationRuns.promotionId,
   kind: automationRuns.kind,
   /** Restbestand: Bestand aller Varianten des Artikels */
   productStock: sql<number>`coalesce((select sum(greatest(s.on_hand, 0)) from ${stockLevels} s
@@ -148,6 +150,10 @@ async function toViews(
       ),
     )
     .orderBy(asc(productImages.position), asc(productImages.createdAt));
+  const promotions = await promotionStates(
+    tx,
+    rows.flatMap((r) => (r.promotionId ? [r.promotionId] : [])),
+  );
   const views: CampaignView[] = [];
   for (const r of rows) {
     const d = r.decision;
@@ -155,13 +161,15 @@ async function toViews(
     const remnant = r.kind === "remnant";
     // Befristeter Rabatt (M19): Preise stehen seit dem Start fest (in der Entscheidung des Laufs)
     const sale = r.kind === "sale";
+    // Rabattaktion (M20): ein Banner für alle Artikel, sichtbar, solange einer davon Bestand hat
+    const promotion = r.promotionId ? promotions.get(r.promotionId) : undefined;
     const offer = r.batchOfferId ? await getOffer(tx, r.batchOfferId, today) : null;
     const live =
       r.runStatus === "live" &&
       (remnant
         ? today <= d.lastSaleDay && r.productStock > 0
         : sale
-          ? !!r.saleId && (await saleIsActive(tx, r.saleId)) && r.productStock > 0
+          ? (await runSaleIsActive(tx, r)) && (promotion ? promotion.inStock : r.productStock > 0)
           : !!offer?.active);
     // MHD live: Rabatt von heute zum Preis von heute; vorher wie vorgeschlagen.
     // Restbestand: Bezugspreis bleibt der Tiefstpreis vor der Senkung, Preis ist der von heute.
@@ -213,6 +221,9 @@ async function toViews(
         offerPrice: price,
         bestBefore: remnant || sale ? null : d.bestBefore,
         saleEndsOn: sale ? (d.endsOn ?? d.lastSaleDay) : null,
+        promotion: promotion
+          ? { slug: promotion.slug, articles: live ? promotion.articles : (d.articles ?? 0) }
+          : null,
       },
       endsOn: live && offer ? offer.endsOn : (d.endsOn ?? d.lastSaleDay),
       unitPrice: formatUnitPrice(price, variantContent(r.contentAmount, r.contentUnit)),
