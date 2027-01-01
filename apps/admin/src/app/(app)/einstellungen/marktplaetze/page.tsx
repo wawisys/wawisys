@@ -44,6 +44,7 @@ import {
 } from "./actions";
 import { OttoSettingsForm } from "./otto-form";
 import { PolicyForm } from "./policy-form";
+import { SalesForm } from "./sales-form";
 
 export const metadata: Metadata = { title: "Marktplätze" };
 
@@ -268,6 +269,7 @@ export default async function MarketplacesPage({
               ) : policyError ? (
                 <Alert tone="danger">Richtlinien nicht abrufbar: {policyError}</Alert>
               ) : null}
+              <SalesForm channel="ebay" label="eBay" enabled={connection.settings.sales === true} />
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncEbayAction}>
                   <Button type="submit" variant="primary">
@@ -360,6 +362,7 @@ export default async function MarketplacesPage({
                   {formatDate(amazon.refreshTokenExpiresAt)} ab. Trenne und verbinde dafür neu.
                 </Alert>
               ) : null}
+              <SalesForm channel="amazon" label="Amazon" enabled={amazon.settings.sales === true} />
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncAmazonAction}>
                   <Button type="submit" variant="primary">
@@ -478,6 +481,7 @@ export default async function MarketplacesPage({
               ) : ottoProfileError ? (
                 <Alert tone="danger">Versandprofile nicht abrufbar: {ottoProfileError}</Alert>
               ) : null}
+              <SalesForm channel="otto" label="OTTO" enabled={otto.settings.sales === true} />
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <form action={syncOttoAction}>
                   <Button type="submit" variant="primary">

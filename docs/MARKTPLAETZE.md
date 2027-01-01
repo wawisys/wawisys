@@ -76,6 +76,11 @@ angelegt werden.
 
 - **Bestand:** Auf eBay steht der verkaufbare Bestand wie im Shop (ohne abgelaufene Chargen, nur
   verkaufbare Lager).
+- **Befristete Rabatte** (Sprint N12, alle drei Marktplätze): gehen nur mit, wenn der Händler sie je
+  Marktplatz einschaltet. Start und Ende kommen mit dem nächsten Abgleich an. Ohne eigenen Preis gilt
+  der Rabattpreis aus dem Shop, ein eigener Preis sinkt um denselben Prozentsatz. Der Marktplatz
+  bekommt nur den neuen Preis, keinen Streichpreis und kein Enddatum: Steht der Abgleich still,
+  bleibt der Rabattpreis dort bis zum nächsten erfolgreichen Abgleich.
 - **Variantengruppen** (ab zwei Varianten): je Variante ein Artikel und ein Angebot wie sonst,
   dazu eine Gruppe `inventory_item_group` mit dem Schlüssel = Artikel-ID; veröffentlicht wird mit
   `publish_by_inventory_item_group`, nach jeder Änderung erneut, beendet mit

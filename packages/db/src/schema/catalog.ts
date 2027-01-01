@@ -808,7 +808,7 @@ export const salePromotionProducts = pgTable(
  * Befristeter Rabatt auf einen Artikel (Sprint M19, Len 31.12.: „Nur im eigenen Shop“). Der normale
  * Preis bleibt stehen; von `starts_at` bis `ends_at` (Mitternacht nach dem letzten Tag `ends_on`)
  * rechnen Shop, Warenkorb und Kasse mit dem Preis aus `product_sale_prices`. Danach gilt ohne
- * Zutun wieder der normale Preis. Marktplätze bleiben beim normalen Preis.
+ * Zutun wieder der normale Preis. Marktplätze nur auf Wunsch (N12).
  * Ende vorher: `ended_at` mit Grund (von Hand, Prüfung nicht bestanden, alles angehalten).
  */
 export const productSales = pgTable(

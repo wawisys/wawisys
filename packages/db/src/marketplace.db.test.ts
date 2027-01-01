@@ -6,6 +6,8 @@ import type { MarketplaceOrder } from "./ebay.js";
 import { runMigrations } from "./migrations.js";
 import { getProduct, saveProduct } from "./queries/catalog.js";
 import {
+  updateMarketplaceSettings,
+  listingSource,
   cancelMarketplaceOrder,
   getMarketplaceConnection,
   importMarketplaceOrder,
@@ -26,6 +28,7 @@ import {
   shipmentsToReport,
   updateListingDetails,
 } from "./queries/marketplace.js";
+import { endSale, startSale } from "./queries/sales.js";
 import { normalizeOttoOrder, type OttoOrder } from "./otto.js";
 import { getOrder, shipOrder } from "./queries/orders.js";
 import { shipPartial } from "./queries/shipments.js";
@@ -200,6 +203,59 @@ describe("Marktplätze", () => {
     expect((await s.inTenant((tx) => listingsToPush(tx, "ebay")))[0]?.price).toBe(1490);
     const rows = await s.inTenant((tx) => listListings(tx, "ebay"));
     expect(rows[0]).toMatchObject({ sku: s.sku, status: "active", onHand: 3, shopPrice: 1290 });
+  });
+
+  it("befristeter Rabatt (N12): nur eingeschaltet, eigener Preis sinkt mit, danach wieder normal", async () => {
+    const s = await setup();
+    await connect(s);
+    const save = (price: number | null) =>
+      s.inTenant((tx) =>
+        saveListingDraft(tx, s.tenant, {
+          channel: "ebay",
+          variantId: s.variant,
+          categoryId: "179185",
+          categoryName: "Kaffee",
+          price,
+          aspects: {},
+        }),
+      );
+    const listing = await save(null);
+    await s.inTenant((tx) =>
+      setListingResult(tx, listing.id, {
+        status: "active",
+        offerId: "o-1",
+        listingId: "l-1",
+        quantity: 5,
+        price: 1290,
+      }),
+    );
+    const due = async () =>
+      (await s.inTenant((tx) => listingsToPush(tx, "ebay"))).map((l) => l.price);
+    const source = (channel: "ebay" | "amazon") =>
+      s.inTenant(async (tx) => (await listingSource(tx, channel, s.variant))!.price);
+    const productId = (await s.inTenant((tx) => listListings(tx, "ebay")))[0]!.productId;
+    const sale = await s.inTenant((tx) =>
+      startSale(tx, s.tenant, { productId, percent: 20, endsOn: "2099-12-31", userId: null }),
+    );
+    // Aus (Vorgabe): eBay behält den normalen Preis
+    expect(await due()).toEqual([]);
+    expect(await source("ebay")).toBe(1290);
+    await s.inTenant((tx) => updateMarketplaceSettings(tx, "ebay", { sales: true }));
+    expect(await due()).toEqual([1032]);
+    expect(await source("ebay")).toBe(1032);
+    // Der Schalter gilt je Marktplatz
+    expect(await source("amazon")).toBe(1290);
+    await s.inTenant((tx) => markListingPushed(tx, listing.id, { quantity: 5, price: 1032 }));
+    expect(await due()).toEqual([]);
+    // Eigener Preis: derselbe Prozentsatz
+    await save(1490);
+    expect(await due()).toEqual([1192]);
+    const [row] = await s.inTenant((tx) => listListings(tx, "ebay"));
+    expect(row).toMatchObject({ price: 1490, shopPrice: 1290, channelPrice: 1192 });
+    await save(null);
+    // Rabatt vorbei: der normale Preis geht wieder raus
+    await s.inTenant((tx) => endSale(tx, sale.id, "manual"));
+    expect(await due()).toEqual([1290]);
   });
 
   it("legt eine eBay-Bestellung einmal an, bezahlt und mit Bestandsbuchung", async () => {
@@ -388,9 +444,11 @@ describe("Marktplätze", () => {
       }),
     );
     expect(listing.details).toEqual({ brandId: "B1", brandName: "Marke", safety: null });
-    await s.inTenant((tx) => updateListingDetails(tx, listing.id, { taskId: "task-1" }));
+    await s.inTenant((tx) =>
+      updateListingDetails(tx, listing.id, { taskId: "task-1", taskPrice: 1032 }),
+    );
     expect(await s.inTenant((tx) => listingsWithTask(tx, "otto"))).toEqual([
-      { id: listing.id, sku: s.sku, taskId: "task-1", variantId: s.variant },
+      { id: listing.id, sku: s.sku, taskId: "task-1", taskPrice: 1032, variantId: s.variant },
     ]);
     await s.inTenant((tx) =>
       markListingAccepted(tx, listing.id, { offerId: s.sku, listingId: "task-1", price: 1290 }),

@@ -4,8 +4,8 @@ import { offerPrice } from "./offer-rules.js";
 
 /*
  * Befristeter Rabatt auf einen Artikel (Sprint M19, Len 31.12.): Rabatt in Prozent mit Start und
- * Ende, danach gilt ohne Zutun wieder der normale Preis. Nur im eigenen Shop – Marktplätze behalten
- * den normalen Preis. Wie beim Restposten rechnet sich der Rabatt vom niedrigsten Preis der letzten
+ * Ende, danach gilt ohne Zutun wieder der normale Preis. Marktplätze behalten den normalen Preis,
+ * außer die Firma überträgt Rabatte dorthin (Sprint N12). Wie beim Restposten rechnet sich der Rabatt vom niedrigsten Preis der letzten
  * 30 Tage (PAngV § 11 Abs. 1 und 3), und frühere Rabatte zählen dabei mit.
  */
 

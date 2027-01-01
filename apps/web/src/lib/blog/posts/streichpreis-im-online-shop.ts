@@ -47,7 +47,7 @@ export default {
     },
     {
       q: "Gilt der Rabatt auch auf eBay, Amazon und OTTO?",
-      a: "Nein, nur im eigenen Shop. Die Marktplätze behalten den normalen Preis. Google Shopping bekommt den Rabattpreis mit Zeitraum.",
+      a: "Auf Wunsch ja. Unter Einstellungen → Marktplätze schaltest du es je Marktplatz ein, sonst bleibt dort der normale Preis. Google Shopping bekommt den Rabattpreis mit Zeitraum.",
     },
     {
       q: "Bekommen Mitglieder oder B2B-Kunden zusätzlich ihren Rabatt?",
