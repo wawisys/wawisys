@@ -1,7 +1,7 @@
 import type { AutomationRun } from "@wawisys/db";
 
 /*
- * Befristete Rabatte und Rabattaktionen stehen unter „Rabattcodes“ → „Rabattaktionen“ (Len, 01.01.),
+ * Befristete Rabatte und Rabattaktionen stehen unter „Rabatte“ → „Rabattaktionen“ (Len, 01.01.),
  * MHD-Angebote und Restposten im KI Automat.
  */
 export const PROMOTIONS = "/kunden/rabattcodes/aktionen";

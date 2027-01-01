@@ -3,7 +3,7 @@ import type { Permission } from "@wawisys/db";
 import { cn } from "@wawisys/ui";
 import { allowed, type TenantContext } from "@/lib/session";
 
-/* Reiter unter „Rabattcodes“ (Len, 01.01.): Codes zum Eingeben und Rabattaktionen auf Artikel */
+/* Reiter unter „Rabatte“ (Len, 01.01.): Codes zum Eingeben und Rabattaktionen auf Artikel */
 
 const TABS = [
   {

@@ -12,7 +12,7 @@ import {
 } from "./helpers";
 
 /*
- * Abnahme „Menü und mehrere Lager“: links Lager, Bewertungen und Rabattcodes; unter Einstellungen
+ * Abnahme „Menü und mehrere Lager“: links Lager, Bewertungen und Rabatte; unter Einstellungen
  * → Lager ein zweites Lager anlegen, Wareneingang dort buchen, umbuchen, Testkauf im Shop und
  * Storno. Andere Abläufe kaufen den Testartikel auch; gerechnet wird ab dem Stand beim Start.
  */
@@ -21,7 +21,7 @@ test.beforeEach(async ({ context }) => {
   await blockForeignHosts(context);
 });
 
-test("Menü zeigt Lager, Bewertungen und Rabattcodes", async ({ page, isMobile }) => {
+test("Menü zeigt Lager, Bewertungen und Rabatte", async ({ page, isMobile }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" }).filter({ visible: true });
   if (isMobile) {
@@ -31,13 +31,12 @@ test("Menü zeigt Lager, Bewertungen und Rabattcodes", async ({ page, isMobile }
     await expect(tabs.getByRole("link", { name: "Lager" })).toBeVisible();
     await nav.getByRole("link", { name: "Kunden", exact: true }).click();
     await expect(tabs.getByRole("link", { name: "Bewertungen" })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Rabattcodes" })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Rabatte" })).toBeVisible();
   } else {
-    for (const label of ["Lager", "Bewertungen", "Rabattcodes"])
+    for (const label of ["Lager", "Bewertungen", "Rabatte"])
       await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
-  for (const label of ["Lager", "Bewertungen", "Rabattcodes"] as const)
-    await openSection(page, label);
+  for (const label of ["Lager", "Bewertungen", "Rabatte"] as const) await openSection(page, label);
 });
 
 /** Bestand je Lager im Lagerjournal, z. B. { Hauptlager: 10, "E2E …": 5 } */

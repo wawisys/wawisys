@@ -493,7 +493,7 @@ const WAWI: HelpSection = {
       title: "Rabattcodes",
       text: "Codes für Prozent, einen festen Betrag oder Gratisversand – mit Mindestwert, Zeitraum und Grenzen.",
       steps: [
-        "Unter „Kunden“ auf „Rabattcodes“ tippen (auch unter Einstellungen) und „Neuer Code“ wählen.",
+        "Den Menüpunkt „Rabatte“ öffnen (auf dem Handy unter „Kunden“, auch unter „Einstellungen“), den Reiter „Rabattcodes“ wählen und „Neuer Code“ tippen.",
         "„Code“ und „Art“ festlegen, dazu den Rabatt in % oder €.",
         "Bei Bedarf „Mindestwarenwert €“, „Gültig ab“, „Gültig bis einschließlich“, „Einlösungen insgesamt“ und „Einlösungen je Kunde“ ausfüllen oder „Nur für die erste Bestellung eines Kunden“ anhaken.",
         "„Rabattcode anlegen“ tippen. Kunden geben den Code im Warenkorb oder in der Kasse unter „Rabattcode eingeben“ ein.",
@@ -844,7 +844,7 @@ const SHOP: HelpSection = {
       tips: [
         "Beim MHD-Angebot gilt der Rabatt fest bis zum Ende, ohne Rabattstufen, und das Ende reicht höchstens bis zum letzten Verkaufstag der Charge.",
         "Beim Restposten sinkt der Preis zum Start dauerhaft, gerechnet vom niedrigsten Preis der letzten 30 Tage; Banner und Angebotsmail laufen bis zum Ende.",
-        "Befristete Rabatte, nach denen wieder der normale Preis gilt, legst du unter „Rabattcodes“ → „Rabattaktionen“ an – siehe „Befristeter Rabatt für jeden Artikel“ und „Rabattaktion auf mehrere Artikel“.",
+        "Befristete Rabatte, nach denen wieder der normale Preis gilt, legst du unter „Rabatte“ → „Rabattaktionen“ an – siehe „Befristeter Rabatt für jeden Artikel“ und „Rabattaktion auf mehrere Artikel“.",
         "Die Texte sind die Standardtexte. Eine Charge oder ein Artikel, der schon in einem offenen Angebot steckt, geht nicht doppelt; der Wochenlauf lässt ihn ebenfalls aus.",
         "Ist der Automat angehalten, geht kein Angebot – erst „Fortsetzen“.",
       ],
@@ -856,10 +856,10 @@ const SHOP: HelpSection = {
       title: "Befristeter Rabatt für jeden Artikel",
       text: "Ein Artikel ist für eine Zeit günstiger – mit Start, Ende, Banner und Angebotsmail. Danach gilt von selbst wieder der normale Preis, du musst nichts zurückstellen. Der Rabatt gilt nur im eigenen Shop.",
       steps: [
-        "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „Rabattcodes“ → „Rabattaktionen“ → „Neue Rabattaktion“ den Artikel suchen.",
+        "Am Artikel unter „Befristeter Rabatt“ auf „Befristeten Rabatt anlegen“ tippen – oder unter „Rabatte“ → „Rabattaktionen“ → „Neue Rabattaktion“ den Artikel suchen.",
         "Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Rabatt anlegen“ tippen. Der letzte Tag zählt ganz mit, um Mitternacht ist der Rabatt vorbei.",
         "Danach öffnet sich die Seite der Aktion – dort lädst du bei Bedarf ein fertiges Banner hoch.",
-        "Vorzeitig aufhören: den Rabatt unter „Rabattcodes“ → „Rabattaktionen“ öffnen und „Rabatt jetzt beenden“ tippen. „Alles anhalten“ im KI Automat beendet ihn ebenfalls sofort.",
+        "Vorzeitig aufhören: den Rabatt unter „Rabatte“ → „Rabattaktionen“ öffnen und „Rabatt jetzt beenden“ tippen. „Alles anhalten“ im KI Automat beendet ihn ebenfalls sofort.",
       ],
       tips: [
         "Der Rabatt gilt für alle Varianten und rechnet sich vom niedrigsten Preis der letzten 30 Tage (Preisangabenverordnung § 11). Der Shop nennt diesen Preis, das Enddatum und zeigt „−20 %“ an Artikelseite und Kachel.",
@@ -876,10 +876,10 @@ const SHOP: HelpSection = {
       title: "Rabattaktion auf mehrere Artikel",
       text: "Ein befristeter Rabatt auf eine ganze Kategorie, eine Marke oder ausgewählte Artikel – mit einem gemeinsamen Banner („20 % auf Kekse“), einer Angebotsmail und einer Aktionsseite im Shop, die genau die reduzierten Artikel zeigt. Danach gelten von selbst wieder die normalen Preise.",
       steps: [
-        "Kategorie oder Marke: unter „Rabattcodes“ → „Rabattaktionen“ → „Neue Rabattaktion“ bei „Rabattaktion auf mehrere Artikel“ auswählen.",
+        "Kategorie oder Marke: unter „Rabatte“ → „Rabattaktionen“ → „Neue Rabattaktion“ bei „Rabattaktion auf mehrere Artikel“ auswählen.",
         "Einzelne Artikel: unter „Artikel“ ankreuzen (bis zu 100) und „Befristeter Rabatt“ tippen. Das Formular zeigt, wie viele dabei sind und warum andere fehlen.",
         "Auf Wunsch einen Namen eintragen – er steht im Banner hinter „20 % auf …“. Dann Rabatt in % (5 bis 90), „Live ab“ mit Uhrzeit und „Endet am“ eintragen und „Aktion anlegen“ tippen.",
-        "Vorzeitig aufhören: die Aktion unter „Rabattcodes“ → „Rabattaktionen“ öffnen und „Aktion jetzt beenden“ tippen. Das beendet alle Rabatte der Aktion; „Alles anhalten“ im KI Automat ebenso.",
+        "Vorzeitig aufhören: die Aktion unter „Rabatte“ → „Rabattaktionen“ öffnen und „Aktion jetzt beenden“ tippen. Das beendet alle Rabatte der Aktion; „Alles anhalten“ im KI Automat ebenso.",
       ],
       tips: [
         "Die Artikel stehen beim Anlegen fest. Was später in die Kategorie kommt, ist nicht dabei.",

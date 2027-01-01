@@ -23,7 +23,7 @@ import { AutomatTabs } from "../tabs";
 /*
  * Angebot selbst anlegen (Sprint M18, Len 31.12.): ohne Vorschlag des Automaten eine MHD-Charge
  * mit festem Rabatt oder einen Restposten (Preis sinkt dauerhaft) mit Start und Ende. Danach geht es
- * weiter zum Banner-Reiter. Befristete Rabatte und Rabattaktionen: „Rabattcodes“ → „Rabattaktionen“.
+ * weiter zum Banner-Reiter. Befristete Rabatte und Rabattaktionen: „Rabatte“ → „Rabattaktionen“.
  */
 
 export const metadata: Metadata = { title: "Angebot selbst anlegen – KI Automat" };
@@ -88,7 +88,7 @@ export default async function ManualOfferPage({
           <p>
             Befristeter Rabatt auf einen oder mehrere Artikel? Den legst du unter{" "}
             <Link href={`${PROMOTIONS}/neu`} className="underline">
-              Rabattcodes → Rabattaktionen
+              Rabatte → Rabattaktionen
             </Link>{" "}
             an.
           </p>

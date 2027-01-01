@@ -13,7 +13,7 @@ import {
 } from "./helpers";
 
 /*
- * Abnahme P2 – Rabattcodes: Kunden → Rabattcodes, Code anlegen (mit „Bei Abos“), im Demo-Shop
+ * Abnahme P2 – Rabattcodes: Rabatte → Rabattcodes, Code anlegen (mit „Bei Abos“), im Demo-Shop
  * per Warenkorb und per ?rabatt=CODE einlösen, Betrag auf Bestellung und Rechnung prüfen.
  * Testartikel 20,00 €, Versand Deutschland 4,90 € → mit 10 % Rabatt 22,90 €.
  */
@@ -25,7 +25,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function createCode(page: import("@playwright/test").Page, code: string) {
-  await openSection(page, "Rabattcodes");
+  await openSection(page, "Rabatte");
   await page.getByRole("link", { name: "Neuer Code" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Neuer Rabattcode" })).toBeVisible();
   await page.getByLabel("Code").fill(code);
@@ -89,7 +89,7 @@ test("Code anlegen, im Warenkorb einlösen, Rabatt auf Bestellung und Rechnung",
   expect(text).toMatch(/Gesamtbetrag \(brutto\)\n22,90\s€/);
 
   // Liste zählt die Einlösung
-  await openSection(page, "Rabattcodes");
+  await openSection(page, "Rabatte");
   await expect(page.getByRole("listitem").filter({ hasText: code })).toContainText("1× eingelöst");
 });
 

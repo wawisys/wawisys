@@ -77,7 +77,7 @@ const SETTINGS = [
   },
   {
     href: "/kunden/rabattcodes",
-    label: "Rabattcodes",
+    label: "Rabatte",
     icon: Percent,
     permission: "discounts:write",
   },

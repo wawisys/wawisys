@@ -16,13 +16,13 @@ export default {
     "Neukundenrabatt",
   ],
   answer:
-    "Rabattcodes legst du in wawisys unter „Kunden“ → „Rabattcodes“ an: als Prozent, festen Betrag oder Gratisversand, auf Wunsch mit Mindestwarenwert, Zeitraum, Einlösungsgrenzen oder nur für die erste Bestellung. Hängst du „?rabatt=CODE“ an die Shop-Adresse, liegt der Code beim Kunden schon im Warenkorb – ideal für Newsletter und Social Media.",
+    "Rabattcodes legst du in wawisys unter „Rabatte“ → „Rabattcodes“ an: als Prozent, festen Betrag oder Gratisversand, auf Wunsch mit Mindestwarenwert, Zeitraum, Einlösungsgrenzen oder nur für die erste Bestellung. Hängst du „?rabatt=CODE“ an die Shop-Adresse, liegt der Code beim Kunden schon im Warenkorb – ideal für Newsletter und Social Media.",
   body: `
     Ein Rabattcode ist das einfachste Werkzeug für Aktionen: Willkommensrabatt, Gratisversand am Wochenende, Dankeschön nach einer Bewertung.
 
     ## Wie lege ich einen Rabattcode an?
 
-    1. Unter „Kunden“ auf „Rabattcodes“ tippen und „Neuer Code“ wählen.
+    1. Unter „Rabatte“ den Reiter „Rabattcodes“ öffnen und „Neuer Code“ wählen.
     2. „Code“ und „Art“ festlegen – Prozent, fester Betrag oder Gratisversand – und den Rabatt eintragen.
     3. Bei Bedarf Mindestwarenwert, „Gültig ab“, „Gültig bis einschließlich“, „Einlösungen insgesamt“ und „Einlösungen je Kunde“ ausfüllen oder „Nur für die erste Bestellung eines Kunden“ anhaken.
     4. „Rabattcode anlegen“ tippen.

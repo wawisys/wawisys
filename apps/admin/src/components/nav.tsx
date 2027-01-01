@@ -27,7 +27,7 @@ import { cn } from "@wawisys/ui";
 /**
  * `mobile: false` = nicht in der Leiste unten (dort sind fünf Plätze); „Abos“ erreicht man auf dem
  * Handy als Reiter unter „Bestellungen“ (Sprint S5), „Lager“ und „Einkauf“ unter „Artikel“, „Bewertungen“ und
- * „Rabattcodes“ unter „Kunden“ (Len, 02.11.), Content, Menü und Hilfe über „Einstellungen“
+ * „Rabatte“ unter „Kunden“ (Len, 02.11.), Content, Menü und Hilfe über „Einstellungen“
  * (Phase N).
  */
 const ITEMS = [
@@ -40,7 +40,7 @@ const ITEMS = [
   { href: "/abos", label: "Abos", icon: Repeat, mobile: false },
   { href: "/kunden", label: "Kunden", icon: Users, mobile: true },
   { href: "/bewertungen", label: "Bewertungen", icon: Star, mobile: false },
-  { href: "/kunden/rabattcodes", label: "Rabattcodes", icon: Percent, mobile: false },
+  { href: "/kunden/rabattcodes", label: "Rabatte", icon: Percent, mobile: false },
   { href: "/kunden/newsletter", label: "Newsletter", icon: Mail, mobile: false },
   { href: "/einstellungen/shop/seiten", label: "Shop-Editor", icon: LayoutTemplate, mobile: false },
   { href: "/medien", label: "Medien", icon: Images, mobile: false },
@@ -71,7 +71,7 @@ const MOBILE_PARENT: Record<string, string> = {
 };
 
 /**
- * Der längste passende Eintrag ist aktiv („Rabattcodes“ unter /kunden/rabattcodes, nicht auch
+ * Der längste passende Eintrag ist aktiv („Rabatte“ unter /kunden/rabattcodes, nicht auch
  * „Kunden“). „Einstellungen“ bleibt aktiv, solange man in den Einstellungen ist. Auf dem Handy
  * (`mobile`) zählen Reiter wie „Abos“ zu ihrem Bereich in der Leiste unten.
  */

@@ -26,15 +26,14 @@ export async function blockForeignHosts(context: BrowserContext): Promise<string
 /** Bereich der Verwaltung öffnen – am Rechner über die Seitenleiste, auf dem Handy über Leiste und Reiter */
 export async function openSection(
   page: Page,
-  label:
-    "Lager" | "Bewertungen" | "Rabattcodes" | "Abos" | "Kunden" | "Bestellungen" | "Einstellungen",
+  label: "Lager" | "Bewertungen" | "Rabatte" | "Abos" | "Kunden" | "Bestellungen" | "Einstellungen",
 ): Promise<void> {
   if (!page.url().startsWith("http://localhost:3100")) await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" }).filter({ visible: true });
   const parent: Record<string, string> = {
     Lager: "Artikel",
     Bewertungen: "Kunden",
-    Rabattcodes: "Kunden",
+    Rabatte: "Kunden",
     Abos: "Bestellungen",
   };
   const direct = nav.getByRole("link", { name: label, exact: true });
@@ -45,7 +44,9 @@ export async function openSection(
     const tabs = page.getByRole("navigation", { name: /Bereich|Abos/ }).filter({ visible: true });
     await tabs.getByRole("link", { name: label, exact: true }).click();
   }
-  await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
+  // „Rabatte“ öffnet den Reiter „Rabattcodes“
+  const title = label === "Rabatte" ? "Rabattcodes" : label;
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
 
 /** Bestätigungsdialog (window.confirm) der nächsten Aktion annehmen */
