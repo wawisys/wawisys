@@ -7,6 +7,10 @@ import {
   createCustomApp,
   CustomAppError,
   deleteCustomApp,
+  isBlockPosition,
+  refreshAppBlocks,
+  setAppBlockPosition,
+  type BlockPosition,
   removeCustomAppInstallation,
   rotateCustomAppSecret,
   updateCustomApp,
@@ -30,8 +34,10 @@ export interface AppFormState {
 async function readInput(form: FormData): Promise<CustomAppInput | { error: string }> {
   const input = readCustomApp(form);
   if ("error" in input) return input;
+  const production = env.NODE_ENV === "production";
   const problem =
-    input.pageUrl && pageUrlProblem(input.pageUrl, env.APP_URL, env.NODE_ENV === "production");
+    (input.pageUrl && pageUrlProblem(input.pageUrl, env.APP_URL, production)) ||
+    (input.blockUrl && pageUrlProblem(input.blockUrl, env.APP_URL, production, "Shop-Block"));
   if (problem) return { error: problem };
   if (!input.webhookUrl) return input;
   try {
@@ -113,6 +119,34 @@ export async function deleteCustomAppAction(form: FormData): Promise<void> {
   if (id.success) await withTenant(db, tenant.tenantId, (tx) => deleteCustomApp(tx, id.data));
   revalidatePath("/apps/eigene");
   redirect("/apps/eigene");
+}
+
+const blockSchema = z.object({
+  id: z.uuid(),
+  position: z
+    .string()
+    .transform((v) => v || null)
+    .refine((v) => v === null || isBlockPosition(v))
+    .transform((v) => v as BlockPosition | null),
+});
+
+/** Platz des Blocks im Shop wählen oder ihn ausblenden (Sprint F3) */
+export async function setBlockPositionAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("apps:write");
+  const input = blockSchema.safeParse({ id: form.get("id"), position: form.get("position") ?? "" });
+  if (!input.success) return;
+  await withTenant(db, tenant.tenantId, (tx) =>
+    setAppBlockPosition(tx, input.data.id, input.data.position),
+  );
+  revalidatePath("/apps");
+}
+
+/** Gespeicherte Blöcke der App neu holen */
+export async function refreshBlocksAction(form: FormData): Promise<void> {
+  const { tenant } = await requirePermission("apps:write");
+  const id = z.uuid().safeParse(form.get("id"));
+  if (id.success) await withTenant(db, tenant.tenantId, (tx) => refreshAppBlocks(tx, id.data));
+  revalidatePath("/apps");
 }
 
 /** Verbundene App entfernen – der Zugang endet sofort */

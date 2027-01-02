@@ -29,7 +29,7 @@ export default {
 
     wawisys prüft eigene Apps nicht. Verbinde deshalb nur Programme von Entwicklern, die du kennst und beauftragt hast. Sieht eine App Daten deiner Kunden, brauchst du mit dem Anbieter einen Vertrag zur Auftragsverarbeitung.
 
-    Hat das Programm eine eigene Oberfläche, öffnest du die [App in der Warenwirtschaft](/blog/app-in-der-warenwirtschaft) direkt, ohne zweites Login.
+    Hat das Programm eine eigene Oberfläche, öffnest du die [App in der Warenwirtschaft](/blog/app-in-der-warenwirtschaft) direkt, ohne zweites Login. Apps können auch etwas im Shop zeigen, zum Beispiel eine [Größentabelle im Online-Shop](/blog/groessentabelle-im-online-shop).
 
     ## Wie beende ich den Zugang?
 

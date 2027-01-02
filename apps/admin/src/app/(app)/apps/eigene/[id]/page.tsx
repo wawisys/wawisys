@@ -93,6 +93,7 @@ export default async function CustomAppPage({ params }: { params: Promise<{ id: 
               webhookUrl: app.webhookUrl,
               webhookEvents: app.webhookEvents,
               pageUrl: app.pageUrl,
+              blockUrl: app.blockUrl,
             }}
             scopes={Object.entries(APP_SCOPES)}
             events={Object.entries(WEBHOOK_EVENTS)}

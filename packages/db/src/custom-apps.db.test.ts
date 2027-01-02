@@ -31,7 +31,25 @@ import {
 import type { CustomAppInput } from "./custom-app-rules.js";
 import { createTenant } from "./queries/tenants.js";
 import { can, ROLE_KEYS, type Role } from "./roles.js";
-import { customAppInstallations, jobs, tenants, user, webhookEndpoints } from "./schema/index.js";
+import {
+  appBlocks,
+  customAppInstallations,
+  jobs,
+  products,
+  tenants,
+  user,
+  webhookEndpoints,
+} from "./schema/index.js";
+import {
+  appBlockStatus,
+  claimAppBlock,
+  dueAppBlocks,
+  productAppBlocks,
+  refreshAppBlocks,
+  saveAppBlock,
+  setAppBlockPosition,
+  shopBlockOrigins,
+} from "./queries/app-blocks.js";
 
 /* Eigene Apps (Sprint F1): Zustimmung, Code, Zugang, Webhooks, Entfernen, Mandantentrennung. */
 const owner = createDb(
@@ -71,6 +89,7 @@ const INPUT: CustomAppInput = {
   webhookUrl: "https://kasse.example.com/webhook",
   webhookEvents: ["product.updated"],
   pageUrl: null,
+  blockUrl: null,
 };
 
 async function firm() {
@@ -352,7 +371,7 @@ describe("Eigene Apps (F1)", () => {
     expect(shown.pageUrl).toBe(pageUrl);
     expect(await pages(shop)).toEqual([]);
     const access = (await redeem(custom, code))!;
-    expect(access.page).toBe(true);
+    expect(access.session).toBe(true);
     expect(await pages(shop)).toEqual([
       {
         installationId: access.installationId,
@@ -394,7 +413,7 @@ describe("Eigene Apps (F1)", () => {
       plain.custom,
       (await approve(plain.shop, plain.custom.clientId)).code,
     ))!;
-    expect(first.page).toBe(false);
+    expect(first.session).toBe(false);
     expect(await plain.shop.inTenant((tx) => customAppPages(tx, "owner"))).toEqual([]);
 
     const { dev, shop, custom } = await setup({ pageUrl: "https://kasse.example.com/seite" });
@@ -404,5 +423,84 @@ describe("Eigene Apps (F1)", () => {
       sql`insert into tenant_blocks (tenant_id, reason) values (${dev.tenant}, 'Test')`,
     );
     expect(await shop.inTenant((tx) => customAppPages(tx, "owner"))).toEqual([]);
+  });
+
+  it("Shop-Block: vorgemerkt, geholt, gezeigt, nach dem Entfernen weg (F3)", async () => {
+    const blockUrl = "https://kasse.example.com/block";
+    const { dev, shop, custom } = await setup({ blockUrl });
+    const access = (await redeem(custom, (await approve(shop, custom.clientId)).code))!;
+    const id = access.installationId;
+    const productId = await shop.inTenant(async (tx) => {
+      const [p] = await tx
+        .insert(products)
+        .values({ tenantId: shop.tenant, title: "Hemd", slug: "hemd" })
+        .returning({ id: products.id });
+      return p!.id;
+    });
+    const view = () => shop.inTenant((tx) => productAppBlocks(tx, shop.tenant, productId));
+    const due = async () =>
+      (await dueAppBlocks(app, 1000)).filter((d) => d.tenantId === shop.tenant);
+
+    // Ohne gewählten Platz passiert nichts, auch nicht im Hintergrund
+    expect(await view()).toEqual([]);
+    expect(await due()).toEqual([]);
+    expect(await shop.inTenant((tx) => shopBlockOrigins(tx))).toEqual([]);
+    expect(await dev.inTenant((tx) => setAppBlockPosition(tx, id, "product_top"))).toBe(false);
+    expect(await shop.inTenant((tx) => setAppBlockPosition(tx, id, "product_top"))).toBe(true);
+    expect(await shop.inTenant((tx) => shopBlockOrigins(tx))).toEqual([
+      "https://kasse.example.com",
+    ]);
+
+    // Zwei Besucher merken einmal vor
+    await Promise.all([view(), view()]);
+    const [job] = await due();
+    expect(await due()).toHaveLength(1);
+    const claim = () => shop.inTenant((tx) => claimAppBlock(tx, job!.id));
+    expect(await claim()).toMatchObject({
+      installationId: id,
+      clientId: custom.clientId,
+      blockUrl,
+      position: "product_top",
+      product: { id: productId, slug: "hemd", title: "Hemd", skus: [] },
+    });
+    expect(await claim()).toBeNull();
+
+    const content = { title: "Größen", text: "Fällt klein aus.", table: null, embed: null };
+    await shop.inTenant((tx) => saveAppBlock(tx, job!.id, { content, ttl: 3600 }));
+    expect(await view()).toEqual([
+      {
+        installationId: id,
+        appName: "Kasse",
+        developerName: dev.label,
+        privacyUrl: INPUT.privacyUrl,
+        position: "product_top",
+        content,
+      },
+    ]);
+    expect(await due()).toEqual([]);
+
+    // Neu laden: der alte Stand bleibt, auch wenn die App dann nicht antwortet
+    expect(await shop.inTenant((tx) => refreshAppBlocks(tx, id))).toBe(1);
+    expect(await due()).toHaveLength(1);
+    await claim();
+    await shop.inTenant((tx) => saveAppBlock(tx, job!.id, { error: "HTTP 500" }));
+    expect(await view()).toHaveLength(1);
+    expect((await shop.inTenant((tx) => appBlockStatus(tx))).get(id)).toMatchObject({
+      shown: 1,
+      loaded: 1,
+      pending: 0,
+      error: "HTTP 500",
+    });
+    // … aber höchstens eine Woche
+    await shop.inTenant((tx) =>
+      tx.update(appBlocks).set({ fetchedAt: sql`now() - interval '8 days'` }),
+    );
+    expect(await view()).toEqual([]);
+
+    await shop.inTenant((tx) =>
+      removeCustomAppInstallation(tx, shop.tenant, { id, userId: shop.userId }),
+    );
+    expect(await shop.inTenant((tx) => tx.select().from(appBlocks))).toEqual([]);
+    expect(await shop.inTenant((tx) => setAppBlockPosition(tx, id, "product_top"))).toBe(false);
   });
 });

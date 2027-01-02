@@ -269,6 +269,15 @@ export const E2E_OTTO_PRODUCT = {
   ean: "4012345000016",
 } as const satisfies E2eProduct;
 
+/** Testartikel für Blöcke von Apps im Shop (app-block.spec.ts) */
+export const E2E_BLOCK_PRODUCT = {
+  slug: "e2e-blockartikel",
+  title: "E2E Block-Hemd",
+  sku: "E2E-BLOCK-1",
+  price: 2990,
+  stock: 5,
+} as const satisfies E2eProduct;
+
 /** Nachgebauter OTTO-Server (otto.spec.ts); der Admin bekommt ihn als OTTO_TEST_URL */
 export const OTTO_FAKE = "http://localhost:3196";
 

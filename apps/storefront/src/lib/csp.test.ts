@@ -27,6 +27,13 @@ describe("CSP je Shop (K1)", () => {
     );
   });
 
+  it("Shop-Blöcke von Apps (F3): nur als Rahmen, nie Skripte oder Verbindungen", () => {
+    const csp = buildCsp({ script: [], connect: [], img: [], frame: ["https://app.example.com"] });
+    expect(csp.split("; ").filter((d) => d.includes("app.example.com"))).toEqual([
+      expect.stringMatching(/^frame-src /),
+    ]);
+  });
+
   it("öffnet genau die Hosts der eingetragenen Dienste", () => {
     const csp = buildCsp(
       serviceHosts(

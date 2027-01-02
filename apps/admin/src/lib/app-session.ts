@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 
 /*
- * Ausweis für die Seite einer App (Sprint F2): kurzlebiges JWT (HS256), signiert mit dem Geheimnis
+ * Ausweis für die Seite einer App (Sprint F2) und den Abruf ihres Shop-Blocks (F3): kurzlebiges JWT (HS256), signiert mit dem Geheimnis
  * der Verbindung, das die App beim Verbinden bekommen hat. Er sagt der App, welche Firma und welche
  * Person die Seite offen hat – ohne Namen und E-Mail.
  */
@@ -19,7 +19,8 @@ export function signAppSession(
   input: {
     issuer: string;
     clientId: string;
-    userId: string;
+    /** Person in der Verwaltung; „shop“ beim Abruf eines Shop-Blocks (F3) */
+    subject: string;
     tenantId: string;
     installationId: string;
   },
@@ -28,7 +29,7 @@ export function signAppSession(
   const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({
     iss: input.issuer,
     aud: input.clientId,
-    sub: input.userId,
+    sub: input.subject,
     tenant_id: input.tenantId,
     installation_id: input.installationId,
     iat: now,

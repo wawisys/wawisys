@@ -16,6 +16,7 @@ const base: CustomAppInput = {
   webhookUrl: null,
   webhookEvents: [],
   pageUrl: null,
+  blockUrl: null,
 };
 
 describe("Eigene Apps: Regeln (F1)", () => {

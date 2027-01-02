@@ -15,7 +15,12 @@ import {
   type CustomAppInput,
 } from "../custom-app-rules.js";
 import { scopesWithinRole, type Role } from "../roles.js";
-import { customAppInstallations, customApps, webhookEndpoints } from "../schema/index.js";
+import {
+  appBlocks,
+  customAppInstallations,
+  customApps,
+  webhookEndpoints,
+} from "../schema/index.js";
 import { enqueueEvent } from "./webhooks.js";
 
 /*
@@ -114,6 +119,8 @@ export interface InstallableApp {
   webhookEvents: string[];
   /** Seite der App in der Verwaltung (F2) */
   pageUrl: string | null;
+  /** Block auf der Artikelseite (F3) */
+  blockUrl: string | null;
   /** App der eigenen Firma (zum Testen) */
   own: boolean;
   /** false = schon mit einer anderen Firma verbunden */
@@ -132,6 +139,7 @@ export async function findInstallableApp(tx: Tx, clientId: string): Promise<Inst
     webhook_url: string | null;
     webhook_events: string[];
     page_url: string | null;
+    block_url: string | null;
     own: boolean;
     available: boolean;
   }>(sql`select * from custom_app_by_client(${clientId})`);
@@ -146,6 +154,7 @@ export async function findInstallableApp(tx: Tx, clientId: string): Promise<Inst
         webhookUrl: r.webhook_url,
         webhookEvents: r.webhook_events,
         pageUrl: r.page_url,
+        blockUrl: r.block_url,
         own: r.own,
         available: r.available,
       }
@@ -189,6 +198,7 @@ export async function approveCustomApp(
     webhookUrl: app.webhookUrl,
     webhookEvents: app.webhookEvents,
     pageUrl: app.pageUrl,
+    blockUrl: app.blockUrl,
     codeHash: code.hash,
     codeExpiresAt: sql`now() + make_interval(secs => ${APP_CODE_SECONDS})`,
     codeChallenge: input.codeChallenge,
@@ -238,6 +248,7 @@ export async function removeCustomAppInstallation(
     .where(and(eq(customAppInstallations.id, input.id), isNull(customAppInstallations.removedAt)))
     .returning({ id: customAppInstallations.id });
   if (!row) return false;
+  await tx.delete(appBlocks).where(eq(appBlocks.installationId, row.id));
   await enqueueEvent(
     tx,
     tenantId,
@@ -330,7 +341,7 @@ export async function redeemAppCode(
     sealedWebhookSecret: string;
     sealedSessionSecret: string;
   },
-): Promise<(AppAccess & { webhook: boolean; page: boolean }) | null> {
+): Promise<(AppAccess & { webhook: boolean; session: boolean }) | null> {
   const [found] = await tx
     .select()
     .from(customAppInstallations)
@@ -347,6 +358,7 @@ export async function redeemAppCode(
   if (!pkceMatches(found.codeChallenge, input.codeVerifier)) return null;
   if (input.redirectUri !== null && input.redirectUri !== found.redirectUrl) return null;
   const token = newAppToken();
+  const session = Boolean(found.pageUrl || found.blockUrl);
   await tx
     .update(customAppInstallations)
     .set({
@@ -355,10 +367,12 @@ export async function redeemAppCode(
       codeExpiresAt: null,
       codeChallenge: null,
       connectedAt: sql`now()`,
-      sessionSecretEncrypted: found.pageUrl ? input.sealedSessionSecret : null,
+      sessionSecretEncrypted: session ? input.sealedSessionSecret : null,
     })
     .where(eq(customAppInstallations.id, found.id));
   await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.customAppInstallationId, found.id));
+  // Die App kann sich geändert haben: gespeicherte Blöcke neu holen
+  await tx.delete(appBlocks).where(eq(appBlocks.installationId, found.id));
   if (found.webhookUrl)
     await tx.insert(webhookEndpoints).values({
       tenantId,
@@ -372,7 +386,7 @@ export async function redeemAppCode(
     scopes: found.scopes,
     installationId: found.id,
     webhook: Boolean(found.webhookUrl),
-    page: Boolean(found.pageUrl),
+    session,
   };
 }
 

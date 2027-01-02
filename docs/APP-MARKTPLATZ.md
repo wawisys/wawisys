@@ -92,15 +92,25 @@ lesen …“), Datenschutzangaben, Bewertungen nur von Firmen, die die App insta
 „Installieren“, das in den Admin führt. Die Seiten werden serverseitig gerendert und haben eine
 Sitemap, damit Suchmaschinen sie finden. Das Design lässt Len gerade erstellen.
 
+### Shop-Blöcke: Daten statt HTML (entschieden mit F3, 02.01.2027)
+
+Geplant waren HTML-Blöcke. Gebaut sind Daten (Titel, Text, Tabelle), die der Shop selbst darstellt:
+
+- Fremdes HTML im Shop müsste gefiltert werden. Dafür wäre eine neue Bibliothek nötig, und jede Lücke
+  darin träfe Kasse und Kundenkonto.
+- Der Block passt immer zum Design des Shops, auch nach einem Wechsel des Designs.
+- Was sich nicht als Text oder Tabelle sagen lässt, läuft als Seite der App in einem abgeschotteten
+  iFrame, das erst nach einem Klick des Besuchers lädt.
+
 ## Phasen (Sprintplan, Phase F)
 
-| Sprint                     | Inhalt                                                                                                                           | Ergebnis                                                           |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| F1 Partner und eigene Apps | Partnerkonto, App anlegen, Client-ID/Secret, OAuth-Installation mit Scopes für die eigene Firma, Webhooks je App, Deinstallation | Eine Agentur verbindet ihre Integration ohne API-Schlüssel         |
-| F2 Admin-Erweiterungen     | Menüpunkt „Apps“, iFrame-Seite, Session-Token, JS-Brücke, Testfirmen für Partner                                                 | App-Seite erscheint mobil und am Desktop im Admin                  |
-| F3 Shop-Blöcke             | Block-Stellen im Template, serverseitig abgerufene HTML-Blöcke, App-Embeds mit Budget                                            | Bewertungs-App zeigt Sterne auf der Produktseite ohne Tempoverlust |
-| F4 Marktplatz              | Listing, Prüfung, Bewertungen, `apps.wawisys.com` nach Lens Design                                                               | Erste geprüfte App ist öffentlich installierbar                    |
-| F5 Abrechnung              | Billing-API (Abo, einmalig, nutzungsbasiert), Zustimmung im Admin, Einzug, Gutschrift und Auszahlung                             | Erste bezahlte App, erste Auszahlung                               |
+| Sprint                     | Inhalt                                                                                                                           | Ergebnis                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| F1 Partner und eigene Apps | Partnerkonto, App anlegen, Client-ID/Secret, OAuth-Installation mit Scopes für die eigene Firma, Webhooks je App, Deinstallation | Eine Agentur verbindet ihre Integration ohne API-Schlüssel |
+| F2 Admin-Erweiterungen     | Menüpunkt „Apps“, iFrame-Seite, Session-Token, JS-Brücke, Testfirmen für Partner                                                 | App-Seite erscheint mobil und am Desktop im Admin          |
+| F3 Shop-Blöcke             | Block-Stellen auf der Artikelseite, im Hintergrund abgeholte Daten statt HTML, interaktive Seite erst nach Klick                 | Eine App zeigt eine Größentabelle auf der Artikelseite     |
+| F4 Marktplatz              | Listing, Prüfung, Bewertungen, `apps.wawisys.com` nach Lens Design                                                               | Erste geprüfte App ist öffentlich installierbar            |
+| F5 Abrechnung              | Billing-API (Abo, einmalig, nutzungsbasiert), Zustimmung im Admin, Einzug, Gutschrift und Auszahlung                             | Erste bezahlte App, erste Auszahlung                       |
 
 Voraussetzung für F5: wawisys hat ein eigenes Abo-Modell für Händler (Konzept: Geschäftsmodell
 noch offen) und ein Zahlungskonto für Einzüge.

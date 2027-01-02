@@ -116,6 +116,8 @@ export const getFront = cache(async (key: string) => {
     openaiPixel: openaiPixel(data.chatgptAds, consentConfig(data.consent)),
     /** Tarif Start oder ohne Abo: „Shop mit wawisys“ in der Fußzeile (T2) */
     badge: data.limits.badge,
+    /** Ab Tarif Shop: Blöcke verbundener Apps auf der Artikelseite (Sprint F3) */
+    appBlocks: data.limits.api,
   };
 });
 

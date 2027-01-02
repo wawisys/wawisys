@@ -51,6 +51,9 @@ lokalen Passwörter) einmal als Superuser ausführen.
   der Trigger `close_custom_app` beendet sie auch, wenn der Entwickler die App löscht.
   `webhook_endpoints.custom_app_installation_id` kennzeichnet Ziele von Apps. `page_url` ist die Seite
   der App in der Verwaltung, `session_secret_encrypted` der Schlüssel für ihren Ausweis (Migration 0156).
+- `app_blocks` (Shop-Blöcke von Apps, Migration 0157): je Verbindung und Artikel der letzte Stand.
+  Der Shop liest ihn und merkt Fehlendes mit `requested_at` vor, der Worker holt es. Endet die
+  Verbindung, werden die Zeilen gelöscht.
 - `product_price_tiers` (Staffelpreise, Migration 0117): `group_id` null = Stufe für alle Kunden.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
@@ -155,6 +158,8 @@ Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
 | `custom_app_by_code(client, secret, code)` | Token-Endpunkt (F1): Verbindung zum gültigen Code, nur mit richtigem Geheimnis (Hashes)                                              |
 | `custom_app_by_token(hash)`                | REST-API (F1): Firma und Rechte zum Zugang einer App                                                                                 |
 | `custom_app_pages()`                       | Verwaltung (F2): Seiten der verbundenen Apps der aktuellen Firma mit Client-ID, ohne Apps gesperrter Entwickler                      |
+| `custom_app_shop_blocks()`                 | Shop und Worker (F3): sichtbare Shop-Blöcke der aktuellen Firma, ohne Apps gesperrter Entwickler                                     |
+| `app_blocks_due(limit)`                    | Worker (F3): vorgemerkte Blöcke aller Firmen, nur Kennungen, je App höchstens 20                                                     |
 | `custom_app_connections()`                 | Entwickler (F1): Name der Firmen, die mit eigenen Apps verbunden sind                                                                |
 | `mcp_oauth_actor(hash, resource)`          | Claude-Connector: Firma und Rolle zum Token                                                                                          |
 | `invitation_by_token(hash)`                | Einladungsseite: Firma, Adresse, Rolle, Status                                                                                       |

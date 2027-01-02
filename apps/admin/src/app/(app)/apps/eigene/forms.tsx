@@ -22,6 +22,7 @@ export interface AppFormValues {
   webhookUrl: string | null;
   webhookEvents: string[];
   pageUrl: string | null;
+  blockUrl: string | null;
 }
 
 function Choices({
@@ -172,9 +173,22 @@ export function CustomAppForm({
         />
       </Field>
       <Field
+        label="Shop-Block"
+        htmlFor="app-block"
+        hint="Nur nötig, wenn die App etwas auf der Artikelseite im Shop zeigt, z. B. eine Größentabelle. Die Adresse liefert den Inhalt als JSON."
+      >
+        <Input
+          id="app-block"
+          name="blockUrl"
+          type="url"
+          defaultValue={app?.blockUrl ?? ""}
+          placeholder="https://example.com/wawisys/block"
+        />
+      </Field>
+      <Field
         label="Datenschutzerklärung"
         htmlFor="app-privacy"
-        hint="Pflicht, wenn die App Kundendaten sieht."
+        hint="Pflicht, wenn die App Kundendaten sieht oder einen Shop-Block hat."
       >
         <Input
           id="app-privacy"

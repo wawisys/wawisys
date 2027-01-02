@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       tenant: { id: found.tenantId, name: result.company },
       api_url: new URL("/api/v1", env.APP_URL).toString(),
       ...(result.webhook ? { webhook_secret: webhookSecret } : {}),
-      ...(result.page ? { session_secret: sessionSecret } : {}),
+      ...(result.session ? { session_secret: sessionSecret } : {}),
     },
     { headers },
   );

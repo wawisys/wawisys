@@ -43,6 +43,7 @@ import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import teillieferungImOnlineShop from "./posts/teillieferung-im-online-shop";
 import kundengruppenZuordnen from "./posts/kundengruppen-zuordnen";
+import groessentabelleImOnlineShop from "./posts/groessentabelle-im-online-shop";
 import appInDerWarenwirtschaft from "./posts/app-in-der-warenwirtschaft";
 import automatischNachbestellen from "./posts/automatisch-nachbestellen";
 import eigeneAppVerbinden from "./posts/eigene-app-verbinden";
@@ -142,6 +143,7 @@ const ALL: BlogPost[] = [
   lieferscheinUndPackliste,
   teillieferungImOnlineShop,
   kundengruppenZuordnen,
+  groessentabelleImOnlineShop,
   appInDerWarenwirtschaft,
   automatischNachbestellen,
   eigeneAppVerbinden,

@@ -26,6 +26,7 @@ import {
   E2E_BATCH_PRODUCT,
   E2E_AMAZON_PRODUCT,
   E2E_OTTO_PRODUCT,
+  E2E_BLOCK_PRODUCT,
   E2E_EBAY_OLD,
   E2E_EBAY_PRODUCT,
   E2E_EBAY_SHIRT,
@@ -379,6 +380,7 @@ export default async function globalSetup() {
   await createProduct(E2E_EBAY_OLD);
   await createProduct(E2E_AMAZON_PRODUCT);
   await createProduct(E2E_OTTO_PRODUCT, [], true);
+  await createProduct(E2E_BLOCK_PRODUCT);
   await createProduct(E2E_TIER_PRODUCT);
   await createProduct(E2E_RESTOCK_PRODUCT);
   await createProduct(E2E_UNIT_PRICE_PRODUCT);
