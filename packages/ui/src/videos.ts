@@ -1,5 +1,5 @@
 /*
- * Videos von wawisys auf YouTube (Kanal @lensuh). Das Vorschaubild liegt in public/videos/ der Apps
+ * Videos von wawisys auf YouTube (Kanal @wawisys). Das Vorschaubild liegt in public/videos/ der Apps
  * (web und admin), damit vor dem Klick nichts von Google geladen wird.
  */
 
@@ -58,6 +58,15 @@ export const VIDEO_ORDER_PROCESSING: WawisysVideo = {
     "Anleitung in unter einer Minute: vom Kauf im Shop über den Zahlungseingang bis zu Versand, Mail mit Rechnung und Ausbuchung aus dem Bestand.",
   uploadDate: "2026-12-29T11:28:02-08:00",
   duration: "PT54S",
+};
+
+export const VIDEO_SEO: WawisysVideo = {
+  id: "NR1deqID7PY",
+  title: "SEO für deinen Online-Shop: Titel, Beschreibung und Search Console",
+  description:
+    "Anleitung in unter einer Minute: SEO-Befunde finden, Suchbegriff, Titel und Meta-Beschreibung eines Artikels eintragen und den Shop mit der Google Search Console verbinden.",
+  uploadDate: "2027-01-01T21:49:12-08:00",
+  duration: "PT57S",
 };
 
 /** Vorschaubild aus public/videos/ */

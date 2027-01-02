@@ -1,3 +1,4 @@
+import { VIDEO_SEO } from "@wawisys/ui/videos";
 import type { BlogPost } from "../types";
 
 export default {
@@ -7,6 +8,7 @@ export default {
   description:
     "SEO im Online-Shop: eigener Titel und Meta-Beschreibung mit Google-Vorschau für jede Seite, dazu eine Prüfung aller Shop-Seiten mit Link zum Beheben.",
   date: "2026-12-29",
+  updated: "2027-01-02",
   kind: "Neu",
   keywords: [
     "seo im online-shop",
@@ -17,7 +19,7 @@ export default {
   answer:
     "SEO im Online-Shop steuerst du in wawisys unter „SEO“: Dort prüft der Shop alle Seiten auf fehlende, zu lange oder doppelte Titel und Meta-Beschreibungen, wenig Text, fehlende Alt-Texte und ungünstige Adressen. Jeder Befund führt zur passenden Stelle; Titel und Beschreibung trägst du mit Google-Vorschau und Längenanzeige direkt ein.",
   body: `
-    Titel und Meta-Beschreibung entscheiden mit, ob jemand in Google auf deinen Shop klickt. Bisher hat wawisys beides automatisch gebildet. Mit dem neuen Bereich für SEO im Online-Shop legst du es für jede Seite selbst fest und siehst auf einen Blick, wo es hakt.
+    Titel und Meta-Beschreibung entscheiden mit, ob jemand in Google auf deinen Shop klickt. Bisher hat wawisys beides automatisch gebildet. Mit dem neuen Bereich für SEO im Online-Shop legst du es für jede Seite selbst fest und siehst auf einen Blick, wo es hakt. Das Video zeigt die Schritte in unter einer Minute, vom ersten Befund bis zur Search Console.
 
     ## Was prüft der Bereich SEO im Online-Shop?
 
@@ -37,6 +39,14 @@ export default {
     3. „Speichern“ tippen. Der Shop zeigt es sofort.
 
     Bleibt ein Feld leer, gilt wie bisher: Titel „Name · Shop“, Beschreibung aus dem Anfang der Artikelbeschreibung oder dem Auszug der Seite. Ein eigener Titel steht ohne Shopnamen – den schreibst du bei Bedarf selbst dazu.
+
+    ## Wie verbinde ich den Shop mit der Google Search Console?
+
+    1. In der Search Console eine Property mit „URL-Präfix“ anlegen und „HTML-Tag“ wählen.
+    2. In wawisys unter „SEO“ ganz unten bei „Bestätigungs-Tags“ den Code eintragen oder den ganzen Meta-Tag einfügen.
+    3. „Speichern“ tippen und in der Search Console auf „Bestätigen“ klicken.
+
+    Danach siehst du bei Google, mit welchen Suchbegriffen dein Shop gefunden wird. Einen bestimmten Platz in der Suche garantiert das nicht.
 
     ## Was macht der Shop ohnehin richtig?
 
@@ -59,4 +69,5 @@ export default {
     "suche-im-online-shop",
     "hauptkeyword-festlegen",
   ],
+  video: VIDEO_SEO,
 } satisfies BlogPost;
