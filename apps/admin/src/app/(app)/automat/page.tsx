@@ -12,6 +12,7 @@ import {
   mhdWeeklyConfig,
   MODE_LABELS,
   remnantCandidates,
+  reorderConfig,
   runResult,
   WEEKDAYS,
   withTenant,
@@ -60,6 +61,7 @@ export default async function AutomatPage() {
       results,
       aiLeft: await aiRunsLeft(tx),
       next: next.slice(0, 3),
+      reorder: (await reorderConfig(tx)).enabled,
     };
   });
   const { automation, config, overview, results, aiLeft } = data;
@@ -74,14 +76,14 @@ export default async function AutomatPage() {
   const nextLive = berlinAt(nextWeekDay, config.liveDay, config.liveHour);
   const waiting = overview.planned.filter((r) => r.run.status === "awaiting_approval").length;
   const firstWaiting = overview.planned.find((r) => r.run.status === "awaiting_approval");
-  const busy = overview.live.length + overview.planned.length > 0;
+  const busy = overview.live.length + overview.planned.length > 0 || data.reorder;
   // Status-Leiste (Sprint M18): eine Zeile mit dem Zustand, darunter genau ein passender Knopf
   const skippedNow = overview.recent.find(
     (r) => r.run.periodKey === week && r.run.status === "skipped" && !r.run.decision,
   );
   const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
   const state = automation.pausedAt
-    ? "Angehalten – es geht kein Angebot live und keine Mail raus."
+    ? "Angehalten – es geht kein Angebot live, keine Mail raus und nichts wird nachbestellt."
     : waiting > 0
       ? count(
           waiting,
@@ -146,7 +148,7 @@ export default async function AutomatPage() {
               <form action={pauseAction}>
                 <ConfirmButton
                   variant="danger"
-                  question="Alles anhalten? Offene Läufe werden gestoppt und laufende Angebote des Automaten sofort beendet."
+                  question="Alles anhalten? Offene Läufe werden gestoppt, laufende Angebote des Automaten sofort beendet und nichts wird nachbestellt."
                 >
                   Alles anhalten
                 </ConfirmButton>
@@ -285,7 +287,11 @@ export default async function AutomatPage() {
             <Link href="/einkauf/vorschlag" className="underline">
               Bestellvorschlag
             </Link>{" "}
-            – Nachbestellung aus Abverkauf.
+            – Nachbestellung aus Abverkauf.{" "}
+            <Link href="/automat/nachbestellen" className="underline">
+              Nachbestellen
+            </Link>{" "}
+            – feste Menge automatisch beim Lieferanten bestellen{data.reorder ? " (an)" : ""}.
           </p>
         </Card>
       </div>

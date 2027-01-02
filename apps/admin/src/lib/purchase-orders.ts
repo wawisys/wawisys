@@ -4,12 +4,13 @@ import {
   markPurchaseSent,
   packingSender,
   PurchaseError,
+  reorderConfig,
   withTenant,
   type PackingSender,
   type PurchaseOrderDetail,
   type Tx,
 } from "@wawisys/db";
-import { orderMailText } from "./purchase-mail";
+import { purchaseMailText, purchaseRecipient } from "./purchase-mail";
 import { db } from "./db";
 import { escapeHtml, sendMail } from "./mail";
 import { purchaseFileName, renderPurchaseOrder, type PurchaseAddress } from "./purchase-pdf";
@@ -104,26 +105,29 @@ export async function sendPurchaseOrder(
   const data = await withTenant(db, tenantId, (tx) => load(tx, tenantId, tenantName, id));
   if (!data) throw new PurchaseError("Bestellung nicht gefunden.");
   const { detail, sender, deliver } = data;
-  const { order, supplier, lines } = detail;
+  const { order, lines } = detail;
+  const to = purchaseRecipient(detail);
   if (order.status === "done" || order.status === "cancelled")
     throw new PurchaseError("Die Bestellung ist abgeschlossen.");
-  if (!supplier.email)
-    throw new PurchaseError("Beim Lieferanten fehlt die E-Mail-Adresse für Bestellungen.");
+  if (!to) throw new PurchaseError("Beim Lieferanten fehlt die E-Mail-Adresse für Bestellungen.");
   if (lines.length === 0) throw new PurchaseError("Die Bestellung hat noch keine Positionen.");
 
   // Erst den Status setzen (Liefertermin aus der Lieferzeit), damit das PDF ihn schon zeigt;
   // scheitert der Versand, rollt die Transaktion zurück
   await withTenant(db, tenantId, async (tx) => {
-    await markPurchaseSent(tx, id, supplier.email!);
+    await markPurchaseSent(tx, id, to);
     const fresh = await getPurchaseOrder(tx, id);
     const pdf = await render(fresh!, sender, deliver);
-    const { subject, body } = orderMailText(fresh!, sender.name, { attachment: true });
+    const { subject, body } = purchaseMailText(fresh!, sender.name, await reorderConfig(tx), {
+      attachment: true,
+    });
     await sendMail({
-      to: supplier.email!,
+      to,
       cc: sender.email ?? undefined,
       replyTo: sender.email ?? undefined,
       fromName: sender.name,
-      subject: `${subject} – ${sender.name}`,
+      // Die Vorlage des Nachbestellens bringt ihren Betreff ganz mit
+      subject: order.origin === "reorder" ? subject : `${subject} – ${sender.name}`,
       text: body,
       html: body
         .split("\n\n")
@@ -138,5 +142,5 @@ export async function sendPurchaseOrder(
       ],
     });
   });
-  return supplier.email;
+  return to;
 }

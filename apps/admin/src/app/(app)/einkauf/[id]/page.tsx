@@ -12,6 +12,7 @@ import {
   PURCHASE_STATUS_LABELS,
   purchasableVariants,
   purchaseNumber,
+  reorderConfig,
   withTenant,
 } from "@wawisys/db";
 import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
@@ -30,7 +31,7 @@ import {
 } from "../actions";
 import { StateForm } from "../forms";
 import { ReceiptScan } from "./receipt-scan";
-import { orderMail } from "@/lib/purchase-mail";
+import { orderMail, purchaseRecipient } from "@/lib/purchase-mail";
 import { formatDay, selectClass, STATUS_TONES } from "../ui";
 
 export const metadata: Metadata = { title: "Bestellung beim Lieferanten" };
@@ -55,6 +56,7 @@ export default async function PurchaseOrderPage({
     const draft = detail.order.status === "draft";
     return {
       detail,
+      template: await reorderConfig(tx),
       warehouses: await listWarehouses(tx, context.tenant.tenantId),
       bins: await binsFor(
         tx,
@@ -93,6 +95,7 @@ export default async function PurchaseOrderPage({
     if (x && y) return x.localeCompare(y, "de", { numeric: true });
     return x ? -1 : y ? 1 : 0;
   });
+  const recipient = purchaseRecipient(detail);
   const fromSupplier = new Set(supplierItems.map((i) => i.variantId));
   const others = variants.filter((v) => !fromSupplier.has(v.variantId));
 
@@ -105,6 +108,11 @@ export default async function PurchaseOrderPage({
         {delivered.success && order.status === "done" ? (
           <Alert tone="success">
             {delivered.data} Stück eingebucht – die Bestellung ist vollständig geliefert.
+          </Alert>
+        ) : null}
+        {order.sendError && order.status === "draft" ? (
+          <Alert tone="danger">
+            Der KI Automat konnte die Bestellung nicht verschicken: {order.sendError}
           </Alert>
         ) : null}
         <Card className="grid gap-3 text-sm sm:grid-cols-2">
@@ -134,6 +142,7 @@ export default async function PurchaseOrderPage({
                 {dateFormat.format(order.orderedAt)}
               </p>
             ) : null}
+            {order.origin === "reorder" ? <p>Vom KI Automat angelegt (Nachbestellen)</p> : null}
             {order.sentAt ? (
               <p>
                 <span className="text-muted">Gesendet </span>
@@ -438,16 +447,16 @@ export default async function PurchaseOrderPage({
         {write && (draft || open) && lines.length > 0 ? (
           <Card className="space-y-3">
             <h2 className="font-semibold">An den Lieferanten</h2>
-            {supplier.email ? (
+            {recipient ? (
               <>
                 <p className="text-sm text-muted">
-                  wawisys schickt die Bestellung als PDF an {supplier.email}. Antworten gehen an
-                  deine Firmenadresse, die auch eine Kopie bekommt.
+                  wawisys schickt die Bestellung als PDF an {recipient}. Antworten gehen an deine
+                  Firmenadresse, die auch eine Kopie bekommt.
                   {draft ? " Danach steht die Bestellung auf „bestellt“." : ""}
                 </p>
                 <StateForm
                   action={sendPurchaseOrderAction}
-                  confirm={`Bestellung an ${supplier.email} senden?`}
+                  confirm={`Bestellung an ${recipient} senden?`}
                 >
                   <input type="hidden" name="orderId" value={order.id} />
                   <Button type="submit">
@@ -478,8 +487,11 @@ export default async function PurchaseOrderPage({
               PDF öffnen
             </a>
           ) : null}
-          {(draft || open) && supplier.email && lines.length > 0 ? (
-            <a href={orderMail(detail, context.tenant.name)} className={buttonClass("primary")}>
+          {(draft || open) && recipient && lines.length > 0 ? (
+            <a
+              href={orderMail(detail, context.tenant.name, data.template)}
+              className={buttonClass("primary")}
+            >
               Aus eigenem Postfach bestellen
             </a>
           ) : null}

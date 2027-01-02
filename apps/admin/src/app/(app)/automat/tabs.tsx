@@ -10,6 +10,7 @@ const TABS = [
   { key: "mail", href: "/automat/mail", label: "E-Mail" },
   { key: "restposten", href: "/automat/restposten", label: "Restposten" },
   { key: "preise", href: "/automat/preise", label: "Preise" },
+  { key: "nachbestellen", href: "/automat/nachbestellen", label: "Nachbestellen" },
   { key: "protokoll", href: "/automat/protokoll", label: "Protokoll" },
   { key: "einstellungen", href: "/automat/einstellungen", label: "Einstellungen" },
 ] as const;

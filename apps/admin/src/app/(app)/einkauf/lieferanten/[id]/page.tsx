@@ -87,6 +87,23 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
           </Card>
         )}
 
+        {write && allowed(context, "automations:approve") ? (
+          <Card className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p>
+              <span className="font-medium">Mail beim automatischen Nachbestellen: </span>
+              {supplier.orderMailSubject || supplier.orderMailBody
+                ? "eigene Vorlage"
+                : "Vorlage der Firma"}
+            </p>
+            <Link
+              href={`/automat/nachbestellen/vorlage?lieferant=${supplier.id}`}
+              className="inline-flex min-h-11 items-center text-brand hover:underline"
+            >
+              Vorlage anpassen
+            </Link>
+          </Card>
+        ) : null}
+
         <Card className="space-y-3">
           <h2 className="font-semibold">Artikel ({items.length})</h2>
           {items.length === 0 ? (

@@ -50,6 +50,7 @@ import { PRODUCT_IMPORT, runProductImport } from "./product-import";
 import { REVIEW_IMPORT, runReviewImport } from "./review-import";
 import { deliverWebhook } from "./webhook";
 import { runAutomations } from "../automat/run";
+import { runReorders } from "../automat/reorder";
 
 /*
  * Worker für Hintergrund-Jobs (ENTSCHEIDUNGEN.md, Punkt 9). Läuft im Admin-Prozess, eine Aufgabe
@@ -103,6 +104,16 @@ async function cleanup(): Promise<void> {
     } catch (error) {
       console.error(
         "[jobs] KI Automat fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+    // Nachbestellen (M21): einmal am Tag je Firma, ab ihrer Uhrzeit
+    try {
+      const n = await runReorders();
+      if (n > 0) console.log(`[jobs] Nachbestellen: ${n} Bestellungen angelegt`);
+    } catch (error) {
+      console.error(
+        "[jobs] Nachbestellen fehlgeschlagen:",
         error instanceof Error ? error.message : error,
       );
     }
