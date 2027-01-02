@@ -4,6 +4,7 @@ import {
   activeConsentSettings,
   findShopByHostname,
   findShopBySlug,
+  shopBlockOrigins,
   withTenant,
 } from "@wawisys/db";
 import { db } from "./db";
@@ -58,8 +59,8 @@ function merge(a: ServiceHosts, b: ServiceHosts): ServiceHosts {
   };
 }
 
-/** Hosts der aktiven Dienste eines Shops; leer ohne Shop, ohne App oder bei Banner aus */
-async function trackingHosts(key: string): Promise<ServiceHosts> {
+/** Hosts der aktiven Dienste (nur mit Banner) und der Shop-Blöcke von Apps (F3) */
+async function shopHosts(key: string): Promise<ServiceHosts> {
   const target = targetFromKey(decodeURIComponent(key));
   const shop =
     target.type === "slug"
@@ -67,11 +68,13 @@ async function trackingHosts(key: string): Promise<ServiceHosts> {
       : await findShopByHostname(db, target.hostname);
   if (!shop) return EMPTY;
   return withTenant(db, shop.tenantId, async (tx) => {
+    // Interaktive Blöcke von Apps (F3): laden erst nach dem Klick des Besuchers
+    const apps: ServiceHosts = { ...EMPTY, frame: await shopBlockOrigins(tx) };
     const raw = await activeConsentSettings(tx);
-    if (!raw) return EMPTY;
+    if (!raw) return apps;
     const consent = parseConsentConfig(raw);
-    if (!consent.enabled) return EMPTY;
-    let hosts = serviceHosts(consent);
+    if (!consent.enabled) return apps;
+    let hosts = merge(apps, serviceHosts(consent));
     // OpenAI-Pixel: nur mit Banner und einer Kategorie, die eine Einwilligung braucht (front.ts)
     const ads = await activeChatgptAdsSettings(tx);
     const category = consent.categories.find((c) => c.key === ads?.consentCategory);
@@ -96,7 +99,7 @@ export async function shopCsp(
   if (hit && hit.until > now) return hit.csp;
   let csp: string;
   try {
-    csp = buildCsp(await trackingHosts(key), frameAncestor);
+    csp = buildCsp(await shopHosts(key), frameAncestor);
   } catch (error) {
     console.error("[csp] Dienste nicht lesbar:", error instanceof Error ? error.message : error);
     return buildCsp(EMPTY, frameAncestor);

@@ -51,6 +51,7 @@ import { REVIEW_IMPORT, runReviewImport } from "./review-import";
 import { deliverWebhook } from "./webhook";
 import { runAutomations } from "../automat/run";
 import { runReorders } from "../automat/reorder";
+import { runShopBlocks } from "../shop-blocks";
 
 /*
  * Worker für Hintergrund-Jobs (ENTSCHEIDUNGEN.md, Punkt 9). Läuft im Admin-Prozess, eine Aufgabe
@@ -131,6 +132,7 @@ async function cleanup(): Promise<void> {
       );
     }
   }
+  loadShopBlocks();
   syncEbay();
   syncAmazon();
   syncOtto();
@@ -238,6 +240,24 @@ function trackDhl(): void {
     )
     .finally(() => {
       trackingDhl = false;
+    });
+}
+
+let loadingBlocks = false;
+
+/** Bei jedem Durchgang nebenher: vorgemerkte Blöcke von Apps für den Shop holen (Sprint F3) */
+function loadShopBlocks(): void {
+  if (loadingBlocks) return;
+  loadingBlocks = true;
+  runShopBlocks()
+    .catch((error) =>
+      console.error(
+        "[jobs] Shop-Blöcke fehlgeschlagen:",
+        error instanceof Error ? error.message : error,
+      ),
+    )
+    .finally(() => {
+      loadingBlocks = false;
     });
 }
 

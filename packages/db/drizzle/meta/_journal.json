@@ -1100,6 +1100,13 @@
       "when": 1798871130607,
       "tag": "0156_app_seiten",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1798874255825,
+      "tag": "0157_shop_bloecke",
+      "breakpoints": true
     }
   ]
 }

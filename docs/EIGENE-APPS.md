@@ -13,7 +13,7 @@ dafür nicht verschickt werden.
 
 Einstellungen → Apps → „Eigene Apps“ → „Neue App“. Nötig sind Name, Weiterleitungs-Adresse und
 mindestens ein Recht. Sieht die App Kundendaten, sind auch eine Webhook-Adresse und die Adresse der
-Datenschutzerklärung Pflicht.
+Datenschutzerklärung Pflicht. Ein Shop-Block braucht ebenfalls eine Datenschutzerklärung.
 
 Du bekommst eine Client-ID (`wwc_…`) und ein Client-Geheimnis (`wwcs_…`). Das Geheimnis wird nur
 einmal angezeigt und gehört auf deinen Server, nie in eine Webseite oder Handy-App.
@@ -65,7 +65,7 @@ Mit PKCE kommt `code_verifier` dazu. Client-ID und Geheimnis gehen auch per Basi
 
 Der Zugang läuft nicht ab. Er endet, wenn der Kunde die App entfernt, du sie löschst oder der Kunde
 neu zustimmt (dann gilt der neue). `webhook_secret` gibt es nur mit Webhook-Adresse,
-`session_secret` nur mit Seite in der Verwaltung, beide nur in dieser Antwort. Speichere alles
+`session_secret` nur mit Seite in der Verwaltung oder Shop-Block, beide nur in dieser Antwort. Speichere alles
 verschlüsselt.
 
 Fehler kommen nach RFC 6749 als `{"error": "invalid_grant", …}`. Höchstens 30 Aufrufe pro Minute und
@@ -148,6 +148,58 @@ Ausweis. Übernimm sie nie aus der Adresse oder aus Formularfeldern.
 | `installation_id` | Verbindung, wie in der Antwort aus Schritt 3 |
 | `iat`, `exp`      | Ausgestellt und gültig bis (Sekunden)        |
 | `jti`             | Einmalige Kennung                            |
+
+## 7. Shop-Block
+
+Deine App kann auf den Artikelseiten im Shop einen Block zeigen, zum Beispiel eine Größentabelle.
+Trage bei „Shop-Block“ die Adresse ein, die den Inhalt liefert (`https://`, nicht auf der Domain der
+Verwaltung). Ob und wo der Block erscheint, wählt die Firma unter „Apps“: vor oder nach der
+Beschreibung.
+
+wawisys ruft die Adresse im Hintergrund ab, nie während ein Besucher wartet:
+
+```
+GET https://example.com/wawisys/block?position=product_top&product_id=…&slug=hemd&title=Hemd&sku=HEMD-S&sku=HEMD-M
+Authorization: Bearer <Ausweis>
+```
+
+Der Ausweis ist das JWT aus Schritt 6 mit `sub` = `shop`. Prüfe ihn genauso. Daten über Besucher
+enthält der Aufruf nicht.
+
+Antworte mit `200` und JSON. Alle Felder sind freiwillig, aber ohne `text`, `table` oder `embed` gibt
+es keinen Block. `204` heißt: kein Block für diesen Artikel.
+
+```json
+{
+  "title": "Größentabelle",
+  "text": "Fällt **klein** aus. Nimm im Zweifel eine Größe mehr.",
+  "table": { "columns": ["Größe", "Brust"], "rows": [["S", "88 bis 92 cm"]] },
+  "embed": {
+    "url": "https://example.com/rechner?sku=HEMD-S",
+    "label": "Größe berechnen",
+    "height": 420
+  }
+}
+```
+
+| Feld    | Regeln                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `title` | Höchstens 80 Zeichen                                                                                                           |
+| `text`  | Höchstens 3.000 Zeichen. `**fett**`, `[Link](https://…)`, Listen mit `- ` und Überschriften mit `## `. Kein HTML, keine Bilder |
+| `table` | Höchstens 8 Spalten und 40 Zeilen, je Feld 80 Zeichen                                                                          |
+| `embed` | Seite auf derselben Domain wie der Shop-Block. `label` beschriftet den Knopf, `height` liegt zwischen 120 und 1.200 Pixeln     |
+
+- Der Shop stellt alles in seinem eigenen Design dar. HTML erscheint als Text.
+- `embed` lädt erst, wenn der Besucher auf den Knopf tippt. Die Seite läuft in einem iFrame ohne
+  Cookies und ohne Zugriff auf den Shop. Erlaube das Einbetten, denn die Domain ist die des Shops.
+- Der erste Besucher eines Artikels sieht den Block noch nicht. Er wird vorgemerkt und erscheint
+  einige Sekunden später beim nächsten Aufruf.
+- Ein Block gilt eine Stunde. Mit `Cache-Control: max-age=…` änderst du das, möglich sind 5 Minuten
+  bis ein Tag. Die Firma kann unter „Apps“ auf „Neu laden“ tippen.
+- Antworte innerhalb von 4 Sekunden, ohne Weiterleitung, mit höchstens 32.000 Zeichen. Bei einem
+  Fehler bleibt der letzte Stand bis zu 7 Tage sichtbar. Der nächste Versuch folgt frühestens nach 15
+  Minuten, und die Firma sieht die Meldung unter „Apps“.
+- Artikel, die nur Mitglieder sehen, und ausgeblendete Artikel fragt wawisys nicht ab.
 
 ## Rechte oder Adressen ändern
 

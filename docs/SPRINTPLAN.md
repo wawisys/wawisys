@@ -365,9 +365,16 @@ Tarif Shop, keine Registrierungsgebühr). Anleitung: [EIGENE-APPS.md](EIGENE-APP
 
 ### Sprint F3 – Shop-Blöcke
 
-- ☐ Block-Stellen im Template, serverseitig abgerufene HTML-Blöcke mit Cache, App-Embeds mit Tempo-Budget
-  **Done:** Eine Partner-App zeigt einen Block auf der Produktseite (z. B. Größenberater oder
-  Lieferzeit-Hinweis), Lighthouse unverändert. (Bewertungen sind seit Phase R eingebaut.)
+Gebaut am 02.01.2027. Daten statt HTML, Begründung in [APP-MARKTPLATZ.md](APP-MARKTPLATZ.md).
+
+- ☑ **Shop-Block**: Der Entwickler trägt eine Adresse ein, die Titel, Text, Tabelle und auf Wunsch eine interaktive Seite als JSON liefert. Der Shop zeigt alles im eigenen Design, HTML der App erscheint als Text
+- ☑ **Plätze** auf der Artikelseite: vor oder nach der Beschreibung. Die Firma wählt unter „Apps“, sieht Stand und letzten Fehler und lädt neu
+- ☑ **Tempo**: Der Shop liest nur den gespeicherten Stand und merkt Fehlendes vor. Der Worker holt es nebenher (4 zugleich, 4 Sekunden Frist, je App höchstens 20 auf einmal), mit Ausweis und ohne Daten über Besucher
+- ☑ **Interaktive Seite** erst nach Klick, im iFrame ohne Zugriff auf den Shop, mit Hinweis auf Anbieter und Datenschutz; die CSP öffnet nur `frame-src` für sichtbare Blöcke
+- ☑ Migration 0157 (`app_blocks`, `custom_app_shop_blocks()`, `app_blocks_due()`), Tests, Browsertest `e2e/app-block.spec.ts`, Hilfe, Anleitung, Blog „Größentabelle im Online-Shop“
+- ☐ Später: Plätze im Warenkorb und in der Fußzeile, Lighthouse-Vergleich auf einer Live-Seite
+  **Done:** Eine App zeigt einen Block auf der Produktseite (z. B. Größenberater). ☑ im Browsertest.
+  (Bewertungen sind seit Phase R eingebaut.)
 
 ### Sprint F4 – Marktplatz `apps.wawisys.com`
 

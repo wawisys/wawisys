@@ -79,6 +79,7 @@ export * from "./reorder-rules.js";
 export * from "./shipments.js";
 export * from "./returns.js";
 export * from "./customer-account.js";
+export * from "./app-blocks.js";
 export * from "./custom-apps.js";
 export * from "./customer-groups.js";
 export * from "./group-assignment.js";

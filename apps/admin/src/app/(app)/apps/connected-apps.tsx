@@ -1,8 +1,18 @@
-import { API_SCOPES, isApiScope, type CustomAppInstallation } from "@wawisys/db";
-import { Badge, buttonClass, Card } from "@wawisys/ui";
+import {
+  API_SCOPES,
+  BLOCK_POSITIONS,
+  isApiScope,
+  type AppBlockStatus,
+  type CustomAppInstallation,
+} from "@wawisys/db";
+import { Badge, Button, buttonClass, Card } from "@wawisys/ui";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
-import { removeInstallationAction } from "./eigene/actions";
+import {
+  refreshBlocksAction,
+  removeInstallationAction,
+  setBlockPositionAction,
+} from "./eigene/actions";
 
 const DATE = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "Europe/Berlin" });
 
@@ -11,11 +21,14 @@ export function ConnectedApps({
   installations,
   canManage,
   openable,
+  blocks,
 }: {
   installations: CustomAppInstallation[];
   canManage: boolean;
   /** Verbindungen mit eigener Seite, die diese Person öffnen darf (F2) */
   openable: string[];
+  /** Stand der Shop-Blöcke je Verbindung (F3) */
+  blocks: Map<string, AppBlockStatus>;
 }) {
   if (installations.length === 0) return null;
   return (
@@ -62,9 +75,84 @@ export function ConnectedApps({
                 </ConfirmButton>
               </form>
             ) : null}
+            {i.blockUrl && !i.removedAt ? (
+              <ShopBlock installation={i} status={blocks.get(i.id)} canManage={canManage} />
+            ) : null}
           </li>
         ))}
       </ul>
     </Card>
+  );
+}
+
+const TIME = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Europe/Berlin",
+});
+
+/** Block der App auf der Artikelseite (F3): Platz wählen, Stand sehen, neu laden */
+function ShopBlock({
+  installation: i,
+  status,
+  canManage,
+}: {
+  installation: CustomAppInstallation;
+  status: AppBlockStatus | undefined;
+  canManage: boolean;
+}) {
+  const field = `block-${i.id}`;
+  return (
+    <div className="w-full space-y-2 rounded-control bg-surface-2 p-3" data-shop-block="">
+      {canManage ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <form action={setBlockPositionAction} className="flex min-w-0 flex-wrap items-end gap-2">
+            <input type="hidden" name="id" value={i.id} />
+            <div className="min-w-0 space-y-1">
+              <label htmlFor={field} className="text-sm font-medium">
+                Block im Shop
+              </label>
+              <select
+                id={field}
+                name="position"
+                key={i.blockPosition ?? "aus"}
+                defaultValue={i.blockPosition ?? ""}
+                className="block min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base sm:text-sm"
+              >
+                <option value="">Nicht zeigen</option>
+                {Object.entries(BLOCK_POSITIONS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="submit" variant="secondary">
+              Speichern
+            </Button>
+          </form>
+          {i.blockPosition && status ? (
+            <form action={refreshBlocksAction}>
+              <input type="hidden" name="id" value={i.id} />
+              <Button type="submit" variant="secondary">
+                Neu laden
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="text-xs text-muted">
+        {!i.blockPosition
+          ? "Der Block steht nicht im Shop."
+          : !status
+            ? "Noch nichts geladen. Öffne einen Artikel im Shop, nach einigen Sekunden erscheint der Block beim nächsten Aufruf."
+            : `${status.shown} Artikel mit Block${
+                status.lastFetchedAt ? `, zuletzt geladen ${TIME.format(status.lastFetchedAt)}` : ""
+              }${status.pending > 0 ? `, ${status.pending} werden geladen` : ""}.`}
+      </p>
+      {i.blockPosition && status?.error ? (
+        <p className="break-words text-xs text-danger">Letzter Fehler der App: {status.error}</p>
+      ) : null}
+    </div>
   );
 }

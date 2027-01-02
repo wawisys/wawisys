@@ -126,6 +126,13 @@ export default async function ConnectAppPage({
           <span className="font-mono">{host(app.pageUrl)}</span>.
         </p>
       ) : null}
+      {app.blockUrl ? (
+        <p className="break-words text-sm">
+          Die App kann auf deinen Artikelseiten im Shop einen Block zeigen. Der Inhalt kommt von{" "}
+          <span className="font-mono">{host(app.blockUrl)}</span>. Ob und wo er erscheint, wählst du
+          danach unter „Apps“.
+        </p>
+      ) : null}
       {personal ? (
         <p className="text-sm text-muted">
           Die App sieht Daten deiner Kunden. Schließe dafür einen Vertrag zur Auftragsverarbeitung

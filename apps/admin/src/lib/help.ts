@@ -1238,6 +1238,7 @@ const LINKS: HelpSection = {
         "Den Installationslink an den Kunden schicken.",
         "Kunde: Link öffnen, Rechte und Ziel prüfen, „Verbinden“ tippen. Das dürfen Inhaber und Verwaltung.",
         "App mit eigener Oberfläche: Unter „Apps“ bei der Verbindung „Öffnen“ tippen. Am Rechner steht „Apps“ dann auch links im Menü, auf dem Handy unter „Einstellungen“.",
+        "App mit Shop-Block, z. B. einer Größentabelle: Unter „Apps“ bei „Block im Shop“ den Platz auf der Artikelseite wählen und „Speichern“ tippen.",
         "Beenden: Unter Apps bei „Verbundene Apps von Entwicklern“ auf „Entfernen“ tippen. Der Zugang endet sofort.",
       ],
       tips: [
@@ -1246,12 +1247,14 @@ const LINKS: HelpSection = {
         "Sieht die App Kundendaten, braucht ihr einen Vertrag zur Auftragsverarbeitung.",
         "Die Seite einer App kommt von ihrem Entwickler, nicht von wawisys. Gib dort nie dein wawisys-Passwort ein.",
         "„Öffnen“ fehlt? Dann hat die App keine eigene Seite, oder deine Rolle hat nicht alle Rechte der App.",
+        "Ein Shop-Block erscheint nicht sofort: Öffne den Artikel im Shop und lade ihn nach einigen Sekunden neu. Hat die App etwas geändert, tippe unter „Apps“ auf „Neu laden“.",
+        "Hat der Shop-Block einen Knopf, lädt der Inhalt des Anbieters erst nach dem Tippen. Nenne den Anbieter in deiner Datenschutzerklärung.",
         "Ändert der Entwickler die Rechte, gelten sie erst, wenn du über den Link neu zustimmst.",
         "Eigene Apps gibt es ab dem Tarif Shop.",
       ],
       href: "/apps/eigene",
       keywords:
-        "entwickler agentur integration oauth client installationslink app-seite oberfläche öffnen iframe",
+        "entwickler agentur integration oauth client installationslink app-seite oberfläche öffnen iframe shop-block größentabelle größenberater",
     },
     {
       title: "Webhooks",

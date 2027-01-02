@@ -51,7 +51,7 @@ describe("App-Seiten: Brücke und Ausweis (F2)", () => {
       {
         issuer: "https://app.example.com",
         clientId: "wwc_1",
-        userId: "u1",
+        subject: "u1",
         tenantId: "t1",
         installationId: "i1",
       },

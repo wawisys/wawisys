@@ -74,6 +74,8 @@ export interface CustomAppInput {
   webhookEvents: WebhookEvent[];
   /** Seite der App in der Verwaltung (Sprint F2) */
   pageUrl: string | null;
+  /** Adresse, die den Block für die Artikelseite im Shop liefert (Sprint F3) */
+  blockUrl: string | null;
 }
 
 /** Meldung, wenn die Angaben nicht zusammenpassen; null = in Ordnung */
@@ -84,6 +86,9 @@ export function customAppProblem(input: CustomAppInput): string | null {
     return "Die App sieht Kundendaten. Trage eine Webhook-Adresse ein, damit sie von Löschungen erfährt.";
   if (personal && !input.privacyUrl)
     return "Die App sieht Kundendaten. Trage die Adresse der Datenschutzerklärung ein.";
+  // Ein interaktiver Block überträgt nach dem Klick Daten der Shop-Besucher an den Entwickler
+  if (input.blockUrl && !input.privacyUrl)
+    return "Für einen Block im Shop trage die Adresse der Datenschutzerklärung ein.";
   if (input.webhookEvents.length > 0 && !input.webhookUrl)
     return "Für Ereignisse braucht die App eine Webhook-Adresse.";
   const missing = input.webhookEvents.find((e) => !input.scopes.includes(eventScope(e)));

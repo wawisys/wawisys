@@ -29,7 +29,7 @@ export async function appSessionAction(installationId: string): Promise<string |
     {
       issuer: new URL(env.APP_URL).origin,
       clientId: page.clientId,
-      userId: session.user.id,
+      subject: session.user.id,
       tenantId: tenant.tenantId,
       installationId: page.installationId,
     },

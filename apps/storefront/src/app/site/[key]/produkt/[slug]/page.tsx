@@ -20,6 +20,8 @@ import {
   getSubscriptionSettings,
   planTerms,
   plansForProduct,
+  productAppBlocks,
+  type ShopAppBlock,
   tiersForProducts,
   withTenant,
 } from "@wawisys/db";
@@ -40,6 +42,7 @@ import { loadProductReviews, type ReviewQuery } from "@/lib/reviews";
 import { SectionList } from "@/sections/section-list";
 import { ProductView, type ProductBox, type ProductOffer, type ProductSale } from "./product-view";
 import { seoMetadata } from "@/lib/seo";
+import { AppBlocks } from "@/components/app-blocks";
 import { SeoFaq } from "@/components/seo-faq";
 
 type Props = {
@@ -72,6 +75,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
         remnant: null,
         sale: null as ProductSale | null,
         restock: false,
+        blocks: [] as ShopAppBlock[],
         locked: true,
         signedIn: !!session,
       };
@@ -138,6 +142,7 @@ const loadBySlug = cache(async (key: string, slug: string) => {
       sale: await saleFor(tx, product.id),
       // Mail „Wieder da“ (C15): nur nachsehen, wenn etwas ausverkauft ist
       restock: product.variants.some((v) => v.stock <= 0) && (await restockAlertsEnabled(tx)),
+      blocks: front.appBlocks ? await productAppBlocks(tx, front.shop.tenantId, product.id) : [],
       locked: false,
       signedIn: !!session,
     };
@@ -230,8 +235,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
     remnant,
     sale,
     restock,
+    blocks,
   } = data;
   const base = await shopBase();
+  const centered = front.theme.productLayout === "galerie";
   if (data.locked)
     return (
       <MembersOnly
@@ -420,6 +427,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           base={base}
           rating={reviews ? reviews.summary : null}
         />
+        <AppBlocks blocks={blocks} position="product_top" base={base} center={centered} />
         {product.description ? (
           <section
             className={`mt-12 max-w-2xl space-y-3 ${front.theme.productLayout === "galerie" ? "mx-auto" : ""}`}
@@ -435,6 +443,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           className="mt-12"
           center={front.theme.productLayout === "galerie"}
         />
+        <AppBlocks blocks={blocks} position="product_bottom" base={base} center={centered} />
         {reviews ? (
           <ReviewSection
             data={reviews}

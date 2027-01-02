@@ -42,6 +42,7 @@ describe("Eigene Apps: Adressen und Eingaben (F1)", () => {
       privacyUrl: null,
       webhookUrl: null,
       pageUrl: null,
+      blockUrl: null,
       scopes: ["products:read"],
       webhookEvents: ["product.updated"],
     });

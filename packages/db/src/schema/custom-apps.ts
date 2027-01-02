@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { AppBlockContent, BlockPosition } from "../app-block-rules.js";
 import { user } from "./auth.js";
+import { products } from "./catalog.js";
 import { createdAt, updatedAt } from "./columns.js";
 import { tenantId, tenants } from "./tenant.js";
 
@@ -24,6 +26,8 @@ export const customApps = pgTable(
     webhookEvents: text().array().notNull(),
     /** Eigene Seite der App in der Verwaltung (Sprint F2), im iFrame */
     pageUrl: text(),
+    /** Liefert den Block auf der Artikelseite im Shop (Sprint F3) */
+    blockUrl: text(),
     customerTenantId: uuid().references(() => tenants.id, { onDelete: "set null" }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -51,6 +55,9 @@ export const customAppInstallations = pgTable(
     webhookUrl: text(),
     webhookEvents: text().array().notNull(),
     pageUrl: text(),
+    blockUrl: text(),
+    /** Wo der Block im Shop steht (BLOCK_POSITIONS); null = nicht zeigen. Wählt die Firma. */
+    blockPosition: text().$type<BlockPosition>(),
     /** Schlüssel, mit dem wawisys den Ausweis für die App-Seite signiert (verschlüsselt, F2) */
     sessionSecretEncrypted: text(),
     /** Einmaliger Code nach der Zustimmung (SHA-256), wird gegen den Zugang getauscht */
@@ -73,5 +80,37 @@ export const customAppInstallations = pgTable(
     uniqueIndex().on(t.tokenHash),
     uniqueIndex().on(t.codeHash),
     index().on(t.appId),
+  ],
+);
+
+/**
+ * Gespeicherte Blöcke je App und Artikel (Sprint F3). Der Shop liest nur diese Tabelle und wartet
+ * nie auf eine App; `requestedAt` merkt vor, was der Worker im Hintergrund holen soll.
+ */
+export const appBlocks = pgTable(
+  "app_blocks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    installationId: uuid()
+      .notNull()
+      .references(() => customAppInstallations.id, { onDelete: "cascade" }),
+    productId: uuid()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** null = noch nicht geladen oder kein Block für diesen Artikel */
+    content: jsonb().$type<AppBlockContent>(),
+    fetchedAt: timestamp({ withTimezone: true }),
+    nextFetchAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    requestedAt: timestamp({ withTimezone: true }),
+    error: text(),
+  },
+  (t) => [
+    uniqueIndex().on(t.installationId, t.productId),
+    index().on(t.productId),
+    index().on(t.tenantId),
+    index("app_blocks_due")
+      .on(t.requestedAt)
+      .where(sql`${t.requestedAt} is not null`),
   ],
 );
