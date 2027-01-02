@@ -6,7 +6,7 @@ export default {
   seoTitle: "Eigene App verbinden mit wawisys",
   description:
     "Eigene App verbinden in wawisys: Deine Agentur schickt einen Link, du siehst die Rechte, stimmst zu und beendest den Zugang jederzeit mit einem Tipp.",
-  date: "2027-01-01",
+  date: "2027-01-02",
   kind: "Neu",
   keywords: ["Eigene App verbinden", "Schnittstelle Warenwirtschaft", "REST-API", "Agentur"],
   answer:

@@ -352,7 +352,7 @@ Tarif Shop, keine Registrierungsgebühr). Anleitung: [EIGENE-APPS.md](EIGENE-APP
 - ☑ Webhooks je App mit eigenem Geheimnis, Pflichtmeldungen `customer.redact` und `app.uninstalled`. Kundendaten nur mit Webhook-Adresse und Datenschutzerklärung. Migration 0154
 - ☑ Tests: Regeln, DB (`custom-apps.db.test.ts`), Browsertest `e2e/eigene-apps.spec.ts`
 - ☐ Später: Partnerportal `partner.wawisys.com` mit Testfirmen, Recht „Bestellungen ändern“ für Apps, Datenauskunft als Meldung
-  **Done:** Eine Agentur verbindet ihre Integration als eigene App ohne API-Schlüssel. ☐ Browsertest geschrieben, Lauf steht aus
+  **Done:** Eine Agentur verbindet ihre Integration als eigene App ohne API-Schlüssel. ☑ im Browsertest
 
 ### Sprint F2 – Admin-Erweiterungen
 
