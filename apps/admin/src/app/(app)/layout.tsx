@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { missingAcceptances, subscriptionsInUse, withTenant } from "@wawisys/db";
+import { customAppPages, missingAcceptances, subscriptionsInUse, withTenant } from "@wawisys/db";
 import { LEGAL_VERSIONS } from "@wawisys/legal";
 import { BackButton } from "@/components/back-button";
 import { BottomNav, SideNav } from "@/components/nav";
@@ -28,12 +28,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!allowed(context, "customers:read")) hidden.push("/kunden", "/kunden/newsletter");
   if (!allowed(context, "shop:design"))
     hidden.push("/einstellungen/shop/seiten", "/medien", "/inhalte", "/menue", "/seo");
-  // „Abos“ erst, wenn es einen Abo-Plan oder ein Abo gibt (Sprint S5)
-  if (
-    !allowed(context, "subscriptions:read") ||
-    !(await withTenant(db, tenant.tenantId, (tx) => subscriptionsInUse(tx)))
-  )
-    hidden.push("/abos");
+  // „Abos“ erst, wenn es einen Abo-Plan oder ein Abo gibt (Sprint S5); „Apps“ erst, wenn eine
+  // verbundene App eine eigene Seite hat (Sprint F2) – sonst reicht Einstellungen → Apps
+  const seesAbos = allowed(context, "subscriptions:read");
+  const [abos, pages] = await withTenant(db, tenant.tenantId, async (tx) => [
+    seesAbos && (await subscriptionsInUse(tx)),
+    await customAppPages(tx, tenant.role),
+  ]);
+  if (!abos) hidden.push("/abos");
+  if (pages.length === 0) hidden.push("/apps");
   // Neuer Stand von AGB/AVV oder Konto von vor der Pflicht-Checkbox: Inhaber bestätigen einmal
   const legalOpen =
     !env.SELF_HOSTED &&

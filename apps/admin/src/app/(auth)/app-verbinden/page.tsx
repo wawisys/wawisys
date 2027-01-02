@@ -120,6 +120,12 @@ export default async function ConnectAppPage({
           </p>
         ) : null}
       </div>
+      {app.pageUrl ? (
+        <p className="break-words text-sm">
+          Die App bekommt eine eigene Seite in deiner Verwaltung, unter „Apps“. Der Inhalt kommt von{" "}
+          <span className="font-mono">{host(app.pageUrl)}</span>.
+        </p>
+      ) : null}
       {personal ? (
         <p className="text-sm text-muted">
           Die App sieht Daten deiner Kunden. Schließe dafür einen Vertrag zur Auftragsverarbeitung

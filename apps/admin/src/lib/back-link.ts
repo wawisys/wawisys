@@ -33,6 +33,7 @@ export const ROUTES = [
   "/apps/eigene",
   "/apps/eigene/[id]",
   "/apps/eigene/neu",
+  "/apps/seite/[id]",
   "/artikel",
   "/artikel/[id]",
   "/artikel/[id]/ebay",
@@ -193,6 +194,8 @@ export function backTarget(pathname: string): BackTarget | null {
   if (TOP.has(path)) return null;
   const override = OVERRIDES[path];
   if (override) return { href: override, mobileOnly: false };
+  // „/apps/seite“ gibt es nicht, sähe aber wie /apps/[slug] aus
+  if (path.startsWith("/apps/seite/")) return { href: "/apps", mobileOnly: false };
   const segments = path.split("/").filter(Boolean);
   for (let n = segments.length - 1; n >= 1; n--) {
     const prefix = segments.slice(0, n);

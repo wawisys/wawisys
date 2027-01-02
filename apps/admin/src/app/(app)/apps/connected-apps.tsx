@@ -1,5 +1,6 @@
 import { API_SCOPES, isApiScope, type CustomAppInstallation } from "@wawisys/db";
-import { Badge, Card } from "@wawisys/ui";
+import { Badge, buttonClass, Card } from "@wawisys/ui";
+import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { removeInstallationAction } from "./eigene/actions";
 
@@ -9,9 +10,12 @@ const DATE = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "
 export function ConnectedApps({
   installations,
   canManage,
+  openable,
 }: {
   installations: CustomAppInstallation[];
   canManage: boolean;
+  /** Verbindungen mit eigener Seite, die diese Person öffnen darf (F2) */
+  openable: string[];
 }) {
   if (installations.length === 0) return null;
   return (
@@ -42,6 +46,11 @@ export function ConnectedApps({
                     : ""}
               </p>
             </div>
+            {openable.includes(i.id) ? (
+              <Link href={`/apps/seite/${i.id}`} className={buttonClass("primary")}>
+                Öffnen
+              </Link>
+            ) : null}
             {canManage && !i.removedAt ? (
               <form action={removeInstallationAction}>
                 <input type="hidden" name="id" value={i.id} />

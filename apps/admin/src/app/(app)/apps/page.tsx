@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { APPS } from "@wawisys/apps";
 import Link from "next/link";
 import { AppBrowser } from "@wawisys/apps/browser";
-import { listCustomAppInstallations, withTenant } from "@wawisys/db";
+import { customAppPages, listCustomAppInstallations, withTenant } from "@wawisys/db";
 import { buttonClass } from "@wawisys/ui";
 import { PageHeader } from "@/components/page-header";
 import { tenantApps } from "@/lib/apps";
@@ -16,9 +16,14 @@ export const metadata: Metadata = { title: "Apps" };
 export default async function AppsPage() {
   const context = await requireTenant();
   const { tenant } = context;
-  const [{ installed }, installations] = await Promise.all([
+  const [{ installed }, [installations, pages]] = await Promise.all([
     tenantApps(tenant.tenantId),
-    withTenant(db, tenant.tenantId, (tx) => listCustomAppInstallations(tx)),
+    withTenant(
+      db,
+      tenant.tenantId,
+      async (tx) =>
+        [await listCustomAppInstallations(tx), await customAppPages(tx, tenant.role)] as const,
+    ),
   ]);
   return (
     <>
@@ -33,7 +38,11 @@ export default async function AppsPage() {
         Erweitere wawisys um Umzug, Zahlung, Versand und mehr. Jede App bekommt nur die Rechte, die
         du beim Installieren freigibst.
       </p>
-      <ConnectedApps installations={installations} canManage={allowed(context, "apps:write")} />
+      <ConnectedApps
+        installations={installations}
+        canManage={allowed(context, "apps:write")}
+        openable={pages.map((p) => p.installationId)}
+      />
       <AppBrowser apps={APPS} installed={installed} developerHref="/api/v1/openapi.json" />
     </>
   );

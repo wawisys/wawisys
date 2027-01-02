@@ -112,6 +112,8 @@ export interface InstallableApp {
   scopes: ApiScope[];
   webhookUrl: string | null;
   webhookEvents: string[];
+  /** Seite der App in der Verwaltung (F2) */
+  pageUrl: string | null;
   /** App der eigenen Firma (zum Testen) */
   own: boolean;
   /** false = schon mit einer anderen Firma verbunden */
@@ -129,6 +131,7 @@ export async function findInstallableApp(tx: Tx, clientId: string): Promise<Inst
     scopes: string[];
     webhook_url: string | null;
     webhook_events: string[];
+    page_url: string | null;
     own: boolean;
     available: boolean;
   }>(sql`select * from custom_app_by_client(${clientId})`);
@@ -142,6 +145,7 @@ export async function findInstallableApp(tx: Tx, clientId: string): Promise<Inst
         scopes: r.scopes.filter(isAppScope),
         webhookUrl: r.webhook_url,
         webhookEvents: r.webhook_events,
+        pageUrl: r.page_url,
         own: r.own,
         available: r.available,
       }
@@ -184,6 +188,7 @@ export async function approveCustomApp(
     scopes: app.scopes,
     webhookUrl: app.webhookUrl,
     webhookEvents: app.webhookEvents,
+    pageUrl: app.pageUrl,
     codeHash: code.hash,
     codeExpiresAt: sql`now() + make_interval(secs => ${APP_CODE_SECONDS})`,
     codeChallenge: input.codeChallenge,
@@ -223,7 +228,13 @@ export async function removeCustomAppInstallation(
 ): Promise<boolean> {
   const [row] = await tx
     .update(customAppInstallations)
-    .set({ removedAt: sql`now()`, removedBy: input.userId, tokenHash: null, codeHash: null })
+    .set({
+      removedAt: sql`now()`,
+      removedBy: input.userId,
+      tokenHash: null,
+      codeHash: null,
+      sessionSecretEncrypted: null,
+    })
     .where(and(eq(customAppInstallations.id, input.id), isNull(customAppInstallations.removedAt)))
     .returning({ id: customAppInstallations.id });
   if (!row) return false;
@@ -240,6 +251,47 @@ export async function removeCustomAppInstallation(
     .set({ events: [] })
     .where(eq(webhookEndpoints.customAppInstallationId, row.id));
   return true;
+}
+
+// ---------------------------------------------------------------- App-Seite (Sprint F2)
+
+export interface CustomAppPage {
+  installationId: string;
+  clientId: string;
+  name: string;
+  developerName: string;
+  url: string;
+  sessionSecretEncrypted: string;
+}
+
+/**
+ * Verbundene Apps mit eigener Seite, die diese Rolle öffnen darf: nur mit allen Rechten der App,
+ * sonst zeigte sie Daten, die der Person selbst verschlossen sind. Apps gesperrter Entwickler
+ * fehlen (SECURITY DEFINER custom_app_pages).
+ */
+export async function customAppPages(tx: Tx, role: Role): Promise<CustomAppPage[]> {
+  const rows = await tx.execute<{
+    id: string;
+    client_id: string;
+    app_name: string;
+    developer_name: string;
+    page_url: string;
+    session_secret_encrypted: string;
+    scopes: string[];
+  }>(sql`select * from custom_app_pages()`);
+  return rows
+    .filter((r) => {
+      const scopes = r.scopes.filter(isAppScope);
+      return scopesWithinRole(scopes, role).length === r.scopes.length;
+    })
+    .map((r) => ({
+      installationId: r.id,
+      clientId: r.client_id,
+      name: r.app_name,
+      developerName: r.developer_name,
+      url: r.page_url,
+      sessionSecretEncrypted: r.session_secret_encrypted,
+    }));
 }
 
 // ---------------------------------------------------------------- App
@@ -264,8 +316,8 @@ export interface AppAccess {
 /**
  * Code einlösen (withTenant des Kunden): neuer Zugang, der vorige endet; das Webhook-Ziel der App
  * wird ersetzt. Ein Code gilt einmal – von zwei gleichzeitigen Aufrufen gewinnt einer. null bei
- * verbrauchtem oder falschem Code. `sealedWebhookSecret` ist das verschlüsselte Geheimnis der
- * Signatur.
+ * verbrauchtem oder falschem Code. `sealedWebhookSecret` und `sealedSessionSecret` sind die
+ * verschlüsselten Geheimnisse für Webhooks und App-Seite.
  */
 export async function redeemAppCode(
   tx: Tx,
@@ -276,8 +328,9 @@ export async function redeemAppCode(
     codeVerifier: string | null;
     redirectUri: string | null;
     sealedWebhookSecret: string;
+    sealedSessionSecret: string;
   },
-): Promise<(AppAccess & { webhook: boolean }) | null> {
+): Promise<(AppAccess & { webhook: boolean; page: boolean }) | null> {
   const [found] = await tx
     .select()
     .from(customAppInstallations)
@@ -302,6 +355,7 @@ export async function redeemAppCode(
       codeExpiresAt: null,
       codeChallenge: null,
       connectedAt: sql`now()`,
+      sessionSecretEncrypted: found.pageUrl ? input.sealedSessionSecret : null,
     })
     .where(eq(customAppInstallations.id, found.id));
   await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.customAppInstallationId, found.id));
@@ -318,6 +372,7 @@ export async function redeemAppCode(
     scopes: found.scopes,
     installationId: found.id,
     webhook: Boolean(found.webhookUrl),
+    page: Boolean(found.pageUrl),
   };
 }
 

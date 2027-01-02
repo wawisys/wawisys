@@ -356,8 +356,12 @@ Tarif Shop, keine Registrierungsgebühr). Anleitung: [EIGENE-APPS.md](EIGENE-APP
 
 ### Sprint F2 – Admin-Erweiterungen
 
-- ☐ Menüpunkt „Apps“, App-Seite im iFrame, Session-Token (JWT), JS-Brücke (Navigation, Hinweise)
-  **Done:** App-Seite erscheint mobil und am Desktop im Admin.
+- ☑ **App-Seite**: Der Entwickler trägt „Seite in der Verwaltung“ ein (https, nicht auf der Domain der Verwaltung), die Firma sieht die Domain bei der Zustimmung. `/apps/seite/[id]` zeigt sie im abgeschotteten iFrame mit Hinweis, von wem sie kommt. Öffnen darf, wer alle Rechte der App selbst hat
+- ☑ **Ausweis** statt Cookies: JWT (HS256, 60 Sekunden) mit Firma, Verbindung und Kennung der Person, ohne Namen und E-Mail. Signiert mit `session_secret`, das die App beim Verbinden einmal bekommt (verschlüsselt gespeichert)
+- ☑ **Brücke** `public/app-bridge.js`: Ausweis, Fachbereich öffnen (nie Einstellungen), Hinweis, Rückfrage, Höhe. Nur Nachrichten aus dem eigenen Rahmen und von der hinterlegten Domain zählen
+- ☑ **Menüpunkt „Apps“** links, sobald eine verbundene App eine Seite hat; auf dem Handy unter Einstellungen → Apps
+- ☑ Migration 0156 (`page_url`, `session_secret_encrypted`, `custom_app_pages()`), Tests, Browsertest `e2e/app-seite.spec.ts`, Hilfe, Anleitung, Blog „App in der Warenwirtschaft“
+  **Done:** App-Seite erscheint mobil und am Desktop im Admin. ☑ im Browsertest
 
 ### Sprint F3 – Shop-Blöcke
 

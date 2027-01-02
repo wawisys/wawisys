@@ -7,6 +7,7 @@ import {
   takeToken,
   withTenant,
 } from "@wawisys/db";
+import { newSessionSecret } from "@/lib/app-session";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { seal } from "@/lib/secret-box";
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
   });
   if (!found) return invalid();
   const webhookSecret = newWebhookSecret();
+  const sessionSecret = newSessionSecret();
   const result = await withTenant(db, found.tenantId, async (tx) => {
     const access = await redeemAppCode(tx, found.tenantId, {
       installationId: found.id,
@@ -88,6 +90,11 @@ export async function POST(request: Request) {
       sealedWebhookSecret: seal(
         webhookSecret,
         "webhook_endpoints.secret_encrypted",
+        found.tenantId,
+      ),
+      sealedSessionSecret: seal(
+        sessionSecret,
+        "custom_app_installations.session_secret_encrypted",
         found.tenantId,
       ),
     });
@@ -105,6 +112,7 @@ export async function POST(request: Request) {
       tenant: { id: found.tenantId, name: result.company },
       api_url: new URL("/api/v1", env.APP_URL).toString(),
       ...(result.webhook ? { webhook_secret: webhookSecret } : {}),
+      ...(result.page ? { session_secret: sessionSecret } : {}),
     },
     { headers },
   );

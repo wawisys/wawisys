@@ -13,7 +13,7 @@ import {
   withTenant,
   type CustomAppInput,
 } from "@wawisys/db";
-import { readCustomApp } from "@/lib/custom-apps";
+import { pageUrlProblem, readCustomApp } from "@/lib/custom-apps";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { API_PLAN_MESSAGE, limitsOf } from "@/lib/plan";
@@ -29,7 +29,11 @@ export interface AppFormState {
 
 async function readInput(form: FormData): Promise<CustomAppInput | { error: string }> {
   const input = readCustomApp(form);
-  if ("error" in input || !input.webhookUrl) return input;
+  if ("error" in input) return input;
+  const problem =
+    input.pageUrl && pageUrlProblem(input.pageUrl, env.APP_URL, env.NODE_ENV === "production");
+  if (problem) return { error: problem };
+  if (!input.webhookUrl) return input;
   try {
     const url = await checkWebhookUrl(input.webhookUrl, {
       allowPrivate: env.NODE_ENV !== "production",

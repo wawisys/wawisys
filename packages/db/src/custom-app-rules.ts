@@ -72,6 +72,8 @@ export interface CustomAppInput {
   scopes: ApiScope[];
   webhookUrl: string | null;
   webhookEvents: WebhookEvent[];
+  /** Seite der App in der Verwaltung (Sprint F2) */
+  pageUrl: string | null;
 }
 
 /** Meldung, wenn die Angaben nicht zusammenpassen; null = in Ordnung */

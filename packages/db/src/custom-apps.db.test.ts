@@ -7,6 +7,7 @@ import { createCustomer, deleteCustomer } from "./queries/customers.js";
 import {
   approveCustomApp,
   createCustomApp,
+  customAppPages,
   customAppConnections,
   deleteCustomApp,
   findAppByToken,
@@ -29,6 +30,7 @@ import {
 } from "./queries/webhooks.js";
 import type { CustomAppInput } from "./custom-app-rules.js";
 import { createTenant } from "./queries/tenants.js";
+import { can, ROLE_KEYS, type Role } from "./roles.js";
 import { customAppInstallations, jobs, tenants, user, webhookEndpoints } from "./schema/index.js";
 
 /* Eigene Apps (Sprint F1): Zustimmung, Code, Zugang, Webhooks, Entfernen, Mandantentrennung. */
@@ -68,6 +70,7 @@ const INPUT: CustomAppInput = {
   scopes: ["products:read", "customers:read"],
   webhookUrl: "https://kasse.example.com/webhook",
   webhookEvents: ["product.updated"],
+  pageUrl: null,
 };
 
 async function firm() {
@@ -124,6 +127,7 @@ async function redeem(
       codeVerifier: extra.codeVerifier ?? null,
       redirectUri: extra.redirectUri ?? null,
       sealedWebhookSecret: "versiegelt",
+      sealedSessionSecret: "versiegelt-seite",
     }),
   );
 }
@@ -338,5 +342,67 @@ describe("Eigene Apps (F1)", () => {
       ),
     ).toBe(false);
     expect(await findAppByToken(app, access.token)).not.toBeNull();
+  });
+
+  it("App-Seite: erst verbunden, nur mit allen Rechten, weg nach dem Entfernen (F2)", async () => {
+    const pageUrl = "https://kasse.example.com/seite";
+    const { dev, shop, custom } = await setup({ pageUrl });
+    const pages = (f: Firm, role: Role = "owner") => f.inTenant((tx) => customAppPages(tx, role));
+    const { code, app: shown } = await approve(shop, custom.clientId);
+    expect(shown.pageUrl).toBe(pageUrl);
+    expect(await pages(shop)).toEqual([]);
+    const access = (await redeem(custom, code))!;
+    expect(access.page).toBe(true);
+    expect(await pages(shop)).toEqual([
+      {
+        installationId: access.installationId,
+        clientId: custom.clientId,
+        name: "Kasse",
+        developerName: dev.label,
+        url: pageUrl,
+        sessionSecretEncrypted: "versiegelt-seite",
+      },
+    ]);
+    // Die App liest Kunden – eine Rolle ohne dieses Recht sieht die Seite nicht
+    expect(ROLE_KEYS.filter((r) => !can(r, "customers:read"))).not.toEqual([]);
+    for (const role of ROLE_KEYS)
+      expect(await pages(shop, role), role).toHaveLength(
+        can(role, "customers:read") && can(role, "products:read") ? 1 : 0,
+      );
+    expect(await pages(dev)).toEqual([]);
+
+    // Neue Adresse gilt erst nach neuer Zustimmung
+    await dev.inTenant((tx) =>
+      updateCustomApp(tx, custom.id, { ...INPUT, pageUrl: "https://neu.example.com/" }),
+    );
+    expect((await pages(shop))[0]!.url).toBe(pageUrl);
+
+    await shop.inTenant((tx) =>
+      removeCustomAppInstallation(tx, shop.tenant, {
+        id: access.installationId,
+        userId: shop.userId,
+      }),
+    );
+    expect(await pages(shop)).toEqual([]);
+    const [row] = await shop.inTenant((tx) => listCustomAppInstallations(tx));
+    expect(row!.sessionSecretEncrypted).toBeNull();
+  });
+
+  it("App-Seite: gesperrter Entwickler und App ohne Seite fehlen (F2)", async () => {
+    const plain = await setup();
+    const first = (await redeem(
+      plain.custom,
+      (await approve(plain.shop, plain.custom.clientId)).code,
+    ))!;
+    expect(first.page).toBe(false);
+    expect(await plain.shop.inTenant((tx) => customAppPages(tx, "owner"))).toEqual([]);
+
+    const { dev, shop, custom } = await setup({ pageUrl: "https://kasse.example.com/seite" });
+    await redeem(custom, (await approve(shop, custom.clientId)).code);
+    expect(await shop.inTenant((tx) => customAppPages(tx, "owner"))).toHaveLength(1);
+    await owner.execute(
+      sql`insert into tenant_blocks (tenant_id, reason) values (${dev.tenant}, 'Test')`,
+    );
+    expect(await shop.inTenant((tx) => customAppPages(tx, "owner"))).toEqual([]);
   });
 });
