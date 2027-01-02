@@ -58,13 +58,15 @@ Mit PKCE kommt `code_verifier` dazu. Client-ID und Geheimnis gehen auch per Basi
   "installation_id": "…",
   "tenant": { "id": "…", "name": "Beispiel GmbH" },
   "api_url": "https://app.wawisys.com/api/v1",
-  "webhook_secret": "whsec_…"
+  "webhook_secret": "whsec_…",
+  "session_secret": "wwss_…"
 }
 ```
 
 Der Zugang läuft nicht ab. Er endet, wenn der Kunde die App entfernt, du sie löschst oder der Kunde
-neu zustimmt (dann gilt der neue). `webhook_secret` gibt es nur mit Webhook-Adresse, und nur in
-dieser Antwort. Speichere beides verschlüsselt.
+neu zustimmt (dann gilt der neue). `webhook_secret` gibt es nur mit Webhook-Adresse,
+`session_secret` nur mit Seite in der Verwaltung, beide nur in dieser Antwort. Speichere alles
+verschlüsselt.
 
 Fehler kommen nach RFC 6749 als `{"error": "invalid_grant", …}`. Höchstens 30 Aufrufe pro Minute und
 IP-Adresse.
@@ -100,6 +102,52 @@ Diese Meldungen kommen ohne Auswahl, und du musst sie umsetzen:
 | `app.uninstalled` | `installation_id`, `tenant_id`   | Zugang verwerfen und alle Daten dieser Firma löschen                |
 
 Löschst du die App selbst, kommt keine Meldung mehr. Lösche die Daten dann von dir aus.
+
+## 6. Seite in der Verwaltung
+
+Hat die App eine eigene Oberfläche, trage bei „Seite in der Verwaltung“ ihre Adresse ein. Nach dem
+Verbinden öffnet die Firma sie unter „Apps“. Die Seite läuft in einem iFrame auf deiner Domain.
+Öffnen dürfen sie nur Personen, die alle Rechte der App selbst haben.
+
+- Die Adresse beginnt mit `https://` und liegt nicht auf der Domain der Verwaltung.
+- Deine Seite darf das Einbetten nicht verbieten. Erlaube es gezielt:
+  `Content-Security-Policy: frame-ancestors https://app.wawisys.com`
+- Verlass dich nicht auf Cookies, viele Browser sperren sie im iFrame. Nimm den Ausweis.
+- Die Seite muss auf dem Handy bedienbar sein.
+
+Binde die Brücke ein:
+
+```html
+<script src="https://app.wawisys.com/app-bridge.js"></script>
+<script type="module">
+  const token = await wawisys.token();
+  await fetch("/daten", { headers: { Authorization: `Bearer ${token}` } });
+</script>
+```
+
+| Aufruf                         | Wirkung                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `wawisys.token()`              | Neuer Ausweis, 60 Sekunden gültig. Vor jedem Aufruf deines Servers holen, höchstens 60 pro Minute und Person                |
+| `wawisys.navigate(path)`       | Öffnet einen Bereich der Verwaltung: Artikel, Lager, Einkauf, Bestellungen, Abos, Kunden, Bewertungen, Medien, Content, SEO |
+| `wawisys.toast(message, tone)` | Hinweis über der Seite, höchstens 300 Zeichen; `tone` ist `success`, `danger` oder `info`                                   |
+| `wawisys.confirm(message)`     | Rückfrage, liefert `true` oder `false`                                                                                      |
+| `wawisys.resize(height)`       | Höhe des Rahmens. Ohne Aufruf wächst er mit dem Inhalt                                                                      |
+
+Jeder Aufruf liefert ein Promise. Es scheitert mit `not_allowed`, `invalid_path` oder `failed`.
+
+Der Ausweis ist ein JWT (HS256), signiert mit `session_secret`. Prüfe ihn bei jedem Aufruf auf deinem
+Server: Signatur, `exp`, `iss` und `aud`. Welche Firma die Seite offen hat, steht nur im geprüften
+Ausweis. Übernimm sie nie aus der Adresse oder aus Formularfeldern.
+
+| Feld              | Inhalt                                       |
+| ----------------- | -------------------------------------------- |
+| `iss`             | `https://app.wawisys.com`                    |
+| `aud`             | Deine Client-ID                              |
+| `sub`             | Kennung der Person, ohne Namen und E-Mail    |
+| `tenant_id`       | Firma                                        |
+| `installation_id` | Verbindung, wie in der Antwort aus Schritt 3 |
+| `iat`, `exp`      | Ausgestellt und gültig bis (Sekunden)        |
+| `jti`             | Einmalige Kennung                            |
 
 ## Rechte oder Adressen ändern
 

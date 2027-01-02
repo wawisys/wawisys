@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Blocks,
   FileText,
   House,
   Images,
@@ -47,6 +48,7 @@ const ITEMS = [
   { href: "/inhalte", label: "Content", icon: FileText, mobile: false },
   { href: "/menue", label: "Menü", icon: Menu, mobile: false },
   { href: "/seo", label: "SEO", icon: SearchCheck, mobile: false },
+  { href: "/apps", label: "Apps", icon: Blocks, mobile: false },
   { href: "/hilfe", label: "Hilfe", icon: LifeBuoy, mobile: false },
   { href: "/mehr", label: "Einstellungen", icon: Settings, mobile: true },
 ] as const;
@@ -68,6 +70,7 @@ const MOBILE_PARENT: Record<string, string> = {
   "/einkauf": "/artikel",
   "/bewertungen": "/kunden",
   "/automat": "/mehr",
+  "/apps": "/mehr",
 };
 
 /**

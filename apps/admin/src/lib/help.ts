@@ -1237,17 +1237,21 @@ const LINKS: HelpSection = {
         "Das Client-Geheimnis sofort kopieren – es wird nur einmal angezeigt.",
         "Den Installationslink an den Kunden schicken.",
         "Kunde: Link öffnen, Rechte und Ziel prüfen, „Verbinden“ tippen. Das dürfen Inhaber und Verwaltung.",
+        "App mit eigener Oberfläche: Unter „Apps“ bei der Verbindung „Öffnen“ tippen. Am Rechner steht „Apps“ dann auch links im Menü, auf dem Handy unter „Einstellungen“.",
         "Beenden: Unter Apps bei „Verbundene Apps von Entwicklern“ auf „Entfernen“ tippen. Der Zugang endet sofort.",
       ],
       tips: [
         "wawisys prüft eigene Apps nicht. Verbinde nur Apps von Entwicklern, die du kennst und beauftragt hast.",
         "Eine App gilt für die eigene Firma des Entwicklers und eine weitere.",
         "Sieht die App Kundendaten, braucht ihr einen Vertrag zur Auftragsverarbeitung.",
+        "Die Seite einer App kommt von ihrem Entwickler, nicht von wawisys. Gib dort nie dein wawisys-Passwort ein.",
+        "„Öffnen“ fehlt? Dann hat die App keine eigene Seite, oder deine Rolle hat nicht alle Rechte der App.",
         "Ändert der Entwickler die Rechte, gelten sie erst, wenn du über den Link neu zustimmst.",
         "Eigene Apps gibt es ab dem Tarif Shop.",
       ],
       href: "/apps/eigene",
-      keywords: "entwickler agentur integration oauth client installationslink",
+      keywords:
+        "entwickler agentur integration oauth client installationslink app-seite oberfläche öffnen iframe",
     },
     {
       title: "Webhooks",

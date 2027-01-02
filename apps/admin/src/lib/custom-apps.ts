@@ -27,6 +27,20 @@ export function validRedirectUrl(raw: string): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK.has(url.hostname));
 }
 
+/**
+ * Seite der App in der Verwaltung (F2): immer https, im Betrieb lädt der Browser nichts anderes. Nie
+ * die Verwaltung selbst – auf derselben Domain wäre der Rahmen nicht mehr abgeschottet.
+ */
+export function pageUrlProblem(raw: string, appUrl: string, production: boolean): string | null {
+  const url = validRedirectUrl(raw) ? new URL(raw) : null;
+  if (!url || (production && url.protocol !== "https:"))
+    return "Die Adresse der App-Seite muss mit https:// beginnen.";
+  const own = new URL(appUrl);
+  if (url.origin === own.origin || (production && url.hostname === own.hostname))
+    return "Die App-Seite muss auf deiner eigenen Domain liegen.";
+  return null;
+}
+
 const optionalUrl = (message: string) =>
   z
     .string()
@@ -53,6 +67,7 @@ const schema = z.object({
     "Die Adresse der Datenschutzerklärung muss mit https:// beginnen.",
   ),
   webhookUrl: optionalUrl("Die Webhook-Adresse ist ungültig."),
+  pageUrl: optionalUrl("Die Adresse der App-Seite ist ungültig."),
   scopes: z.array(z.string()).max(30),
   webhookEvents: z.array(z.string()).max(50),
 });
@@ -65,6 +80,7 @@ export function readCustomApp(form: FormData): CustomAppInput | { error: string 
     redirectUrl: text("redirectUrl"),
     privacyUrl: text("privacyUrl"),
     webhookUrl: text("webhookUrl"),
+    pageUrl: text("pageUrl"),
     scopes: form.getAll("scopes").map(String),
     webhookEvents: form.getAll("events").map(String),
   });

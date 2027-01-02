@@ -36,6 +36,7 @@ export const SEALED_FIELDS = {
   "webhook_endpoints.secret_encrypted": "auth",
   "marketplace_connections.refresh_token_encrypted": "auth",
   "mail_servers.password_encrypted": "auth",
+  "custom_app_installations.session_secret_encrypted": "auth",
 } as const;
 
 export type SealedField = keyof typeof SEALED_FIELDS;

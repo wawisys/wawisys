@@ -29,6 +29,8 @@ export default {
 
     wawisys prüft eigene Apps nicht. Verbinde deshalb nur Programme von Entwicklern, die du kennst und beauftragt hast. Sieht eine App Daten deiner Kunden, brauchst du mit dem Anbieter einen Vertrag zur Auftragsverarbeitung.
 
+    Hat das Programm eine eigene Oberfläche, öffnest du die [App in der Warenwirtschaft](/blog/app-in-der-warenwirtschaft) direkt, ohne zweites Login.
+
     ## Wie beende ich den Zugang?
 
     Unter Apps bei der Verbindung auf „Entfernen“ tippen. Der Zugang endet sofort, und wawisys meldet der App, dass sie die Daten deiner Firma löschen soll. Löschst du einen Kunden, bekommen Apps mit Zugriff auf Kundendaten ebenfalls eine Meldung. Ob der Anbieter dann wirklich löscht, kann wawisys nicht prüfen. Das gehört in euren Vertrag.

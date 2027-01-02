@@ -41,6 +41,7 @@ describe("Eigene Apps: Adressen und Eingaben (F1)", () => {
       redirectUrl: "https://example.com/cb",
       privacyUrl: null,
       webhookUrl: null,
+      pageUrl: null,
       scopes: ["products:read"],
       webhookEvents: ["product.updated"],
     });

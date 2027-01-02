@@ -22,6 +22,8 @@ export const customApps = pgTable(
     scopes: text().array().notNull(),
     webhookUrl: text(),
     webhookEvents: text().array().notNull(),
+    /** Eigene Seite der App in der Verwaltung (Sprint F2), im iFrame */
+    pageUrl: text(),
     customerTenantId: uuid().references(() => tenants.id, { onDelete: "set null" }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -48,6 +50,9 @@ export const customAppInstallations = pgTable(
     scopes: text().array().notNull(),
     webhookUrl: text(),
     webhookEvents: text().array().notNull(),
+    pageUrl: text(),
+    /** Schlüssel, mit dem wawisys den Ausweis für die App-Seite signiert (verschlüsselt, F2) */
+    sessionSecretEncrypted: text(),
     /** Einmaliger Code nach der Zustimmung (SHA-256), wird gegen den Zugang getauscht */
     codeHash: text(),
     codeExpiresAt: timestamp({ withTimezone: true }),

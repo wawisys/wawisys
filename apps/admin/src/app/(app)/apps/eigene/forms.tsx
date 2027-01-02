@@ -21,6 +21,7 @@ export interface AppFormValues {
   scopes: string[];
   webhookUrl: string | null;
   webhookEvents: string[];
+  pageUrl: string | null;
 }
 
 function Choices({
@@ -157,6 +158,19 @@ export function CustomAppForm({
         options={events}
         selected={app?.webhookEvents ?? []}
       />
+      <Field
+        label="Seite in der Verwaltung"
+        htmlFor="app-page"
+        hint="Nur nötig, wenn die App eine eigene Oberfläche hat. Sie öffnet sich bei der Firma unter „Apps“."
+      >
+        <Input
+          id="app-page"
+          name="pageUrl"
+          type="url"
+          defaultValue={app?.pageUrl ?? ""}
+          placeholder="https://example.com/wawisys/seite"
+        />
+      </Field>
       <Field
         label="Datenschutzerklärung"
         htmlFor="app-privacy"
