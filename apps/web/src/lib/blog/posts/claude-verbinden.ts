@@ -26,7 +26,7 @@ export default {
     3. Mit deinem wawisys-Konto anmelden und die Firma wählen.
     4. Im Chat fragen.
 
-    Für Claude Code legst du stattdessen unter „Neuer Schlüssel“ einen Schlüssel an und führst den angezeigten Befehl im Terminal aus. Verbundene Anwendungen trennst du unter API-Schlüssel mit „Trennen“.
+    Für Claude Code legst du stattdessen unter „Neuer Schlüssel“ einen Schlüssel an und führst den angezeigten Befehl im Terminal aus. Verbundene Anwendungen trennst du unter API-Schlüssel mit „Trennen“. Programme deiner Agentur schließt du anders an: Dafür kannst du eine [eigene App verbinden](/blog/eigene-app-verbinden).
 
     ## Was kann Claude in wawisys?
 

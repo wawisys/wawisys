@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, arrayContains, desc, eq, sql } from "drizzle-orm";
+import { and, arrayContains, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../client.js";
+import type { AppEventType } from "../custom-app-rules.js";
 import { jobs, webhookEndpoints } from "../schema/index.js";
 
 /*
@@ -44,14 +45,19 @@ export interface WebhookPayload {
   attempt: number;
   event: {
     id: string;
-    type: WebhookEvent | "ping";
+    type: WebhookEvent | AppEventType | "ping";
     createdAt: string;
     data: Record<string, unknown>;
   };
 }
 
+/** Vom Händler angelegte Ziele – die der eigenen Apps (F1) gehören zur App und fehlen hier */
 export async function listWebhookEndpoints(tx: Tx): Promise<WebhookEndpoint[]> {
-  return tx.select().from(webhookEndpoints).orderBy(desc(webhookEndpoints.createdAt));
+  return tx
+    .select()
+    .from(webhookEndpoints)
+    .where(isNull(webhookEndpoints.customAppInstallationId))
+    .orderBy(desc(webhookEndpoints.createdAt));
 }
 
 export async function getWebhookEndpoint(tx: Tx, id: string): Promise<WebhookEndpoint | null> {
@@ -71,12 +77,23 @@ export async function createWebhookEndpoint(
   return row!;
 }
 
+/** Nur eigene Ziele: Ziele von Apps (F1) gehören zur Verbindung und enden mit ihr */
+const ownEndpoint = (id: string) =>
+  and(eq(webhookEndpoints.id, id), isNull(webhookEndpoints.customAppInstallationId));
+
 export async function setWebhookActive(tx: Tx, id: string, active: boolean): Promise<void> {
-  await tx.update(webhookEndpoints).set({ active }).where(eq(webhookEndpoints.id, id));
+  await tx.update(webhookEndpoints).set({ active }).where(ownEndpoint(id));
 }
 
 export async function deleteWebhookEndpoint(tx: Tx, id: string): Promise<void> {
-  await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, id));
+  await tx.delete(webhookEndpoints).where(ownEndpoint(id));
+}
+
+/** Ziel einer entfernten App aufräumen, nachdem sie davon erfahren hat (Worker) */
+export async function deleteAppEndpoint(tx: Tx, id: string): Promise<void> {
+  await tx
+    .delete(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.id, id), isNotNull(webhookEndpoints.customAppInstallationId)));
 }
 
 export async function recordWebhookAttempt(tx: Tx, id: string, status: string): Promise<void> {
@@ -103,13 +120,21 @@ function webhookJob(tenantId: string, payload: WebhookPayload, delaySeconds = 0)
 export async function enqueueEvent(
   tx: Tx,
   tenantId: string,
-  type: WebhookEvent,
+  type: WebhookEvent | AppEventType,
   payload: Record<string, unknown> | (() => Promise<Record<string, unknown> | null>),
+  /** Nur an die Ziele dieser Installation einer eigenen App (F1) */
+  only?: { installationId: string },
 ): Promise<number> {
   const targets = await tx
     .select({ id: webhookEndpoints.id })
     .from(webhookEndpoints)
-    .where(and(eq(webhookEndpoints.active, true), arrayContains(webhookEndpoints.events, [type])));
+    .where(
+      and(
+        eq(webhookEndpoints.active, true),
+        arrayContains(webhookEndpoints.events, [type]),
+        only ? eq(webhookEndpoints.customAppInstallationId, only.installationId) : undefined,
+      ),
+    );
   if (targets.length === 0) return 0;
   const data = typeof payload === "function" ? await payload() : payload;
   if (!data) return 0;
@@ -122,6 +147,11 @@ export async function enqueueEvent(
 
 /** Testmeldung an ein einzelnes Ziel. */
 export async function enqueuePing(tx: Tx, tenantId: string, endpointId: string): Promise<void> {
+  const [endpoint] = await tx
+    .select({ id: webhookEndpoints.id })
+    .from(webhookEndpoints)
+    .where(ownEndpoint(endpointId));
+  if (!endpoint) return;
   const event = {
     id: randomUUID(),
     type: "ping" as const,

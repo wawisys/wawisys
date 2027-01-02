@@ -43,6 +43,7 @@ import lagerUndMindestbestand from "./posts/lager-und-mindestbestand";
 import lieferscheinUndPackliste from "./posts/lieferschein-und-packliste";
 import teillieferungImOnlineShop from "./posts/teillieferung-im-online-shop";
 import kundengruppenZuordnen from "./posts/kundengruppen-zuordnen";
+import eigeneAppVerbinden from "./posts/eigene-app-verbinden";
 import preislisteImportieren from "./posts/preisliste-importieren";
 import rabatteAufMarktplaetzen from "./posts/rabatte-auf-marktplaetzen";
 import festeStaffelpreise from "./posts/feste-staffelpreise";
@@ -139,6 +140,7 @@ const ALL: BlogPost[] = [
   lieferscheinUndPackliste,
   teillieferungImOnlineShop,
   kundengruppenZuordnen,
+  eigeneAppVerbinden,
   preislisteImportieren,
   rabatteAufMarktplaetzen,
   festeStaffelpreise,

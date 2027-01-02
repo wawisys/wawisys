@@ -44,6 +44,12 @@ lokalen Passwörter) einmal als Superuser ausführen.
   nur die IDs der Firmen mit Wartenden, alles Weitere läuft in `withTenant`.
   `delete_stale_restock_alerts()` (SECURITY DEFINER) löscht Unbestätigtes nach 7 Tagen, Wartende
   nach 12 Monaten und Unzustellbares nach 7 Tagen. `shops.restock_alerts` schaltet das Formular ein.
+- `custom_apps` und `custom_app_installations` (eigene Apps, Migration 0154): die App gehört der
+  Firma des Entwicklers, die Verbindung der Firma des Kunden, mit einer Momentaufnahme von Name,
+  Adressen und Rechten zum Zeitpunkt der Zustimmung. Geheimnis, Code und Zugang stehen nur als Hash
+  in der Datenbank. Verbindungen löscht die App-Rolle nie, sie werden beendet (`removed_at`);
+  der Trigger `close_custom_app` beendet sie auch, wenn der Entwickler die App löscht.
+  `webhook_endpoints.custom_app_installation_id` kennzeichnet Ziele von Apps.
 - `product_price_tiers` (Staffelpreise, Migration 0117): `group_id` null = Stufe für alle Kunden.
   Der Unique-Schlüssel (Artikel, Gruppe, Menge) ist `NULLS NOT DISTINCT`, damit es je Menge nur
   eine Stufe „für alle“ gibt. Beide Fremdschlüssel laufen mit `tenant_id` (gleiche Firma) und
@@ -122,30 +128,35 @@ lokalen Passwörter) einmal als Superuser ausführen.
 Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
 `SECURITY DEFINER`-Funktionen mit festem `search_path`, die nur die nötigen Spalten liefern:
 
-| Funktion                            | Wofür                                                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `user_tenants(user_id)`             | Tenants eines Kontos (Login, Tenant-Wechsel)                                                                                         |
-| `shop_by_slug(slug)`                | Storefront: `<slug>.wawisys.com`                                                                                                     |
-| `shop_by_hostname(host)`            | Storefront: eigene Domain, nur wenn verifiziert                                                                                      |
-| `subscription_tenant(paypal_id)`    | PayPal-Webhook: Firma zu einem Abo (Phase T)                                                                                         |
-| `delete_unverified_domains(hours)`  | Worker: Domains ohne Nachweis nach 24 h entfernen (gibt nur die Anzahl zurück)                                                       |
-| `domain_hostname_taken(host)`       | Admin: Domain schon bei einem Shop nachgewiesen? (nur ja/nein; Einträge ohne Nachweis blockieren nicht)                              |
-| `purge_consent_log()`               | Worker: Cookie-Einwilligungen nach der Frist der Firma löschen (30 Tage bis 10 Jahre, Standard 3)                                    |
-| `delete_pending_newsletter(days)`   | Worker: unbestätigte Newsletter-Anmeldungen nach 30 Tagen löschen (W4, gibt nur die Anzahl zurück)                                   |
-| `billing_tenants()`                 | Worker: Firmen mit Abo oder geöffnetem Shop (außer intern) für den Lauf der Abrechnung (T2)                                          |
-| `next_billing_invoice_number(year)` | Rechnungen von wawisys an Händler (T3): nächste Nummer der Reihe WS-<Jahr> über alle Firmen, lückenlos (Zähler ohne Zugriff der App) |
-| `shop_slug_taken(slug)`             | Registrierung: Shop-Adresse noch frei?                                                                                               |
-| `api_key_by_hash(hash)`             | API: Schlüssel zum SHA-256-Hash mit der Rolle der anlegenden Person (nur, solange sie im Team ist)                                   |
-| `mcp_oauth_actor(hash, resource)`   | Claude-Connector: Firma und Rolle zum Token                                                                                          |
-| `invitation_by_token(hash)`         | Einladungsseite: Firma, Adresse, Rolle, Status                                                                                       |
-| `accept_invitation(hash, user_id)`  | Einladung annehmen: nur offen, nicht abgelaufen, gleiche Adresse; legt die Mitgliedschaft an                                         |
-| `delete_tenant(tenant_id, user_id)` | Firma löschen: nur Inhaber, nie intern, ohne echte Rechnungen, laufenden Tarif, eigene Domain                                        |
-| `dhl_tracking_tenants(since)`       | Worker: Firmen mit offenen DHL-Sendungen für die Sendungsverfolgung (P1b, nur Kennungen)                                             |
-| `payment_reminder_tenants(now)`     | Worker: Firmen mit eingeschalteten Zahlungserinnerungen und fälliger Vorkasse-Bestellung (O1, nur Kennungen)                         |
-| `dunning_tenants(now)`              | Worker: Firmen mit automatischem Mahnwesen und überfälliger offener Rechnung (O2, nur Kennungen)                                     |
-| `user_block_reason(user_id)`        | Anmeldung/Sitzung: Ist die Person vom Betreiber gesperrt? (Sprint B)                                                                 |
-| `shop_blocked(slug, host)`          | Storefront: Firma gesperrt → 503 „vorübergehend nicht erreichbar“ (Sprint B)                                                         |
-| `operator_*(actor, …)`              | Betreiber-Bereich `/betrieb`: Kennzahlen, Firmen, Personen, sperren, löschen, Protokoll (Sprint B)                                   |
+| Funktion                                   | Wofür                                                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `user_tenants(user_id)`                    | Tenants eines Kontos (Login, Tenant-Wechsel)                                                                                         |
+| `shop_by_slug(slug)`                       | Storefront: `<slug>.wawisys.com`                                                                                                     |
+| `shop_by_hostname(host)`                   | Storefront: eigene Domain, nur wenn verifiziert                                                                                      |
+| `subscription_tenant(paypal_id)`           | PayPal-Webhook: Firma zu einem Abo (Phase T)                                                                                         |
+| `delete_unverified_domains(hours)`         | Worker: Domains ohne Nachweis nach 24 h entfernen (gibt nur die Anzahl zurück)                                                       |
+| `domain_hostname_taken(host)`              | Admin: Domain schon bei einem Shop nachgewiesen? (nur ja/nein; Einträge ohne Nachweis blockieren nicht)                              |
+| `purge_consent_log()`                      | Worker: Cookie-Einwilligungen nach der Frist der Firma löschen (30 Tage bis 10 Jahre, Standard 3)                                    |
+| `delete_pending_newsletter(days)`          | Worker: unbestätigte Newsletter-Anmeldungen nach 30 Tagen löschen (W4, gibt nur die Anzahl zurück)                                   |
+| `billing_tenants()`                        | Worker: Firmen mit Abo oder geöffnetem Shop (außer intern) für den Lauf der Abrechnung (T2)                                          |
+| `next_billing_invoice_number(year)`        | Rechnungen von wawisys an Händler (T3): nächste Nummer der Reihe WS-<Jahr> über alle Firmen, lückenlos (Zähler ohne Zugriff der App) |
+| `shop_slug_taken(slug)`                    | Registrierung: Shop-Adresse noch frei?                                                                                               |
+| `api_key_by_hash(hash)`                    | API: Schlüssel zum SHA-256-Hash mit der Rolle der anlegenden Person (nur, solange sie im Team ist)                                   |
+| `custom_app_by_client(client_id)`          | Zustimmungsseite (F1): App zur Client-ID mit Name des Entwicklers, Rechten und Adressen, ohne Geheimnis                              |
+| `claim_custom_app(app_id)`                 | Zustimmung (F1): bindet die App an die aktuelle Firma, wenn sie noch frei ist (ja/nein)                                              |
+| `custom_app_by_code(client, secret, code)` | Token-Endpunkt (F1): Verbindung zum gültigen Code, nur mit richtigem Geheimnis (Hashes)                                              |
+| `custom_app_by_token(hash)`                | REST-API (F1): Firma und Rechte zum Zugang einer App                                                                                 |
+| `custom_app_connections()`                 | Entwickler (F1): Name der Firmen, die mit eigenen Apps verbunden sind                                                                |
+| `mcp_oauth_actor(hash, resource)`          | Claude-Connector: Firma und Rolle zum Token                                                                                          |
+| `invitation_by_token(hash)`                | Einladungsseite: Firma, Adresse, Rolle, Status                                                                                       |
+| `accept_invitation(hash, user_id)`         | Einladung annehmen: nur offen, nicht abgelaufen, gleiche Adresse; legt die Mitgliedschaft an                                         |
+| `delete_tenant(tenant_id, user_id)`        | Firma löschen: nur Inhaber, nie intern, ohne echte Rechnungen, laufenden Tarif, eigene Domain                                        |
+| `dhl_tracking_tenants(since)`              | Worker: Firmen mit offenen DHL-Sendungen für die Sendungsverfolgung (P1b, nur Kennungen)                                             |
+| `payment_reminder_tenants(now)`            | Worker: Firmen mit eingeschalteten Zahlungserinnerungen und fälliger Vorkasse-Bestellung (O1, nur Kennungen)                         |
+| `dunning_tenants(now)`                     | Worker: Firmen mit automatischem Mahnwesen und überfälliger offener Rechnung (O2, nur Kennungen)                                     |
+| `user_block_reason(user_id)`               | Anmeldung/Sitzung: Ist die Person vom Betreiber gesperrt? (Sprint B)                                                                 |
+| `shop_blocked(slug, host)`                 | Storefront: Firma gesperrt → 503 „vorübergehend nicht erreichbar“ (Sprint B)                                                         |
+| `operator_*(actor, …)`                     | Betreiber-Bereich `/betrieb`: Kennzahlen, Firmen, Personen, sperren, löschen, Protokoll (Sprint B)                                   |
 
 Die Better-Auth-Tabellen (`user`, `session`, `account`, `verification`) haben bewusst keine RLS:
 Ein Konto kann zu mehreren Tenants gehören.

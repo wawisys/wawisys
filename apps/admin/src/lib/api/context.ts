@@ -1,16 +1,26 @@
-import { findApiKeyByHash, hashApiKey, touchApiKey, withTenant, type ApiScope } from "@wawisys/db";
+import {
+  APP_TOKEN_PREFIX,
+  findApiKeyByHash,
+  findAppByToken,
+  hashApiKey,
+  touchApiKey,
+  touchAppInstallation,
+  withTenant,
+  type ApiScope,
+} from "@wawisys/db";
 import { db } from "../db";
 import { takeToken } from "@wawisys/db";
 import { API_PLAN_MESSAGE, limitsOf } from "../plan";
 
 /*
- * Öffentliche REST-API /api/v1: Anmeldung mit API-Schlüssel (Authorization: Bearer wws_…),
- * Berechtigungen je Schlüssel, Limit je Schlüssel. Jede Anfrage läuft im Tenant des Schlüssels –
+ * Öffentliche REST-API /api/v1: Anmeldung mit API-Schlüssel (Authorization: Bearer wws_…) oder dem
+ * Zugang einer eigenen App (wwa_…, Sprint F1), Berechtigungen je Schlüssel, Limit je Schlüssel. Jede Anfrage läuft im Tenant des Schlüssels –
  * RLS sorgt dafür, dass ein Schlüssel nie Daten eines anderen Tenants sieht.
  */
 
 export interface ApiContext {
   tenantId: string;
+  /** Kennung des Schlüssels bzw. der App-Verbindung */
   keyId: string;
   scopes: string[];
 }
@@ -34,16 +44,26 @@ export async function authenticate(
   scope: ApiScope,
 ): Promise<ApiContext | Response> {
   const header = request.headers.get("authorization") ?? "";
-  const key = /^Bearer\s+(wws_[A-Za-z0-9_-]+)$/.exec(header)?.[1];
+  const key = /^Bearer\s+(ww[sa]_[A-Za-z0-9_-]{1,200})$/.exec(header)?.[1];
   if (!key)
     return apiError(401, "unauthorized", "API-Schlüssel fehlt (Authorization: Bearer wws_…).");
-  const found = await findApiKeyByHash(db, hashApiKey(key));
-  if (!found) return apiError(401, "unauthorized", "API-Schlüssel ungültig oder widerrufen.");
+  const isApp = key.startsWith(APP_TOKEN_PREFIX);
+  const found = isApp ? await findAppByToken(db, key) : await findApiKeyByHash(db, hashApiKey(key));
+  if (!found)
+    return apiError(
+      401,
+      "unauthorized",
+      isApp ? "Die App ist nicht mehr verbunden." : "API-Schlüssel ungültig oder widerrufen.",
+    );
   if (!(await limitsOf(found.tenantId)).limits.api) {
     return apiError(403, "plan_required", API_PLAN_MESSAGE);
   }
   if (!found.scopes.includes(scope)) {
-    return apiError(403, "forbidden", `Dem Schlüssel fehlt die Berechtigung „${scope}“.`);
+    return apiError(
+      403,
+      "forbidden",
+      `${isApp ? "Der App" : "Dem Schlüssel"} fehlt die Berechtigung „${scope}“.`,
+    );
   }
   const allowed = takeToken(found.id);
   if (allowed !== true) {
@@ -55,7 +75,9 @@ export async function authenticate(
       },
     );
   }
-  await withTenant(db, found.tenantId, (tx) => touchApiKey(tx, found.id));
+  await withTenant(db, found.tenantId, (tx) =>
+    isApp ? touchAppInstallation(tx, found.id) : touchApiKey(tx, found.id),
+  );
   return { tenantId: found.tenantId, keyId: found.id, scopes: found.scopes };
 }
 

@@ -15,6 +15,7 @@ export * from "./imports.js";
 export * from "./oauth.js";
 export * from "./team.js";
 export * from "./apps.js";
+export * from "./custom-apps.js";
 export * from "./billing.js";
 export * from "./design.js";
 export * from "./consent.js";

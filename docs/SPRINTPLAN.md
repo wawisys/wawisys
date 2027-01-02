@@ -342,10 +342,17 @@ Katalog, Oberfläche und Installation der eigenen Apps (ENTSCHEIDUNGEN.md, Punkt
 - ☑ Suche (Taste „/“), Kategorie-Chips mit Anzahl, Filter (Spalte am Desktop, Bottom-Sheet am Handy), „Empfohlen“ nur ohne Filter, leerer Zustand, Entwickler-Box
 - ☑ Installieren als Bottom-Sheet bzw. Dialog mit Rechten; neue Berechtigung `apps:write` (Inhaber, Verwaltung); nie mehr Rechte als die eigene Rolle; Entfernen sofort; Verlauf unveränderlich (`app_installations`, RLS)
 - ☑ Importer und Claude gelten als installiert, sobald eine Umzugsquelle bzw. Claude-Verbindung besteht; „Bald“-Apps: „Benachrichtigen“ speichert einen Eintrag (`app_waitlist`)
-- ☐ Partnerkonto (`partner.wawisys.com`), App anlegen, Client-ID/Secret, Testfirmen
-- ☐ OAuth-Installation mit Scopes und Zustimmung, Token je Firma, Deinstallation sperrt sofort
-- ☐ Webhooks je App, Pflicht-Webhooks Datenschutz
-  **Done:** Eine Agentur verbindet ihre Integration als eigene App ohne API-Schlüssel.
+
+Zweiter Teil gebaut am 01.01.2027 (Len: eigene Apps vor dem Marktplatz, Anlegen in der Verwaltung ab
+Tarif Shop, keine Registrierungsgebühr). Anleitung: [EIGENE-APPS.md](EIGENE-APPS.md).
+
+- ☑ Apps → „Eigene Apps“: App anlegen mit Client-ID und Geheimnis (nur als Hash gespeichert), Rechten, Webhook-Adresse und Ereignissen; neues Geheimnis, Installationslink, verbundene Firmen, Löschen
+- ☑ Installationslink `/app-verbinden`: Rechte, Entwickler, Ziel und „nicht geprüft“, Zustimmung durch Inhaber oder Verwaltung (nie mehr Rechte als die eigene Rolle), Code (5 Minuten, einmal, auf Wunsch PKCE), Tausch unter `POST /api/apps/token`. Zugang `wwa_…` für die REST-API je Firma; Entfernen, Löschen der App und eine Sperre beenden ihn sofort
+- ☑ Je App die eigene Firma und höchstens eine fremde; geänderte Rechte gelten erst nach neuer Zustimmung
+- ☑ Webhooks je App mit eigenem Geheimnis, Pflichtmeldungen `customer.redact` und `app.uninstalled`. Kundendaten nur mit Webhook-Adresse und Datenschutzerklärung. Migration 0154
+- ☑ Tests: Regeln, DB (`custom-apps.db.test.ts`), Browsertest `e2e/eigene-apps.spec.ts`
+- ☐ Später: Partnerportal `partner.wawisys.com` mit Testfirmen, Recht „Bestellungen ändern“ für Apps, Datenauskunft als Meldung
+  **Done:** Eine Agentur verbindet ihre Integration als eigene App ohne API-Schlüssel. ☑ im Browsertest
 
 ### Sprint F2 – Admin-Erweiterungen
 

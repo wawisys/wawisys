@@ -10,6 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.js";
+import { customAppInstallations } from "./custom-apps.js";
 import { createdAt } from "./columns.js";
 import { tenantId } from "./tenant.js";
 
@@ -61,7 +62,11 @@ export const webhookEndpoints = pgTable(
     active: boolean().notNull().default(true),
     lastStatus: text(),
     lastAttemptAt: timestamp({ withTimezone: true }),
+    /** Ziel einer eigenen App (F1); null = vom Händler unter Webhooks angelegt */
+    customAppInstallationId: uuid().references(() => customAppInstallations.id, {
+      onDelete: "cascade",
+    }),
     createdAt: createdAt(),
   },
-  (t) => [index().on(t.tenantId)],
+  (t) => [index().on(t.tenantId), index().on(t.customAppInstallationId)],
 );
