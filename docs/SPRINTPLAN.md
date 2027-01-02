@@ -1504,6 +1504,17 @@ Ziel: Angebote des Automaten lassen sich zeitlich selbst legen und mit einem eig
 - ☑ **Nachtrag (Len, 01.01.: besser unter dem Menüpunkt Rabattcodes, umbenannt in „Rabatte“)**: befristete Rabatte (M19) und Rabattaktionen stehen unter „Rabatte“ → Reiter „Rabattaktionen“ (`/kunden/rabattcodes/aktionen`: Liste, Anlegen, eigene Seite mit Termin, Beenden und Banner). Der KI Automat behält MHD-Chargen und Restposten; seine Übersicht zeigt die Aktionen weiter und verlinkt dorthin, „Alles anhalten“ gilt auch für sie
   **Done:** Zwei Artikel ankreuzen, „Befristeter Rabatt“, 20 % → ein Banner auf der Startseite, die Aktionsseite zeigt genau diese zwei zum Rabattpreis; „Aktion jetzt beenden“ → überall wieder der normale Preis.
 
+### Sprint M21 – KI Automat: Nachbestellen ☑ (Len, 01.01.: „je nach selbst festgelegtem Mindestbestand eine E-Mail an den Lieferanten“, Vorlage und feste Menge; je Regel „beides optional auswählbar“, täglich geprüft, eine Vorlage für alle und je Lieferant anpassbar)
+
+- ☑ **Ort**: Reiter KI Automat → „Nachbestellen“ (an/aus, Uhrzeit, Freigaben, Regeln, Vorlage), Regel auch im Lager am Artikel unter „Einkauf“. Die Bestellungen stehen im Einkauf
+- ☑ **Datenbank** (Migration 0155): `reorder_rules` (je Variante eine Regel: Lieferant, feste Menge, andere Adresse, Freigabe), `reorder_settings`, Vorlage am Lieferanten, `purchase_orders.origin`, `mail_to`, `send_error`; RLS, `reorder_tenants()` für den Worker
+- ☑ **Prüfung** (`runReorder`): einmal am Tag ab der Uhrzeit (Berlin) oder „Jetzt prüfen“; Bestand am oder unter dem Mindestbestand und nichts bestellt → feste Menge. Je Lieferant, Adresse und Freigabe eine Bestellung. Zwei Prüfungen zugleich bestellen einmal; ein Fehler bei einem Lieferanten hält die anderen nicht auf
+- ☑ **Versand**: „Erst freigeben“ (Vorgabe) legt einen Entwurf an und schreibt der Firma, „Sofort senden“ schickt Mail und PDF. Scheitert die Mail, bleibt der Entwurf mit Grund stehen. Alles im Protokoll, „Alles anhalten“ gilt auch hier
+- ☑ **Vorlage**: Platzhalter (`reorder-mail.ts`), `{{positionen}}` ist Pflicht, Zeilen mit leeren Angaben fallen weg, Vorschau
+- ☑ **Rechte**: ein-/ausschalten `automations:write`, Regeln und Vorlagen `purchasing:write`
+- ☑ **Tests**: `reorder-mail.test.ts`, `reorder-rules.db.test.ts`, `reorder.test.ts`, Browsertest `e2e/nachbestellen.spec.ts`, Hilfe, Blog „Automatisch nachbestellen“
+  **Done:** Bestand 2, Mindestbestand 5 → Bestellung über 20 Stück wartet, nach der Freigabe geht die Mail mit eigener Vorlage und PDF raus, die nächste Prüfung bestellt nichts doppelt. ☑ im Browsertest
+
 ## Phase N – Marktplätze (Len, 24.12.; Anleitung [MARKTPLAETZE.md](MARKTPLAETZE.md))
 
 Freigegeben am 24.12. („Ja“ auf den Plan: eBay zuerst als ein Pull Request, Amazon danach).

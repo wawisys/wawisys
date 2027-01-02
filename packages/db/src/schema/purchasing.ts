@@ -46,6 +46,9 @@ export const suppliers = pgTable(
     /** Lieferzeit in Tagen (für das erwartete Lieferdatum) */
     leadTimeDays: integer(),
     notes: text().notNull().default(""),
+    /** Eigene Bestellmail im Nachbestellen (M21); leer = Vorlage der Firma */
+    orderMailSubject: text().notNull().default(""),
+    orderMailBody: text().notNull().default(""),
     active: boolean().notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -150,6 +153,12 @@ export const purchaseOrders = pgTable(
     /** Zuletzt aus wawisys an den Lieferanten geschickt (Mail mit PDF) und an wen */
     sentAt: timestamp({ withTimezone: true }),
     sentTo: text(),
+    /** „reorder“ = vom KI Automat angelegt (Nachbestellen, M21): nimmt die Mailvorlage */
+    origin: text().$type<"manual" | "reorder">().notNull().default("manual"),
+    /** Empfänger aus der Regel; null = Adresse des Lieferanten */
+    mailTo: text(),
+    /** Warum der KI Automat sie nicht verschicken konnte; leert sich beim Senden */
+    sendError: text(),
     closedAt: timestamp({ withTimezone: true }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -157,6 +166,7 @@ export const purchaseOrders = pgTable(
   },
   (t) => [
     unique("purchase_orders_id_tenant").on(t.id, t.tenantId),
+    check("purchase_orders_origin", sql`${t.origin} in ('manual', 'reorder')`),
     uniqueIndex().on(t.tenantId, t.number),
     // Ein Lieferant mit Bestellungen lässt sich nicht löschen (nur deaktivieren)
     foreignKey({
@@ -232,4 +242,64 @@ export const purchaseSettings = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [check("purchase_settings_coverage", sql`${t.coverageDays} between 7 and 180`)],
+);
+
+/**
+ * Nachbestellen im KI Automat (Sprint M21): je Variante höchstens eine Regel. Erreicht der Bestand
+ * den Mindestbestand (`variants.min_stock`) und ist nichts bestellt, entsteht eine Bestellung mit
+ * der festen Menge – als Entwurf zur Freigabe oder sofort verschickt.
+ */
+export const reorderRules = pgTable(
+  "reorder_rules",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    variantId: uuid().notNull(),
+    supplierId: uuid().notNull(),
+    quantity: integer().notNull(),
+    /** Abweichende Adresse; null = E-Mail des Lieferanten */
+    email: text(),
+    mode: text().$type<"approval" | "auto">().notNull().default("approval"),
+    active: boolean().notNull().default(true),
+    /** Warum die letzte Prüfung nichts anlegen konnte */
+    lastError: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.variantId, t.tenantId],
+      foreignColumns: [variants.id, variants.tenantId],
+      name: "reorder_rules_variant_same_tenant",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.supplierId, t.tenantId],
+      foreignColumns: [suppliers.id, suppliers.tenantId],
+      name: "reorder_rules_supplier_same_tenant",
+    }).onDelete("cascade"),
+    uniqueIndex("reorder_rules_variant").on(t.variantId),
+    index().on(t.supplierId),
+    index().on(t.tenantId),
+    check(
+      "reorder_rules_values",
+      sql`${t.quantity} between 1 and 1000000 and ${t.mode} in ('approval', 'auto')
+        and (${t.email} is null or ${t.email} = lower(${t.email}))`,
+    ),
+  ],
+);
+
+/** Nachbestellen je Firma: an/aus, Uhrzeit (Berlin), Mailvorlage, Tag der letzten Prüfung */
+export const reorderSettings = pgTable(
+  "reorder_settings",
+  {
+    tenantId: tenantId().primaryKey(),
+    enabled: boolean().notNull().default(false),
+    hour: integer().notNull().default(7),
+    /** Leer = Standardtext */
+    mailSubject: text().notNull().default(""),
+    mailBody: text().notNull().default(""),
+    lastRunOn: date({ mode: "string" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("reorder_settings_hour", sql`${t.hour} between 0 and 23`)],
 );

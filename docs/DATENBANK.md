@@ -60,6 +60,12 @@ lokalen Passwörter) einmal als Superuser ausführen.
   Zahlungseingang, RLS; die App legt an und löscht (Fehlbuchung), ändert aber nicht. Die Summe
   steht zusätzlich in `orders.paid_amount`. `invoice_settings` hat dazu `interest_enabled` und
   `base_rate` (Hundertstel Prozent), `dunning_notices` speichert `paid` und `interest` je Mahnung.
+- `reorder_rules` und `reorder_settings` (Nachbestellen im KI Automat, Migration 0155): je Variante
+  eine Regel mit fester Menge, Lieferant und Freigabe; der Auslöser ist `variants.min_stock`.
+  `reorder_settings` hält je Firma an/aus, Uhrzeit, Mailvorlage und den Tag der letzten Prüfung; ihre
+  Zeile ist während der Prüfung gesperrt. `purchase_orders.origin = 'reorder'` kennzeichnet
+  Bestellungen des Automaten, `mail_to` die Adresse aus der Regel, `send_error` den Grund, wenn der
+  Versand scheiterte.
 - `purchase_settings` (Bestellvorschlag, Migration 0118): eine Zeile je Firma mit der Reichweite
   in Tagen (`tenant_id` ist Primärschlüssel); fehlt sie, gilt der Standard von 28 Tagen. Seit
   Migration 0121 dazu `seasonal` (Saisonfaktor aus dem Vorjahr, Standard an).
@@ -142,6 +148,7 @@ Wenige Fragen brauchen Daten ohne Tenant-Kontext. Dafür gibt es schmale
 | `next_billing_invoice_number(year)`        | Rechnungen von wawisys an Händler (T3): nächste Nummer der Reihe WS-<Jahr> über alle Firmen, lückenlos (Zähler ohne Zugriff der App) |
 | `shop_slug_taken(slug)`                    | Registrierung: Shop-Adresse noch frei?                                                                                               |
 | `api_key_by_hash(hash)`                    | API: Schlüssel zum SHA-256-Hash mit der Rolle der anlegenden Person (nur, solange sie im Team ist)                                   |
+| `reorder_tenants()`                        | Worker: Firmen mit eingeschaltetem Nachbestellen und aktiver Regel, nicht angehalten oder gesperrt (M21, Kennung und Name)           |
 | `custom_app_by_client(client_id)`          | Zustimmungsseite (F1): App zur Client-ID mit Name des Entwicklers, Rechten und Adressen, ohne Geheimnis                              |
 | `claim_custom_app(app_id)`                 | Zustimmung (F1): bindet die App an die aktuelle Firma, wenn sie noch frei ist (ja/nein)                                              |
 | `custom_app_by_code(client, secret, code)` | Token-Endpunkt (F1): Verbindung zum gültigen Code, nur mit richtigem Geheimnis (Hashes)                                              |

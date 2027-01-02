@@ -6,6 +6,7 @@ import {
   getProduct,
   isSetVariant,
   listMovements,
+  listReorderRules,
   listSuppliers,
   onOrderByVariant,
   suppliersOfVariant,
@@ -22,6 +23,7 @@ import {
   variantLabel,
   withTenant,
   eq,
+  type ReorderRuleView,
 } from "@wawisys/db";
 import { formatPrice, formatPriceInput } from "@wawisys/db/catalog";
 import { formatBestBefore } from "@wawisys/db/batches";
@@ -89,6 +91,9 @@ export default async function JournalPage({ params }: { params: Promise<{ varian
           ? {
               items: await suppliersOfVariant(tx, variant.id),
               onOrder: (await onOrderByVariant(tx, [variant.id])).get(variant.id) ?? 0,
+              rule: allowed(context, "automations:approve")
+                ? ((await listReorderRules(tx, { variantId: variant.id }))[0] ?? null)
+                : undefined,
               suppliers: purchasingWrite ? await listSuppliers(tx, { activeOnly: true }) : [],
             }
           : null,
@@ -356,6 +361,7 @@ function PurchaseCard({
   write,
   items,
   onOrder,
+  rule,
   suppliers,
 }: {
   variantId: string;
@@ -363,6 +369,8 @@ function PurchaseCard({
   write: boolean;
   items: Awaited<ReturnType<typeof suppliersOfVariant>>;
   onOrder: number;
+  /** Nachbestellen im KI Automat; undefined = ohne Recht dafür */
+  rule: ReorderRuleView | null | undefined;
   suppliers: { id: string; name: string }[];
 }) {
   const assigned = new Set(items.map((i) => i.supplierId));
@@ -382,6 +390,24 @@ function PurchaseCard({
       ) : targetStock !== null ? (
         <p className="text-sm">Auffüllen bis {targetStock}</p>
       ) : null}
+      {rule === undefined || (!rule && !write) ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border p-3">
+          <p className="min-w-0 text-sm">
+            <span className="font-medium">Automatisch nachbestellen: </span>
+            {rule
+              ? rule.active
+                ? `${rule.quantity} Stück bei ${rule.supplierName}, sobald der Mindestbestand erreicht ist`
+                : "Regel ist aus"
+              : "noch keine Regel"}
+          </p>
+          <Link
+            href={`/automat/nachbestellen/${variantId}`}
+            className="inline-flex min-h-11 items-center text-sm text-brand hover:underline"
+          >
+            {rule ? "Regel ansehen" : "Regel anlegen"}
+          </Link>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="text-sm text-muted">Noch kein Lieferant zugeordnet.</p>
       ) : (

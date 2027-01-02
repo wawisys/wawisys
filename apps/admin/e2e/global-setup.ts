@@ -22,6 +22,7 @@ import {
   E2E_MEMBER_PRODUCT,
   E2E_PRODUCT,
   E2E_PURCHASE,
+  E2E_REORDER,
   E2E_BATCH_PRODUCT,
   E2E_AMAZON_PRODUCT,
   E2E_OTTO_PRODUCT,
@@ -148,6 +149,8 @@ export async function cleanup(): Promise<void> {
       const suppliers = sql`select id from suppliers where tenant_id = ${t} and name like 'E2E %'`;
       await sql`delete from purchase_orders where supplier_id in (${suppliers})`;
       await sql`delete from suppliers where id in (${suppliers})`;
+      // Nachbestellen (nachbestellen.spec.ts): von Haus aus aus; Regeln hängen am Artikel
+      await sql`delete from reorder_settings where tenant_id = ${t}`;
       // Preisregeln aus automat-preise.spec.ts (der Demo-Shop hat sonst keine)
       await sql`delete from price_rules where tenant_id = ${t}`;
       // eBay-Nachbau (ebay.spec.ts): nur die Verbindung des Testkontos, Angebote hängen am Artikel
@@ -368,6 +371,8 @@ export default async function globalSetup() {
   for (const part of [...E2E_SET_PARTS, E2E_SET, E2E_SET_SIZES]) await createProduct(part);
   for (const part of [...E2E_ASSEMBLY_PARTS, E2E_ASSEMBLY]) await createProduct(part);
   await createProduct(E2E_PURCHASE);
+  await createProduct(E2E_REORDER.mobil);
+  await createProduct(E2E_REORDER.desktop);
   await createProduct(E2E_BATCH_PRODUCT);
   await createProduct(E2E_EBAY_PRODUCT);
   await createProduct(E2E_EBAY_SHIRT);

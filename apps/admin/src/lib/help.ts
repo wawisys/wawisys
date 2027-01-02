@@ -899,6 +899,29 @@ const SHOP: HelpSection = {
         "rabattaktion aktion sale rabatt kategorie marke mehrere artikel viele artikel auswahl ankreuzen sammelaktion aktionsseite banner befristet prozent",
     },
     {
+      title: "KI Automat: automatisch nachbestellen",
+      text: "Erreicht ein Artikel seinen Mindestbestand, bestellt wawisys eine feste Menge per Mail beim Lieferanten – erst nach deiner Freigabe oder sofort.",
+      steps: [
+        "Beim Lieferanten unter „Einkauf“ → „Lieferanten“ die „E-Mail für Bestellungen“ eintragen.",
+        "Unter „KI Automat“ → „Nachbestellen“ einen Artikel suchen und „Regel anlegen“ tippen. Das geht auch im Lager beim Artikel unter „Einkauf“.",
+        "„Mindestbestand“, „Bestellmenge“ und „Lieferant“ eintragen und wählen: „Erst freigeben“ oder „Sofort senden“.",
+        "Oben „Nachbestellen“ auf „An“ stellen und die Uhrzeit wählen. Geprüft wird einmal am Tag; „Jetzt prüfen“ geht jederzeit.",
+        "Wartet eine Bestellung, bekommst du eine Mail. Mit „Freigeben und senden“ geht sie mit PDF an den Lieferanten, du bekommst eine Kopie.",
+      ],
+      tips: [
+        "Artikel desselben Lieferanten kommen zusammen in eine Bestellung. Regeln mit anderer Adresse oder anderer Freigabe bekommen eine eigene.",
+        "Solange für einen Artikel eine Bestellung offen ist, auch eine von Hand angelegte, folgt keine zweite.",
+        "Mailvorlage: unter „Mailvorlage“ Betreff und Text mit Platzhaltern wie {{positionen}} ändern, für alle oder je Lieferant.",
+        "Schaltest du nach der gewählten Uhrzeit ein, läuft die erste Prüfung am nächsten Tag.",
+        "Geht eine Mail nicht raus, bleibt die Bestellung als Entwurf stehen und du bekommst eine Nachricht.",
+        "„Alles anhalten“ im KI Automat stoppt auch das Nachbestellen. Ein- und ausschalten darf nur der Inhaber.",
+        "Inaktive Artikel bestellt wawisys nicht nach.",
+      ],
+      href: "/automat/nachbestellen",
+      keywords:
+        "nachbestellen automatisch bestellen mindestbestand meldebestand lieferant bestellmail vorlage feste menge nachschub",
+    },
+    {
       title: "Restposten im KI Automat",
       text: "Jede Woche bewirbt der KI Automat neben dem MHD-Angebot einen Restposten: einen Artikel mit Haken oder einen Ladenhüter, den er selbst findet. Der Preis sinkt dauerhaft, Banner und Angebotsmail laufen eine Woche.",
       steps: [

@@ -34,7 +34,7 @@ export default {
 
     ## Wie funktioniert der Mindestbestand?
 
-    Im Journal trägst du den Mindestbestand ein. Varianten am oder unter dem Mindestbestand stehen auf dem Dashboard und unter „Nur niedriger Bestand“. Daraus entsteht auch der [Bestellvorschlag im Einkauf](/blog/einkauf-und-wareneingang). Leerer Mindestbestand bedeutet: keine Warnung.
+    Im Journal trägst du den Mindestbestand ein. Varianten am oder unter dem Mindestbestand stehen auf dem Dashboard und unter „Nur niedriger Bestand“. Daraus entsteht auch der [Bestellvorschlag im Einkauf](/blog/einkauf-und-wareneingang). Leerer Mindestbestand bedeutet: keine Warnung. Artikel mit gleichmäßigem Verkauf kannst du ab dieser Grenze auch [automatisch nachbestellen](/blog/automatisch-nachbestellen) lassen.
 
     ## Kann ich mehrere Lager führen?
 

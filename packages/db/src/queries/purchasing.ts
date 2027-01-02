@@ -613,7 +613,7 @@ async function lockedOrder(tx: Tx, id: string): Promise<PurchaseOrder> {
 }
 
 /** Snapshot einer Position: SKU, Titel, Lieferanten-Artikelnummer und EK aus den Einkaufsdaten */
-async function lineValues(tx: Tx, supplierId: string, variantId: string) {
+export async function lineValues(tx: Tx, supplierId: string, variantId: string) {
   const [row] = await tx
     .select({
       sku: variants.sku,
@@ -660,6 +660,8 @@ export async function createPurchaseOrder(
     supplierId: string;
     lines: { variantId: string; quantity: number }[];
     userId?: string | null;
+    /** Vom KI Automat angelegt (Nachbestellen, M21), ggf. mit eigener Adresse */
+    reorder?: { mailTo: string | null };
   },
 ): Promise<{ id: string; number: number }> {
   const supplier = await getSupplier(tx, input.supplierId);
@@ -672,7 +674,14 @@ export async function createPurchaseOrder(
   const number = Math.max((max?.n ?? 0) + 1, FIRST_PURCHASE_NUMBER);
   const [order] = await tx
     .insert(purchaseOrders)
-    .values({ tenantId, number, supplierId: supplier.id, createdBy: input.userId ?? null })
+    .values({
+      tenantId,
+      number,
+      supplierId: supplier.id,
+      createdBy: input.userId ?? null,
+      origin: input.reorder ? "reorder" : "manual",
+      mailTo: input.reorder?.mailTo ?? null,
+    })
     .returning({ id: purchaseOrders.id });
   for (const line of input.lines) await addPurchaseLine(tx, tenantId, order!.id, line);
   return { id: order!.id, number };
@@ -801,7 +810,7 @@ export async function markPurchaseSent(
   if (order.status === "draft") await markPurchaseOrdered(tx, id, now);
   await tx
     .update(purchaseOrders)
-    .set({ sentAt: now, sentTo: to, updatedAt: now })
+    .set({ sentAt: now, sentTo: to, sendError: null, updatedAt: now })
     .where(eq(purchaseOrders.id, id));
 }
 

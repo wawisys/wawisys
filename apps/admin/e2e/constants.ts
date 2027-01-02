@@ -98,6 +98,24 @@ export const E2E_PURCHASE = {
 } as const satisfies E2eProduct;
 export const E2E_SUPPLIER = "E2E Rösterei";
 
+/** Nachbestellen (M21, nachbestellen.spec.ts): je Projekt ein Artikel, Bestand 2 */
+export const E2E_REORDER = {
+  mobil: {
+    slug: "e2e-nachbestellen-mobil",
+    title: "E2E Nachbestellen mobil",
+    sku: "E2E-NB-MOBIL",
+    price: 900,
+    stock: 2,
+  },
+  desktop: {
+    slug: "e2e-nachbestellen-desktop",
+    title: "E2E Nachbestellen desktop",
+    sku: "E2E-NB-DESKTOP",
+    price: 900,
+    stock: 2,
+  },
+} as const;
+
 /** Lagerplatz und Chargen (Phase M, lager-chargen.spec.ts): ohne Startbestand */
 export const E2E_BATCH_PRODUCT = {
   slug: "e2e-chargenartikel",
