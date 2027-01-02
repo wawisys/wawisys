@@ -5,6 +5,7 @@ import {
   VIDEO_ORDER_PROCESSING,
   VIDEO_PRODUCT_CREATE,
   VIDEO_SELF_HOSTING,
+  VIDEO_SEO,
   VIDEO_SHOP_DESIGN,
   VIDEO_SHOP_OPENING,
   type WawisysVideo,
@@ -22,6 +23,7 @@ const VIDEOS: { heading: string; video: WawisysVideo }[] = [
   { heading: "Video: Artikel mit Varianten, Bildern und Bestand", video: VIDEO_PRODUCT_CREATE },
   { heading: "Video: Shop-Design mit Farben, Schrift und Banner", video: VIDEO_SHOP_DESIGN },
   { heading: "Video: Bestellung mit Zahlung, Versand und Rechnung", video: VIDEO_ORDER_PROCESSING },
+  { heading: "Video: SEO mit Titel, Beschreibung und Search Console", video: VIDEO_SEO },
   { heading: "Video: wawisys selbst hosten mit Docker", video: VIDEO_SELF_HOSTING },
 ];
 
